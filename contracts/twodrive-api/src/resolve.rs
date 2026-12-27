@@ -4,7 +4,8 @@
 use crate::{Contract, Drive, Node};
 use twodb_contract::prelude::*;
 
-#[method("twodrive.resolve_drive_file", public, spaces = "none")]
+/// For other parts of the server: finds the stored file behind a file of a drive, if the user can open it.
+#[method("twodrive.resolve_drive_file", public, spaces = "none", tool = false)]
 pub struct ResolveDriveFile {
     pub node_id: Id<Node>,
 }

@@ -27,6 +27,7 @@ pub struct PageInfo {
     pub database: Option<Id<Database>>,
     pub title: String,
     pub icon: String,
+    /// Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them.
     pub place: String,
     pub template: bool,
     /// Not complete yet, and cannot be edited.
@@ -41,9 +42,14 @@ pub struct BlockInfo {
     pub kind: String,
     /// How far it is moved in, 0 to 8. Lists are not nested, so two people can edit two points of one list.
     pub depth: u32,
+    /// Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them.
     pub place: String,
-    /// Depends on `kind`, see the README. Checked by the server.
+    /// Depends on `kind`. Most have `{"text": [{"text": "Hello", "marks": ["bold"]}]}`, where `marks` may be missing; a heading
+    /// also has `"level"` 1 to 3, a todo `"done"`, a callout `"icon"`. code: `{"code", "language"}`, divider: `{}`, page:
+    /// `{"page": id}`, database: `{"database": id, "view": id}`, sql: `{"sql", "title"}`, image and file: `{"file": id,
+    /// "name"}`. Other fields are refused.
     pub content: Value,
+    /// Of a new block: 0.
     pub version: i64,
     pub edited_by: UserId,
 }
@@ -90,7 +96,7 @@ pub enum ColumnKind {
     EditedBy,
 }
 #[data]
-pub struct ChoiceInfo { pub id: Id<Choice>, pub name: String, pub color: String, pub place: String }
+pub struct ChoiceInfo { pub id: Id<Choice>, pub name: String, pub color: String, /** Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them. */ pub place: String }
 /// The value of a cell. Empty cells are left out.
 #[data]
 pub enum Cell { Text(String), Number(f64), Yes(bool), Time(i64), Many(Vec<String>), Problem(String) }
@@ -123,6 +129,7 @@ pub struct ViewInfo {
     pub sort: Vec<Sort>,
     pub group: Option<Group>,
     pub columns: Vec<ShownColumn>,
+    /// Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them.
     pub place: String,
 }
 #[data]

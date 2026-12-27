@@ -3,20 +3,25 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
-  /** Everything the web inventory needs. Rows are authoritative snapshots, not event messages. */
+  /** The whole inventory of the selected spaces: all locations, items with their quantity, and photos, also those in the archive. */
   "unpack.inventory": { params: Inventory; result: InventoryRows; error: never };
-  /** Idempotent insert or field-level update. Ids come from the app, including when offline. */
+  /** Creates a location, such as a room, shelf or box, or replaces the one with this id. The caller chooses the id of a new one. */
   "unpack.location.save": { params: SaveLocation; result: LocationRow; error: never };
+  /** Creates an item, or replaces the one with this id. The caller chooses the id of a new one. The quantity counts only for a new one; later use `unpack.item.quantity`. */
   "unpack.item.save": { params: SaveItem; result: ItemRow; error: never };
-  /** Adds to the current total instead of replacing it with a stale screen value. */
+  /** Adds to the quantity of an item, or takes away from it, and gives the item. It cannot go below 0. */
   "unpack.item.quantity": { params: ChangeQuantity; result: ItemRow; error: never };
+  /** Puts an item into the archive, or brings it back. */
   "unpack.item.archive": { params: ArchiveItem; result: ItemRow; error: never };
+  /** Puts a location into the archive, or brings it back. It has to be empty first: move the items and locations in it. */
   "unpack.location.archive": { params: ArchiveLocation; result: LocationRow; error: never };
+  /** Adds a photo to an item, at most 30. The caller chooses the ids of photo and file. Then send its content with `kernel.file.upload_link` and `kernel.file.finish`. */
   "unpack.photo.attach": { params: AttachPhoto; result: ItemPhotoRow; error: never };
+  /** Deletes a photo of an item. Cannot be undone. */
   "unpack.photo.remove": { params: RemovePhoto; result: null; error: never };
-  /** Replaces positions after a user reordered the gallery. */
+  /** Changes the order of the photos of an item. */
   "unpack.photo.order": { params: OrderPhotos; result: null; error: never };
-  /** Exact normalized code lookup. Archived items are included only when requested. */
+  /** Finds items by the exact content of their barcode or QR code. Several can have the same. */
   "unpack.code.find": { params: FindCode; result: ItemRow[]; error: never };
 }
 
@@ -27,33 +32,39 @@ export interface Tables {
   "unpack.item_photo": ItemPhotoRow;
 }
 
+/** Puts an item into the archive, or brings it back. */
 export type ArchiveItem = {
   archived: boolean;
   item: Id<"ItemRow">;
 };
 
+/** Puts a location into the archive, or brings it back. It has to be empty first: move the items and locations in it. */
 export type ArchiveLocation = {
   archived: boolean;
   location: Id<"LocationRow">;
 };
 
+/** Adds a photo to an item, at most 30. The caller chooses the ids of photo and file. Then send its content with `kernel.file.upload_link` and `kernel.file.finish`. */
 export type AttachPhoto = {
+  /** JPEG, PNG or WebP, at most 20 MB. */
   photo: ItemPhotoRowInput;
 };
 
-/** Adds to the current total instead of replacing it with a stale screen value. */
+/** Adds to the quantity of an item, or takes away from it, and gives the item. It cannot go below 0. */
 export type ChangeQuantity = {
+  /** Such as 3 or -1. */
   delta: number;
   item: Id<"ItemRow">;
 };
 
-/** Exact normalized code lookup. Archived items are included only when requested. */
+/** Finds items by the exact content of their barcode or QR code. Several can have the same. */
 export type FindCode = {
+  /** Only those in the archive. Otherwise only the others. */
   archived: boolean;
   code: string;
 };
 
-/** Everything the web inventory needs. Rows are authoritative snapshots, not event messages. */
+/** The whole inventory of the selected spaces: all locations, items with their quantity, and photos, also those in the archive. */
 export type Inventory = Record<string, never>;
 
 export type InventoryRows = {
@@ -146,22 +157,26 @@ export type LocationRowInput = {
   parent_id?: Id<"LocationRow"> | null;
 };
 
-/** Replaces positions after a user reordered the gallery. */
+/** Changes the order of the photos of an item. */
 export type OrderPhotos = {
   item: Id<"ItemRow">;
+  /** All of them, in the new order. */
   photos: Id<"ItemPhotoRow">[];
 };
 
+/** Deletes a photo of an item. Cannot be undone. */
 export type RemovePhoto = {
   item: Id<"ItemRow">;
   photo: Id<"ItemPhotoRow">;
 };
 
+/** Creates an item, or replaces the one with this id. The caller chooses the id of a new one. The quantity counts only for a new one; later use `unpack.item.quantity`. */
 export type SaveItem = {
+  /** For one that exists, `created_by` and `created_at` must stay as they are. */
   item: ItemRowInput;
 };
 
-/** Idempotent insert or field-level update. Ids come from the app, including when offline. */
+/** Creates a location, such as a room, shelf or box, or replaces the one with this id. The caller chooses the id of a new one. */
 export type SaveLocation = {
   location: LocationRowInput;
 };

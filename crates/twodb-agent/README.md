@@ -43,6 +43,7 @@ impl Plugin for Money {
 - **The model** is one of TwoRouter, `<connection>/<model>`. Its report shows the plugin and the user.
 - `settings` gets the chat, so each can have other tools and another model.
 - `commands` are saved prompts for `/`, `find` gives things of the plugin for `@`.
+- `aside` tells the model something with each message that is not shown, e.g. the time.
 - `remember` adds the memory that the agents of Decode have. All members can read it.
 - `ask_user`, a plan, skills and shortening are there. Sleep, pokes and sub-agents are not.
 

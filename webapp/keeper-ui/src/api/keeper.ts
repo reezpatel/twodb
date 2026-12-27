@@ -3,36 +3,57 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
+  /** The user's boards with members, sections and number of pins, the 20 newest bookmarks, connected browsers and settings. Boards hold pins that a group can share; bookmarks are only the user's own. */
   "keeper.start": { params: Start; result: Overview; error: never };
+  /** Creates a board for pins. With other members it is shared, else private. */
   "keeper.board.create": { params: CreateBoard; result: BoardSummary; error: never };
+  /** Replaces the name, description, icon, color and place of a board, or archives it. Archiving also archives its pins, and an archived board cannot be changed here any more. Send all values. */
   "keeper.board.save": { params: SaveBoard; result: null; error: never };
+  /** Adds people to a board or removes them. The owner cannot be removed. */
   "keeper.board.members": { params: ChangeBoardMembers; result: BoardMemberRow[]; error: never };
-  /** Not with an API key. */
+  /** Makes another member the owner of a board. Not with an API key. */
   "keeper.board.transfer": { params: TransferBoard; result: BoardSummary; error: never };
-  /** Not with an API key. */
+  /** Makes a shared board private: all others are removed from it. Not with an API key. */
   "keeper.board.set_private": { params: SetBoardPrivate; result: BoardSummary; error: never };
+  /** Copies a pin to a board, with its tags. With `move`, the old one is archived. */
   "keeper.pin.to_board": { params: MovePin; result: PinRow; error: never };
+  /** Pins a link to a board. Title and pictures of the page are fetched in the background. */
   "keeper.pin.add": { params: AddPin; result: PinRow; error: never };
+  /** Saves a link as a bookmark of the user. Title and pictures of the page are fetched in the background. */
   "keeper.bookmark.add": { params: AddBookmark; result: BookmarkRow; error: never };
+  /** Saves the user's settings: default board, default folder and whether links are checked for being dead. Send the whole row: `preference` of `keeper.start`. */
   "keeper.preference.save": { params: SavePreference; result: null; error: never };
+  /** Lists the user's bookmarks, of all folders or of one. */
   "keeper.bookmarks": { params: ListBookmarks; result: BookmarkPage; error: never };
+  /** Finds bookmarks and pins by their title, address, note and tags. The best matches come first. Archived ones are left out. */
   "keeper.search": { params: Search; result: SearchPage; error: never };
+  /** Fetches the title and description of a page on the internet. Saves no bookmark. `state` is `failed` if the page could not be read. */
   "keeper.link.preview": { params: PreviewLink; result: MetadataPreview; error: never };
+  /** Fetches the title and pictures of a saved link again, in the background. If they are younger than 30 days, they stay as they are. */
   "keeper.link.refresh": { params: RefreshLink; result: FetchView; error: never };
+  /** Gives a link to the icon or picture of the page of a bookmark or pin. It works for 5 minutes. */
   "keeper.asset.url": { params: AssetUrl; result: AssetLink; error: never };
-  /** Not with an API key. */
+  /** Imports bookmarks from a file. Ask for the result with `keeper.import.status`. Not with an API key. */
   "keeper.import": { params: Import; result: ImportStatus; error: never };
+  /** How far an import or export of bookmarks is, and what could not be imported. */
   "keeper.import.status": { params: GetImport; result: ImportStatus; error: never };
+  /** Starts to write the user's bookmarks into a file. When `keeper.import.status` with the same id says `ready`, get it with `keeper.export.download`. */
   "keeper.export": { params: Export; result: ImportStatus; error: never };
+  /** Gives a link to download the file of `keeper.export`. It works for 5 minutes. */
   "keeper.export.download": { params: DownloadExport; result: AssetLink; error: never };
+  /** For the browser extension: tells the server about this browser. */
   "keeper.profile.register": { params: RegisterProfile; result: BrowserProfileRow; error: never };
+  /** For the browser extension: which folders of the browser are kept the same in Keeper. */
   "keeper.profile.roots": { params: SaveRoots; result: BrowserSyncReply; error: never };
+  /** Stops keeping the bookmarks of a browser the same here. The bookmarks stay. The ids come from `keeper.start`. */
   "keeper.profile.revoke": { params: RevokeProfile; result: null; error: never };
+  /** For the browser extension: exchanges changes of bookmarks with the server. */
   "keeper.browser.sync": { params: BrowserSync; result: BrowserSyncReply; error: never };
+  /** Decides about a problem between the bookmarks here and in a browser. The open ones are in `issues` of `keeper.data`. */
   "keeper.browser.issue.resolve": { params: ResolveBrowserIssue; result: BrowserSyncReply; error: never };
-  /** Authoritative, access-filtered snapshot for the online web app. Offline clients use synced tables. */
+  /** Everything the user has in Keeper: boards with all pins and tags, folders, bookmarks, tags and browsers. Can be very long; `keeper.bookmarks` and `keeper.search` give less. This is the place to find ids of folders, sections and tags. */
   "keeper.data": { params: Data; result: KeeperData; error: never };
-  /** Checked web mutations. Offline clients use the equivalent local row transactions. */
+  /** One change to a section, pin, folder or bookmark: saves, moves, archives it or brings it back. For saving, send the whole row as `keeper.data` gives it, with the names of all its tags. Only sections, pins and folders can be created here; a bookmark is created with `keeper.bookmark.add`. */
   "keeper.edit": { params: Edit; result: null; error: never };
 }
 
@@ -55,21 +76,30 @@ export interface Tables {
   "keeper.preference": PreferenceRow;
 }
 
+/** Saves a link as a bookmark of the user. Title and pictures of the page are fetched in the background. */
 export type AddBookmark = {
+  /** Empty: in no folder. The ids come from `keeper.data`. */
   folder?: Id<"BookmarkFolderRow"> | null;
+  /** The caller chooses it, so sending it again is safe. */
   id: Id<"BookmarkRow">;
   note: string;
+  /** Names. Those that do not exist yet are created. */
   tags: string[];
+  /** Empty: the title of the page is shown. */
   title: string;
   url: string;
 };
 
+/** Pins a link to a board. Title and pictures of the page are fetched in the background. */
 export type AddPin = {
   board: Id<"BoardRow">;
+  /** The caller chooses it, so sending it again is safe. */
   id: Id<"PinRow">;
   note: string;
   section?: Id<"BoardSectionRow"> | null;
+  /** Names. Those that do not exist yet are created. */
   tags: string[];
+  /** Empty: the title of the page is shown. */
   title: string;
   url: string;
 };
@@ -80,7 +110,9 @@ export type AssetLink = {
   url: string;
 };
 
+/** Gives a link to the icon or picture of the page of a bookmark or pin. It works for 5 minutes. */
 export type AssetUrl = {
+  /** favicon, og_image */
   kind: string;
   target: LinkTarget;
 };
@@ -375,6 +407,7 @@ export type BrowserSnapshotChunk = {
   total: number;
 };
 
+/** For the browser extension: exchanges changes of bookmarks with the server. */
 export type BrowserSync = {
   activation?: boolean;
   after_revision: number;
@@ -397,28 +430,34 @@ export type BrowserSyncReply = {
   reconcile_required: boolean;
 };
 
+/** Adds people to a board or removes them. The owner cannot be removed. */
 export type ChangeBoardMembers = {
   add: Id<"User">[];
   board: Id<"BoardRow">;
   remove: Id<"User">[];
 };
 
+/** Creates a board for pins. With other members it is shared, else private. */
 export type CreateBoard = {
   description?: string;
+  /** The caller chooses it, so sending it again is safe. */
   id: Id<"BoardRow">;
+  /** private, shared */
   kind: string;
+  /** Others who may see and change it. Empty for a private one. */
   members: Id<"User">[];
   name: string;
 };
 
-/** Authoritative, access-filtered snapshot for the online web app. Offline clients use synced tables. */
+/** Everything the user has in Keeper: boards with all pins and tags, folders, bookmarks, tags and browsers. Can be very long; `keeper.bookmarks` and `keeper.search` give less. This is the place to find ids of folders, sections and tags. */
 export type Data = Record<string, never>;
 
+/** Gives a link to download the file of `keeper.export`. It works for 5 minutes. */
 export type DownloadExport = {
   id: Id<"Import">;
 };
 
-/** Checked web mutations. Offline clients use the equivalent local row transactions. */
+/** One change to a section, pin, folder or bookmark: saves, moves, archives it or brings it back. For saving, send the whole row as `keeper.data` gives it, with the names of all its tags. Only sections, pins and folders can be created here; a bookmark is created with `keeper.bookmark.add`. */
 export type Edit = {
   operation: EditOperation;
 };
@@ -474,9 +513,13 @@ export type EditOperation = ({
   };
 });
 
+/** Starts to write the user's bookmarks into a file. When `keeper.import.status` with the same id says `ready`, get it with `keeper.export.download`. */
 export type Export = {
+  /** Only this folder. Empty: all bookmarks. */
   folder?: Id<"BookmarkFolderRow"> | null;
+  /** html, json */
   format: string;
+  /** The caller chooses it, so sending it again is safe. */
   id: Id<"Import">;
   include_archived: boolean;
 };
@@ -489,10 +532,12 @@ export type FetchView = {
   target: LinkTarget;
 };
 
+/** How far an import or export of bookmarks is, and what could not be imported. */
 export type GetImport = {
   id: Id<"Import">;
 };
 
+/** Imports bookmarks from a file. Ask for the result with `keeper.import.status`. */
 export type Import = {
   content: string;
   duplicates: string;
@@ -548,13 +593,21 @@ export type LinkTarget = ({
   };
 });
 
+/** Lists the user's bookmarks, of all folders or of one. */
 export type ListBookmarks = {
+  /** `next` of the last page. */
   after?: string | null;
+  /** True: only archived ones. */
   archived: boolean;
+  /** At most 100. 0: 50. */
   count: number;
+  /** Empty: all of them. */
   folder?: Id<"BookmarkFolderRow"> | null;
+  /** Also those in folders below it. */
   recursive: boolean;
+  /** created (the newest first), title, place, url */
   sort: string;
+  /** Only those with all of these tags. */
   tags: Id<"BookmarkTagRow">[];
 };
 
@@ -567,10 +620,14 @@ export type MetadataPreview = {
   title: string;
 };
 
+/** Copies a pin to a board, with its tags. With `move`, the old one is archived. */
 export type MovePin = {
   destination_board: Id<"BoardRow">;
+  /** A new id for the copy, which the caller chooses. */
   destination_pin: Id<"PinRow">;
+  /** False: only copies it. */
   move: boolean;
+  /** Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them. */
   place: string;
   section?: Id<"BoardSectionRow"> | null;
   source_board: Id<"BoardRow">;
@@ -665,25 +722,31 @@ export type PreferenceRowInput = {
   owner_id: Id<"User">;
 };
 
+/** Fetches the title and description of a page on the internet. Saves no bookmark. `state` is `failed` if the page could not be read. */
 export type PreviewLink = {
   url: string;
 };
 
+/** Fetches the title and pictures of a saved link again, in the background. If they are younger than 30 days, they stay as they are. */
 export type RefreshLink = {
   target: LinkTarget;
 };
 
+/** For the browser extension: tells the server about this browser. */
 export type RegisterProfile = {
   credential_id: string;
   installation_id: string;
   name: string;
 };
 
+/** Decides about a problem between the bookmarks here and in a browser. The open ones are in `issues` of `keeper.data`. */
 export type ResolveBrowserIssue = {
+  /** keep_keeper: the browser gets what is here. keep_chrome, keep_both, retry: the browser sends its bookmarks again. dismiss: leaves it as it is. */
   choice: string;
   id: Id<"BrowserIssueRow">;
 };
 
+/** Stops keeping the bookmarks of a browser the same here. The bookmarks stay. The ids come from `keeper.start`. */
 export type RevokeProfile = {
   profile: Id<"BrowserProfileRow">;
 };
@@ -694,24 +757,32 @@ export type RootChoice = {
   path: string;
 };
 
+/** Replaces the name, description, icon, color and place of a board, or archives it. Archiving also archives its pins, and an archived board cannot be changed here any more. Send all values. */
 export type SaveBoard = {
   id: Id<"BoardRow">;
   values: BoardValues;
 };
 
+/** Saves the user's settings: default board, default folder and whether links are checked for being dead. Send the whole row: `preference` of `keeper.start`. */
 export type SavePreference = {
   preference: PreferenceRowInput;
 };
 
+/** For the browser extension: which folders of the browser are kept the same in Keeper. */
 export type SaveRoots = {
   profile: Id<"BrowserProfileRow">;
   roots: RootChoice[];
 };
 
+/** Finds bookmarks and pins by their title, address, note and tags. The best matches come first. Archived ones are left out. */
 export type Search = {
+  /** `next` of the last page. */
   after?: string | null;
+  /** Only pins of this board. */
   board?: Id<"BoardRow"> | null;
+  /** At most 100. 0: 50. */
   count: number;
+  /** bookmarks, pins, all */
   scope: string;
   text: string;
 };
@@ -727,13 +798,16 @@ export type SearchResult = ({
   Pin: PinInfo;
 });
 
+/** Makes a shared board private: all others are removed from it. */
 export type SetBoardPrivate = {
   board: Id<"BoardRow">;
   confirm_members: Id<"User">[];
 };
 
+/** The user's boards with members, sections and number of pins, the 20 newest bookmarks, connected browsers and settings. Boards hold pins that a group can share; bookmarks are only the user's own. */
 export type Start = Record<string, never>;
 
+/** Makes another member the owner of a board. */
 export type TransferBoard = {
   board: Id<"BoardRow">;
   expected_owner: Id<"User">;

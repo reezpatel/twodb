@@ -3,57 +3,69 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
-  /** Everything the menus need, in one call. */
+  /** The boards of the selected spaces with their statuses, labels, types and fields, how many tickets the smart lists have, the settings of the user, and how many notices are new. */
   "tacktick.start": { params: Start; result: Overview; error: never };
+  /** Saves the settings of the user: default board, time zone, start of the week, and what they are told about. Send all of them, as `tacktick.start` gave them; the ids are filled in. */
   "tacktick.preference.save": { params: SavePreference; result: null; error: never };
-  /** Comes with statuses, and a task board also with types. */
+  /** Creates a board in the selected space, with statuses. A board of the mode task also gets types and more statuses. */
   "tacktick.board.create": { params: CreateBoard; result: BoardSetup; error: never };
-  /** Name, description, color, estimates, order, archive. */
+  /** Changes name, description, color, estimates or order of a board, or puts it into the archive. Send the whole row, as `tacktick.start` gave it. Nothing on an archived board can be changed. */
   "tacktick.board.save": { params: SaveBoard; result: null; error: never };
-  /** To another space, with all its tickets. */
+  /** Moves a board with all its tickets to another space. */
   "tacktick.board.move": { params: MoveBoard; result: null; error: never };
-  /** With all its tickets. Cannot be undone, archiving can. Not with an API key. */
+  /** Deletes a board with all its tickets. Cannot be undone, archiving can. Not with an API key. */
   "tacktick.board.delete": { params: DeleteBoard; result: null; error: never };
-  /** Creates or changes one. */
+  /** Adds a status, label, type, field or option of a field to a board, or replaces the one with this id. The caller chooses the id of a new one. Those that are there come from `tacktick.start`. */
   "tacktick.board.save_part": { params: SavePart; result: null; error: never };
-  /** A status can only go if its tickets get another one. */
+  /** Deletes a status, label, type, field or option of a board, and takes it off its tickets. Tickets with a deleted status need another one: name it in `instead`. Cannot be undone. */
   "tacktick.board.delete_part": { params: DeletePart; result: null; error: never };
-  /** Tickets are named by `TT-42` or by id; boards by prefix or id; status, type, labels and fields by name or id; people by name, id or `me`. If a name fits several, the error lists them. */
+  /** Lists tickets of one board or of all boards in the selected spaces, with a filter. Tickets are named by `TT-42` or by id; boards by prefix or id; status, type, labels and fields by name or id; people by name, id or `me`. If a name fits several, the error lists them. */
   "tacktick.ticket.list": { params: ListTickets; result: TicketPage; error: never };
-  /** today (with overdue), tomorrow, week, month, open, mine, closed: over all boards of the selected spaces. */
+  /** One of the smart lists, over all boards of the selected spaces. */
   "tacktick.ticket.smart": { params: SmartList; result: TicketPage; error: never };
-  /** All that touch these days, for calendar and timeline. */
+  /** All tickets that start, are due or are in progress in these days, for a calendar or timeline. */
   "tacktick.ticket.between": { params: TicketsBetween; result: TicketInfo[]; error: never };
+  /** One ticket with its sub-tickets, links to others, checklist, files, addresses, watchers, and the newest comments and activity. */
   "tacktick.ticket.get": { params: GetTicket; result: TicketDetails; error: never };
-  /** Only board and title are needed. */
+  /** Creates a ticket. Only board and title are needed; without a status it gets the first one of the board. The labels have to exist. */
   "tacktick.ticket.create": { params: CreateTicket; result: TicketInfo; error: never };
-  /** One line, such as `pay rent tomorrow 5pm !high #home every month`. A label that does not exist is created. */
+  /** Creates a ticket from one line, such as `pay rent tomorrow 5pm !high #home every month`. A label that does not exist is created. */
   "tacktick.ticket.quick": { params: QuickAdd; result: TicketInfo; error: never };
-  /** Up to 200 at once. All or none. */
+  /** Changes up to 200 tickets at once, all or none: their values, or whether they are in the archive. What is left out stays as it is. A new title is only for a single ticket. If a repeating ticket is done, the next one is created. */
   "tacktick.ticket.change": { params: ChangeTickets; result: TicketInfo[]; error: never };
-  /** Dragging: into a status, behind another ticket, or to the start. */
+  /** Puts a ticket somewhere else in the order of its board, and into another status if one is given. */
   "tacktick.ticket.place": { params: PlaceTicket; result: TicketRow; error: never };
-  /** Gets a new number there. Status, type and labels are matched by name, fields too if they are of the same kind. */
+  /** Moves a ticket with its sub-tickets to another board, where it gets a new number. Status, type and labels are matched by name, fields too if they are of the same kind. What does not exist there is lost. */
   "tacktick.ticket.to_board": { params: TicketToBoard; result: TicketInfo; error: never };
+  /** Deletes tickets for good. Their sub-tickets stay as tickets of their own. To keep them, use `archived` of `tacktick.ticket.change`. */
   "tacktick.ticket.delete": { params: DeleteTickets; result: null; error: never };
-  /** kind: blocks, relates, duplicates */
+  /** Links two tickets, or removes such a link: the first one blocks, relates to or duplicates the other. */
   "tacktick.ticket.link": { params: LinkTickets; result: null; error: never };
+  /** Decides whether the user is told about changes of a ticket. */
   "tacktick.ticket.watch": { params: WatchTicket; result: null; error: never };
+  /** Adds a line to the checklist of a ticket, or changes, ticks off or removes the one with this id. The caller chooses the id of a new one. */
   "tacktick.ticket.save_item": { params: SaveItem; result: null; error: never };
+  /** Adds the address of a web page to a ticket, such as a pull request, or changes or removes the one with this id. The caller chooses the id of a new one. */
   "tacktick.ticket.save_url": { params: SaveUrl; result: null; error: never };
-  /** Then send the file with `kernel.file.upload_link` and `kernel.file.finish`. */
+  /** Adds a file to a ticket, renames it or takes it away. After adding, send its content with `kernel.file.upload_link` and `kernel.file.finish`. */
   "tacktick.ticket.attach": { params: Attach; result: null; error: never };
+  /** Writes a comment on a ticket, or changes one of the user. Markdown; `@` and a user id mentions somebody. */
   "tacktick.ticket.comment": { params: Comment; result: CommentRow; error: never };
+  /** Deletes a comment that the user wrote. Cannot be undone. Ids come from `tacktick.ticket.get`. */
   "tacktick.ticket.delete_comment": { params: DeleteComment; result: null; error: never };
-  /** Older comments and activity. */
+  /** Comments and activity of a ticket, the newest first, page by page. */
   "tacktick.ticket.history": { params: TicketHistory; result: HistoryPage; error: never };
+  /** The habits in the selected spaces, of all members, with their check-ins, streaks and whether they are due today. */
   "tacktick.habit.list": { params: ListHabits; result: HabitInfo[]; error: never };
+  /** Creates a habit of the user, or replaces the one with this id. A new one needs exactly one selected space. The caller chooses its id. */
   "tacktick.habit.save": { params: SaveHabit; result: null; error: never };
+  /** Deletes a habit of the user with all its check-ins. Cannot be undone; `archived` in `tacktick.habit.save` can. */
   "tacktick.habit.delete": { params: DeleteHabit; result: null; error: never };
-  /** `undo` takes the last one of the day back. */
+  /** Checks in once more for a habit of the user on this day, and gives how often it was done that day. */
   "tacktick.habit.check": { params: CheckHabit; result: DayCount; error: never };
+  /** What the user was told: assigned tickets, mentions, comments, and what is due. The newest first. */
   "tacktick.notice.list": { params: ListNotices; result: NoticePage; error: never };
-  /** Without ids, all. */
+  /** Marks notices of the user as seen. */
   "tacktick.notice.seen": { params: SeenNotices; result: null; error: never };
 }
 
@@ -93,9 +105,10 @@ export type ActivityRow = {
   user_id: Id<"User"> | null;
 };
 
-/** Then send the file with `kernel.file.upload_link` and `kernel.file.finish`. */
+/** Adds a file to a ticket, renames it or takes it away. After adding, send its content with `kernel.file.upload_link` and `kernel.file.finish`. */
 export type Attach = {
   file: TicketFileRowInput;
+  /** Deletes it. */
   remove: boolean;
 };
 
@@ -131,18 +144,22 @@ export type BoardSetup = {
   types: TicketTypeRow[];
 };
 
-/** Up to 200 at once. All or none. */
+/** Changes up to 200 tickets at once, all or none: their values, or whether they are in the archive. What is left out stays as it is. A new title is only for a single ticket. If a repeating ticket is done, the next one is created. */
 export type ChangeTickets = {
+  /** Into the archive, or out of it. */
   archived?: boolean | null;
+  /** Names such as `TT-42`, or ids. 1 to 200. */
   tickets: string[];
   title?: string | null;
   values: Values;
 };
 
-/** `undo` takes the last one of the day back. */
+/** Checks in once more for a habit of the user on this day, and gives how often it was done that day. */
 export type CheckHabit = {
+  /** `2026-12-31` */
   day: string;
   id: Id<"HabitRow">;
+  /** Takes the last check-in of the day back instead. */
   undo: boolean;
 };
 
@@ -154,12 +171,14 @@ export type ChecklistItemRow = {
   ticket_id: Id<"TicketRow">;
 };
 
+/** Writes a comment on a ticket, or changes one of the user. Markdown; `@` and a user id mentions somebody. */
 export type Comment = {
   /** To change one. */
   id?: Id<"CommentRow"> | null;
   /** For a new one. The same id again does nothing. */
   new_id?: Id<"CommentRow"> | null;
   text: string;
+  /** Its name such as `TT-42`, or its id. */
   ticket: string;
 };
 
@@ -175,20 +194,22 @@ export type CommentRow = {
   ticket_id: Id<"TicketRow">;
 };
 
-/** Comes with statuses, and a task board also with types. */
+/** Creates a board in the selected space, with statuses. A board of the mode task also gets types and more statuses. */
 export type CreateBoard = {
-  /** task, todo */
+  /** task, todo. Never changes */
   mode: string;
   name: string;
-  /** 2 to 5 letters or digits */
+  /** 2 to 5 letters or digits, `TT` in `TT-42`. No other board may have it, and it never changes */
   prefix: string;
 };
 
-/** Only board and title are needed. */
+/** Creates a ticket. Only board and title are needed; without a status it gets the first one of the board. The labels have to exist. */
 export type CreateTicket = {
+  /** Its prefix, such as `TT`, or its id. */
   board: string;
   /** The caller may choose it. The same one again creates nothing, so trying again is safe. */
   id?: Id<"TicketRow"> | null;
+  /** Lines of its checklist. */
   items: string[];
   title: string;
   values: Values;
@@ -199,30 +220,37 @@ export type DayCount = {
   day: string;
 };
 
-/** With all its tickets. Cannot be undone, archiving can. */
+/** Deletes a board with all its tickets. Cannot be undone, archiving can. */
 export type DeleteBoard = {
   id: Id<"BoardRow">;
 };
 
+/** Deletes a comment that the user wrote. Cannot be undone. Ids come from `tacktick.ticket.get`. */
 export type DeleteComment = {
   id: Id<"CommentRow">;
+  /** Its name such as `TT-42`, or its id. */
   ticket: string;
 };
 
+/** Deletes a habit of the user with all its check-ins. Cannot be undone; `archived` in `tacktick.habit.save` can. */
 export type DeleteHabit = {
   id: Id<"HabitRow">;
 };
 
-/** A status can only go if its tickets get another one. */
+/** Deletes a status, label, type, field or option of a board, and takes it off its tickets. Tickets with a deleted status need another one: name it in `instead`. Cannot be undone. */
 export type DeletePart = {
   board: Id<"BoardRow">;
+  /** Its name or id */
   id: string;
+  /** Only for a status: the one its tickets get */
   instead?: string | null;
   /** status, label, type, field, option */
   kind: string;
 };
 
+/** Deletes tickets for good. Their sub-tickets stay as tickets of their own. To keep them, use `archived` of `tacktick.ticket.change`. */
 export type DeleteTickets = {
+  /** Names such as `TT-42`, or ids. 1 to 200. */
   tickets: string[];
 };
 
@@ -280,22 +308,32 @@ export type FieldValue = ({
 
 /** Several values in one field: any of them. Several fields: all of them. */
 export type Filter = {
+  /** Only those in the archive. Otherwise only the others. */
   archived: boolean;
+  /** Names, ids or `me`. `none`: nobody. */
   assignee: string[];
+  /** Due on this day or later, `2026-12-01` */
   due_first?: string | null;
+  /** Due on this day or before. */
   due_last?: string | null;
   /** backlog, todo, doing, done, cancelled */
   kinds: string[];
   labels: string[];
+  /** Only the sub-tickets of this one. */
   parent?: string | null;
+  /** urgent, high, medium, low, none */
   priority: string[];
+  /** xs, s, m, l, xl, xxl, none */
   sizes: string[];
   status: string[];
+  /** Words in the title, description or a comment, or a name such as `TT-42`. */
   text?: string | null;
   types: string[];
 };
 
+/** One ticket with its sub-tickets, links to others, checklist, files, addresses, watchers, and the newest comments and activity. */
 export type GetTicket = {
+  /** Its name such as `TT-42`, or its id. */
   ticket: string;
 };
 
@@ -370,10 +408,12 @@ export type LinkInfo = {
   ticket: TicketInfo;
 };
 
-/** kind: blocks, relates, duplicates */
+/** Links two tickets, or removes such a link: the first one blocks, relates to or duplicates the other. */
 export type LinkTickets = {
+  /** blocks, blocked_by, relates, duplicates, duplicated_by */
   kind: string;
   other: string;
+  /** Takes the link away. */
   remove: boolean;
   ticket: string;
 };
@@ -383,31 +423,37 @@ export type ListCount = {
   list: string;
 };
 
+/** The habits in the selected spaces, of all members, with their check-ins, streaks and whether they are due today. */
 export type ListHabits = {
-  /** How far back to give the days */
+  /** How many days back to give the check-ins, with today */
   days: number;
   /** `2026-12-31` */
   today: string;
 };
 
+/** What the user was told: assigned tickets, mentions, comments, and what is due. The newest first. */
 export type ListNotices = {
+  /** `next` of the page before. */
   after?: string | null;
+  /** 0: 100. At most 500. */
   count: number;
   unseen_only: boolean;
 };
 
-/** Tickets are named by `TT-42` or by id; boards by prefix or id; status, type, labels and fields by name or id; people by name, id or `me`. If a name fits several, the error lists them. */
+/** Lists tickets of one board or of all boards in the selected spaces, with a filter. Tickets are named by `TT-42` or by id; boards by prefix or id; status, type, labels and fields by name or id; people by name, id or `me`. If a name fits several, the error lists them. */
 export type ListTickets = {
+  /** `next` of the page before. */
   after?: string | null;
   /** Without one, all boards of the selected spaces. */
   board?: string | null;
+  /** 0: 100. At most 500. */
   count: number;
   filter: Filter;
-  /** place, due, priority, size, created, edited */
+  /** place, due, priority, size, created, edited. Empty: place */
   sort: string;
 };
 
-/** To another space, with all its tickets. */
+/** Moves a board with all its tickets to another space. */
 export type MoveBoard = {
   id: Id<"BoardRow">;
   space: Id<"Space">;
@@ -467,10 +513,13 @@ export type Part = ({
   };
 });
 
-/** Dragging: into a status, behind another ticket, or to the start. */
+/** Puts a ticket somewhere else in the order of its board, and into another status if one is given. */
 export type PlaceTicket = {
+  /** The ticket before it, on the same board. Without one, it comes first. */
   behind?: string | null;
+  /** Its name or id. Without one, it stays. */
   status?: string | null;
+  /** Its name such as `TT-42`, or its id. */
   ticket: string;
 };
 
@@ -504,11 +553,11 @@ export type PreferenceRowInput = {
   week_starts: string;
 };
 
-/** One line, such as `pay rent tomorrow 5pm !high #home every month`. A label that does not exist is created. */
+/** Creates a ticket from one line, such as `pay rent tomorrow 5pm !high #home every month`. A label that does not exist is created. */
 export type QuickAdd = {
-  /** If the text names none. Otherwise the default board of the user. */
+  /** Its prefix or id, if the text names none. Without both, the default board of the user. */
   board?: string | null;
-  /** As in `CreateTicket`. */
+  /** The caller may choose it. The same one again creates nothing, so trying again is safe. */
   id?: Id<"TicketRow"> | null;
   /** Words that are only text, although they look like something: their positions, from 0. */
   plain: number[];
@@ -517,30 +566,36 @@ export type QuickAdd = {
   today: string;
 };
 
-/** Name, description, color, estimates, order, archive. */
+/** Changes name, description, color, estimates or order of a board, or puts it into the archive. Send the whole row, as `tacktick.start` gave it. Nothing on an archived board can be changed. */
 export type SaveBoard = {
   board: BoardRow;
 };
 
+/** Creates a habit of the user, or replaces the one with this id. A new one needs exactly one selected space. The caller chooses its id. */
 export type SaveHabit = {
   habit: HabitRowInput;
 };
 
+/** Adds a line to the checklist of a ticket, or changes, ticks off or removes the one with this id. The caller chooses the id of a new one. */
 export type SaveItem = {
   item: ChecklistItemRow;
+  /** Deletes it. */
   remove: boolean;
 };
 
-/** Creates or changes one. */
+/** Adds a status, label, type, field or option of a field to a board, or replaces the one with this id. The caller chooses the id of a new one. Those that are there come from `tacktick.start`. */
 export type SavePart = {
   part: Part;
 };
 
+/** Saves the settings of the user: default board, time zone, start of the week, and what they are told about. Send all of them, as `tacktick.start` gave them; the ids are filled in. */
 export type SavePreference = {
   preference: PreferenceRowInput;
 };
 
+/** Adds the address of a web page to a ticket, such as a pull request, or changes or removes the one with this id. The caller chooses the id of a new one. */
 export type SaveUrl = {
+  /** Deletes it. */
   remove: boolean;
   url: TicketUrlRow;
 };
@@ -563,21 +618,25 @@ export type Schedule = ("Daily" | {
   };
 });
 
-/** Without ids, all. */
+/** Marks notices of the user as seen. */
 export type SeenNotices = {
+  /** Empty: all. */
   ids: Id<"NoticeRow">[];
 };
 
-/** today (with overdue), tomorrow, week, month, open, mine, closed: over all boards of the selected spaces. */
+/** One of the smart lists, over all boards of the selected spaces. */
 export type SmartList = {
+  /** `next` of the page before. */
   after?: string | null;
+  /** 0: 100. At most 500. */
   count: number;
+  /** today (with overdue), tomorrow, week, month, open, mine, closed */
   list: string;
   /** The day where the user is, `2026-12-31` */
   today: string;
 };
 
-/** Everything the menus need, in one call. */
+/** The boards of the selected spaces with their statuses, labels, types and fields, how many tickets the smart lists have, the settings of the user, and how many notices are new. */
 export type Start = Record<string, never>;
 
 /** A column of the board. */
@@ -633,10 +692,13 @@ export type TicketFileRowInput = {
   ticket_id: Id<"TicketRow">;
 };
 
-/** Older comments and activity. */
+/** Comments and activity of a ticket, the newest first, page by page. */
 export type TicketHistory = {
+  /** `next` of the page before. */
   after?: string | null;
+  /** 0: 100. At most 500. */
   count: number;
+  /** Its name such as `TT-42`, or its id. */
   ticket: string;
 };
 
@@ -716,9 +778,11 @@ export type TicketRow = {
   type_id: Id<"TicketTypeRow"> | null;
 };
 
-/** Gets a new number there. Status, type and labels are matched by name, fields too if they are of the same kind. */
+/** Moves a ticket with its sub-tickets to another board, where it gets a new number. Status, type and labels are matched by name, fields too if they are of the same kind. What does not exist there is lost. */
 export type TicketToBoard = {
+  /** Its prefix or id. */
   board: string;
+  /** Its name such as `TT-42`, or its id. */
   ticket: string;
 };
 
@@ -746,37 +810,54 @@ export type TicketWatcherRow = {
   user_id: Id<"User">;
 };
 
-/** All that touch these days, for calendar and timeline. */
+/** All tickets that start, are due or are in progress in these days, for a calendar or timeline. */
 export type TicketsBetween = {
+  /** Its prefix or id. Without one, all boards of the selected spaces. */
   board?: string | null;
+  /** `2026-12-01` */
   first: string;
+  /** `2026-12-31`, at most 400 days later. */
   last: string;
 };
 
 /** Empty fields stay as they are. `clear` empties fields, by their name here. */
 export type Values = {
+  /** They have to exist on the board. */
   add_labels: string[];
+  /** Name, id or `me`. */
   assignee?: string | null;
+  /** Such as `due_on`, `labels` or `fields.Customer`. */
   clear: string[];
+  /** Markdown. */
   description?: string | null;
+  /** `2026-12-31` */
   due_on?: string | null;
+  /** `17:30`. Needs a day. */
   due_time?: string | null;
   fields: NamedValue[];
+  /** The estimated time. */
   minutes?: number | null;
+  /** Makes it a sub-ticket of this one on the same board. Only one level. */
   parent?: string | null;
   points?: number | null;
+  /** urgent, high, medium, low */
   priority?: string | null;
   remove_labels: string[];
+  /** RRULE, e.g. `FREQ=WEEKLY;BYDAY=MO` */
   repeats?: string | null;
+  /** The next one is counted from: due, done */
   repeats_from?: string | null;
   /** xs, s, m, l, xl, xxl */
   size?: string | null;
+  /** `2026-12-31` */
   starts_on?: string | null;
   status?: string | null;
   ticket_type?: string | null;
 };
 
+/** Decides whether the user is told about changes of a ticket. */
 export type WatchTicket = {
   on: boolean;
+  /** Its name such as `TT-42`, or its id. */
   ticket: string;
 };

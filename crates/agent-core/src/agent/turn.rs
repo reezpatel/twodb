@@ -278,7 +278,7 @@ impl Work {
         for (call, sleeps) in open {
             let input = own_tools::input(&call.input);
             match (ready.find(&call.name), input) {
-                (Some(Found::Tool(t)), Ok(input)) if t.reads_only() => group.push((call, t, input)),
+                (Some(Found::Tool(t)), Ok(input)) if t.only_reads(&input) => group.push((call, t, input)),
                 _ if !group.is_empty() => break,
                 (None, _) => return self.result(call.clone(), Output::failed(format!("There is no tool `{}`.", call.name))).await,
                 (_, Err(why)) => return self.result(call, Output::failed(why)).await,

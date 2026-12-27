@@ -19,8 +19,8 @@ pub type ConnectionId = Id<ConnectionKind>;
 pub enum SignInKind {}
 pub type SignInId = Id<SignInKind>;
 
-/// All providers that can be added, and what each needs.
-#[method("tworouter.providers.list", public)]
+/// All providers of AI models that can be added, and what each needs.
+#[method("tworouter.providers.list", public, tool = "read")]
 pub struct ListProviders;
 impl Returns for ListProviders {
     type Output = Vec<ProviderInfo>;
@@ -47,8 +47,8 @@ pub struct FieldInfo {
     pub required: bool,
 }
 
-/// All accounts of the workspace, the oldest first. Secrets are never shown.
-#[method("tworouter.connections.list", public)]
+/// All connected accounts of AI providers in the workspace, the oldest first, and whether they work. Secrets are never shown.
+#[method("tworouter.connections.list", public, tool = "read")]
 pub struct ListConnections;
 impl Returns for ListConnections {
     type Output = Vec<Connection>;
@@ -132,7 +132,7 @@ impl Returns for UpdateConnection {
     type Error = Error;
 }
 
-/// Its keys are deleted too. The usage stays.
+/// Removes an account with its keys. Its usage stays in the reports.
 #[method("tworouter.connections.delete", public, interactive_only)]
 pub struct DeleteConnection {
     pub id: ConnectionId,
@@ -142,7 +142,8 @@ impl Returns for DeleteConnection {
     type Error = Error;
 }
 
-/// Tries it, with one word to the default model if the provider has no list of models that needs the key.
+/// Tries whether an account works and notes the result. If its list of models does not show that, one word is sent to the
+/// default model, which can cost a little.
 #[method("tworouter.connections.test", public)]
 pub struct TestConnection {
     pub id: ConnectionId,
@@ -185,8 +186,8 @@ impl Returns for FinishSignIn {
     type Error = Error;
 }
 
-/// The saved models of one account.
-#[method("tworouter.models.list", public)]
+/// The saved models of one account, with prices. The id comes from `tworouter.connections.list`.
+#[method("tworouter.models.list", public, tool = "read")]
 pub struct ListModels {
     pub connection: ConnectionId,
 }
@@ -229,8 +230,8 @@ pub struct ModelsRefreshed {
     pub warning: Option<String>,
 }
 
-/// The models of all accounts. `id` is `<connection>/<model>`, as chats need it.
-#[method("tworouter.models.all", public)]
+/// The models of all accounts. `id` is `<connection>/<model>`, as `tworouter.chat.complete` needs it.
+#[method("tworouter.models.all", public, tool = "read")]
 pub struct AllModels;
 impl Returns for AllModels {
     type Output = Vec<ModelOf>;
@@ -244,8 +245,8 @@ pub struct ModelOf {
     pub model: ModelInfo,
 }
 
-/// What was left when it was last checked.
-#[method("tworouter.quotas.list", public)]
+/// What was left of the quotas and balances of all accounts when they were last checked.
+#[method("tworouter.quotas.list", public, tool = "read")]
 pub struct ListQuotas;
 impl Returns for ListQuotas {
     type Output = Vec<ConnectionQuotas>;
@@ -280,7 +281,7 @@ pub enum QuotaUnit {
     Usd,
 }
 
-/// Asks the providers what is left. This also happens every 30 minutes.
+/// Asks the providers what is left of quotas and balances. This also happens every 30 minutes.
 #[method("tworouter.quotas.refresh", public)]
 pub struct RefreshQuotas {
     /// All, if empty.
@@ -292,8 +293,8 @@ impl Returns for RefreshQuotas {
     type Error = Error;
 }
 
-/// Sums up the requests, the most used first. An API key gets only its own.
-#[method("tworouter.usage.report", public)]
+/// Sums up requests, tokens and costs of AI models, the most used first, or day by day. An API key gets only its own.
+#[method("tworouter.usage.report", public, tool = "read")]
 pub struct ReportUsage {
     /// Up to 400, with today. Days are in UTC.
     pub days: u32,
@@ -339,8 +340,8 @@ pub struct UsageSum {
     pub p95_ms: u64,
 }
 
-/// The newest requests, for 90 days. An API key gets only its own.
-#[method("tworouter.usage.latest", public)]
+/// The newest requests to AI models, without their content. They are kept for 90 days. An API key gets only its own.
+#[method("tworouter.usage.latest", public, tool = "read")]
 pub struct LatestRequests {
     /// Up to 200.
     pub count: u32,
@@ -377,8 +378,8 @@ pub enum RequestResult {
     Cancelled,
 }
 
-/// How often models used which tool.
-#[method("tworouter.tools.report", public)]
+/// How often models used which tool, the most used first.
+#[method("tworouter.tools.report", public, tool = "read")]
 pub struct ReportTools {
     /// Up to 400, with today.
     pub days: u32,
@@ -400,8 +401,8 @@ pub struct ToolSum {
     pub average_ms: u64,
 }
 
-/// Tells that the caller ran a tool, for the report.
-#[method("tworouter.tools.log", public)]
+/// For programs that run tools for a model: tells that one ran, for the report.
+#[method("tworouter.tools.log", public, tool = false)]
 pub struct LogTool {
     pub tool: String,
     pub connection: ConnectionId,
@@ -413,16 +414,18 @@ impl Returns for LogTool {
     type Error = Error;
 }
 
-/// A whole reply at once. `body` and the result look like those of `/v1/chat/completions`.
+/// Sends messages to an AI model and gives its whole reply. `body` and the result look like those of `/v1/chat/completions`. It
+/// counts as usage and can cost money.
 #[method("tworouter.chat.complete", public)]
 pub struct Complete {
+    /// With `model` as in `tworouter.models.all`, and `messages`.
     pub body: Value,
 }
 impl Returns for Complete {
     type Output = Value;
     type Error = Error;
 }
-/// The same piece by piece, as `chat.completion.chunk`.
+/// Sends messages to an AI model and gives its reply piece by piece, as `chat.completion.chunk`.
 #[method("tworouter.chat.stream", public, stream)]
 pub struct Chat {
     pub body: Value,

@@ -156,7 +156,9 @@ impl Default for Rules {
 
 // ---- lists ----
 
-#[method("kinetic.start", public)]
+/// The folders and workflows (automations) of the selected spaces, with their last run and the next time by schedule, and how
+/// many approvals are open.
+#[method("kinetic.start", public, tool = "read")]
 pub struct Start {}
 impl Returns for Start { type Output = Overview; type Error = Error; }
 #[data]
@@ -177,8 +179,9 @@ pub struct WorkflowInfo {
     pub paused: Option<String>,
     pub edited_by: UserId, pub edited_at: i64, pub last_run: Option<RunInfo>, pub next_at: Option<i64>,
 }
-/// Events, actions and kinds of steps, with JSON Schemas for their forms.
-#[method("kinetic.catalog", public, spaces = "none")]
+/// What workflows can use: all events that can start one, and all actions of the plugins, with JSON Schemas of what they take
+/// and give. It is long.
+#[method("kinetic.catalog", public, spaces = "none", tool = "read")]
 pub struct Catalog {}
 impl Returns for Catalog { type Output = CatalogInfo; type Error = Error; }
 #[data]
@@ -195,27 +198,33 @@ pub struct ActionInfo {
     pub safe: bool,
     pub enabled: bool,
 }
-/// E.g. boards or mail accounts, for a field of an action. As `action` also `kinetic.models`, `kinetic.machines`, `kinetic.mcp_servers`, `kinetic.skills`, `kinetic.chats` and
-/// `kinetic.workflows`.
-#[method("kinetic.choices", public)]
-pub struct Choices { pub action: String, pub field: String, pub input: Json<Value>, pub search: String }
+/// The values a field of an action can have, with their names, e.g. boards or mail accounts. As `action` also `kinetic.models`,
+/// `kinetic.machines`, `kinetic.mcp_servers`, `kinetic.skills`, `kinetic.chats` and `kinetic.workflows`: then `field` does not
+/// matter.
+#[method("kinetic.choices", public, tool = "read")]
+pub struct Choices { /** A name from `kinetic.catalog`. */ pub action: String, /** One of the `choices` of the action in the catalog. */ pub field: String, /** What is filled in already, as some lists depend on it. */ pub input: Json<Value>, /** Only those with this in their name. Empty: all. */ pub search: String }
 impl Returns for Choices { type Output = Vec<Choice>; type Error = Error; }
 #[data] pub struct Choice { pub value: Json<Value>, pub name: String }
 
 // ---- folders and workflows ----
 
+/// Creates a folder for workflows, or changes its name and place. The caller chooses the id of a new one.
 #[method("kinetic.folder.save", public, spaces = "single")]
 pub struct SaveFolder { pub id: Id<Folder>, pub parent: Option<Id<Folder>>, pub name: String }
 impl Returns for SaveFolder { type Output = FolderInfo; type Error = Error; }
-/// What is in it goes one level up.
+/// Deletes a folder. The folders and workflows in it go one level up.
 #[method("kinetic.folder.delete", public, spaces = "none")]
 pub struct DeleteFolder { pub id: Id<Folder> }
 impl Returns for DeleteFolder { type Output = (); type Error = Error; }
 
+/// Creates a workflow, empty or from a template. It does nothing yet: change its draft with `kinetic.workflow.save`, then a
+/// person has to publish it.
 #[method("kinetic.workflow.create", public, spaces = "single")]
-pub struct CreateWorkflow { pub id: Id<Workflow>, pub name: String, pub folder: Option<Id<Folder>>, pub template: Option<Id<Template>> }
+pub struct CreateWorkflow { /** The caller chooses it, so sending it again is safe. */ pub id: Id<Workflow>, pub name: String, pub folder: Option<Id<Folder>>, /** From `kinetic.template.list`. */ pub template: Option<Id<Template>> }
 impl Returns for CreateWorkflow { type Output = WorkflowDetails; type Error = Error; }
-#[method("kinetic.workflow.get", public, spaces = "none")]
+/// One workflow with its draft (triggers, steps, lines and rules), what is wrong with it, and the addresses of its webhooks.
+/// Needed before changing it.
+#[method("kinetic.workflow.get", public, spaces = "none", tool = "read")]
 pub struct GetWorkflow { pub id: Id<Workflow> }
 impl Returns for GetWorkflow { type Output = WorkflowDetails; type Error = Error; }
 #[data]
@@ -227,22 +236,26 @@ pub struct WorkflowDetails {
 }
 #[data] pub struct Problem { pub step: Option<String>, pub field: Option<String>, pub text: String, /** Otherwise only a hint */ pub stops: bool }
 #[data] pub struct Pin { pub step: String, pub value: Json<Value>, pub by: UserId, pub at: i64 }
-/// `kinetic.changed_meanwhile` if `revision` is not the latest.
+/// Replaces the draft of a workflow and tells what is wrong with it. What is published stays as it is until a person publishes
+/// the draft. `kinetic.changed_meanwhile` if somebody else changed it since.
 #[method("kinetic.workflow.save", public, spaces = "none")]
-pub struct SaveDraft { pub id: Id<Workflow>, pub revision: u32, pub graph: Graph, pub rules: Rules }
+pub struct SaveDraft { pub id: Id<Workflow>, /** The one that `kinetic.workflow.get` gave. */ pub revision: u32, /** All of it, also what stays. */ pub graph: Graph, pub rules: Rules }
 impl Returns for SaveDraft { type Output = Saved; type Error = Error; }
 #[data] pub struct Saved { pub revision: u32, pub problems: Vec<Problem> }
-/// Name and place. These count at once.
+/// Changes name, description, folder and space of a workflow, at once. Send all of them; without a folder it goes to the top.
 #[method("kinetic.workflow.change", public, spaces = "none")]
 pub struct ChangeWorkflow { pub id: Id<Workflow>, pub name: String, pub description: String, pub folder: Option<Id<Folder>>, pub space: SpaceId }
 impl Returns for ChangeWorkflow { type Output = WorkflowInfo; type Error = Error; }
+/// Copies the draft of a workflow into a new one, which is not published.
 #[method("kinetic.workflow.copy", public, spaces = "single")]
-pub struct CopyWorkflow { pub id: Id<Workflow>, pub to: Id<Workflow> }
+pub struct CopyWorkflow { pub id: Id<Workflow>, /** The id of the new one. The caller chooses it. */ pub to: Id<Workflow> }
 impl Returns for CopyWorkflow { type Output = WorkflowDetails; type Error = Error; }
+/// Deletes a workflow with its versions and runs, and stops those that are running. Cannot be undone.
 #[method("kinetic.workflow.delete", public, interactive_only, spaces = "none")]
 pub struct DeleteWorkflow { pub id: Id<Workflow> }
 impl Returns for DeleteWorkflow { type Output = (); type Error = Error; }
-#[method("kinetic.workflow.check", public, spaces = "none")]
+/// What is wrong with the draft of a workflow. Those with `stops` have to be corrected before it can be published.
+#[method("kinetic.workflow.check", public, spaces = "none", tool = "read")]
 pub struct CheckDraft { pub id: Id<Workflow> }
 impl Returns for CheckDraft { type Output = Vec<Problem>; type Error = Error; }
 /// From now on it runs with the access of the caller.
@@ -254,17 +267,19 @@ impl Returns for Publish { type Output = WorkflowInfo; type Error = Error; }
 pub struct SetActive { pub id: Id<Workflow>, pub active: bool }
 impl Returns for SetActive { type Output = WorkflowInfo; type Error = Error; }
 
-#[method("kinetic.version.list", public, spaces = "none")]
+/// The published versions of a workflow, the newest first.
+#[method("kinetic.version.list", public, spaces = "none", tool = "read")]
 pub struct ListVersions { pub workflow: Id<Workflow> }
 impl Returns for ListVersions { type Output = Vec<VersionInfo>; type Error = Error; }
 #[data] pub struct VersionInfo { pub id: Id<Version>, pub number: u32, pub by: UserId, pub at: i64, pub note: String }
-#[method("kinetic.version.get", public, spaces = "none")]
+/// One published version of a workflow with its triggers, steps and rules.
+#[method("kinetic.version.get", public, spaces = "none", tool = "read")]
 pub struct GetVersion { pub id: Id<Version> }
 impl Returns for GetVersion { type Output = VersionDetails; type Error = Error; }
 #[data] pub struct VersionDetails { pub info: VersionInfo, pub graph: Graph, pub rules: Rules }
-/// Into the draft. It has to be published again.
+/// Puts an older version of a workflow into the draft and replaces what is there. A person has to publish it again.
 #[method("kinetic.version.restore", public, spaces = "none")]
-pub struct RestoreVersion { pub id: Id<Version>, pub revision: u32 }
+pub struct RestoreVersion { pub id: Id<Version>, /** That of the draft, from `kinetic.workflow.get`. */ pub revision: u32 }
 impl Returns for RestoreVersion { type Output = Saved; type Error = Error; }
 
 // ---- while editing ----
@@ -273,27 +288,32 @@ impl Returns for RestoreVersion { type Output = Saved; type Error = Error; }
 #[method("kinetic.webhook.new_address", public, interactive_only, spaces = "none")]
 pub struct NewWebhook { pub workflow: Id<Workflow>, pub trigger: String }
 impl Returns for NewWebhook { type Output = String; type Error = Error; }
-#[method("kinetic.schedule.next", public, spaces = "none")]
-pub struct NextTimes { pub cron: String, pub zone: String }
+/// The next 5 times of a schedule, in milliseconds since 1970. Good for checking a cron line before using it.
+#[method("kinetic.schedule.next", public, spaces = "none", tool = "read")]
+pub struct NextTimes { /** Such as `0 9 * * 1`. */ pub cron: String, /** Such as `Europe/Berlin`. */ pub zone: String }
 impl Returns for NextTimes { type Output = Vec<i64>; type Error = Error; }
-/// With the pinned data, or what the steps of a run gave.
-#[method("kinetic.expression.try", public, spaces = "none")]
-pub struct TryExpression { pub workflow: Id<Workflow>, pub run: Option<Id<Run>>, pub step: String, pub text: String }
+/// What an expression in a step of the draft gives, with the pinned data or what the steps of a run gave. Saves nothing.
+#[method("kinetic.expression.try", public, spaces = "none", tool = "read")]
+pub struct TryExpression { pub workflow: Id<Workflow>, /** Where data comes from that is not pinned. */ pub run: Option<Id<Run>>, /** Its id, or that of a trigger. */ pub step: String, /** As in a field of the step, with `{{ .. }}`. */ pub text: String }
 impl Returns for TryExpression { type Output = Json<Value>; type Error = Error; }
-/// Without a value, it is removed.
+/// Keeps an example of what a step or trigger gives, for tests of the draft. Without a value, it is removed. Published
+/// workflows do not use it.
 #[method("kinetic.pin.save", public, spaces = "none")]
-pub struct SavePin { pub workflow: Id<Workflow>, pub step: String, pub value: Option<Json<Value>> }
+pub struct SavePin { pub workflow: Id<Workflow>, /** The id of the step or trigger. */ pub step: String, pub value: Option<Json<Value>> }
 impl Returns for SavePin { type Output = (); type Error = Error; }
-/// Really does it, with the access of the caller. A run with only this step, which only they see.
+/// Really does one step of the draft, with the access of the user. It is a run with only this step, which only they see. The
+/// result comes with `kinetic.run.get`.
 #[method("kinetic.step.test", public, spaces = "none")]
-pub struct TestStep { pub id: Id<Run>, pub workflow: Id<Workflow>, pub step: String, /** Where data comes from that is not pinned */ pub from: Option<Id<Run>> }
+pub struct TestStep { /** Of the new run. The caller chooses it; the same one again does nothing. */ pub id: Id<Run>, pub workflow: Id<Workflow>, /** The id of the step. */ pub step: String, /** Where data comes from that is not pinned */ pub from: Option<Id<Run>> }
 impl Returns for TestStep { type Output = RunInfo; type Error = Error; }
 
 // ---- runs ----
 
-/// What is published runs with the access of whoever published it, a draft with that of the caller. The same id again starts nothing.
+/// Starts a workflow and gives back at once; ask with `kinetic.run.get` how it goes. What is published runs with the access of
+/// whoever published it, a draft with that of the user.
 #[method("kinetic.run.start", public, spaces = "none")]
 pub struct StartRun {
+    /// The caller chooses it. The same one again starts nothing.
     pub id: Id<Run>, pub workflow: Id<Workflow>,
     /// What expressions get as `trigger`. Null: what is pinned for the trigger, or nothing.
     pub input: Json<Value>,
@@ -319,10 +339,12 @@ pub struct RunInfo {
     pub step: Option<String>, pub about: Option<String>,
     pub created: i64, pub started: Option<i64>, pub ended: Option<i64>,
 }
-#[method("kinetic.run.list", public)]
-pub struct ListRuns { pub workflow: Option<Id<Workflow>>, pub states: Vec<RunState>, pub before: Option<Id<Run>>, pub count: u32 }
+/// Lists runs of one workflow, or of all in the selected spaces, the newest first.
+#[method("kinetic.run.list", public, tool = "read")]
+pub struct ListRuns { pub workflow: Option<Id<Workflow>>, /** Empty: all. */ pub states: Vec<RunState>, /** The last run of the page before. */ pub before: Option<Id<Run>>, /** 1 to 100. */ pub count: u32 }
 impl Returns for ListRuns { type Output = Vec<RunInfo>; type Error = Error; }
-#[method("kinetic.run.get", public, spaces = "none")]
+/// One run with the state of each step, and what failed. What a step got and gave comes from `kinetic.run.value`.
+#[method("kinetic.run.get", public, spaces = "none", tool = "read")]
 pub struct GetRun { pub id: Id<Run> }
 impl Returns for GetRun { type Output = RunDetails; type Error = Error; }
 /// Values are fetched one by one.
@@ -346,13 +368,15 @@ pub struct StepInfo {
     /// It was taken from the run that this one repeats.
     pub copied: bool,
 }
-#[method("kinetic.run.value", public, spaces = "none")]
-pub struct GetValue { pub step: Id<StepRun>, pub which: Which }
+/// What one step of a run got, gave, or what its agent did.
+#[method("kinetic.run.value", public, spaces = "none", tool = "read")]
+pub struct GetValue { /** `id` of the step in `kinetic.run.get`, not the one of the workflow. */ pub step: Id<StepRun>, pub which: Which }
 impl Returns for GetValue { type Output = Json<Value>; type Error = Error; }
 #[data]
 #[derive(Copy)]
 #[serde(rename_all = "snake_case")]
 pub enum Which { Input, Output, /** What an agent did */ Log }
+/// Stops a run. What its steps have done already stays.
 #[method("kinetic.run.stop", public, spaces = "none")]
 pub struct StopRun { pub id: Id<Run> }
 impl Returns for StopRun { type Output = RunInfo; type Error = Error; }
@@ -370,8 +394,10 @@ pub enum News { Run { run: RunInfo }, Step { run: Id<Run>, step: StepInfo }, Wor
 
 // ---- approvals ----
 
-#[method("kinetic.approval.list", public)]
-pub struct ListApprovals { pub open: bool, pub before: Option<Id<Approval>> }
+/// Questions of workflows that wait for a yes or no, or that were answered, the newest first, at most 100. Only a person can
+/// answer them.
+#[method("kinetic.approval.list", public, tool = "read")]
+pub struct ListApprovals { /** Only those without an answer. */ pub open: bool, /** The last one of the page before. */ pub before: Option<Id<Approval>> }
 impl Returns for ListApprovals { type Output = Vec<ApprovalInfo>; type Error = Error; }
 #[data]
 pub struct ApprovalInfo {
@@ -385,7 +411,8 @@ impl Returns for AnswerApproval { type Output = ApprovalInfo; type Error = Error
 
 // ---- credentials ----
 
-#[method("kinetic.credential.list", public, spaces = "none")]
+/// The names of the keys for other services that workflows can use, and where they may be sent. Never gives the secrets.
+#[method("kinetic.credential.list", public, spaces = "none", tool = "read")]
 pub struct ListCredentials {}
 impl Returns for ListCredentials { type Output = Vec<CredentialInfo>; type Error = Error; }
 #[data]
@@ -397,13 +424,16 @@ pub enum How { Bearer, Basic { user: String }, Header { name: String }, /** For 
 #[method("kinetic.credential.save", public, interactive_only, spaces = "none")]
 pub struct SaveCredential { pub id: Id<Credential>, pub name: String, pub how: How, pub hosts: Vec<String>, pub secret: Option<String> }
 impl Returns for SaveCredential { type Output = CredentialInfo; type Error = Error; }
+/// Deletes a key with its secret. Steps of workflows that use it fail from then on. Cannot be undone.
 #[method("kinetic.credential.delete", public, interactive_only, spaces = "none")]
 pub struct DeleteCredential { pub id: Id<Credential> }
 impl Returns for DeleteCredential { type Output = (); type Error = Error; }
 
 // ---- files and templates ----
 
-#[method("kinetic.export", public, spaces = "none")]
+/// The drafts of up to 50 workflows as JSON, for `kinetic.import` elsewhere. Without secrets, addresses of webhooks and pinned
+/// data.
+#[method("kinetic.export", public, spaces = "none", tool = "read")]
 pub struct Export { pub workflows: Vec<Id<Workflow>> }
 impl Returns for Export { type Output = Package; type Error = Error; }
 /// Without secrets, addresses of webhooks and pinned data.
@@ -413,17 +443,20 @@ pub struct Package { pub kinetic: u32, pub workflows: Vec<Packed> }
 #[data]
 pub struct Packed { pub id: String, pub name: String, pub description: String, pub graph: Graph, pub rules: Rules, /** Names of what has to be chosen again */ pub needs: Vec<Need> }
 #[data] pub struct Need { pub step: Option<String>, pub what: String, pub name: String }
-/// As drafts. Nothing runs before it is published.
+/// Creates workflows from what `kinetic.export` gave, as drafts. Nothing runs before a person publishes them.
 #[method("kinetic.import", public, spaces = "single")]
 pub struct Import { pub package: Package, pub folder: Option<Id<Folder>> }
 impl Returns for Import { type Output = Vec<WorkflowInfo>; type Error = Error; }
-#[method("kinetic.template.list", public, spaces = "none")]
+/// Lists templates for new workflows: those of the workspace and those that come with Kinetic.
+#[method("kinetic.template.list", public, spaces = "none", tool = "read")]
 pub struct ListTemplates {}
 impl Returns for ListTemplates { type Output = Vec<TemplateInfo>; type Error = Error; }
 #[data] pub struct TemplateInfo { pub id: Id<Template>, pub name: String, pub description: String, /** None: comes with Kinetic */ pub by: Option<UserId>, pub needs: Vec<Need> }
+/// Saves the draft of a workflow as a template for the whole workspace, or replaces a template.
 #[method("kinetic.template.save", public, spaces = "none")]
-pub struct SaveTemplate { pub id: Id<Template>, pub from: Id<Workflow>, pub name: String, pub description: String }
+pub struct SaveTemplate { /** The caller chooses it. One that exists is replaced. */ pub id: Id<Template>, pub from: Id<Workflow>, pub name: String, pub description: String }
 impl Returns for SaveTemplate { type Output = TemplateInfo; type Error = Error; }
+/// Deletes a template of the workspace. Workflows made from it stay. Cannot be undone.
 #[method("kinetic.template.delete", public, spaces = "none")]
 pub struct DeleteTemplate { pub id: Id<Template> }
 impl Returns for DeleteTemplate { type Output = (); type Error = Error; }

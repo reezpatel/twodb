@@ -3,15 +3,15 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
-  /** Which types of diagrams there are. With `kind`, everything needed to draw one of them. Begin here. */
+  /** Which types of diagrams there are and how to work with boards. With `kind`, everything needed to draw one of them: rules, schema and an example. Begin here before drawing. */
   "layers.guide": { params: ReadGuide; result: Guide; error: never };
   /** The ids of icons, the best first: `azure queue` finds `azure/storage-queue`. For the field `icon` of parts. */
   "layers.icon.search": { params: SearchIcons; result: string[]; error: never };
   /** Boards of the selected spaces, the newest change first. */
   "layers.board.list": { params: ListBoards; result: BoardInfo[]; error: never };
-  /** A new, empty board in the selected spaces. */
+  /** Creates a new, empty board for diagrams in the selected spaces. */
   "layers.board.create": { params: CreateBoard; result: BoardInfo; error: never };
-  /** Its name, theme, spaces, or whether it is in the archive. */
+  /** Changes a board: its name, theme, spaces, or whether it is in the archive. Fields that are left out stay as they are. */
   "layers.board.change": { params: ChangeBoard; result: BoardInfo; error: never };
   /** For good, with all its diagrams. Not with an API key. */
   "layers.board.delete": { params: DeleteBoard; result: null; error: never };
@@ -25,21 +25,21 @@ export interface Methods {
   "layers.diagram.get": { params: GetDiagram; result: DiagramData; error: never };
   /** Puts a diagram somewhere else on the board. Only if somebody asks for it. */
   "layers.diagram.move": { params: MoveDiagram; result: null; error: never };
-  /** Can be undone. */
+  /** Takes a diagram off a board. Can be undone with `layers.change.undo`. */
   "layers.diagram.delete": { params: DeleteDiagram; result: null; error: never };
   /** What is on a board, or in one diagram, as text for an agent. */
   "layers.describe": { params: Describe; result: string; error: never };
   /** A diagram or the whole board as PNG, so an agent can look at its work. */
   "layers.picture": { params: GetPicture; result: Picture; error: never };
-  /** Of the last 30 days, the newest first. */
+  /** What was changed on a board in the last 30 days and by whom, the newest first. The ids are for undoing. */
   "layers.change.list": { params: ListChanges; result: ChangeInfo[]; error: never };
-  /** Only the newest one of a diagram that is not undone yet, else `layers.not_next`. */
+  /** Undoes a change of a diagram. Only the newest one that is not undone yet, else `layers.not_next`. */
   "layers.change.undo": { params: UndoChange; result: Swapped[]; error: never };
-  /** Brings back one that was undone, in the opposite order. Not any more if the diagram was changed since. */
+  /** Brings back a change that was undone, in the opposite order. Not possible any more if the diagram was changed since. */
   "layers.change.redo": { params: RedoChange; result: Swapped[]; error: never };
   /** Wishes of people about a board, a diagram or a part of it, each with its answers. Work through the open ones: change the diagram, then `layers.comment.finish`. */
   "layers.comment.list": { params: ListComments; result: CommentInfo[]; error: never };
-  /** A comment, or with `answer_to` an answer. */
+  /** Adds a comment to a board, a diagram or a part of it, or with `answer_to` an answer to one. */
   "layers.comment.add": { params: AddComment; result: null; error: never };
   /** Marks a comment as done, or as open again. With `text` it gets an answer first: say what you changed. */
   "layers.comment.finish": { params: FinishComment; result: null; error: never };
@@ -59,7 +59,7 @@ export interface Methods {
   "layers.sharing.change": { params: ChangeSharing; result: Sharing; error: never };
 }
 
-/** A comment, or with `answer_to` an answer. */
+/** Adds a comment to a board, a diagram or a part of it, or with `answer_to` an answer to one. */
 export type AddComment = {
   /** The name of your program. People see it. */
   agent?: string;
@@ -105,7 +105,7 @@ export type BoardInfo = {
   theme: string;
 };
 
-/** Its name, theme, spaces, or whether it is in the archive. */
+/** Changes a board: its name, theme, spaces, or whether it is in the archive. Fields that are left out stay as they are. */
 export type ChangeBoard = {
   archived?: boolean | null;
   id: Id<"Board">;
@@ -161,7 +161,7 @@ export type CommentInfo = {
   text: string;
 };
 
-/** A new, empty board in the selected spaces. */
+/** Creates a new, empty board for diagrams in the selected spaces. */
 export type CreateBoard = {
   /** If the caller chooses it, sending it again is safe. */
   id?: Id<"Board"> | null;
@@ -189,7 +189,7 @@ export type DeleteComment = {
   id: Id<"Comment">;
 };
 
-/** Can be undone. */
+/** Takes a diagram off a board. Can be undone with `layers.change.undo`. */
 export type DeleteDiagram = {
   agent?: string;
   board: Id<"Board">;
@@ -320,7 +320,7 @@ export type ListBoards = {
   words?: string | null;
 };
 
-/** Of the last 30 days, the newest first. */
+/** What was changed on a board in the last 30 days and by whom, the newest first. The ids are for undoing. */
 export type ListChanges = {
   board: Id<"Board">;
   /** Only of this diagram. */
@@ -430,7 +430,7 @@ export type PutReply = {
   words_changed: boolean;
 };
 
-/** Which types of diagrams there are. With `kind`, everything needed to draw one of them. Begin here. */
+/** Which types of diagrams there are and how to work with boards. With `kind`, everything needed to draw one of them: rules, schema and an example. Begin here before drawing. */
 export type ReadGuide = {
   /** Such as `stacked`, for types that have forms. */
   form?: string | null;
@@ -438,7 +438,7 @@ export type ReadGuide = {
   kind?: string | null;
 };
 
-/** Brings back one that was undone, in the opposite order. Not any more if the diagram was changed since. */
+/** Brings back a change that was undone, in the opposite order. Not possible any more if the diagram was changed since. */
 export type RedoChange = {
   id: Id<"Change">;
   /** Also all others of the same `request`, or nothing. */
@@ -494,7 +494,7 @@ export type TypeInfo = {
   name: string;
 };
 
-/** Only the newest one of a diagram that is not undone yet, else `layers.not_next`. */
+/** Undoes a change of a diagram. Only the newest one that is not undone yet, else `layers.not_next`. */
 export type UndoChange = {
   id: Id<"Change">;
   /** Also all others of the same `request`, or nothing. */

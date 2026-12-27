@@ -23,6 +23,10 @@ pub trait Tool: Send + Sync {
     fn reads_only(&self) -> bool {
         false
     }
+    /// The same for this input, if it depends on that.
+    fn only_reads(&self, _input: &Value) -> bool {
+        self.reads_only()
+    }
     /// `input` is an object, but was not checked against the schema. What goes wrong is an [`Output::failed`],
     /// with a text that helps the model. If `cx.cancel` is cancelled, stop everything that was started, soon.
     async fn run(&self, cx: ToolCx, input: Value) -> Output;

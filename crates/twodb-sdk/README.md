@@ -84,7 +84,7 @@ A method that streams stops when its caller goes away, and waits when its caller
 
 | Its tables | `cx.db()`, see [Tables](#tables). Needs the capability `db` |
 | Work for later | `cx.enqueue(..)`, see [Jobs and events](#jobs-and-events). Needs `queue` |
-| Who is in the workspace | `cx.members().await?`, with id and name. In a transaction `tx.members()?` and `tx.is_member(user)?`. For later changes, react to `kernel::MemberAdded` and `MemberRemoved` |
+| Who is in the workspace | `cx.members().await?`, with id and name. In a transaction `tx.members()?` and `tx.is_member(user)?`. For later changes, react to `kernel::MemberAdded` and `MemberRemoved`. The names of the spaces: `tx.spaces()?` |
 | Reach users whose app is closed | `cx.push(user, Push::new(&note)).await?`, see [Notifications](#notifications). Needs `push` |
 | Tell other plugins | `cx.emit(..)`. Needs `bus` |
 | Files | `cx.files()`, see [Files](#files). Needs `blob` |

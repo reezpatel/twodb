@@ -3,64 +3,83 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
+  /** The folders and workflows (automations) of the selected spaces, with their last run and the next time by schedule, and how many approvals are open. */
   "kinetic.start": { params: Start; result: Overview; error: never };
-  /** Events, actions and kinds of steps, with JSON Schemas for their forms. */
+  /** What workflows can use: all events that can start one, and all actions of the plugins, with JSON Schemas of what they take and give. It is long. */
   "kinetic.catalog": { params: Catalog; result: CatalogInfo; error: never };
-  /** E.g. boards or mail accounts, for a field of an action. As `action` also `kinetic.models`, `kinetic.machines`, `kinetic.mcp_servers`, `kinetic.skills`, `kinetic.chats` and `kinetic.workflows`. */
+  /** The values a field of an action can have, with their names, e.g. boards or mail accounts. As `action` also `kinetic.models`, `kinetic.machines`, `kinetic.mcp_servers`, `kinetic.skills`, `kinetic.chats` and `kinetic.workflows`: then `field` does not matter. */
   "kinetic.choices": { params: Choices; result: Choice[]; error: never };
+  /** Creates a folder for workflows, or changes its name and place. The caller chooses the id of a new one. */
   "kinetic.folder.save": { params: SaveFolder; result: FolderInfo; error: never };
-  /** What is in it goes one level up. */
+  /** Deletes a folder. The folders and workflows in it go one level up. */
   "kinetic.folder.delete": { params: DeleteFolder; result: null; error: never };
+  /** Creates a workflow, empty or from a template. It does nothing yet: change its draft with `kinetic.workflow.save`, then a person has to publish it. */
   "kinetic.workflow.create": { params: CreateWorkflow; result: WorkflowDetails; error: never };
+  /** One workflow with its draft (triggers, steps, lines and rules), what is wrong with it, and the addresses of its webhooks. Needed before changing it. */
   "kinetic.workflow.get": { params: GetWorkflow; result: WorkflowDetails; error: never };
-  /** `kinetic.changed_meanwhile` if `revision` is not the latest. */
+  /** Replaces the draft of a workflow and tells what is wrong with it. What is published stays as it is until a person publishes the draft. `kinetic.changed_meanwhile` if somebody else changed it since. */
   "kinetic.workflow.save": { params: SaveDraft; result: Saved; error: never };
-  /** Name and place. These count at once. */
+  /** Changes name, description, folder and space of a workflow, at once. Send all of them; without a folder it goes to the top. */
   "kinetic.workflow.change": { params: ChangeWorkflow; result: WorkflowInfo; error: never };
+  /** Copies the draft of a workflow into a new one, which is not published. */
   "kinetic.workflow.copy": { params: CopyWorkflow; result: WorkflowDetails; error: never };
-  /** Not with an API key. */
+  /** Deletes a workflow with its versions and runs, and stops those that are running. Cannot be undone. Not with an API key. */
   "kinetic.workflow.delete": { params: DeleteWorkflow; result: null; error: never };
+  /** What is wrong with the draft of a workflow. Those with `stops` have to be corrected before it can be published. */
   "kinetic.workflow.check": { params: CheckDraft; result: Problem[]; error: never };
   /** From now on it runs with the access of the caller. Not with an API key. */
   "kinetic.workflow.publish": { params: Publish; result: WorkflowInfo; error: never };
   /** Off: triggers start nothing. Runs that have begun go on. On again only by whoever it runs as; others publish. Not with an API key. */
   "kinetic.workflow.set_active": { params: SetActive; result: WorkflowInfo; error: never };
+  /** The published versions of a workflow, the newest first. */
   "kinetic.version.list": { params: ListVersions; result: VersionInfo[]; error: never };
+  /** One published version of a workflow with its triggers, steps and rules. */
   "kinetic.version.get": { params: GetVersion; result: VersionDetails; error: never };
-  /** Into the draft. It has to be published again. */
+  /** Puts an older version of a workflow into the draft and replaces what is there. A person has to publish it again. */
   "kinetic.version.restore": { params: RestoreVersion; result: Saved; error: never };
   /** The old address stops working. Not with an API key. */
   "kinetic.webhook.new_address": { params: NewWebhook; result: string; error: never };
+  /** The next 5 times of a schedule, in milliseconds since 1970. Good for checking a cron line before using it. */
   "kinetic.schedule.next": { params: NextTimes; result: number[]; error: never };
-  /** With the pinned data, or what the steps of a run gave. */
+  /** What an expression in a step of the draft gives, with the pinned data or what the steps of a run gave. Saves nothing. */
   "kinetic.expression.try": { params: TryExpression; result: unknown; error: never };
-  /** Without a value, it is removed. */
+  /** Keeps an example of what a step or trigger gives, for tests of the draft. Without a value, it is removed. Published workflows do not use it. */
   "kinetic.pin.save": { params: SavePin; result: null; error: never };
-  /** Really does it, with the access of the caller. A run with only this step, which only they see. */
+  /** Really does one step of the draft, with the access of the user. It is a run with only this step, which only they see. The result comes with `kinetic.run.get`. */
   "kinetic.step.test": { params: TestStep; result: RunInfo; error: never };
-  /** What is published runs with the access of whoever published it, a draft with that of the caller. The same id again starts nothing. */
+  /** Starts a workflow and gives back at once; ask with `kinetic.run.get` how it goes. What is published runs with the access of whoever published it, a draft with that of the user. */
   "kinetic.run.start": { params: StartRun; result: RunInfo; error: never };
+  /** Lists runs of one workflow, or of all in the selected spaces, the newest first. */
   "kinetic.run.list": { params: ListRuns; result: RunInfo[]; error: never };
+  /** One run with the state of each step, and what failed. What a step got and gave comes from `kinetic.run.value`. */
   "kinetic.run.get": { params: GetRun; result: RunDetails; error: never };
+  /** What one step of a run got, gave, or what its agent did. */
   "kinetic.run.value": { params: GetValue; result: unknown; error: never };
+  /** Stops a run. What its steps have done already stays. */
   "kinetic.run.stop": { params: StopRun; result: RunInfo; error: never };
   /** A new run with the same version and input, and the access that the first one had. A draft only by whoever tried it. With `from_failed`, steps that were done are not done again. Not with an API key. */
   "kinetic.run.again": { params: RunAgain; result: RunInfo; error: never };
   /** First how things are, then what changes. */
   "kinetic.run.watch": { params: WatchRuns; piece: News; error: never };
+  /** Questions of workflows that wait for a yes or no, or that were answered, the newest first, at most 100. Only a person can answer them. */
   "kinetic.approval.list": { params: ListApprovals; result: ApprovalInfo[]; error: never };
   /** The first answer counts: `kinetic.answered` for all others. Not with an API key. */
   "kinetic.approval.answer": { params: AnswerApproval; result: ApprovalInfo; error: never };
+  /** The names of the keys for other services that workflows can use, and where they may be sent. Never gives the secrets. */
   "kinetic.credential.list": { params: ListCredentials; result: CredentialInfo[]; error: never };
   /** `secret` is needed for a new one, and if `hosts` or `how` change. Not with an API key. */
   "kinetic.credential.save": { params: SaveCredential; result: CredentialInfo; error: never };
-  /** Not with an API key. */
+  /** Deletes a key with its secret. Steps of workflows that use it fail from then on. Cannot be undone. Not with an API key. */
   "kinetic.credential.delete": { params: DeleteCredential; result: null; error: never };
+  /** The drafts of up to 50 workflows as JSON, for `kinetic.import` elsewhere. Without secrets, addresses of webhooks and pinned data. */
   "kinetic.export": { params: Export; result: Package; error: never };
-  /** As drafts. Nothing runs before it is published. */
+  /** Creates workflows from what `kinetic.export` gave, as drafts. Nothing runs before a person publishes them. */
   "kinetic.import": { params: Import; result: WorkflowInfo[]; error: never };
+  /** Lists templates for new workflows: those of the workspace and those that come with Kinetic. */
   "kinetic.template.list": { params: ListTemplates; result: TemplateInfo[]; error: never };
+  /** Saves the draft of a workflow as a template for the whole workspace, or replaces a template. */
   "kinetic.template.save": { params: SaveTemplate; result: TemplateInfo; error: never };
+  /** Deletes a template of the workspace. Workflows made from it stay. Cannot be undone. */
   "kinetic.template.delete": { params: DeleteTemplate; result: null; error: never };
 }
 
@@ -127,7 +146,7 @@ export type Case = {
   test: string;
 };
 
-/** Events, actions and kinds of steps, with JSON Schemas for their forms. */
+/** What workflows can use: all events that can start one, and all actions of the plugins, with JSON Schemas of what they take and give. It is long. */
 export type Catalog = Record<string, never>;
 
 export type CatalogInfo = {
@@ -135,7 +154,7 @@ export type CatalogInfo = {
   events: EventInfo[];
 };
 
-/** Name and place. These count at once. */
+/** Changes name, description, folder and space of a workflow, at once. Send all of them; without a folder it goes to the top. */
 export type ChangeWorkflow = {
   description: string;
   folder?: Id<"Folder"> | null;
@@ -144,6 +163,7 @@ export type ChangeWorkflow = {
   space: Id<"Space">;
 };
 
+/** What is wrong with the draft of a workflow. Those with `stops` have to be corrected before it can be published. */
 export type CheckDraft = {
   id: Id<"Workflow">;
 };
@@ -153,23 +173,32 @@ export type Choice = {
   value: unknown;
 };
 
-/** E.g. boards or mail accounts, for a field of an action. As `action` also `kinetic.models`, `kinetic.machines`, `kinetic.mcp_servers`, `kinetic.skills`, `kinetic.chats` and `kinetic.workflows`. */
+/** The values a field of an action can have, with their names, e.g. boards or mail accounts. As `action` also `kinetic.models`, `kinetic.machines`, `kinetic.mcp_servers`, `kinetic.skills`, `kinetic.chats` and `kinetic.workflows`: then `field` does not matter. */
 export type Choices = {
+  /** A name from `kinetic.catalog`. */
   action: string;
+  /** One of the `choices` of the action in the catalog. */
   field: string;
+  /** What is filled in already, as some lists depend on it. */
   input: unknown;
+  /** Only those with this in their name. Empty: all. */
   search: string;
 };
 
+/** Copies the draft of a workflow into a new one, which is not published. */
 export type CopyWorkflow = {
   id: Id<"Workflow">;
+  /** The id of the new one. The caller chooses it. */
   to: Id<"Workflow">;
 };
 
+/** Creates a workflow, empty or from a template. It does nothing yet: change its draft with `kinetic.workflow.save`, then a person has to publish it. */
 export type CreateWorkflow = {
   folder?: Id<"Folder"> | null;
+  /** The caller chooses it, so sending it again is safe. */
   id: Id<"Workflow">;
   name: string;
+  /** From `kinetic.template.list`. */
   template?: Id<"Template"> | null;
 };
 
@@ -184,19 +213,22 @@ export type CredentialInfo = {
   used_by: Id<"Workflow">[];
 };
 
+/** Deletes a key with its secret. Steps of workflows that use it fail from then on. Cannot be undone. */
 export type DeleteCredential = {
   id: Id<"Credential">;
 };
 
-/** What is in it goes one level up. */
+/** Deletes a folder. The folders and workflows in it go one level up. */
 export type DeleteFolder = {
   id: Id<"Folder">;
 };
 
+/** Deletes a template of the workspace. Workflows made from it stay. Cannot be undone. */
 export type DeleteTemplate = {
   id: Id<"Template">;
 };
 
+/** Deletes a workflow with its versions and runs, and stops those that are running. Cannot be undone. */
 export type DeleteWorkflow = {
   id: Id<"Workflow">;
 };
@@ -365,6 +397,7 @@ export type EventInfo = {
   title: string;
 };
 
+/** The drafts of up to 50 workflows as JSON, for `kinetic.import` elsewhere. Without secrets, addresses of webhooks and pinned data. */
 export type Export = {
   workflows: Id<"Workflow">[];
 };
@@ -376,19 +409,24 @@ export type FolderInfo = {
   space: Id<"Space">;
 };
 
+/** One run with the state of each step, and what failed. What a step got and gave comes from `kinetic.run.value`. */
 export type GetRun = {
   id: Id<"Run">;
 };
 
+/** What one step of a run got, gave, or what its agent did. */
 export type GetValue = {
+  /** `id` of the step in `kinetic.run.get`, not the one of the workflow. */
   step: Id<"StepRun">;
   which: Which;
 };
 
+/** One published version of a workflow with its triggers, steps and rules. */
 export type GetVersion = {
   id: Id<"Version">;
 };
 
+/** One workflow with its draft (triggers, steps, lines and rules), what is wrong with it, and the addresses of its webhooks. Needed before changing it. */
 export type GetWorkflow = {
   id: Id<"Workflow">;
 };
@@ -433,7 +471,7 @@ export type IfRunFailsInput = {
   push: Id<"User">[];
 };
 
-/** As drafts. Nothing runs before it is published. */
+/** Creates workflows from what `kinetic.export` gave, as drafts. Nothing runs before a person publishes them. */
 export type Import = {
   folder?: Id<"Folder"> | null;
   package: PackageInput;
@@ -456,22 +494,32 @@ export type LineInput = {
   way?: string | null;
 };
 
+/** Questions of workflows that wait for a yes or no, or that were answered, the newest first, at most 100. Only a person can answer them. */
 export type ListApprovals = {
+  /** The last one of the page before. */
   before?: Id<"Approval"> | null;
+  /** Only those without an answer. */
   open: boolean;
 };
 
+/** The names of the keys for other services that workflows can use, and where they may be sent. Never gives the secrets. */
 export type ListCredentials = Record<string, never>;
 
+/** Lists runs of one workflow, or of all in the selected spaces, the newest first. */
 export type ListRuns = {
+  /** The last run of the page before. */
   before?: Id<"Run"> | null;
+  /** 1 to 100. */
   count: number;
+  /** Empty: all. */
   states: RunState[];
   workflow?: Id<"Workflow"> | null;
 };
 
+/** Lists templates for new workflows: those of the workspace and those that come with Kinetic. */
 export type ListTemplates = Record<string, never>;
 
+/** The published versions of a workflow, the newest first. */
 export type ListVersions = {
   workflow: Id<"Workflow">;
 };
@@ -514,8 +562,11 @@ export type News = ({
   kind: "still";
 });
 
+/** The next 5 times of a schedule, in milliseconds since 1970. Good for checking a cron line before using it. */
 export type NextTimes = {
+  /** Such as `0 9 * * 1`. */
   cron: string;
+  /** Such as `Europe/Berlin`. */
   zone: string;
 };
 
@@ -626,9 +677,10 @@ export type Publish = {
   revision: number;
 };
 
-/** Into the draft. It has to be published again. */
+/** Puts an older version of a workflow into the draft and replaces what is there. A person has to publish it again. */
 export type RestoreVersion = {
   id: Id<"Version">;
+  /** That of the draft, from `kinetic.workflow.get`. */
   revision: number;
 };
 
@@ -705,30 +757,36 @@ export type SaveCredential = {
   secret?: string | null;
 };
 
-/** `kinetic.changed_meanwhile` if `revision` is not the latest. */
+/** Replaces the draft of a workflow and tells what is wrong with it. What is published stays as it is until a person publishes the draft. `kinetic.changed_meanwhile` if somebody else changed it since. */
 export type SaveDraft = {
+  /** All of it, also what stays. */
   graph: GraphInput;
   id: Id<"Workflow">;
+  /** The one that `kinetic.workflow.get` gave. */
   revision: number;
   rules: RulesInput;
 };
 
+/** Creates a folder for workflows, or changes its name and place. The caller chooses the id of a new one. */
 export type SaveFolder = {
   id: Id<"Folder">;
   name: string;
   parent?: Id<"Folder"> | null;
 };
 
-/** Without a value, it is removed. */
+/** Keeps an example of what a step or trigger gives, for tests of the draft. Without a value, it is removed. Published workflows do not use it. */
 export type SavePin = {
+  /** The id of the step or trigger. */
   step: string;
   value?: unknown;
   workflow: Id<"Workflow">;
 };
 
+/** Saves the draft of a workflow as a template for the whole workspace, or replaces a template. */
 export type SaveTemplate = {
   description: string;
   from: Id<"Workflow">;
+  /** The caller chooses it. One that exists is replaced. */
   id: Id<"Template">;
   name: string;
 };
@@ -751,12 +809,14 @@ export type Signed = {
   prefix: string;
 };
 
+/** The folders and workflows (automations) of the selected spaces, with their last run and the next time by schedule, and how many approvals are open. */
 export type Start = Record<string, never>;
 
-/** What is published runs with the access of whoever published it, a draft with that of the caller. The same id again starts nothing. */
+/** Starts a workflow and gives back at once; ask with `kinetic.run.get` how it goes. What is published runs with the access of whoever published it, a draft with that of the user. */
 export type StartRun = {
   /** Instead of what is published. Only the caller sees this run. */
   draft: boolean;
+  /** The caller chooses it. The same one again starts nothing. */
   id: Id<"Run">;
   /** What expressions get as `trigger`. Null: what is pinned for the trigger, or nothing. */
   input: unknown;
@@ -823,6 +883,7 @@ export type StepInput = {
 
 export type StepState = "ready" | "running" | "waiting" | "done" | "failed" | "skipped" | "stopped";
 
+/** Stops a run. What its steps have done already stays. */
 export type StopRun = {
   id: Id<"Run">;
 };
@@ -836,11 +897,13 @@ export type TemplateInfo = {
   needs: Need[];
 };
 
-/** Really does it, with the access of the caller. A run with only this step, which only they see. */
+/** Really does one step of the draft, with the access of the user. It is a run with only this step, which only they see. The result comes with `kinetic.run.get`. */
 export type TestStep = {
   /** Where data comes from that is not pinned */
   from?: Id<"Run"> | null;
+  /** Of the new run. The caller chooses it; the same one again does nothing. */
   id: Id<"Run">;
+  /** The id of the step. */
   step: string;
   workflow: Id<"Workflow">;
 };
@@ -861,10 +924,13 @@ export type TriggerInput = {
   y: number;
 };
 
-/** With the pinned data, or what the steps of a run gave. */
+/** What an expression in a step of the draft gives, with the pinned data or what the steps of a run gave. Saves nothing. */
 export type TryExpression = {
+  /** Where data comes from that is not pinned. */
   run?: Id<"Run"> | null;
+  /** Its id, or that of a trigger. */
   step: string;
+  /** As in a field of the step, with `{{ .. }}`. */
   text: string;
   workflow: Id<"Workflow">;
 };

@@ -24,8 +24,10 @@ pub struct MountInfo {
 }
 pub struct Mount;
 
-#[method("twodrive.mounts.list", public, spaces = "none")]
+/// The mounted drives: folders of the server shown as drives, with when they were last read and what went wrong.
+#[method("twodrive.mounts.list", public, spaces = "none", tool = "read")]
 pub struct ListMounts {}
+/// Shows a folder of the server as a drive for all members. Its files are read in the background first.
 #[method("twodrive.mounts.create", public, only = "super_admin", interactive_only, spaces = "none")]
 pub struct CreateMount {
     pub name: String,
@@ -33,23 +35,30 @@ pub struct CreateMount {
     pub root: String,
     /// Optional relative folder beneath that approved root. No absolute path or `..`.
     pub descendant: Option<String>,
+    /// `ro`: nobody can change the files. `rw`: all members can.
     pub mode: MountMode,
+    /// How often to look for changes, 60 to 86400.
     pub scan_seconds: u32,
 }
+/// Changes the name of a mounted drive, whether its files can be changed, and how often it is read. Then it is read again.
 #[method("twodrive.mounts.update", public, only = "super_admin", interactive_only, spaces = "none")]
 pub struct UpdateMount {
     pub mount_id: Id<Mount>,
     pub name: String,
     pub mode: MountMode,
+    /// 60 to 86400.
     pub scan_seconds: u32,
 }
+/// Reads a mounted drive again now, in the background.
 #[method("twodrive.mounts.rescan", public, only = "super_admin", interactive_only, spaces = "none")]
 pub struct RescanMount {
     pub mount_id: Id<Mount>,
 }
+/// Removes a mounted drive and its public links from TwoDrive. The files on the server stay.
 #[method("twodrive.mounts.remove", public, only = "super_admin", interactive_only, spaces = "none")]
 pub struct RemoveMount {
     pub mount_id: Id<Mount>,
+    /// `REMOVE MOUNT`
     pub confirmation: String,
 }
 

@@ -38,6 +38,10 @@ pub trait ChatAgent: Plugin<Contract: RunsAgents> + Has<capability::Db> + Has<ca
     fn attach(_cx: twodb_sdk::Cx<Self>, _parts: Vec<PromptPart>) -> impl Future<Output = Result<Vec<agent_core::Part>>> + Send {
         async { Ok(vec![]) }
     }
+    /// Told to the model with each new message, but not shown, e.g. the time. `messages`: ids of what becomes this turn, also of notes.
+    fn aside(_cx: twodb_sdk::Cx<Self>, _chat: Id<Chat>, _messages: Vec<String>) -> impl Future<Output = Result<Option<String>>> + Send {
+        async { Ok(None) }
+    }
     /// Called in each transaction that changes a chat, after the change. For tables of the plugin that follow from it. An error undoes the change.
     fn changed(_tx: &Tx<Self>, _: &Changed) -> Result<()> {
         Ok(())
@@ -67,6 +71,8 @@ pub struct Command {
 pub struct Changed<'a> {
     pub chat: Id<Chat>,
     pub user: UserId,
+    /// The chat as it is now.
+    pub info: &'a ChatInfo,
     pub status: Status,
     pub about: Option<&'a str>,
     pub question: Option<&'a QuestionCard>,

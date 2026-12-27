@@ -143,8 +143,9 @@ fn apply(n: &mut Now, item: &Item, taken: &[String], size: Option<u64>) {
 /// Tells the plugin.
 pub fn changed<P: ChatAgent>(tx: &Tx<P>, row: &ChatRow<P::Contract>, entries: &[Entry], taken: &[String]) -> Result<()> {
     let n = &row.now.0;
+    let info = row.clone().info();
     P::changed(tx, &Changed {
-        chat: row.id, user: row.user, status: n.status.unwrap_or(Status::New), about: n.about.as_deref(), question: n.question.as_ref(), queue: &n.queue, goes_on: n.sends(),
+        chat: row.id, user: row.user, info: &info, status: n.status.unwrap_or(Status::New), about: n.about.as_deref(), question: n.question.as_ref(), queue: &n.queue, goes_on: n.sends(),
         last: row.last as u64, entries, taken,
     })
 }

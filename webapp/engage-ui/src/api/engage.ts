@@ -3,8 +3,9 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
-  /** Everything the menus need, in one call. */
+  /** The user's mail accounts, sender addresses, labels, calendars, phone lines for SMS, groups of contacts and settings, and how much is unread. Most ids for the other methods come from here. */
   "engage.start": { params: Start; result: Overview; error: never };
+  /** Saves the user's settings: default account and calendar, seconds for undoing, time zone, first day of the week. Send the whole row: `preference` of `engage.start`. */
   "engage.preference.save": { params: SavePreference; result: null; error: never };
   /** Gives the page at Google where the user agrees. Works for 15 minutes. Not with an API key. */
   "engage.account.begin": { params: BeginAccount; result: Begun; error: never };
@@ -14,89 +15,113 @@ export interface Methods {
   "engage.account.add_imap": { params: AddImap; result: AccountRow; error: never };
   /** How it was signed in, to fill in the form when the password has changed. Not with an API key. */
   "engage.account.servers": { params: GetServers; result: ImapServers; error: never };
-  /** Empty fields stay as they are. `engage.needs_permission` if calendars or contacts were not allowed at Google yet: then begin to sign in again with them. */
+  /** Changes the settings of a mail account. Empty fields stay as they are. `engage.needs_permission` if calendars or contacts were not allowed at Google yet: then the user has to sign in again with them. */
   "engage.account.save": { params: SaveAccount; result: AccountRow; error: never };
-  /** Looks for new mail now, also in calendars and contacts. For the refresh button. Asking again within 10 seconds does nothing. */
+  /** Starts looking for new mail now, also in calendars and contacts. Asking again within 10 seconds does nothing. */
   "engage.account.refresh": { params: RefreshAccounts; result: null; error: never };
   /** Deletes its mail, calendars and contacts here. Nothing changes at the provider. Not with an API key. */
   "engage.account.remove": { params: RemoveAccount; result: null; error: never };
+  /** Adds or changes an address from which an account can send. They are listed in `engage.start`. */
   "engage.account.save_identity": { params: SaveIdentity; result: null; error: never };
+  /** Removes an address from which an account can send. */
   "engage.account.delete_identity": { params: DeleteIdentity; result: null; error: never };
+  /** Lists conversations of mail, the newest first; snoozed ones by when they come back. The texts come from `engage.thread.get`. */
   "engage.thread.list": { params: ListThreads; result: ThreadPage; error: never };
-  /** With all mails. Long conversations come with the text of the newest 20 only. */
+  /** One conversation with all its mails, files and drafts. Long ones come with the text of the newest 20 mails only. */
   "engage.thread.get": { params: GetThread; result: ThreadDetails; error: never };
-  /** Up to 500 at once. All or none. */
+  /** Changes up to 500 conversations at once: moves them, marks them as read, stars, mutes, snoozes them or sets labels. Empty fields stay as they are. If one of them fails, nothing is changed. */
   "engage.thread.change": { params: ChangeThreads; result: null; error: never };
-  /** One mail of a conversation, or back again. */
+  /** Puts one mail of a conversation into the trash, or takes it out again with `back`. */
   "engage.message.trash": { params: TrashMessage; result: null; error: never };
-  /** A link to the complete mail as a file. */
+  /** Gives a link to download the complete mail as a file (.eml). Fetches it from the provider if it is not here. */
   "engage.message.original": { params: OpenOriginal; result: string; error: never };
-  /** A picture from the internet, fetched by the server, so the sender does not learn who looks, or where. */
+  /** Loads a picture from the internet that is linked in a mail. The server fetches it, so the sender does not learn who looks, or where. */
   "engage.message.image": { params: LoadImage; result: LoadedImage; error: never };
   /** As the mail offers it: by a request, or by a mail. Not with an API key. */
   "engage.message.unsubscribe": { params: Unsubscribe; result: null; error: never };
-  /** Takes the file out of the original if nobody opened it before. The link works for 5 minutes. */
+  /** Gives a link to download an attachment of a mail. It works for 5 minutes. The ids come from `engage.thread.get`. */
   "engage.attachment.open": { params: OpenAttachment; result: string; error: never };
-  /** Words, and `from:asha`, `to:`, `subject:`, `label:`, `has:file`, `before:2026-01-31`, `after:`, `in:trash`. */
+  /** Searches mail, events, contacts and SMS. For mail, the text can also have `from:asha`, `to:`, `subject:`, `label:`, `has:file`, `before:2026-01-31`, `after:`, `in:trash`. */
   "engage.search": { params: Search; result: Found; error: never };
+  /** Lists mails that are not sent yet, with their files: drafts, those that wait for their time, and those that failed. */
   "engage.draft.list": { params: ListDrafts; result: DraftDetails[]; error: never };
-  /** Creates it, or replaces it. `edited_at` must be the one the caller has read; otherwise `engage.draft_changed`. */
+  /** Creates a draft of a mail, or replaces it. The caller chooses the id. Does not send it: that is `engage.draft.send`. */
   "engage.draft.save": { params: SaveDraft; result: DraftRow; error: never };
-  /** Then send the file with `kernel.file.upload_link` and `kernel.file.finish`. */
+  /** Adds a file to a draft, or takes it away. After adding, send its content with `kernel.file.upload_link` and `kernel.file.finish`. With `copy_of`, an attachment of the mail that is forwarded is copied. */
   "engage.draft.attach": { params: Attach; result: null; error: never };
-  /** Without a time: after the user's seconds for undoing. */
+  /** Sends a draft. Without a time, it goes out after the seconds the user has set for undoing (usually 10). */
   "engage.draft.send": { params: SendDraft; result: DraftRow; error: never };
-  /** Back to a draft. `engage.already_sent` if it is too late. */
+  /** Stops a mail that waits to be sent. It is a draft again. `engage.already_sent` if it is too late. */
   "engage.draft.undo": { params: UndoSend; result: DraftRow; error: never };
+  /** Deletes a mail that is being written, with its files. Cannot be undone. */
   "engage.draft.delete": { params: DeleteDraft; result: null; error: never };
-  /** For scripts and other plugins: writes and sends in one step. */
+  /** Writes a mail and sends it at once. It cannot be taken back. Needs `text` or `html`. The accounts come from `engage.start`. */
   "engage.mail.send": { params: SendMail; result: DraftRow; error: never };
+  /** Creates a label for mail, or changes its name, color and place. The caller chooses the id of a new one. */
   "engage.label.save": { params: SaveLabel; result: null; error: never };
+  /** Deletes a label and takes it off all conversations. The mails stay. Cannot be undone. */
   "engage.label.delete": { params: DeleteLabel; result: null; error: never };
+  /** Lists the user's rules for new mail: what a mail must have, and what is done with it then. */
   "engage.rule.list": { params: ListRules; result: RuleRow[]; error: never };
+  /** Creates or changes a rule for mail that comes in from now on. For mail that is here already, there is `engage.rule.run`. */
   "engage.rule.save": { params: SaveRule; result: null; error: never };
+  /** Deletes a rule. What it did with mails stays. */
   "engage.rule.delete": { params: DeleteRule; result: null; error: never };
-  /** Also for mail that is here already, in the background. */
+  /** Uses a rule for all mail that is here already. It runs in the background. */
   "engage.rule.run": { params: RunRule; result: null; error: never };
-  /** While typing an address: contacts first, then people the user wrote to. */
+  /** Finds up to 10 people whose name or mail address begins with this text: contacts first, then people the user had mail with. */
   "engage.sender.suggest": { params: SuggestPeople; result: Person[]; error: never };
-  /** Only those with a decision: blocked, or pictures are always shown. */
+  /** Lists the senders the user has decided about: blocked, or their pictures are always shown. */
   "engage.sender.list": { params: ListSenders; result: SenderRow[]; error: never };
+  /** Blocks a sender or not, or always shows the pictures in their mails or not. Empty fields stay as they are. */
   "engage.sender.save": { params: SaveSender; result: null; error: never };
-  /** A new one goes into the selected space, or into the one of its account. */
+  /** Creates a calendar, or changes its name, color, time zone and whether everybody in the workspace has it. A new one goes into the selected space, or into the one of its account. */
   "engage.calendar.save": { params: SaveCalendar; result: CalendarRow; error: never };
   /** Follows a calendar by its link. Reads it first, so mistakes show up at once. Not with an API key. */
   "engage.calendar.add_link": { params: AddCalendarLink; result: CalendarRow; error: never };
-  /** Not with an API key. */
+  /** Deletes a calendar with all its events. Cannot be undone. Not with an API key. */
   "engage.calendar.delete": { params: DeleteCalendar; result: null; error: never };
   /** Replaces the list. Only by its owner, and not for calendars of an account. Not with an API key. */
   "engage.calendar.share": { params: ShareCalendar; result: null; error: never };
-  /** Color, reminders, shown or not: only for the caller. */
+  /** Saves how the user sees a calendar: color, shown or not, and reminders in minutes before an event. Others do not notice. */
   "engage.calendar.view": { params: ViewCalendar; result: null; error: never };
-  /** Up to 400 days. Events that repeat are there once for each time. */
+  /** Lists events between two times, up to 400 days. Events that repeat are there once for each time. */
   "engage.event.list": { params: ListEvents; result: Occurrence[]; error: never };
+  /** One event by its id. The ids come from `engage.event.list`. For one that repeats, `repeats` has the rule. */
   "engage.event.get": { params: GetEvent; result: EventRow; error: never };
-  /** What the user wants to be reminded of since `after`, up to one day ago. For apps that are open. */
+  /** The reminders of the user that were due since `after`, but not older than a day. */
   "engage.event.reminders": { params: ListReminders; result: Reminder[]; error: never };
+  /** Creates an event, or changes it. The caller chooses the id of a new one. The calendars come from `engage.start`. */
   "engage.event.save": { params: SaveEvent; result: EventRow; error: never };
+  /** Deletes an event, or some days of one that repeats. Cannot be undone. */
   "engage.event.delete": { params: DeleteEvent; result: null; error: never };
-  /** Answers an invitation and tells the organizer. Google does not take a note. */
+  /** Answers an invitation and tells the organizer. The note is not sent for calendars at Google. */
   "engage.event.answer": { params: AnswerInvite; result: null; error: never };
+  /** Lists the user's contacts by name, with their addresses, numbers and groups. */
   "engage.contact.list": { params: ListContacts; result: ContactPage; error: never };
+  /** One contact with all addresses, numbers and groups. The ids come from `engage.contact.list`. */
   "engage.contact.get": { params: GetContact; result: Contact; error: never };
+  /** Creates a contact, or replaces it with all its values and groups: those that are missing are taken away. Contacts from a phone (`source` is `phone`) cannot be changed. */
   "engage.contact.save": { params: SaveContact; result: null; error: never };
+  /** Deletes a contact, also at its account if it is kept there. Not possible for contacts from a phone. Cannot be undone. */
   "engage.contact.delete": { params: DeleteContact; result: null; error: never };
-  /** Keeps the first one and moves everything into it. */
+  /** Makes one contact out of 2 to 50. The first one stays and gets what the others have; the others are deleted. Cannot be undone. */
   "engage.contact.merge": { params: MergeContacts; result: Contact; error: never };
+  /** Creates a group of contacts, or changes its name. Who is in it is saved with `engage.contact.save`. */
   "engage.contact.save_group": { params: SaveGroup; result: null; error: never };
+  /** Deletes a group. Its contacts stay. */
   "engage.contact.delete_group": { params: DeleteGroup; result: null; error: never };
+  /** Lists SMS conversations, the newest first. `codes` gives those with a code for signing in somewhere. */
   "engage.sms.threads": { params: ListSmsThreads; result: SmsThreadPage; error: never };
+  /** The messages of one SMS conversation, the newest first. The ids come from `engage.sms.threads`. */
   "engage.sms.list": { params: ListSms; result: SmsPage; error: never };
-  /** The phone sends it. If the phone is offline, it waits. */
+  /** Sends an SMS by the user's phone. If the phone is offline, it waits for up to a day. The lines come from `engage.start`. */
   "engage.sms.send": { params: SendSms; result: SmsRow; error: never };
+  /** Changes up to 500 SMS conversations: moves them, marks them as read, stars or mutes them. Empty fields stay as they are. */
   "engage.sms.change": { params: ChangeSmsThreads; result: null; error: never };
-  /** Also takes back one that is still waiting. */
+  /** Deletes one SMS here. One that is still waiting is not sent. Cannot be undone. */
   "engage.sms.delete": { params: DeleteSms; result: null; error: never };
+  /** Changes a phone line for SMS, e.g. its name, number or color. The app on the phone makes new ones. Send the whole row: `lines` of `engage.start`. */
   "engage.sms.save_line": { params: SaveLine; result: null; error: never };
   /** Never gives back the secret. Only for super admins, with a session. */
   "engage.server.google": { params: GetGoogle; result: GoogleSetup; error: never };
@@ -187,14 +212,15 @@ export type AddImap = {
 
 export type Answer = "Waiting" | "Yes" | "No" | "Maybe";
 
-/** Answers an invitation and tells the organizer. Google does not take a note. */
+/** Answers an invitation and tells the organizer. The note is not sent for calendars at Google. */
 export type AnswerInvite = {
   answer: Answer;
+  /** The event in the calendar: `event_id` of the invitation of a mail. */
   id: Id<"EventRow">;
   note?: string | null;
 };
 
-/** Then send the file with `kernel.file.upload_link` and `kernel.file.finish`. */
+/** Adds a file to a draft, or takes it away. After adding, send its content with `kernel.file.upload_link` and `kernel.file.finish`. With `copy_of`, an attachment of the mail that is forwarded is copied. */
 export type Attach = {
   file: DraftFileRowInput;
   /** Takes it away again */
@@ -290,15 +316,17 @@ export type CalendarRowInput = {
   time_zone: string;
 };
 
+/** Changes up to 500 SMS conversations: moves them, marks them as read, stars or mutes them. Empty fields stay as they are. */
 export type ChangeSmsThreads = {
   ids: Id<"SmsThreadRow">[];
   muted?: boolean | null;
+  /** inbox, archive, spam, trash */
   place?: string | null;
   read?: boolean | null;
   starred?: boolean | null;
 };
 
-/** Up to 500 at once. All or none. */
+/** Changes up to 500 conversations at once: moves them, marks them as read, stars, mutes, snoozes them or sets labels. Empty fields stay as they are. If one of them fails, nothing is changed. */
 export type ChangeThreads = {
   add_labels: Id<"LabelRow">[];
   ids: Id<"ThreadRow">[];
@@ -393,42 +421,52 @@ export type ContactValueRow = {
   value: string;
 };
 
+/** Deletes a calendar with all its events. Cannot be undone. */
 export type DeleteCalendar = {
   id: Id<"CalendarRow">;
 };
 
+/** Deletes a contact, also at its account if it is kept there. Not possible for contacts from a phone. Cannot be undone. */
 export type DeleteContact = {
   id: Id<"ContactRow">;
 };
 
+/** Deletes a mail that is being written, with its files. Cannot be undone. */
 export type DeleteDraft = {
   id: Id<"DraftRow">;
 };
 
+/** Deletes an event, or some days of one that repeats. Cannot be undone. */
 export type DeleteEvent = {
   id: Id<"EventRow">;
+  /** Sends mail to the guests that it does not take place. */
   tell_guests: boolean;
+  /** Only matters for an event that repeats. */
   which: Which;
 };
 
+/** Deletes a group. Its contacts stay. */
 export type DeleteGroup = {
   id: Id<"ContactGroupRow">;
 };
 
+/** Removes an address from which an account can send. */
 export type DeleteIdentity = {
   account: Id<"AccountRow">;
   id: Id<"IdentityRow">;
 };
 
+/** Deletes a label and takes it off all conversations. The mails stay. Cannot be undone. */
 export type DeleteLabel = {
   id: Id<"LabelRow">;
 };
 
+/** Deletes a rule. What it did with mails stays. */
 export type DeleteRule = {
   id: Id<"RuleRow">;
 };
 
-/** Also takes back one that is still waiting. */
+/** Deletes one SMS here. One that is still waiting is not sent. Cannot be undone. */
 export type DeleteSms = {
   id: Id<"SmsRow">;
 };
@@ -586,10 +624,12 @@ export type Found = {
   threads: ThreadInfo[];
 };
 
+/** One contact with all addresses, numbers and groups. The ids come from `engage.contact.list`. */
 export type GetContact = {
   id: Id<"ContactRow">;
 };
 
+/** One event by its id. The ids come from `engage.event.list`. For one that repeats, `repeats` has the rule. */
 export type GetEvent = {
   id: Id<"EventRow">;
 };
@@ -602,9 +642,10 @@ export type GetServers = {
   id: Id<"AccountRow">;
 };
 
-/** With all mails. Long conversations come with the text of the newest 20 only. */
+/** One conversation with all its mails, files and drafts. Long ones come with the text of the newest 20 mails only. */
 export type GetThread = {
   id: Id<"ThreadRow">;
+  /** Also the texts of all older mails. */
   older_texts: boolean;
 };
 
@@ -684,50 +725,71 @@ export type LabelRowInput = {
   position: number;
 };
 
+/** Lists the user's contacts by name, with their addresses, numbers and groups. */
 export type ListContacts = {
+  /** `next` of the last page. */
   after?: string | null;
+  /** 1 to 500. */
   count: number;
   group?: Id<"ContactGroupRow"> | null;
   starred_only: boolean;
+  /** Words of the contact, or the beginning of a mail address or number. */
   text?: string | null;
 };
 
+/** Lists mails that are not sent yet, with their files: drafts, those that wait for their time, and those that failed. */
 export type ListDrafts = Record<string, never>;
 
-/** Up to 400 days. Events that repeat are there once for each time. */
+/** Lists events between two times, up to 400 days. Events that repeat are there once for each time. */
 export type ListEvents = {
+  /** Empty: all of the user. */
   calendars: Id<"CalendarRow">[];
+  /** Milliseconds since 1970, UTC. */
   from: number;
+  /** Milliseconds since 1970, UTC. */
   until: number;
 };
 
-/** What the user wants to be reminded of since `after`, up to one day ago. For apps that are open. */
+/** The reminders of the user that were due since `after`, but not older than a day. */
 export type ListReminders = {
+  /** Milliseconds since 1970, UTC. */
   after: number;
 };
 
+/** Lists the user's rules for new mail: what a mail must have, and what is done with it then. */
 export type ListRules = Record<string, never>;
 
-/** Only those with a decision: blocked, or pictures are always shown. */
+/** Lists the senders the user has decided about: blocked, or their pictures are always shown. */
 export type ListSenders = Record<string, never>;
 
+/** The messages of one SMS conversation, the newest first. The ids come from `engage.sms.threads`. */
 export type ListSms = {
+  /** `next` of the last page. */
   after?: string | null;
+  /** 1 to 500. */
   count: number;
   thread: Id<"SmsThreadRow">;
 };
 
+/** Lists SMS conversations, the newest first. `codes` gives those with a code for signing in somewhere. */
 export type ListSmsThreads = {
+  /** `next` of the last page. */
   after?: string | null;
+  /** 1 to 200. */
   count: number;
+  /** Empty: all phone lines of the user. */
   lines: Id<"SmsLineRow">[];
   /** inbox, archive, spam, trash, codes */
   view: string;
 };
 
+/** Lists conversations of mail, the newest first; snoozed ones by when they come back. The texts come from `engage.thread.get`. */
 export type ListThreads = {
+  /** Empty: all of them. */
   accounts: Id<"AccountRow">[];
+  /** `next` of the last page. */
   after?: string | null;
+  /** 1 to 200. */
   count: number;
   label?: Id<"LabelRow"> | null;
   unread_only: boolean;
@@ -735,9 +797,10 @@ export type ListThreads = {
   view: string;
 };
 
-/** A picture from the internet, fetched by the server, so the sender does not learn who looks, or where. */
+/** Loads a picture from the internet that is linked in a mail. The server fetches it, so the sender does not learn who looks, or where. */
 export type LoadImage = {
   message: Id<"MessageRow">;
+  /** Exactly as it is in the HTML of the mail. */
   url: string;
 };
 
@@ -753,7 +816,7 @@ export type MailServer = {
   security: Security;
 };
 
-/** Keeps the first one and moves everything into it. */
+/** Makes one contact out of 2 to 50. The first one stays and gets what the others have; the others are deleted. Cannot be undone. */
 export type MergeContacts = {
   ids: Id<"ContactRow">[];
 };
@@ -803,7 +866,7 @@ export type Occurrence = {
   starts_at: number;
 };
 
-/** Takes the file out of the original if nobody opened it before. The link works for 5 minutes. */
+/** Gives a link to download an attachment of a mail. It works for 5 minutes. The ids come from `engage.thread.get`. */
 export type OpenAttachment = {
   id: Id<"AttachmentRow">;
   /** For a picture: small, large */
@@ -811,7 +874,7 @@ export type OpenAttachment = {
   message: Id<"MessageRow">;
 };
 
-/** A link to the complete mail as a file. */
+/** Gives a link to download the complete mail as a file (.eml). Fetches it from the provider if it is not here. */
 export type OpenOriginal = {
   id: Id<"MessageRow">;
 };
@@ -870,8 +933,9 @@ export type ProviderInfo = {
   ready: boolean;
 };
 
-/** Looks for new mail now, also in calendars and contacts. For the refresh button. Asking again within 10 seconds does nothing. */
+/** Starts looking for new mail now, also in calendars and contacts. Asking again within 10 seconds does nothing. */
 export type RefreshAccounts = {
+  /** Without one, all accounts. */
   account?: Id<"AccountRow"> | null;
 };
 
@@ -911,41 +975,48 @@ export type RuleRowInput = {
   position: number;
 };
 
-/** Also for mail that is here already, in the background. */
+/** Uses a rule for all mail that is here already. It runs in the background. */
 export type RunRule = {
   id: Id<"RuleRow">;
 };
 
-/** Empty fields stay as they are. `engage.needs_permission` if calendars or contacts were not allowed at Google yet: then begin to sign in again with them. */
+/** Changes the settings of a mail account. Empty fields stay as they are. `engage.needs_permission` if calendars or contacts were not allowed at Google yet: then the user has to sign in again with them. */
 export type SaveAccount = {
+  /** Whether its calendars are kept here too. */
   calendars?: boolean | null;
   color?: string | null;
+  /** Whether its contacts are kept here too. */
   contacts?: boolean | null;
   id: Id<"AccountRow">;
   name?: string | null;
+  /** all, important, none */
   notify?: string | null;
   signature?: string | null;
 };
 
-/** A new one goes into the selected space, or into the one of its account. */
+/** Creates a calendar, or changes its name, color, time zone and whether everybody in the workspace has it. A new one goes into the selected space, or into the one of its account. */
 export type SaveCalendar = {
   calendar: CalendarRowInput;
 };
 
+/** Creates a contact, or replaces it with all its values and groups: those that are missing are taken away. Contacts from a phone (`source` is `phone`) cannot be changed. */
 export type SaveContact = {
   contact: ContactInput;
 };
 
-/** Creates it, or replaces it. `edited_at` must be the one the caller has read; otherwise `engage.draft_changed`. */
+/** Creates a draft of a mail, or replaces it. The caller chooses the id. Does not send it: that is `engage.draft.send`. */
 export type SaveDraft = {
   draft: DraftRowInput;
+  /** `edited_at` of the draft as it was read. Empty for a new one. If it was changed since, the error is `engage.draft_changed`. */
   read_at?: number | null;
 };
 
+/** Creates an event, or changes it. The caller chooses the id of a new one. The calendars come from `engage.start`. */
 export type SaveEvent = {
   event: EventRowInput;
   /** Sends mail to the guests */
   tell_guests: boolean;
+  /** Only matters for an event that repeats. */
   which: Which;
 };
 
@@ -955,59 +1026,72 @@ export type SaveGoogle = {
   secret?: string | null;
 };
 
+/** Creates a group of contacts, or changes its name. Who is in it is saved with `engage.contact.save`. */
 export type SaveGroup = {
   group: ContactGroupRow;
 };
 
+/** Adds or changes an address from which an account can send. They are listed in `engage.start`. */
 export type SaveIdentity = {
   identity: IdentityRowInput;
 };
 
+/** Creates a label for mail, or changes its name, color and place. The caller chooses the id of a new one. */
 export type SaveLabel = {
   label: LabelRowInput;
 };
 
+/** Changes a phone line for SMS, e.g. its name, number or color. The app on the phone makes new ones. Send the whole row: `lines` of `engage.start`. */
 export type SaveLine = {
   line: SmsLineRow;
 };
 
+/** Saves the user's settings: default account and calendar, seconds for undoing, time zone, first day of the week. Send the whole row: `preference` of `engage.start`. */
 export type SavePreference = {
   preference: PreferenceRowInput;
 };
 
+/** Creates or changes a rule for mail that comes in from now on. For mail that is here already, there is `engage.rule.run`. */
 export type SaveRule = {
   rule: RuleRowInput;
 };
 
+/** Blocks a sender or not, or always shows the pictures in their mails or not. Empty fields stay as they are. */
 export type SaveSender = {
+  /** A mail address, or for SMS a number or the name of a company. */
   address: string;
   blocked?: boolean | null;
   show_images?: boolean | null;
 };
 
-/** Words, and `from:asha`, `to:`, `subject:`, `label:`, `has:file`, `before:2026-01-31`, `after:`, `in:trash`. */
+/** Searches mail, events, contacts and SMS. For mail, the text can also have `from:asha`, `to:`, `subject:`, `label:`, `has:file`, `before:2026-01-31`, `after:`, `in:trash`. */
 export type Search = {
+  /** `next` of the last page. Then only mail is found. */
   after?: string | null;
+  /** 1 to 200. */
   count: number;
-  /** mail, events, contacts, sms */
+  /** What to look through, at least one of: mail, events, contacts, sms */
   kinds: string[];
   text: string;
 };
 
 export type Security = "Tls" | "StartTls";
 
-/** Without a time: after the user's seconds for undoing. */
+/** Sends a draft. Without a time, it goes out after the seconds the user has set for undoing (usually 10). */
 export type SendDraft = {
+  /** When to send it, up to a year ahead, in milliseconds since 1970, UTC. */
   at?: number | null;
   id: Id<"DraftRow">;
 };
 
-/** For scripts and other plugins: writes and sends in one step. */
+/** Writes a mail and sends it at once. It cannot be taken back. Needs `text` or `html`. The accounts come from `engage.start`. */
 export type SendMail = {
   account: Id<"AccountRow">;
+  /** The mail it is a reply to. */
   answers?: Id<"MessageRow"> | null;
   bcc: Person[];
   cc: Person[];
+  /** Together up to 5 MB. For more, use a draft. */
   files: SmallFile[];
   html?: string | null;
   /** The caller chooses it. The same one again sends nothing, so trying again is safe. */
@@ -1018,12 +1102,13 @@ export type SendMail = {
   text?: string | null;
 };
 
-/** The phone sends it. If the phone is offline, it waits. */
+/** Sends an SMS by the user's phone. If the phone is offline, it waits for up to a day. The lines come from `engage.start`. */
 export type SendSms = {
   body: string;
-  /** The caller chooses it, as for `engage.mail.send`. */
+  /** The caller chooses it. The same one again sends nothing, so trying again is safe. */
   id: Id<"SmsRow">;
   line: Id<"SmsLineRow">;
+  /** Who gets it. With the country, such as +919876543210. */
   numbers: string[];
 };
 
@@ -1134,10 +1219,10 @@ export type Snooze = ("Never" | {
   };
 });
 
-/** Everything the menus need, in one call. */
+/** The user's mail accounts, sender addresses, labels, calendars, phone lines for SMS, groups of contacts and settings, and how much is unread. Most ids for the other methods come from here. */
 export type Start = Record<string, never>;
 
-/** While typing an address: contacts first, then people the user wrote to. */
+/** Finds up to 10 people whose name or mail address begins with this text: contacts first, then people the user had mail with. */
 export type SuggestPeople = {
   text: string;
 };
@@ -1190,13 +1275,13 @@ export type ThreadRow = {
   subject: string;
 };
 
-/** One mail of a conversation, or back again. */
+/** Puts one mail of a conversation into the trash, or takes it out again with `back`. */
 export type TrashMessage = {
   back: boolean;
   id: Id<"MessageRow">;
 };
 
-/** Back to a draft. `engage.already_sent` if it is too late. */
+/** Stops a mail that waits to be sent. It is a draft again. `engage.already_sent` if it is too late. */
 export type UndoSend = {
   id: Id<"DraftRow">;
 };
@@ -1212,12 +1297,12 @@ export type Unsubscribe = {
   id: Id<"MessageRow">;
 };
 
-/** Color, reminders, shown or not: only for the caller. */
+/** Saves how the user sees a calendar: color, shown or not, and reminders in minutes before an event. Others do not notice. */
 export type ViewCalendar = {
   view: CalendarMemberRowInput;
 };
 
-/** `starts_at` is when it should start in its series. */
+/** Which days of an event that repeats. `starts_at` is when that day should start in its series, in milliseconds since 1970. */
 export type Which = ("All" | {
   OnlyThis: {
     starts_at: number;

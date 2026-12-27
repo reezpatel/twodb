@@ -2,8 +2,9 @@
 use crate::{Contract, tables::*};
 use twodb_contract::prelude::*;
 
-/// Everything the menus need, in one call.
-#[method("engage.start", public)]
+/// The user's mail accounts, sender addresses, labels, calendars, phone lines for SMS, groups of contacts and settings, and how
+/// much is unread. Most ids for the other methods come from here.
+#[method("engage.start", public, tool = "read")]
 pub struct Start {}
 impl Returns for Start { type Output = Overview; type Error = Error; }
 #[data]
@@ -32,6 +33,8 @@ pub struct MailServer { pub host: String, pub port: u16, pub security: Security 
 #[data]
 pub enum Security { Tls, StartTls }
 
+/// Saves the user's settings: default account and calendar, seconds for undoing, time zone, first day of the week. Send the
+/// whole row: `preference` of `engage.start`.
 #[method("engage.preference.save", public, spaces = "none")]
 pub struct SavePreference { pub preference: PreferenceRow }
 impl Returns for SavePreference { type Output = (); type Error = Error; }
@@ -78,24 +81,26 @@ impl Returns for GetServers { type Output = ImapServers; type Error = Error; }
 #[data]
 pub struct ImapServers { pub user: String, pub imap: MailServer, pub smtp: MailServer }
 
-/// Empty fields stay as they are. `engage.needs_permission` if calendars or contacts were not allowed at Google yet:
-/// then begin to sign in again with them.
+/// Changes the settings of a mail account. Empty fields stay as they are. `engage.needs_permission` if calendars or contacts
+/// were not allowed at Google yet: then the user has to sign in again with them.
 #[method("engage.account.save", public, spaces = "none")]
 pub struct SaveAccount {
     pub id: Id<AccountRow>,
     pub name: Option<String>,
     pub color: Option<String>,
     pub signature: Option<String>,
+    /// all, important, none
     pub notify: Option<String>,
+    /// Whether its calendars are kept here too.
     pub calendars: Option<bool>,
+    /// Whether its contacts are kept here too.
     pub contacts: Option<bool>,
 }
 impl Returns for SaveAccount { type Output = AccountRow; type Error = Error; }
 
-/// Looks for new mail now, also in calendars and contacts. For the refresh button.
-/// Asking again within 10 seconds does nothing.
+/// Starts looking for new mail now, also in calendars and contacts. Asking again within 10 seconds does nothing.
 #[method("engage.account.refresh", public)]
-pub struct RefreshAccounts { pub account: Option<Id<AccountRow>> }
+pub struct RefreshAccounts { /** Without one, all accounts. */ pub account: Option<Id<AccountRow>> }
 impl Returns for RefreshAccounts { type Output = (); type Error = Error; }
 
 /// Deletes its mail, calendars and contacts here. Nothing changes at the provider.
@@ -103,22 +108,28 @@ impl Returns for RefreshAccounts { type Output = (); type Error = Error; }
 pub struct RemoveAccount { pub id: Id<AccountRow> }
 impl Returns for RemoveAccount { type Output = (); type Error = Error; }
 
+/// Adds or changes an address from which an account can send. They are listed in `engage.start`.
 #[method("engage.account.save_identity", public, spaces = "none")]
 pub struct SaveIdentity { pub identity: IdentityRow }
 impl Returns for SaveIdentity { type Output = (); type Error = Error; }
 
+/// Removes an address from which an account can send.
 #[method("engage.account.delete_identity", public, spaces = "none")]
 pub struct DeleteIdentity { pub account: Id<AccountRow>, pub id: Id<IdentityRow> }
 impl Returns for DeleteIdentity { type Output = (); type Error = Error; }
 
-#[method("engage.thread.list", public)]
+/// Lists conversations of mail, the newest first; snoozed ones by when they come back. The texts come from `engage.thread.get`.
+#[method("engage.thread.list", public, tool = "read")]
 pub struct ListThreads {
     /// inbox, archive, spam, trash, snoozed, starred, sent, all
     pub view: String,
+    /// Empty: all of them.
     pub accounts: Vec<Id<AccountRow>>,
     pub label: Option<Id<LabelRow>>,
     pub unread_only: bool,
+    /// `next` of the last page.
     pub after: Option<String>,
+    /// 1 to 200.
     pub count: u32,
 }
 impl Returns for ListThreads { type Output = ThreadPage; type Error = Error; }
@@ -127,9 +138,9 @@ pub struct ThreadPage { pub threads: Vec<ThreadInfo>, pub next: Option<String> }
 #[data]
 pub struct ThreadInfo { pub thread: ThreadRow, pub labels: Vec<Id<LabelRow>>, pub unread: bool }
 
-/// With all mails. Long conversations come with the text of the newest 20 only.
-#[method("engage.thread.get", public, spaces = "none")]
-pub struct GetThread { pub id: Id<ThreadRow>, pub older_texts: bool }
+/// One conversation with all its mails, files and drafts. Long ones come with the text of the newest 20 mails only.
+#[method("engage.thread.get", public, spaces = "none", tool = "read")]
+pub struct GetThread { pub id: Id<ThreadRow>, /** Also the texts of all older mails. */ pub older_texts: bool }
 impl Returns for GetThread { type Output = ThreadDetails; type Error = Error; }
 #[data]
 pub struct ThreadDetails {
@@ -140,7 +151,8 @@ pub struct ThreadDetails {
     pub drafts: Vec<DraftRow>,
 }
 
-/// Up to 500 at once. All or none.
+/// Changes up to 500 conversations at once: moves them, marks them as read, stars, mutes, snoozes them or sets labels. Empty
+/// fields stay as they are. If one of them fails, nothing is changed.
 #[method("engage.thread.change", public, spaces = "none")]
 pub struct ChangeThreads {
     pub ids: Vec<Id<ThreadRow>>,
@@ -157,19 +169,20 @@ impl Returns for ChangeThreads { type Output = (); type Error = Error; }
 #[data]
 pub enum Snooze { Until { at: i64 }, Never }
 
-/// One mail of a conversation, or back again.
+/// Puts one mail of a conversation into the trash, or takes it out again with `back`.
 #[method("engage.message.trash", public, spaces = "none")]
 pub struct TrashMessage { pub id: Id<MessageRow>, pub back: bool }
 impl Returns for TrashMessage { type Output = (); type Error = Error; }
 
-/// A link to the complete mail as a file.
+/// Gives a link to download the complete mail as a file (.eml). Fetches it from the provider if it is not here.
 #[method("engage.message.original", public, spaces = "none")]
 pub struct OpenOriginal { pub id: Id<MessageRow> }
 impl Returns for OpenOriginal { type Output = String; type Error = Error; }
 
-/// A picture from the internet, fetched by the server, so the sender does not learn who looks, or where.
-#[method("engage.message.image", public, spaces = "none")]
-pub struct LoadImage { pub message: Id<MessageRow>, pub url: String }
+/// Loads a picture from the internet that is linked in a mail. The server fetches it, so the sender does not learn who looks,
+/// or where.
+#[method("engage.message.image", public, spaces = "none", tool = "read")]
+pub struct LoadImage { pub message: Id<MessageRow>, /** Exactly as it is in the HTML of the mail. */ pub url: String }
 impl Returns for LoadImage { type Output = LoadedImage; type Error = Error; }
 #[data]
 pub struct LoadedImage { pub kind: String, /** base64 */ pub data: String }
@@ -179,49 +192,53 @@ pub struct LoadedImage { pub kind: String, /** base64 */ pub data: String }
 pub struct Unsubscribe { pub id: Id<MessageRow> }
 impl Returns for Unsubscribe { type Output = (); type Error = Error; }
 
-/// Takes the file out of the original if nobody opened it before. The link works for 5 minutes.
+/// Gives a link to download an attachment of a mail. It works for 5 minutes. The ids come from `engage.thread.get`.
 #[method("engage.attachment.open", public, spaces = "none")]
 pub struct OpenAttachment { pub message: Id<MessageRow>, pub id: Id<AttachmentRow>, /** For a picture: small, large */ pub image: Option<String> }
 impl Returns for OpenAttachment { type Output = String; type Error = Error; }
 
-/// Words, and `from:asha`, `to:`, `subject:`, `label:`, `has:file`, `before:2026-01-31`, `after:`, `in:trash`.
-#[method("engage.search", public)]
-pub struct Search { pub text: String, /** mail, events, contacts, sms */ pub kinds: Vec<String>, pub after: Option<String>, pub count: u32 }
+/// Searches mail, events, contacts and SMS. For mail, the text can also have `from:asha`, `to:`, `subject:`, `label:`,
+/// `has:file`, `before:2026-01-31`, `after:`, `in:trash`.
+#[method("engage.search", public, tool = "read")]
+pub struct Search { pub text: String, /** What to look through, at least one of: mail, events, contacts, sms */ pub kinds: Vec<String>, /** `next` of the last page. Then only mail is found. */ pub after: Option<String>, /** 1 to 200. */ pub count: u32 }
 impl Returns for Search { type Output = Found; type Error = Error; }
 #[data]
 pub struct Found { pub threads: Vec<ThreadInfo>, pub events: Vec<EventRow>, pub contacts: Vec<ContactRow>, pub sms: Vec<SmsRow>, pub next: Option<String> }
 
-#[method("engage.draft.list", public)]
+/// Lists mails that are not sent yet, with their files: drafts, those that wait for their time, and those that failed.
+#[method("engage.draft.list", public, tool = "read")]
 pub struct ListDrafts {}
 impl Returns for ListDrafts { type Output = Vec<DraftDetails>; type Error = Error; }
 #[data]
 pub struct DraftDetails { pub draft: DraftRow, pub files: Vec<DraftFileRow> }
 
-/// Creates it, or replaces it. `edited_at` must be the one the caller has read; otherwise `engage.draft_changed`.
+/// Creates a draft of a mail, or replaces it. The caller chooses the id. Does not send it: that is `engage.draft.send`.
 #[method("engage.draft.save", public, spaces = "none")]
-pub struct SaveDraft { pub draft: DraftRow, pub read_at: Option<i64> }
+pub struct SaveDraft { pub draft: DraftRow, /** `edited_at` of the draft as it was read. Empty for a new one. If it was changed since, the error is `engage.draft_changed`. */ pub read_at: Option<i64> }
 impl Returns for SaveDraft { type Output = DraftRow; type Error = Error; }
 
-/// Then send the file with `kernel.file.upload_link` and `kernel.file.finish`.
+/// Adds a file to a draft, or takes it away. After adding, send its content with `kernel.file.upload_link` and
+/// `kernel.file.finish`. With `copy_of`, an attachment of the mail that is forwarded is copied.
 #[method("engage.draft.attach", public, spaces = "none")]
 pub struct Attach { pub file: DraftFileRow, /** Takes it away again */ pub remove: bool }
 impl Returns for Attach { type Output = (); type Error = Error; }
 
-/// Without a time: after the user's seconds for undoing.
+/// Sends a draft. Without a time, it goes out after the seconds the user has set for undoing (usually 10).
 #[method("engage.draft.send", public, spaces = "none")]
-pub struct SendDraft { pub id: Id<DraftRow>, pub at: Option<i64> }
+pub struct SendDraft { pub id: Id<DraftRow>, /** When to send it, up to a year ahead, in milliseconds since 1970, UTC. */ pub at: Option<i64> }
 impl Returns for SendDraft { type Output = DraftRow; type Error = Error; }
 
-/// Back to a draft. `engage.already_sent` if it is too late.
+/// Stops a mail that waits to be sent. It is a draft again. `engage.already_sent` if it is too late.
 #[method("engage.draft.undo", public, spaces = "none")]
 pub struct UndoSend { pub id: Id<DraftRow> }
 impl Returns for UndoSend { type Output = DraftRow; type Error = Error; }
 
+/// Deletes a mail that is being written, with its files. Cannot be undone.
 #[method("engage.draft.delete", public, spaces = "none")]
 pub struct DeleteDraft { pub id: Id<DraftRow> }
 impl Returns for DeleteDraft { type Output = (); type Error = Error; }
 
-/// For scripts and other plugins: writes and sends in one step.
+/// Writes a mail and sends it at once. It cannot be taken back. Needs `text` or `html`. The accounts come from `engage.start`.
 #[method("engage.mail.send", public, spaces = "none")]
 pub struct SendMail {
     /// The caller chooses it. The same one again sends nothing, so trying again is safe.
@@ -234,7 +251,9 @@ pub struct SendMail {
     /// One of the two is enough.
     pub text: Option<String>,
     pub html: Option<String>,
+    /// The mail it is a reply to.
     pub answers: Option<Id<MessageRow>>,
+    /// Together up to 5 MB. For more, use a draft.
     pub files: Vec<SmallFile>,
 }
 impl Returns for SendMail { type Output = DraftRow; type Error = Error; }
@@ -242,40 +261,47 @@ impl Returns for SendMail { type Output = DraftRow; type Error = Error; }
 #[data]
 pub struct SmallFile { pub name: String, pub kind: String, /** base64 */ pub data: String }
 
+/// Creates a label for mail, or changes its name, color and place. The caller chooses the id of a new one.
 #[method("engage.label.save", public, spaces = "none")]
 pub struct SaveLabel { pub label: LabelRow }
 impl Returns for SaveLabel { type Output = (); type Error = Error; }
+/// Deletes a label and takes it off all conversations. The mails stay. Cannot be undone.
 #[method("engage.label.delete", public, spaces = "none")]
 pub struct DeleteLabel { pub id: Id<LabelRow> }
 impl Returns for DeleteLabel { type Output = (); type Error = Error; }
 
-#[method("engage.rule.list", public, spaces = "none")]
+/// Lists the user's rules for new mail: what a mail must have, and what is done with it then.
+#[method("engage.rule.list", public, spaces = "none", tool = "read")]
 pub struct ListRules {}
 impl Returns for ListRules { type Output = Vec<RuleRow>; type Error = Error; }
+/// Creates or changes a rule for mail that comes in from now on. For mail that is here already, there is `engage.rule.run`.
 #[method("engage.rule.save", public, spaces = "none")]
 pub struct SaveRule { pub rule: RuleRow }
 impl Returns for SaveRule { type Output = (); type Error = Error; }
+/// Deletes a rule. What it did with mails stays.
 #[method("engage.rule.delete", public, spaces = "none")]
 pub struct DeleteRule { pub id: Id<RuleRow> }
 impl Returns for DeleteRule { type Output = (); type Error = Error; }
-/// Also for mail that is here already, in the background.
+/// Uses a rule for all mail that is here already. It runs in the background.
 #[method("engage.rule.run", public, spaces = "none")]
 pub struct RunRule { pub id: Id<RuleRow> }
 impl Returns for RunRule { type Output = (); type Error = Error; }
 
-/// While typing an address: contacts first, then people the user wrote to.
-#[method("engage.sender.suggest", public, spaces = "none")]
+/// Finds up to 10 people whose name or mail address begins with this text: contacts first, then people the user had mail with.
+#[method("engage.sender.suggest", public, spaces = "none", tool = "read")]
 pub struct SuggestPeople { pub text: String }
 impl Returns for SuggestPeople { type Output = Vec<Person>; type Error = Error; }
-/// Only those with a decision: blocked, or pictures are always shown.
-#[method("engage.sender.list", public, spaces = "none")]
+/// Lists the senders the user has decided about: blocked, or their pictures are always shown.
+#[method("engage.sender.list", public, spaces = "none", tool = "read")]
 pub struct ListSenders {}
 impl Returns for ListSenders { type Output = Vec<SenderRow>; type Error = Error; }
+/// Blocks a sender or not, or always shows the pictures in their mails or not. Empty fields stay as they are.
 #[method("engage.sender.save", public, spaces = "none")]
-pub struct SaveSender { pub address: String, pub show_images: Option<bool>, pub blocked: Option<bool> }
+pub struct SaveSender { /** A mail address, or for SMS a number or the name of a company. */ pub address: String, pub show_images: Option<bool>, pub blocked: Option<bool> }
 impl Returns for SaveSender { type Output = (); type Error = Error; }
 
-/// A new one goes into the selected space, or into the one of its account.
+/// Creates a calendar, or changes its name, color, time zone and whether everybody in the workspace has it. A new one goes into
+/// the selected space, or into the one of its account.
 #[method("engage.calendar.save", public)]
 pub struct SaveCalendar { pub calendar: CalendarRow }
 impl Returns for SaveCalendar { type Output = CalendarRow; type Error = Error; }
@@ -283,6 +309,7 @@ impl Returns for SaveCalendar { type Output = CalendarRow; type Error = Error; }
 #[method("engage.calendar.add_link", public, interactive_only, spaces = "single")]
 pub struct AddCalendarLink { pub url: String, pub name: Option<String>, pub color: String }
 impl Returns for AddCalendarLink { type Output = CalendarRow; type Error = Error; }
+/// Deletes a calendar with all its events. Cannot be undone.
 #[method("engage.calendar.delete", public, interactive_only, spaces = "none")]
 pub struct DeleteCalendar { pub id: Id<CalendarRow> }
 impl Returns for DeleteCalendar { type Output = (); type Error = Error; }
@@ -290,97 +317,114 @@ impl Returns for DeleteCalendar { type Output = (); type Error = Error; }
 #[method("engage.calendar.share", public, interactive_only, spaces = "none")]
 pub struct ShareCalendar { pub id: Id<CalendarRow>, pub everybody: bool, pub with: Vec<UserId> }
 impl Returns for ShareCalendar { type Output = (); type Error = Error; }
-/// Color, reminders, shown or not: only for the caller.
+/// Saves how the user sees a calendar: color, shown or not, and reminders in minutes before an event. Others do not notice.
 #[method("engage.calendar.view", public, spaces = "none")]
 pub struct ViewCalendar { pub view: CalendarMemberRow }
 impl Returns for ViewCalendar { type Output = (); type Error = Error; }
 
-/// Up to 400 days. Events that repeat are there once for each time.
-#[method("engage.event.list", public)]
-pub struct ListEvents { pub from: i64, pub until: i64, pub calendars: Vec<Id<CalendarRow>> }
+/// Lists events between two times, up to 400 days. Events that repeat are there once for each time.
+#[method("engage.event.list", public, tool = "read")]
+pub struct ListEvents { /** Milliseconds since 1970, UTC. */ pub from: i64, /** Milliseconds since 1970, UTC. */ pub until: i64, /** Empty: all of the user. */ pub calendars: Vec<Id<CalendarRow>> }
 impl Returns for ListEvents { type Output = Vec<Occurrence>; type Error = Error; }
 #[data]
 pub struct Occurrence { pub event: EventRow, pub starts_at: i64, pub ends_at: i64 }
-#[method("engage.event.get", public, spaces = "none")]
+/// One event by its id. The ids come from `engage.event.list`. For one that repeats, `repeats` has the rule.
+#[method("engage.event.get", public, spaces = "none", tool = "read")]
 pub struct GetEvent { pub id: Id<EventRow> }
 impl Returns for GetEvent { type Output = EventRow; type Error = Error; }
 
-/// What the user wants to be reminded of since `after`, up to one day ago. For apps that are open.
-#[method("engage.event.reminders", public, spaces = "none")]
-pub struct ListReminders { pub after: i64 }
+/// The reminders of the user that were due since `after`, but not older than a day.
+#[method("engage.event.reminders", public, spaces = "none", tool = "read")]
+pub struct ListReminders { /** Milliseconds since 1970, UTC. */ pub after: i64 }
 impl Returns for ListReminders { type Output = Vec<Reminder>; type Error = Error; }
 #[data]
 pub struct Reminder { pub event: EventRow, pub starts_at: i64, /** When to remind */ pub at: i64 }
 
-/// `starts_at` is when it should start in its series.
+/// Which days of an event that repeats. `starts_at` is when that day should start in its series, in milliseconds since 1970.
 #[data]
 pub enum Which { All, OnlyThis { starts_at: i64 }, FromHere { starts_at: i64 } }
+/// Creates an event, or changes it. The caller chooses the id of a new one. The calendars come from `engage.start`.
 #[method("engage.event.save", public, spaces = "none")]
-pub struct SaveEvent { pub event: EventRow, pub which: Which, /** Sends mail to the guests */ pub tell_guests: bool }
+pub struct SaveEvent { pub event: EventRow, /** Only matters for an event that repeats. */ pub which: Which, /** Sends mail to the guests */ pub tell_guests: bool }
 impl Returns for SaveEvent { type Output = EventRow; type Error = Error; }
+/// Deletes an event, or some days of one that repeats. Cannot be undone.
 #[method("engage.event.delete", public, spaces = "none")]
-pub struct DeleteEvent { pub id: Id<EventRow>, pub which: Which, pub tell_guests: bool }
+pub struct DeleteEvent { pub id: Id<EventRow>, /** Only matters for an event that repeats. */ pub which: Which, /** Sends mail to the guests that it does not take place. */ pub tell_guests: bool }
 impl Returns for DeleteEvent { type Output = (); type Error = Error; }
-/// Answers an invitation and tells the organizer. Google does not take a note.
+/// Answers an invitation and tells the organizer. The note is not sent for calendars at Google.
 #[method("engage.event.answer", public, spaces = "none")]
-pub struct AnswerInvite { pub id: Id<EventRow>, pub answer: Answer, pub note: Option<String> }
+pub struct AnswerInvite { /** The event in the calendar: `event_id` of the invitation of a mail. */ pub id: Id<EventRow>, pub answer: Answer, pub note: Option<String> }
 impl Returns for AnswerInvite { type Output = (); type Error = Error; }
 
 #[data]
 pub struct Contact { pub contact: ContactRow, pub values: Vec<ContactValueRow>, pub groups: Vec<Id<ContactGroupRow>> }
-#[method("engage.contact.list", public, spaces = "none")]
-pub struct ListContacts { pub text: Option<String>, pub group: Option<Id<ContactGroupRow>>, pub starred_only: bool, pub after: Option<String>, pub count: u32 }
+/// Lists the user's contacts by name, with their addresses, numbers and groups.
+#[method("engage.contact.list", public, spaces = "none", tool = "read")]
+pub struct ListContacts { /** Words of the contact, or the beginning of a mail address or number. */ pub text: Option<String>, pub group: Option<Id<ContactGroupRow>>, pub starred_only: bool, /** `next` of the last page. */ pub after: Option<String>, /** 1 to 500. */ pub count: u32 }
 impl Returns for ListContacts { type Output = ContactPage; type Error = Error; }
 #[data]
 pub struct ContactPage { pub contacts: Vec<Contact>, pub next: Option<String> }
-#[method("engage.contact.get", public, spaces = "none")]
+/// One contact with all addresses, numbers and groups. The ids come from `engage.contact.list`.
+#[method("engage.contact.get", public, spaces = "none", tool = "read")]
 pub struct GetContact { pub id: Id<ContactRow> }
 impl Returns for GetContact { type Output = Contact; type Error = Error; }
+/// Creates a contact, or replaces it with all its values and groups: those that are missing are taken away. Contacts from a
+/// phone (`source` is `phone`) cannot be changed.
 #[method("engage.contact.save", public, spaces = "none")]
 pub struct SaveContact { pub contact: Contact }
 impl Returns for SaveContact { type Output = (); type Error = Error; }
+/// Deletes a contact, also at its account if it is kept there. Not possible for contacts from a phone. Cannot be undone.
 #[method("engage.contact.delete", public, spaces = "none")]
 pub struct DeleteContact { pub id: Id<ContactRow> }
 impl Returns for DeleteContact { type Output = (); type Error = Error; }
-/// Keeps the first one and moves everything into it.
+/// Makes one contact out of 2 to 50. The first one stays and gets what the others have; the others are deleted. Cannot be
+/// undone.
 #[method("engage.contact.merge", public, spaces = "none")]
 pub struct MergeContacts { pub ids: Vec<Id<ContactRow>> }
 impl Returns for MergeContacts { type Output = Contact; type Error = Error; }
+/// Creates a group of contacts, or changes its name. Who is in it is saved with `engage.contact.save`.
 #[method("engage.contact.save_group", public, spaces = "none")]
 pub struct SaveGroup { pub group: ContactGroupRow }
 impl Returns for SaveGroup { type Output = (); type Error = Error; }
+/// Deletes a group. Its contacts stay.
 #[method("engage.contact.delete_group", public, spaces = "none")]
 pub struct DeleteGroup { pub id: Id<ContactGroupRow> }
 impl Returns for DeleteGroup { type Output = (); type Error = Error; }
 
-#[method("engage.sms.threads", public)]
-pub struct ListSmsThreads { /** inbox, archive, spam, trash, codes */ pub view: String, pub lines: Vec<Id<SmsLineRow>>, pub after: Option<String>, pub count: u32 }
+/// Lists SMS conversations, the newest first. `codes` gives those with a code for signing in somewhere.
+#[method("engage.sms.threads", public, tool = "read")]
+pub struct ListSmsThreads { /** inbox, archive, spam, trash, codes */ pub view: String, /** Empty: all phone lines of the user. */ pub lines: Vec<Id<SmsLineRow>>, /** `next` of the last page. */ pub after: Option<String>, /** 1 to 200. */ pub count: u32 }
 impl Returns for ListSmsThreads { type Output = SmsThreadPage; type Error = Error; }
 #[data]
 pub struct SmsThreadPage { pub threads: Vec<SmsThreadRow>, /** Only for `codes`: the newest one of each conversation */ pub codes: Vec<SmsRow>, pub next: Option<String> }
-#[method("engage.sms.list", public, spaces = "none")]
-pub struct ListSms { pub thread: Id<SmsThreadRow>, pub after: Option<String>, pub count: u32 }
+/// The messages of one SMS conversation, the newest first. The ids come from `engage.sms.threads`.
+#[method("engage.sms.list", public, spaces = "none", tool = "read")]
+pub struct ListSms { pub thread: Id<SmsThreadRow>, /** `next` of the last page. */ pub after: Option<String>, /** 1 to 500. */ pub count: u32 }
 impl Returns for ListSms { type Output = SmsPage; type Error = Error; }
 #[data]
 pub struct SmsPage { pub messages: Vec<SmsRow>, pub files: Vec<SmsFileRow>, pub next: Option<String> }
 
-/// The phone sends it. If the phone is offline, it waits.
+/// Sends an SMS by the user's phone. If the phone is offline, it waits for up to a day. The lines come from `engage.start`.
 #[method("engage.sms.send", public, spaces = "none")]
 pub struct SendSms {
-    /// The caller chooses it, as for `engage.mail.send`.
+    /// The caller chooses it. The same one again sends nothing, so trying again is safe.
     pub id: Id<SmsRow>,
     pub line: Id<SmsLineRow>,
+    /// Who gets it. With the country, such as +919876543210.
     pub numbers: Vec<String>,
     pub body: String,
 }
 impl Returns for SendSms { type Output = SmsRow; type Error = Error; }
+/// Changes up to 500 SMS conversations: moves them, marks them as read, stars or mutes them. Empty fields stay as they are.
 #[method("engage.sms.change", public, spaces = "none")]
-pub struct ChangeSmsThreads { pub ids: Vec<Id<SmsThreadRow>>, pub place: Option<String>, pub read: Option<bool>, pub starred: Option<bool>, pub muted: Option<bool> }
+pub struct ChangeSmsThreads { pub ids: Vec<Id<SmsThreadRow>>, /** inbox, archive, spam, trash */ pub place: Option<String>, pub read: Option<bool>, pub starred: Option<bool>, pub muted: Option<bool> }
 impl Returns for ChangeSmsThreads { type Output = (); type Error = Error; }
-/// Also takes back one that is still waiting.
+/// Deletes one SMS here. One that is still waiting is not sent. Cannot be undone.
 #[method("engage.sms.delete", public, spaces = "none")]
 pub struct DeleteSms { pub id: Id<SmsRow> }
 impl Returns for DeleteSms { type Output = (); type Error = Error; }
+/// Changes a phone line for SMS, e.g. its name, number or color. The app on the phone makes new ones. Send the whole row:
+/// `lines` of `engage.start`.
 #[method("engage.sms.save_line", public)]
 pub struct SaveLine { pub line: SmsLineRow }
 impl Returns for SaveLine { type Output = (); type Error = Error; }

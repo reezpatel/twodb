@@ -503,9 +503,14 @@ fn is_open(info: &MethodInfo) -> bool {
 impl Host for Kernel {
     fn open_methods(&self) -> Vec<MethodInfo> {
         let all = self.methods.values().filter(|e| is_open(&e.handler.info) && !self.workspaces.is_plugin_off(e.plugin));
-        let mut all: Vec<_> = all.map(|e| e.handler.info).collect();
+        let mut all: Vec<_> = all.map(|e| MethodInfo { spaces: Some(e.spaces), ..e.handler.info }).collect();
         all.sort_by_key(|m| m.name);
         all
+    }
+    fn check_open(&self, method: &str, input: Value) -> Result<(), Error> {
+        let entry = self.methods.get(method).filter(|e| is_open(&e.handler.info) && !self.workspaces.is_plugin_off(e.plugin));
+        let entry = entry.ok_or_else(|| Error::new("method_not_found", format!("There is no method {method:?}.")))?;
+        (entry.handler.request_from_json)(input).map(drop)
     }
     fn call_open(&self, method: &str, input: Value, context: Context) -> BoxFuture<'static, Result<Value, Error>> {
         let (kernel, method, trace) = (self.clone(), method.to_string(), context.scope.trace);

@@ -3,46 +3,49 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
-  /** Everything the screens need, without files of skills and without memory. */
+  /** What the agents of the workspace share: the instruction, prompts, skills, MCP servers and sub-agents. Also the workers (machines) with their folders. Without files of skills and without memory. */
   "decode.start": { params: Start; result: Overview; error: never };
   /** Creates or changes one. Who changed it and when is filled in by the server. Not with an API key. */
   "decode.shared.save": { params: SaveShared; result: null; error: never };
-  /** Not with an API key. */
+  /** Deletes a shared prompt, skill, MCP server or sub-agent for the whole workspace. Not with an API key. */
   "decode.shared.delete": { params: DeleteShared; result: null; error: never };
+  /** The files of a skill, with what is in them, but without `SKILL.md` itself: its text is in `decode.start`. */
   "decode.skill.files": { params: SkillFiles; result: SkillFileRow[]; error: never };
-  /** Not with an API key. */
+  /** Creates a file of a skill, or replaces the one with this path. Not with an API key. */
   "decode.skill.save_file": { params: SaveSkillFile; result: null; error: never };
-  /** Not with an API key. */
+  /** Deletes one file of a skill. Not with an API key. */
   "decode.skill.delete_file": { params: DeleteSkillFile; result: null; error: never };
-  /** Without a value it is deleted. It cannot be read again here, only by workers. Not with an API key. */
+  /** Sets a secret of an MCP server. Without a value it is deleted. It cannot be read again here, only by workers. Not with an API key. */
   "decode.mcp_server.set_secret": { params: SetSecret; result: null; error: never };
-  /** Only for workers, to start the server. */
+  /** The secrets of an MCP server. Only for workers, to start the server. */
   "decode.mcp_server.secrets": { params: ServerSecrets; result: Record<string, string>; error: never };
-  /** Not with an API key. */
+  /** Saves the user's own setting whether they are away. Not with an API key. */
   "decode.preference.save": { params: SavePreference; result: PreferenceRow; error: never };
-  /** Titles only, the last changed first. Without `of`, those of everybody and all principals, for the settings. */
+  /** Titles of memories, the last changed first. The text comes from `decode.memory.read`. If `of` is empty, it gives all of the workspace, but not those of sessions. */
   "decode.memory.list": { params: ListMemories; result: MemoryInfo[]; error: never };
+  /** The text of one memory. Large and small letters in the title make no difference. */
   "decode.memory.read": { params: ReadMemory; result: string; error: never };
-  /** Creates or changes it. */
+  /** Creates a memory, or replaces the one with this title. All members and their agents can read it, unless it is of a session. */
   "decode.memory.save": { params: SaveMemory; result: null; error: never };
+  /** Deletes a memory. Cannot be undone. */
   "decode.memory.delete": { params: DeleteMemory; result: null; error: never };
   /** Only for a worker, with its own key: when it has signed in, when it starts, and every few minutes. One key is one worker: after signing in again, `decode.worker_taken` means that it needs a new id. */
   "decode.worker.register": { params: RegisterWorker; result: WorkerRow; error: never };
   /** Only for a worker, with its own key: a notification for its owner in browsers, also when Decode is closed there. It passes the push services of the browsers, encrypted, and says nothing of the chat but its name. */
   "decode.worker.notify": { params: NotifyOwner; result: null; error: never };
-  /** Not with an API key. */
+  /** Gives a worker of the user another name in the list. Not with an API key. */
   "decode.worker.rename": { params: RenameWorker; result: null; error: never };
-  /** Its folders leave the list too. Nothing is deleted on the machine, but no app can connect any more. Not with an API key. */
+  /** Takes a worker of the user off the list, with its folders. Nothing is deleted on the machine, but no app can connect any more. Not with an API key. */
   "decode.worker.remove": { params: RemoveWorker; result: null; error: never };
-  /** Not with an API key. */
+  /** Changes the name under which a folder of the user is listed. The folder on the machine keeps its name. Not with an API key. */
   "decode.folder.rename": { params: RenameFolder; result: null; error: never };
-  /** With its sessions. Not with an API key. */
+  /** Moves a folder with its sessions to another space. Not with an API key. */
   "decode.folder.move": { params: MoveFolder; result: null; error: never };
-  /** Only from the list. Not with an API key. */
+  /** Takes a folder off the list. Nothing is deleted on the machine. Not with an API key. */
   "decode.folder.remove": { params: RemoveFolder; result: null; error: never };
   /** Shows a worker who somebody is, so that an app never gives it its own key. Only for the owner of the worker, for one use within a minute. Not with an API key. */
   "decode.ticket.create": { params: CreateTicket; result: Ticket; error: never };
-  /** Only for the worker it was made for, with its own key. */
+  /** Tells a worker who made this ticket. Only for the worker it was made for, with its own key. */
   "decode.ticket.check": { params: CheckTicket; result: Id<"User">; error: never };
 }
 
@@ -61,7 +64,7 @@ export interface Tables {
   "decode.preference": PreferenceRow;
 }
 
-/** Only for the worker it was made for, with its own key. */
+/** Tells a worker who made this ticket. Only for the worker it was made for, with its own key. */
 export type CheckTicket = {
   ticket: string;
 };
@@ -71,15 +74,18 @@ export type CreateTicket = {
   worker: Id<"WorkerRow">;
 };
 
+/** Deletes a memory. Cannot be undone. */
 export type DeleteMemory = {
   of: MemoryOf;
   title: string;
 };
 
+/** Deletes a shared prompt, skill, MCP server or sub-agent for the whole workspace. */
 export type DeleteShared = {
   item: SharedId;
 };
 
+/** Deletes one file of a skill. */
 export type DeleteSkillFile = {
   path: string;
   skill: Id<"SkillRow">;
@@ -110,7 +116,7 @@ export type InstructionRow = {
   text: string;
 };
 
-/** Titles only, the last changed first. Without `of`, those of everybody and all principals, for the settings. */
+/** Titles of memories, the last changed first. The text comes from `decode.memory.read`. If `of` is empty, it gives all of the workspace, but not those of sessions. */
 export type ListMemories = {
   of: MemoryOf[];
 };
@@ -179,7 +185,7 @@ export type MemoryRow = {
   title: string;
 };
 
-/** With its sessions. */
+/** Moves a folder with its sessions to another space. */
 export type MoveFolder = {
   id: Id<"FolderRow">;
   space: Id<"Space">;
@@ -224,6 +230,7 @@ export type PromptRow = {
   text: string;
 };
 
+/** The text of one memory. Large and small letters in the title make no difference. */
 export type ReadMemory = {
   of: MemoryOf;
   title: string;
@@ -241,35 +248,38 @@ export type RegisterWorker = {
   version: string;
 };
 
-/** Only from the list. */
+/** Takes a folder off the list. Nothing is deleted on the machine. */
 export type RemoveFolder = {
   id: Id<"FolderRow">;
 };
 
-/** Its folders leave the list too. Nothing is deleted on the machine, but no app can connect any more. */
+/** Takes a worker of the user off the list, with its folders. Nothing is deleted on the machine, but no app can connect any more. */
 export type RemoveWorker = {
   id: Id<"WorkerRow">;
 };
 
+/** Changes the name under which a folder of the user is listed. The folder on the machine keeps its name. */
 export type RenameFolder = {
   id: Id<"FolderRow">;
   name: string;
 };
 
+/** Gives a worker of the user another name in the list. */
 export type RenameWorker = {
   id: Id<"WorkerRow">;
   name: string;
 };
 
-/** Creates or changes it. */
+/** Creates a memory, or replaces the one with this title. All members and their agents can read it, unless it is of a session. */
 export type SaveMemory = {
   of: MemoryOf;
   text: string;
   title: string;
-  /** Then it must exist, and gets the title from above */
+  /** The old title, to rename one. It must exist, and gets the title from above */
   was?: string | null;
 };
 
+/** Saves the user's own setting whether they are away. */
 export type SavePreference = {
   away: boolean;
 };
@@ -279,11 +289,12 @@ export type SaveShared = {
   item: Shared;
 };
 
+/** Creates a file of a skill, or replaces the one with this path. */
 export type SaveSkillFile = {
   file: SkillFileRow;
 };
 
-/** Only for workers, to start the server. */
+/** The secrets of an MCP server. Only for workers, to start the server. */
 export type ServerSecrets = {
   server: Id<"McpServerRow">;
 };
@@ -299,7 +310,7 @@ export type SessionMemoryRow = {
   user_id: Id<"User">;
 };
 
-/** Without a value it is deleted. It cannot be read again here, only by workers. */
+/** Sets a secret of an MCP server. Without a value it is deleted. It cannot be read again here, only by workers. */
 export type SetSecret = {
   name: string;
   server: Id<"McpServerRow">;
@@ -357,6 +368,7 @@ export type SkillFileRow = {
   skill_id: Id<"SkillRow">;
 };
 
+/** The files of a skill, with what is in them, but without `SKILL.md` itself: its text is in `decode.start`. */
 export type SkillFiles = {
   skill: Id<"SkillRow">;
 };
@@ -374,7 +386,7 @@ export type SkillRow = {
   text: string;
 };
 
-/** Everything the screens need, without files of skills and without memory. */
+/** What the agents of the workspace share: the instruction, prompts, skills, MCP servers and sub-agents. Also the workers (machines) with their folders. Without files of skills and without memory. */
 export type Start = Record<string, never>;
 
 /** An agent that another one can start. */

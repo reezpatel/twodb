@@ -162,6 +162,12 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
         };
         users.map(member).collect()
     }
+    /// All spaces of the workspace, with their names.
+    pub fn spaces(&self) -> Result<Vec<(SpaceId, String)>> {
+        let mut q = self.raw.db.prepare_cached("SELECT id, name FROM kernel__space ORDER BY id").map_err(Error::internal)?;
+        let all = q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(Error::internal)?;
+        all.map(|s| s.map_err(Error::internal).and_then(|(id, name)| Ok((id.parse().map_err(Error::internal)?, name)))).collect()
+    }
     /// Whether this user is in the workspace. Ask before giving something to a user that a request names.
     pub fn is_member(&self, user: UserId) -> Result<bool> {
         is_member(self.raw.db, user)

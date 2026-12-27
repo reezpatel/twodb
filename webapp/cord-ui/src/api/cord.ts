@@ -3,69 +3,79 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
-  /** Everything the list of chats needs, in one call. */
+  /** The start screen in one call: all people of the workspace, all chats of the user with their last message and how many are unread, and the user's settings. Good for finding the id of a person or a chat. */
   "cord.start": { params: Start; result: Overview; error: never };
-  /** Gives the chat with this person, and makes it if there is none. */
+  /** Gives the direct chat with this person, and makes it if there is none. The ids of people come from `cord.start`. */
   "cord.chat.direct": { params: OpenDirect; result: ChatInfo; error: never };
-  /** The caller chooses the id, so sending it again is safe. */
+  /** Creates a group with the user as its admin. The caller chooses the id, so sending it again is safe. */
   "cord.chat.group": { params: CreateGroup; result: ChatInfo; error: never };
+  /** One chat of the user: its members, pinned messages, the last message and how many are unread. */
   "cord.chat.get": { params: GetChat; result: ChatInfo; error: never };
-  /** Title, text, picture and who may write. */
+  /** Changes the title, text, picture and who may write of a group. Only its admins can. Get the chat with `cord.chat.get` and send the whole row back. */
   "cord.chat.save": { params: SaveChat; result: null; error: never };
+  /** Adds people to a group. Every member can do this. Those who are in it already stay as they are. */
   "cord.chat.add": { params: AddMembers; result: null; error: never };
+  /** Takes somebody out of a group. Only its admins can. */
   "cord.chat.remove": { params: RemoveMember; result: null; error: never };
+  /** Makes a member of a group an admin, or takes that away. Only admins can, and one admin has to be left. */
   "cord.chat.set_admin": { params: SetAdmin; result: null; error: never };
-  /** The chat then disappears from the user's devices. */
+  /** The user leaves a group. It then disappears from their devices. */
   "cord.chat.leave": { params: LeaveChat; result: null; error: never };
-  /** Deletes a group for everybody. Admins only. Not with an API key. */
+  /** Deletes a group with all its messages for everybody. Cannot be undone. Admins only. Not with an API key. */
   "cord.chat.delete": { params: DeleteChat; result: null; error: never };
-  /** Pinned, archived, muted, marked as unread, cleared. */
+  /** Saves the user's own settings of a chat: pinned, archived, muted, marked as unread, and up to which message it is read or cleared. Nobody else sees them. Send the whole row: `mine` of `cord.chat.get`. */
   "cord.chat.save_mine": { params: SaveMine; result: null; error: never };
-  /** Pictures, documents or links of a chat, the newest first. */
+  /** Messages of a chat with pictures (also videos), with files, or with links, the newest first. */
   "cord.chat.media": { params: ListMedia; result: MessagePage; error: never };
-  /** The newest first. With `around`, this message is in the middle, e.g. after a search. The oldest message of a thread is the one it hangs on. */
+  /** Messages of a chat or of one thread, the newest first. With `around`, this message is in the middle, e.g. after a search. The oldest message of a thread is the one it hangs on. */
   "cord.message.list": { params: ListMessages; result: MessagePage; error: never };
-  /** The caller chooses the ids, so sending it again is safe. Files follow with `kernel.file.upload_link`. */
+  /** Sends a message. The caller chooses the ids, so sending it again is safe. `sender_id` is the user and `kind` is `text`; leave `number`, `call_id`, `notice`, `via`, `edited_at` and `deleted_at` empty. Files follow with `kernel.file.upload_link`. */
   "cord.message.send": { params: SendMessage; result: MessageInfo; error: never };
-  /** After the file of an attachment was sent and `kernel.file.finish` has worked: the others are told that it is there. */
+  /** For apps, after the file of an attachment was sent and `kernel.file.finish` has worked: the others are told that it is there. */
   "cord.message.uploaded": { params: Uploaded; result: null; error: never };
-  /** Only one's own. */
+  /** Changes the text of a message of the user. Others see that it was edited. */
   "cord.message.edit": { params: EditMessage; result: null; error: never };
-  /** For everybody. One's own, or any as an admin of the group. */
+  /** Deletes a message for everybody: its text and files are gone, and this cannot be undone. The user's own, or any as an admin of the group. */
   "cord.message.delete": { params: DeleteMessage; result: null; error: never };
+  /** Gives a message a reaction of the user, one emoji, or takes it back with `on: false`. */
   "cord.message.react": { params: React; result: null; error: never };
+  /** Puts a message on the user's own list of starred ones, or takes it off. Nobody else sees it. */
   "cord.message.star": { params: Star; result: null; error: never };
+  /** Pins a message for everybody in the chat, or takes the pin away. At most 50 in a chat. */
   "cord.message.pin": { params: Pin; result: null; error: never };
-  /** The caller chooses the `key`: the same one again does nothing. */
+  /** Sends copies of messages, with their files, into other chats of the user. At most 30 messages into 30 chats at once. The caller chooses the `key`: the same one again does nothing. */
   "cord.message.forward": { params: Forward; result: null; error: never };
-  /** Who got and who read one of one's own messages. Of a reply that is only in a thread, `read` is always 0: it is not known. */
+  /** Who got and who read one of the user's own messages. Of a reply that is only in a thread, `read` is always 0: it is not known. */
   "cord.message.receipts": { params: GetReceipts; result: ReceiptRow[]; error: never };
+  /** The messages the user has starred, the last starred first. */
   "cord.message.starred": { params: ListStarred; result: MessagePage; error: never };
-  /** Everything up to this message was seen. In a thread, it counts for the thread only. */
+  /** Marks everything up to this message as read by the user. With `thread`, it counts for the thread only. Others can see it. */
   "cord.message.read": { params: MarkRead; result: null; error: never };
-  /** These chats are on this device up to here: two ticks for those who wrote it. */
+  /** For apps: these chats are on this device up to here. Those who wrote it see two ticks. */
   "cord.message.arrived": { params: MarkArrived; result: null; error: never };
-  /** The newest first. `text` may be empty if there is a `sender`. */
+  /** Finds messages in the chats of the user by their words, the newest first. `text` may be empty if there is a `sender`. */
   "cord.search": { params: Search; result: MessagePage; error: never };
-  /** The threads the user follows, the latest first. */
+  /** The messages whose threads the user follows, the thread with the latest reply first. */
   "cord.thread.list": { params: ListThreads; result: MessagePage; error: never };
+  /** Follows a thread, so the user hears of new replies, or stops following it. `message` is the one the thread hangs on. */
   "cord.thread.follow": { params: FollowThread; result: null; error: never };
-  /** One's own line and picture. */
+  /** Saves the line about the user and their picture, which everybody sees. Replaces both: without a picture, the old one is taken away. */
   "cord.person.save": { params: SavePerson; result: null; error: never };
+  /** Saves the user's own settings for all chats: receipts, presence and notifications. Send the whole row; the old one is in `cord.start`. */
   "cord.preference.save": { params: SavePreference; result: null; error: never };
   /** What happens now. An app has it open while it runs, and says with `Looking` when nobody sees it. The first piece is `Still`: from then on nothing is missed, so load what there is after it. `device` is any text that this app always gives. */
   "cord.live": { params: Live; piece: Happened; error: never };
-  /** Which chat and which thread the user sees on this device, so there is no notification for them. Lasts until the next one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online because of it. */
+  /** For apps: which chat and which thread the user sees on this device, so there is no notification for them. Lasts until the next one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online because of it. */
   "cord.live.looking": { params: Looking; result: null; error: never };
-  /** While typing. What comes within 3 seconds after the last one is left out. */
+  /** For apps, while the user types. What comes within 3 seconds after the last one is left out. */
   "cord.live.typing": { params: Typing; result: null; error: never };
-  /** If the other person is calling at this moment, it takes their call. Not with an API key. */
+  /** Calls the other person of a direct chat. If they are calling at this moment, it takes their call. Not with an API key. */
   "cord.call.start": { params: StartCall; result: CallTicket; error: never };
   /** Takes the call on this device. It stops ringing on the others. Not with an API key. */
   "cord.call.answer": { params: AnswerCall; result: CallTicket; error: never };
   /** Declines while it rings, otherwise ends it. Not with an API key. */
   "cord.call.end": { params: EndCall; result: null; error: never };
-  /** The newest first. */
+  /** The calls of the user, the newest first. They happened in direct chats; it only lists them. */
   "cord.call.list": { params: ListCalls; result: CallPage; error: never };
 }
 
@@ -86,6 +96,7 @@ export interface Tables {
   "cord.call": CallRow;
 }
 
+/** Adds people to a group. Every member can do this. Those who are in it already stay as they are. */
 export type AddMembers = {
   chat: Id<"ChatRow">;
   users: Id<"User">[];
@@ -220,24 +231,24 @@ export type ChatRowInput = {
   who_writes: string;
 };
 
-/** The caller chooses the id, so sending it again is safe. */
+/** Creates a group with the user as its admin. The caller chooses the id, so sending it again is safe. */
 export type CreateGroup = {
   id: Id<"ChatRow">;
   members: Id<"User">[];
   title: string;
 };
 
-/** Deletes a group for everybody. Admins only. */
+/** Deletes a group with all its messages for everybody. Cannot be undone. Admins only. */
 export type DeleteChat = {
   chat: Id<"ChatRow">;
 };
 
-/** For everybody. One's own, or any as an admin of the group. */
+/** Deletes a message for everybody: its text and files are gone, and this cannot be undone. The user's own, or any as an admin of the group. */
 export type DeleteMessage = {
   id: Id<"MessageRow">;
 };
 
-/** Only one's own. */
+/** Changes the text of a message of the user. Others see that it was edited. */
 export type EditMessage = {
   id: Id<"MessageRow">;
   text: string;
@@ -250,23 +261,25 @@ export type EndCall = {
   why: string;
 };
 
+/** Follows a thread, so the user hears of new replies, or stops following it. `message` is the one the thread hangs on. */
 export type FollowThread = {
   message: Id<"MessageRow">;
   on: boolean;
 };
 
-/** The caller chooses the `key`: the same one again does nothing. */
+/** Sends copies of messages, with their files, into other chats of the user. At most 30 messages into 30 chats at once. The caller chooses the `key`: the same one again does nothing. */
 export type Forward = {
   key: string;
   messages: Id<"MessageRow">[];
   to: Id<"ChatRow">[];
 };
 
+/** One chat of the user: its members, pinned messages, the last message and how many are unread. */
 export type GetChat = {
   id: Id<"ChatRow">;
 };
 
-/** Who got and who read one of one's own messages. Of a reply that is only in a thread, `read` is always 0: it is not known. */
+/** Who got and who read one of the user's own messages. Of a reply that is only in a thread, `read` is always 0: it is not known. */
 export type GetReceipts = {
   message: Id<"MessageRow">;
 };
@@ -302,46 +315,61 @@ export type Happened = ({
   };
 } | "Missed" | "Still");
 
-/** The chat then disappears from the user's devices. */
+/** The user leaves a group. It then disappears from their devices. */
 export type LeaveChat = {
   chat: Id<"ChatRow">;
 };
 
-/** The newest first. */
+/** The calls of the user, the newest first. They happened in direct chats; it only lists them. */
 export type ListCalls = {
+  /** `next` of the last page */
   after?: string | null;
+  /** At most 200. 0: 50 */
   count: number;
+  /** Only those of others that the user did not take */
   missed: boolean;
 };
 
-/** Pictures, documents or links of a chat, the newest first. */
+/** Messages of a chat with pictures (also videos), with files, or with links, the newest first. */
 export type ListMedia = {
+  /** `next` of the last page */
   after?: string | null;
   chat: Id<"ChatRow">;
+  /** At most 200. 0: 50 */
   count: number;
   /** pictures, files, links */
   kind: string;
 };
 
-/** The newest first. With `around`, this message is in the middle, e.g. after a search. The oldest message of a thread is the one it hangs on. */
+/** Messages of a chat or of one thread, the newest first. With `around`, this message is in the middle, e.g. after a search. The oldest message of a thread is the one it hangs on. */
 export type ListMessages = {
+  /** Only those with a larger `number`, beginning with the next ones. */
   after?: number | null;
   around?: Id<"MessageRow"> | null;
+  /** Only those with a smaller `number`. */
   before?: number | null;
   chat: Id<"ChatRow">;
+  /** At most 200. 0: 50. */
   count: number;
+  /** The message the thread hangs on. */
   thread?: Id<"MessageRow"> | null;
 };
 
+/** The messages the user has starred, the last starred first. */
 export type ListStarred = {
+  /** `next` of the last page */
   after?: string | null;
+  /** At most 200. 0: 50 */
   count: number;
 };
 
-/** The threads the user follows, the latest first. */
+/** The messages whose threads the user follows, the thread with the latest reply first. */
 export type ListThreads = {
+  /** `next` of the last page */
   after?: string | null;
+  /** At most 200. 0: 50 */
   count: number;
+  /** Only those with something new */
   unread: boolean;
 };
 
@@ -350,7 +378,7 @@ export type Live = {
   device: string;
 };
 
-/** Which chat and which thread the user sees on this device, so there is no notification for them. Lasts until the next one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online because of it. */
+/** For apps: which chat and which thread the user sees on this device, so there is no notification for them. Lasts until the next one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online because of it. */
 export type Looking = {
   chat?: Id<"ChatRow"> | null;
   device: string;
@@ -358,14 +386,15 @@ export type Looking = {
   thread?: Id<"MessageRow"> | null;
 };
 
-/** These chats are on this device up to here: two ticks for those who wrote it. */
+/** For apps: these chats are on this device up to here. Those who wrote it see two ticks. */
 export type MarkArrived = {
   chats: Arrived[];
 };
 
-/** Everything up to this message was seen. In a thread, it counts for the thread only. */
+/** Marks everything up to this message as read by the user. With `thread`, it counts for the thread only. Others can see it. */
 export type MarkRead = {
   chat: Id<"ChatRow">;
+  /** `number` of the message */
   number: number;
   thread?: Id<"MessageRow"> | null;
 };
@@ -518,7 +547,7 @@ export type Notice = ("Created" | "Left" | "Pictured" | {
   };
 });
 
-/** Gives the chat with this person, and makes it if there is none. */
+/** Gives the direct chat with this person, and makes it if there is none. The ids of people come from `cord.start`. */
 export type OpenDirect = {
   user: Id<"User">;
 };
@@ -549,6 +578,7 @@ export type PersonRow = {
   picture: Id<"File"> | null;
 };
 
+/** Pins a message for everybody in the chat, or takes the pin away. At most 50 in a chat. */
 export type Pin = {
   message: Id<"MessageRow">;
   on: boolean;
@@ -603,6 +633,7 @@ export type Quote = {
   text: string;
 };
 
+/** Gives a message a reaction of the user, one emoji, or takes it back with `on: false`. */
 export type React = {
   emoji: string;
   message: Id<"MessageRow">;
@@ -629,52 +660,58 @@ export type ReceiptRow = {
   user_id: Id<"User">;
 };
 
+/** Takes somebody out of a group. Only its admins can. */
 export type RemoveMember = {
   chat: Id<"ChatRow">;
   user: Id<"User">;
 };
 
-/** Title, text, picture and who may write. */
+/** Changes the title, text, picture and who may write of a group. Only its admins can. Get the chat with `cord.chat.get` and send the whole row back. */
 export type SaveChat = {
   chat: ChatRowInput;
 };
 
-/** Pinned, archived, muted, marked as unread, cleared. */
+/** Saves the user's own settings of a chat: pinned, archived, muted, marked as unread, and up to which message it is read or cleared. Nobody else sees them. Send the whole row: `mine` of `cord.chat.get`. */
 export type SaveMine = {
   mine: MyChatRowInput;
 };
 
-/** One's own line and picture. */
+/** Saves the line about the user and their picture, which everybody sees. Replaces both: without a picture, the old one is taken away. */
 export type SavePerson = {
   about: string;
   picture?: Id<"File"> | null;
 };
 
+/** Saves the user's own settings for all chats: receipts, presence and notifications. Send the whole row; the old one is in `cord.start`. */
 export type SavePreference = {
   preference: PreferenceRowInput;
 };
 
-/** The newest first. `text` may be empty if there is a `sender`. */
+/** Finds messages in the chats of the user by their words, the newest first. `text` may be empty if there is a `sender`. */
 export type Search = {
+  /** `next` of the last page */
   after?: string | null;
   chat?: Id<"ChatRow"> | null;
+  /** At most 200. 0: 50 */
   count: number;
   sender?: Id<"User"> | null;
   text: string;
 };
 
-/** The caller chooses the ids, so sending it again is safe. Files follow with `kernel.file.upload_link`. */
+/** Sends a message. The caller chooses the ids, so sending it again is safe. `sender_id` is the user and `kind` is `text`; leave `number`, `call_id`, `notice`, `via`, `edited_at` and `deleted_at` empty. Files follow with `kernel.file.upload_link`. */
 export type SendMessage = {
   attachments: AttachmentRowInput[];
   message: MessageRowInput;
 };
 
+/** Makes a member of a group an admin, or takes that away. Only admins can, and one admin has to be left. */
 export type SetAdmin = {
   admin: boolean;
   chat: Id<"ChatRow">;
   user: Id<"User">;
 };
 
+/** Puts a message on the user's own list of starred ones, or takes it off. Nobody else sees it. */
 export type Star = {
   message: Id<"MessageRow">;
   on: boolean;
@@ -687,10 +724,10 @@ export type StarRow = {
   user_id: Id<"User">;
 };
 
-/** Everything the list of chats needs, in one call. */
+/** The start screen in one call: all people of the workspace, all chats of the user with their last message and how many are unread, and the user's settings. Good for finding the id of a person or a chat. */
 export type Start = Record<string, never>;
 
-/** If the other person is calling at this moment, it takes their call. */
+/** Calls the other person of a direct chat. If they are calling at this moment, it takes their call. */
 export type StartCall = {
   chat: Id<"ChatRow">;
   device: string;
@@ -707,13 +744,13 @@ export type ThreadInfo = {
   unread: number;
 };
 
-/** While typing. What comes within 3 seconds after the last one is left out. */
+/** For apps, while the user types. What comes within 3 seconds after the last one is left out. */
 export type Typing = {
   chat: Id<"ChatRow">;
   thread?: Id<"MessageRow"> | null;
 };
 
-/** After the file of an attachment was sent and `kernel.file.finish` has worked: the others are told that it is there. */
+/** For apps, after the file of an attachment was sent and `kernel.file.finish` has worked: the others are told that it is there. */
 export type Uploaded = {
   attachment: Id<"AttachmentRow">;
 };

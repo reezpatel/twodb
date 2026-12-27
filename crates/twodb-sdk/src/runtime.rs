@@ -71,6 +71,8 @@ pub trait Host: Send + Sync {
     /// The methods an AI may call.
     fn open_methods(&self) -> Vec<MethodInfo>;
     /// The same as `call` for one of them, with JSON. Others do not exist here.
+    /// Whether such a call is possible, without making it.
+    fn check_open(&self, method: &str, input: Value) -> Result<(), Error>;
     fn call_open(&self, method: &str, input: Value, context: Context) -> BoxFuture<'static, Result<Value, Error>>;
 }
 

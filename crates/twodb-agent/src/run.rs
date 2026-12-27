@@ -127,7 +127,8 @@ async fn rounds<P: ChatAgent>(cx: &Cx<P>, chat: Id<Chat>, agent: &Agent, kept: &
                 },
                 Open::Interrupted | Open::Sleep { .. } => agent.resume().await.map_err(told)?,
                 Open::Nothing if now.sends() => {
-                    let (ids, from, parts) = prompt::<P>(cx, &now).await?;
+                    let (ids, from, mut parts) = prompt::<P>(cx, &now).await?;
+                    parts.extend(P::aside(cx.clone(), chat, ids.clone()).await?.map(|text| Part::Text { text }));
                     *kept.taken.lock().unwrap_or_else(|e| e.into_inner()) = ids;
                     Some(agent.prompt_from(from, parts).await.map_err(told)?)
                 }

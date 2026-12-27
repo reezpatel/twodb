@@ -95,6 +95,7 @@ pub struct Machine {
     pub load: Option<Load>,
     pub seen_at: i64,
 }
+/// All machines of the workspace that have a worker, whether they are online, and how busy they are.
 #[method("dispatch.workers.list", public, spaces = "none", tool = false)]
 pub struct ListMachines {}
 impl Returns for ListMachines { type Output = Vec<Machine>; type Error = Error; }
@@ -114,6 +115,7 @@ pub struct NewJob {
     /// How many seconds it waits for a worker that is offline. A day, if not given.
     pub wait: Option<u32>,
 }
+/// Runs a command on a machine and gives back at once. Ask with `dispatch.job.get` how it goes.
 #[method("dispatch.job.start", public, spaces = "none", tool = false)]
 pub struct StartJob { pub job: NewJob }
 impl Returns for StartJob { type Output = JobInfo; type Error = Error; }
@@ -130,6 +132,7 @@ pub struct ListJobs {
     pub before: Option<Id<Job>>,
 }
 impl Returns for ListJobs { type Output = Vec<JobInfo>; type Error = Error; }
+/// One job with its state, without its output. Only for who started it and the owner of the machine.
 #[method("dispatch.job.get", public, spaces = "none", tool = false)]
 pub struct GetJob { pub id: Id<Job> }
 impl Returns for GetJob { type Output = JobInfo; type Error = Error; }
@@ -141,6 +144,7 @@ impl Streams for WatchJob { type Item = JobPiece; type Error = Error; }
 #[method("dispatch.job.input", public, spaces = "none", tool = false)]
 pub struct WriteJob { pub id: Id<Job>, pub text: String, pub end: bool }
 impl Returns for WriteJob { type Output = (); type Error = Error; }
+/// Stops a job, or keeps it from starting. If it is over, nothing happens.
 #[method("dispatch.job.stop", public, spaces = "none", tool = false)]
 pub struct StopJob { pub id: Id<Job> }
 impl Returns for StopJob { type Output = JobInfo; type Error = Error; }
@@ -185,6 +189,7 @@ pub struct Report {
 }
 /// How much of the output is here now.
 impl Returns for Report { type Output = i64; type Error = Error; }
+/// The worker tells how busy its machine is.
 #[method("dispatch.worker.load", public, spaces = "none", tool = false)]
 pub struct TellLoad { pub load: Load }
 impl Returns for TellLoad { type Output = (); type Error = Error; }

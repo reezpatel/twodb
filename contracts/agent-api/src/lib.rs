@@ -103,20 +103,20 @@ macro_rules! chat_contract {
         $crate::runs_agents!(RunChat);
 
         /// The chats of this user, the last used first, at most 200.
-        #[::twodb_contract::method(concat!($id, ".chat.list"), public, spaces = "none")]
+        #[::twodb_contract::method(concat!($id, ".chat.list"), public, spaces = "none", tool = false)]
         pub struct ListChats {}
         /// All of them, and again after each change.
-        #[::twodb_contract::method(concat!($id, ".chat.watch"), public, stream, spaces = "none")]
+        #[::twodb_contract::method(concat!($id, ".chat.watch"), public, stream, spaces = "none", tool = false)]
         pub struct WatchChats {}
         impl ::twodb_contract::Streams for WatchChats {
             type Item = Vec<$crate::ChatInfo>;
             type Error = ::twodb_contract::Error;
         }
         /// The id is made by the app: sent twice, it is one chat.
-        #[::twodb_contract::method(concat!($id, ".chat.create"), public, spaces = "none")]
+        #[::twodb_contract::method(concat!($id, ".chat.create"), public, spaces = "none", tool = false)]
         pub struct CreateChat { pub id: ::twodb_contract::Id<$crate::Chat> }
         /// Everything in the log after `after`, then what comes. At most `most` old ones, the newest.
-        #[::twodb_contract::method(concat!($id, ".chat.open"), public, stream, spaces = "none")]
+        #[::twodb_contract::method(concat!($id, ".chat.open"), public, stream, spaces = "none", tool = false)]
         pub struct OpenChat {
             pub id: ::twodb_contract::Id<$crate::Chat>,
             #[serde(default)]
@@ -128,33 +128,34 @@ macro_rules! chat_contract {
             type Error = ::twodb_contract::Error;
         }
         /// Waits in the queue if the agent works. `message` is made by the app: sent twice, it counts once.
-        #[::twodb_contract::method(concat!($id, ".chat.prompt"), public)]
+        #[::twodb_contract::method(concat!($id, ".chat.prompt"), public, tool = false)]
         pub struct PromptChat { pub id: ::twodb_contract::Id<$crate::Chat>, pub message: String, pub parts: Vec<$crate::PromptPart> }
         /// The first answer counts; later ones get `chat.question_over`. Fields left out are skipped.
-        #[::twodb_contract::method(concat!($id, ".chat.answer"), public)]
+        #[::twodb_contract::method(concat!($id, ".chat.answer"), public, tool = false)]
         pub struct AnswerChat { pub id: ::twodb_contract::Id<$crate::Chat>, pub question: String, pub answers: Vec<$crate::Answered> }
         /// Waiting messages stay, but are not sent by themselves.
-        #[::twodb_contract::method(concat!($id, ".chat.stop"), public)]
+        #[::twodb_contract::method(concat!($id, ".chat.stop"), public, tool = false)]
         pub struct StopChat { pub id: ::twodb_contract::Id<$crate::Chat> }
         /// Interrupts the agent and sends what waits.
-        #[::twodb_contract::method(concat!($id, ".chat.send_now"), public)]
+        #[::twodb_contract::method(concat!($id, ".chat.send_now"), public, tool = false)]
         pub struct SendChatNow { pub id: ::twodb_contract::Id<$crate::Chat> }
         /// Replaces a waiting message, or removes it if there are no parts.
-        #[::twodb_contract::method(concat!($id, ".chat.change_queue"), public, spaces = "none")]
+        #[::twodb_contract::method(concat!($id, ".chat.change_queue"), public, spaces = "none", tool = false)]
         pub struct ChangeChatQueue { pub id: ::twodb_contract::Id<$crate::Chat>, pub message: String, pub parts: Vec<$crate::PromptPart> }
         /// The user saw the log up to this number.
-        #[::twodb_contract::method(concat!($id, ".chat.seen"), public, spaces = "none")]
+        #[::twodb_contract::method(concat!($id, ".chat.seen"), public, spaces = "none", tool = false)]
         pub struct ChatSeen { pub id: ::twodb_contract::Id<$crate::Chat>, pub n: u64 }
-        #[::twodb_contract::method(concat!($id, ".chat.rename"), public, spaces = "none")]
+        /// Gives a chat another title.
+        #[::twodb_contract::method(concat!($id, ".chat.rename"), public, spaces = "none", tool = false)]
         pub struct RenameChat { pub id: ::twodb_contract::Id<$crate::Chat>, pub title: String }
         /// Also stops the agent.
-        #[::twodb_contract::method(concat!($id, ".chat.delete"), public, spaces = "none")]
+        #[::twodb_contract::method(concat!($id, ".chat.delete"), public, spaces = "none", tool = false)]
         pub struct DeleteChat { pub id: ::twodb_contract::Id<$crate::Chat> }
         /// For `/`.
-        #[::twodb_contract::method(concat!($id, ".chat.commands"), public)]
+        #[::twodb_contract::method(concat!($id, ".chat.commands"), public, tool = false)]
         pub struct ChatCommands {}
         /// For `@`: things of this plugin.
-        #[::twodb_contract::method(concat!($id, ".chat.find"), public)]
+        #[::twodb_contract::method(concat!($id, ".chat.find"), public, tool = false)]
         pub struct FindForChat { pub text: String }
         /// Lets the agent work until it is done, asks something, or a part of the work is over.
         #[::twodb_contract::job(concat!($id, ".chat.run"), agent, retry = 5, minutes = 30)]

@@ -17,8 +17,9 @@ pub fn worker_limits() -> serde_json::Value {
 pub struct Machines {}
 impl Returns for Machines { type Output = Vec<WorkerRow>; type Error = Error; }
 
-/// Everything the screens need, without files of skills and without memory.
-#[method("decode.start", public, spaces = "none")]
+/// What the agents of the workspace share: the instruction, prompts, skills, MCP servers and sub-agents. Also the workers
+/// (machines) with their folders. Without files of skills and without memory.
+#[method("decode.start", public, spaces = "none", tool = "read")]
 pub struct Start {}
 impl Returns for Start { type Output = Overview; type Error = Error; }
 #[data]
@@ -47,28 +48,32 @@ pub enum Shared {
     McpServer { row: McpServerRow },
     Subagent { row: SubagentRow },
 }
+/// Deletes a shared prompt, skill, MCP server or sub-agent for the whole workspace.
 #[method("decode.shared.delete", public, interactive_only, spaces = "none")]
 pub struct DeleteShared { pub item: SharedId }
 impl Returns for DeleteShared { type Output = (); type Error = Error; }
 #[data]
 pub enum SharedId { Prompt { id: Id<PromptRow> }, Skill { id: Id<SkillRow> }, McpServer { id: Id<McpServerRow> }, Subagent { id: Id<SubagentRow> } }
 
-#[method("decode.skill.files", public, spaces = "none")]
+/// The files of a skill, with what is in them, but without `SKILL.md` itself: its text is in `decode.start`.
+#[method("decode.skill.files", public, spaces = "none", tool = "read")]
 pub struct SkillFiles { pub skill: Id<SkillRow> }
 impl Returns for SkillFiles { type Output = Vec<SkillFileRow>; type Error = Error; }
+/// Creates a file of a skill, or replaces the one with this path.
 #[method("decode.skill.save_file", public, interactive_only, spaces = "none")]
 pub struct SaveSkillFile { pub file: SkillFileRow }
 impl Returns for SaveSkillFile { type Output = (); type Error = Error; }
+/// Deletes one file of a skill.
 #[method("decode.skill.delete_file", public, interactive_only, spaces = "none")]
 pub struct DeleteSkillFile { pub skill: Id<SkillRow>, pub path: String }
 impl Returns for DeleteSkillFile { type Output = (); type Error = Error; }
 
-/// Without a value it is deleted. It cannot be read again here, only by workers.
+/// Sets a secret of an MCP server. Without a value it is deleted. It cannot be read again here, only by workers.
 #[method("decode.mcp_server.set_secret", public, interactive_only, spaces = "none")]
 pub struct SetSecret { pub server: Id<McpServerRow>, pub name: String, pub value: Option<String> }
 impl Returns for SetSecret { type Output = (); type Error = Error; }
-/// Only for workers, to start the server.
-#[method("decode.mcp_server.secrets", public, spaces = "none")]
+/// The secrets of an MCP server. Only for workers, to start the server.
+#[method("decode.mcp_server.secrets", public, spaces = "none", tool = false)]
 pub struct ServerSecrets { pub server: Id<McpServerRow> }
 impl Returns for ServerSecrets { type Output = BTreeMap<String, String>; type Error = Error; }
 /// The same for a plugin of the server whose agent uses this server, e.g. Kinetic. It must not show them to anybody.
@@ -76,6 +81,7 @@ impl Returns for ServerSecrets { type Output = BTreeMap<String, String>; type Er
 pub struct SecretsForPlugin { pub server: Id<McpServerRow> }
 impl Returns for SecretsForPlugin { type Output = BTreeMap<String, String>; type Error = Error; }
 
+/// Saves the user's own setting whether they are away.
 #[method("decode.preference.save", public, interactive_only, spaces = "none")]
 pub struct SavePreference { pub away: bool }
 impl Returns for SavePreference { type Output = PreferenceRow; type Error = Error; }
@@ -91,26 +97,29 @@ pub enum MemoryOf {
     Principal { name: String },
     Session { id: String },
 }
-/// Titles only, the last changed first. Without `of`, those of everybody and all principals, for the settings.
-#[method("decode.memory.list", public, spaces = "none")]
+/// Titles of memories, the last changed first. The text comes from `decode.memory.read`. If `of` is empty, it gives all of the
+/// workspace, but not those of sessions.
+#[method("decode.memory.list", public, spaces = "none", tool = "read")]
 pub struct ListMemories { pub of: Vec<MemoryOf> }
 impl Returns for ListMemories { type Output = Vec<MemoryInfo>; type Error = Error; }
 #[data]
 pub struct MemoryInfo { pub of: MemoryOf, pub title: String, pub edited_by: UserId, pub edited_at: i64 }
-#[method("decode.memory.read", public, spaces = "none")]
+/// The text of one memory. Large and small letters in the title make no difference.
+#[method("decode.memory.read", public, spaces = "none", tool = "read")]
 pub struct ReadMemory { pub of: MemoryOf, pub title: String }
 impl Returns for ReadMemory { type Output = String; type Error = Error; }
-/// Creates or changes it.
+/// Creates a memory, or replaces the one with this title. All members and their agents can read it, unless it is of a session.
 #[method("decode.memory.save", public, spaces = "none")]
-pub struct SaveMemory { pub of: MemoryOf, pub title: String, pub text: String, /** Then it must exist, and gets the title from above */ pub was: Option<String> }
+pub struct SaveMemory { pub of: MemoryOf, pub title: String, pub text: String, /** The old title, to rename one. It must exist, and gets the title from above */ pub was: Option<String> }
 impl Returns for SaveMemory { type Output = (); type Error = Error; }
+/// Deletes a memory. Cannot be undone.
 #[method("decode.memory.delete", public, spaces = "none")]
 pub struct DeleteMemory { pub of: MemoryOf, pub title: String }
 impl Returns for DeleteMemory { type Output = (); type Error = Error; }
 
 /// Only for a worker, with its own key: when it has signed in, when it starts, and every few minutes. One key is one worker: after
 /// signing in again, `decode.worker_taken` means that it needs a new id.
-#[method("decode.worker.register", public, spaces = "none")]
+#[method("decode.worker.register", public, spaces = "none", tool = false)]
 pub struct RegisterWorker {
     pub id: Id<WorkerRow>,
     /// Counts only the first time.
@@ -124,7 +133,7 @@ pub struct RegisterWorker {
 impl Returns for RegisterWorker { type Output = WorkerRow; type Error = Error; }
 /// Only for a worker, with its own key: a notification for its owner in browsers, also when Decode is closed there. It passes the push
 /// services of the browsers, encrypted, and says nothing of the chat but its name.
-#[method("decode.worker.notify", public, spaces = "none")]
+#[method("decode.worker.notify", public, spaces = "none", tool = false)]
 pub struct NotifyOwner { pub session: String, pub title: String, pub what: Notice }
 impl Returns for NotifyOwner { type Output = (); type Error = Error; }
 #[data]
@@ -136,22 +145,24 @@ pub enum Notice {
     Done,
     Failed,
 }
+/// Gives a worker of the user another name in the list.
 #[method("decode.worker.rename", public, interactive_only, spaces = "none")]
 pub struct RenameWorker { pub id: Id<WorkerRow>, pub name: String }
 impl Returns for RenameWorker { type Output = (); type Error = Error; }
-/// Its folders leave the list too. Nothing is deleted on the machine, but no app can connect any more.
+/// Takes a worker of the user off the list, with its folders. Nothing is deleted on the machine, but no app can connect any more.
 #[method("decode.worker.remove", public, interactive_only, spaces = "none")]
 pub struct RemoveWorker { pub id: Id<WorkerRow> }
 impl Returns for RemoveWorker { type Output = (); type Error = Error; }
 
+/// Changes the name under which a folder of the user is listed. The folder on the machine keeps its name.
 #[method("decode.folder.rename", public, interactive_only, spaces = "none")]
 pub struct RenameFolder { pub id: Id<FolderRow>, pub name: String }
 impl Returns for RenameFolder { type Output = (); type Error = Error; }
-/// With its sessions.
+/// Moves a folder with its sessions to another space.
 #[method("decode.folder.move", public, interactive_only, spaces = "none")]
 pub struct MoveFolder { pub id: Id<FolderRow>, pub space: SpaceId }
 impl Returns for MoveFolder { type Output = (); type Error = Error; }
-/// Only from the list.
+/// Takes a folder off the list. Nothing is deleted on the machine.
 #[method("decode.folder.remove", public, interactive_only, spaces = "none")]
 pub struct RemoveFolder { pub id: Id<FolderRow> }
 impl Returns for RemoveFolder { type Output = (); type Error = Error; }
@@ -163,7 +174,7 @@ pub struct CreateTicket { pub worker: Id<WorkerRow> }
 impl Returns for CreateTicket { type Output = Ticket; type Error = Error; }
 #[data]
 pub struct Ticket { pub ticket: String, pub expires: i64 }
-/// Only for the worker it was made for, with its own key.
-#[method("decode.ticket.check", public, spaces = "none")]
+/// Tells a worker who made this ticket. Only for the worker it was made for, with its own key.
+#[method("decode.ticket.check", public, spaces = "none", tool = false)]
 pub struct CheckTicket { pub ticket: String }
 impl Returns for CheckTicket { type Output = UserId; type Error = Error; }

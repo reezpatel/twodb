@@ -6,7 +6,8 @@
 use crate::{Contract, Drive, Node, NodeInfo, OperationState, Page};
 use twodb_contract::prelude::*;
 
-#[method("twodrive.batch.create", public, spaces = "none")]
+/// For apps: begins to send many files at once, so that their progress can be shown together.
+#[method("twodrive.batch.create", public, spaces = "none", tool = false)]
 pub struct CreateBatch {
     pub drive_id: Id<Drive>,
     pub destination_parent_id: Option<Id<Node>>,
@@ -15,18 +16,23 @@ pub struct CreateBatch {
     pub expected_bytes: u64,
 }
 
-#[method("twodrive.batch.list", public, spaces = "none")]
+/// The uploads of many files by the user, the newest first, with their progress.
+#[method("twodrive.batch.list", public, spaces = "none", tool = "read")]
 pub struct ListBatches {
+    /// `next` of the page before.
     pub cursor: Option<String>,
+    /// 50 if left out, at most 200.
     pub limit: Option<u32>,
 }
 
-#[method("twodrive.batch.get", public, spaces = "none")]
+/// How far an upload of many files by the user is, file by file.
+#[method("twodrive.batch.get", public, spaces = "none", tool = "read")]
 pub struct GetBatch {
     pub batch_id: Id<Batch>,
 }
 
-#[method("twodrive.folder.ensure", public, spaces = "none")]
+/// For apps: gives a folder with this name for an upload of many files, and creates it if needed.
+#[method("twodrive.folder.ensure", public, spaces = "none", tool = false)]
 pub struct EnsureFolder {
     pub drive_id: Id<Drive>,
     pub parent_id: Option<Id<Node>>,

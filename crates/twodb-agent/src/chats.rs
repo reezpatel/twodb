@@ -1,7 +1,7 @@
 //! What a plugin can do with chats. Its own methods use these, and `chat_contract!` offers them to apps. Those that end with `_in` work in a
 //! transaction of the plugin; call [`told`] once it is saved.
 use crate::{ChatAgent, Cx, fold::{self, Fold}, live::{self, News}, missing, now, rows::ChatRow, run, store, wrong};
-use agent_api::{Answered, Chat, ChatInfo, LogEntry, OpenPiece, PromptPart, Queued, Status};
+use agent_api::{Answered, Chat, ChatInfo, LogEntry, LogItem, OpenPiece, PromptPart, Queued, Status};
 use std::time::Duration;
 use tokio::{sync::broadcast::error::RecvError, time::timeout};
 use twodb_sdk::{Error, Id, Out, PluginInfo, Result, Row, Tx};
@@ -141,22 +141,21 @@ pub fn note_in<P: ChatAgent>(tx: &Tx<P>, id: Id<Chat>, note: &str, text: String)
 }
 
 /// The first answer counts; later ones get `chat.question_over`. Fields left out are skipped.
-pub async fn answer<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>, question: String, given: Vec<Answered>) -> Result<()> {
+pub fn answer_in<P: ChatAgent>(tx: &Tx<P>, id: Id<Chat>, question: String, given: Vec<Answered>) -> Result<()> {
     if given.iter().map(|a| a.own.len() + a.chosen.iter().map(String::len).sum::<usize>()).sum::<usize>() > LONGEST {
         return Err(wrong("The answer is too long."));
     }
-    cx.db()
-        .tx(move |tx| {
-            edit_in(tx, id, move |c| {
-                let n = &mut c.now.0;
-                let card = n.question.take_if(|q| q.question == question).ok_or_else(|| Error::new("chat.question_over", "This question is not open any more."))?;
-                n.answer = Some((question, fold::answers(&card, &given)));
-                (n.status, n.about) = (Some(Status::Working), None);
-                Ok(())
-            })?;
-            tx.enqueue(run::job::<P>(id))
-        })
-        .await?;
+    edit_in(tx, id, move |c| {
+        let n = &mut c.now.0;
+        let card = n.question.take_if(|q| q.question == question).ok_or_else(|| Error::new("chat.question_over", "This question is not open any more."))?;
+        n.answer = Some((question, fold::answers(&card, &given)));
+        (n.status, n.about) = (Some(Status::Working), None);
+        Ok(())
+    })?;
+    tx.enqueue(run::job::<P>(id))
+}
+pub async fn answer<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>, question: String, given: Vec<Answered>) -> Result<()> {
+    cx.db().tx(move |tx| answer_in(tx, id, question, given)).await?;
     told(cx, id);
     Ok(())
 }
@@ -185,13 +184,18 @@ pub async fn send_now<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>) -> Result<()> {
 }
 /// Replaces a waiting message, or removes it if there are no parts.
 pub async fn change_waiting<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>, new: Queued) -> Result<()> {
+    cx.db().tx(move |tx| change_waiting_in(tx, id, new)).await?;
+    told(cx, id);
+    Ok(())
+}
+pub fn change_waiting_in<P: ChatAgent>(tx: &Tx<P>, id: Id<Chat>, new: Queued) -> Result<()> {
     checked(&new, true)?;
-    change(cx, id, move |c| match c.now.0.queue.iter().position(|q| q.id == new.id) {
+    edit_in(tx, id, move |c| match c.now.0.queue.iter().position(|q| q.id == new.id) {
         None => Err(wrong("This message was sent already.")),
         Some(at) if new.parts.is_empty() => Ok(drop(c.now.0.queue.remove(at))),
         Some(at) => Ok(c.now.0.queue[at].parts = new.parts),
     })
-    .await
+    .map(drop)
 }
 /// The user saw the log up to this number.
 pub async fn saw<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>, n: u64) -> Result<()> {
@@ -216,6 +220,14 @@ pub async fn delete_chat<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>) -> Result<()> {
     Ok(())
 }
 
+/// These entries as they are saved, e.g. for what a turn has used.
+pub async fn entries_of<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>, first: u64, last: u64) -> Result<Vec<agent_core::Entry>> {
+    cx.user()?;
+    if cx.db().get::<Rows<P>>(id).await?.is_none() {
+        return Err(missing());
+    }
+    store::between(cx, id, first.saturating_sub(1), last).await
+}
 /// The log of these entries of the conversation, e.g. of one turn. `first` must be the message with which a turn begins.
 pub async fn log_of<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>, first: u64, last: u64) -> Result<Vec<LogEntry>> {
     cx.user()?;
@@ -227,7 +239,18 @@ pub async fn log_of<P: ChatAgent>(cx: &Cx<P>, id: Id<Chat>, first: u64, last: u6
 }
 
 /// Everything in the log after `after`, then what comes. At most `most` old ones, the newest.
-pub async fn open<P: ChatAgent>(cx: Cx<P>, id: Id<Chat>, after: u64, most: Option<u32>, mut out: Out<OpenPiece>) -> Result<()> {
+pub async fn open<P: ChatAgent>(cx: Cx<P>, id: Id<Chat>, after: u64, most: Option<u32>, out: Out<OpenPiece>) -> Result<()> {
+    follow(cx, id, after, most, false, out).await
+}
+/// Only the turn that begins with the entry `first`: what is there, and what comes until it is over.
+pub async fn open_turn<P: ChatAgent>(cx: Cx<P>, id: Id<Chat>, first: u64, out: Out<OpenPiece>) -> Result<()> {
+    if chat_info(&cx, id).await?.is_none() {
+        return Err(missing());
+    }
+    let after = Fold::before(&cx, id, first).await?.last;
+    follow(cx, id, after, None, true, out).await
+}
+async fn follow<P: ChatAgent>(cx: Cx<P>, id: Id<Chat>, after: u64, most: Option<u32>, one: bool, mut out: Out<OpenPiece>) -> Result<()> {
     cx.user()?;
     let there = async || cx.db().get::<Rows<P>>(id).await;
     let Some(row) = there().await? else { return Err(missing()) };
@@ -251,8 +274,15 @@ pub async fn open<P: ChatAgent>(cx: Cx<P>, id: Id<Chat>, after: u64, most: Optio
             if !ready {
                 new.drain(..new.len().saturating_sub(most.map_or(usize::MAX, |m| m as usize)));
             }
+            let end = new.iter().position(|e| one && matches!(e.item, LogItem::End { .. }));
+            if let Some(end) = end {
+                new.truncate(end + 1);
+            }
             for p in new.chunks(PIECE) {
                 out.send(OpenPiece::Log { first: p[0].n, entries: p.to_vec() }).await?;
+            }
+            if end.is_some() {
+                return out.send(OpenPiece::Ready).await;
             }
             for p in now.drain(..) {
                 // Whoever is slow has a part of it already.

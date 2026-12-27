@@ -31,6 +31,7 @@ impl AsAgent {
     }
 
     /// What can be called now, by name. Plugins that are switched off are left out. What a method does is the description of its request.
+    /// `spaces` is always given.
     pub fn methods(&self) -> Vec<MethodInfo> {
         let mut all = self.context.host.open_methods();
         all.retain(|m| !self.is_own(m.name));
@@ -47,6 +48,13 @@ impl AsAgent {
         let mut new = self.clone();
         new.context.scope.spaces = spaces.to_vec();
         Ok(new)
+    }
+    /// Whether there is such a method and it can read this input. For a call that is saved and made later.
+    pub fn check(&self, method: &str, input: Value) -> Result<()> {
+        if self.is_own(method) {
+            return Err(Error::new("method_not_found", format!("There is no method {method:?}.")));
+        }
+        self.context.host.check_open(method, input)
     }
     pub async fn call(&self, method: &str, input: Value) -> Result<Value> {
         if self.is_own(method) {

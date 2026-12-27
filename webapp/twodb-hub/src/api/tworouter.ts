@@ -3,56 +3,57 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
-  /** All providers that can be added, and what each needs. */
+  /** All providers of AI models that can be added, and what each needs. */
   "tworouter.providers.list": { params: Record<string, never>; result: ProviderInfo[]; error: never };
-  /** All accounts of the workspace, the oldest first. Secrets are never shown. */
+  /** All connected accounts of AI providers in the workspace, the oldest first, and whether they work. Secrets are never shown. */
   "tworouter.connections.list": { params: Record<string, never>; result: Connection[]; error: never };
   /** Adds an account with a key. For those with a subscription, start with `tworouter.sign_in.start`. Not with an API key. */
   "tworouter.connections.create": { params: CreateConnection; result: Saved; error: never };
   /** Changes what is given. A new address needs the secrets again, so that a saved key is never sent somewhere else. Not with an API key. */
   "tworouter.connections.update": { params: UpdateConnection; result: Saved; error: never };
-  /** Its keys are deleted too. The usage stays. Not with an API key. */
+  /** Removes an account with its keys. Its usage stays in the reports. Not with an API key. */
   "tworouter.connections.delete": { params: DeleteConnection; result: null; error: never };
-  /** Tries it, with one word to the default model if the provider has no list of models that needs the key. */
+  /** Tries whether an account works and notes the result. If its list of models does not show that, one word is sent to the default model, which can cost a little. */
   "tworouter.connections.test": { params: TestConnection; result: Connection; error: never };
   /** Starts to sign in with a subscription. Open `url`; it ends on a page that does not load. Not with an API key. */
   "tworouter.sign_in.start": { params: StartSignIn; result: SignInStarted; error: never };
   /** Within 15 minutes, by the same user. Not with an API key. */
   "tworouter.sign_in.finish": { params: FinishSignIn; result: Saved; error: never };
-  /** The saved models of one account. */
+  /** The saved models of one account, with prices. The id comes from `tworouter.connections.list`. */
   "tworouter.models.list": { params: ListModels; result: ModelInfo[]; error: never };
   /** Asks the provider for its models. This also happens once a day. */
   "tworouter.models.refresh": { params: RefreshModels; result: ModelsRefreshed; error: never };
-  /** The models of all accounts. `id` is `<connection>/<model>`, as chats need it. */
+  /** The models of all accounts. `id` is `<connection>/<model>`, as `tworouter.chat.complete` needs it. */
   "tworouter.models.all": { params: Record<string, never>; result: ModelOf[]; error: never };
-  /** What was left when it was last checked. */
+  /** What was left of the quotas and balances of all accounts when they were last checked. */
   "tworouter.quotas.list": { params: Record<string, never>; result: ConnectionQuotas[]; error: never };
-  /** Asks the providers what is left. This also happens every 30 minutes. */
+  /** Asks the providers what is left of quotas and balances. This also happens every 30 minutes. */
   "tworouter.quotas.refresh": { params: RefreshQuotas; result: ConnectionQuotas[]; error: never };
-  /** Sums up the requests, the most used first. An API key gets only its own. */
+  /** Sums up requests, tokens and costs of AI models, the most used first, or day by day. An API key gets only its own. */
   "tworouter.usage.report": { params: ReportUsage; result: UsageSum[]; error: never };
-  /** The newest requests, for 90 days. An API key gets only its own. */
+  /** The newest requests to AI models, without their content. They are kept for 90 days. An API key gets only its own. */
   "tworouter.usage.latest": { params: LatestRequests; result: RequestInfo[]; error: never };
-  /** How often models used which tool. */
+  /** How often models used which tool, the most used first. */
   "tworouter.tools.report": { params: ReportTools; result: ToolSum[]; error: never };
-  /** Tells that the caller ran a tool, for the report. */
+  /** For programs that run tools for a model: tells that one ran, for the report. */
   "tworouter.tools.log": { params: LogTool; result: null; error: never };
-  /** A whole reply at once. `body` and the result look like those of `/v1/chat/completions`. */
+  /** Sends messages to an AI model and gives its whole reply. `body` and the result look like those of `/v1/chat/completions`. It counts as usage and can cost money. */
   "tworouter.chat.complete": { params: Complete; result: unknown; error: never };
-  /** The same piece by piece, as `chat.completion.chunk`. */
+  /** Sends messages to an AI model and gives its reply piece by piece, as `chat.completion.chunk`. */
   "tworouter.chat.stream": { params: Chat; piece: unknown; error: never };
 }
 
-/** The models of all accounts. `id` is `<connection>/<model>`, as chats need it. */
+/** The models of all accounts. `id` is `<connection>/<model>`, as `tworouter.chat.complete` needs it. */
 export type AllModels = null;
 
-/** The same piece by piece, as `chat.completion.chunk`. */
+/** Sends messages to an AI model and gives its reply piece by piece, as `chat.completion.chunk`. */
 export type Chat = {
   body: unknown;
 };
 
-/** A whole reply at once. `body` and the result look like those of `/v1/chat/completions`. */
+/** Sends messages to an AI model and gives its whole reply. `body` and the result look like those of `/v1/chat/completions`. It counts as usage and can cost money. */
 export type Complete = {
+  /** With `model` as in `tworouter.models.all`, and `messages`. */
   body: unknown;
 };
 
@@ -98,7 +99,7 @@ export type CreateConnection = {
   provider: string;
 };
 
-/** Its keys are deleted too. The usage stays. */
+/** Removes an account with its keys. Its usage stays in the reports. */
 export type DeleteConnection = {
   id: Id<"ConnectionKind">;
 };
@@ -120,28 +121,28 @@ export type FinishSignIn = {
   name?: string | null;
 };
 
-/** The newest requests, for 90 days. An API key gets only its own. */
+/** The newest requests to AI models, without their content. They are kept for 90 days. An API key gets only its own. */
 export type LatestRequests = {
   connection?: Id<"ConnectionKind"> | null;
   /** Up to 200. */
   count: number;
 };
 
-/** All accounts of the workspace, the oldest first. Secrets are never shown. */
+/** All connected accounts of AI providers in the workspace, the oldest first, and whether they work. Secrets are never shown. */
 export type ListConnections = null;
 
-/** The saved models of one account. */
+/** The saved models of one account, with prices. The id comes from `tworouter.connections.list`. */
 export type ListModels = {
   connection: Id<"ConnectionKind">;
 };
 
-/** All providers that can be added, and what each needs. */
+/** All providers of AI models that can be added, and what each needs. */
 export type ListProviders = null;
 
-/** What was left when it was last checked. */
+/** What was left of the quotas and balances of all accounts when they were last checked. */
 export type ListQuotas = null;
 
-/** Tells that the caller ran a tool, for the report. */
+/** For programs that run tools for a model: tells that one ran, for the report. */
 export type LogTool = {
   connection: Id<"ConnectionKind">;
   ms: number;
@@ -209,20 +210,20 @@ export type RefreshModels = {
   connection: Id<"ConnectionKind">;
 };
 
-/** Asks the providers what is left. This also happens every 30 minutes. */
+/** Asks the providers what is left of quotas and balances. This also happens every 30 minutes. */
 export type RefreshQuotas = {
   /** All, if empty. */
   connection?: Id<"ConnectionKind"> | null;
 };
 
-/** How often models used which tool. */
+/** How often models used which tool, the most used first. */
 export type ReportTools = {
   connection?: Id<"ConnectionKind"> | null;
   /** Up to 400, with today. */
   days: number;
 };
 
-/** Sums up the requests, the most used first. An API key gets only its own. */
+/** Sums up requests, tokens and costs of AI models, the most used first, or day by day. An API key gets only its own. */
 export type ReportUsage = {
   by: UsageBy;
   connection?: Id<"ConnectionKind"> | null;
@@ -266,7 +267,7 @@ export type StartSignIn = {
   provider: string;
 };
 
-/** Tries it, with one word to the default model if the provider has no list of models that needs the key. */
+/** Tries whether an account works and notes the result. If its list of models does not show that, one word is sent to the default model, which can cost a little. */
 export type TestConnection = {
   id: Id<"ConnectionKind">;
 };

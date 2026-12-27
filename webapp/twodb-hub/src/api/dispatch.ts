@@ -3,25 +3,31 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
+  /** All machines of the workspace that have a worker, whether they are online, and how busy they are. */
   "dispatch.workers.list": { params: ListMachines; result: Machine[]; error: never };
   /** Starts a job and gives what [`WatchJob`] gives. If the caller goes away, the job is stopped. */
   "dispatch.run": { params: Run; piece: JobPiece; error: never };
+  /** Runs a command on a machine and gives back at once. Ask with `dispatch.job.get` how it goes. */
   "dispatch.job.start": { params: StartJob; result: JobInfo; error: never };
   /** Newest first, at most 100. */
   "dispatch.job.list": { params: ListJobs; result: JobInfo[]; error: never };
+  /** One job with its state, without its output. Only for who started it and the owner of the machine. */
   "dispatch.job.get": { params: GetJob; result: JobInfo; error: never };
   /** All output from a place on, and what comes, until it is over. */
   "dispatch.job.watch": { params: WatchJob; piece: JobPiece; error: never };
   /** For its standard input. `end` closes it. */
   "dispatch.job.input": { params: WriteJob; result: null; error: never };
+  /** Stops a job, or keeps it from starting. If it is over, nothing happens. */
   "dispatch.job.stop": { params: StopJob; result: JobInfo; error: never };
   /** Kept open by the worker. First comes everything that is not over, also what it has already. */
   "dispatch.worker.work": { params: Work; piece: Order; error: never };
   /** Can be sent again after a lost connection. */
   "dispatch.worker.report": { params: Report; result: number; error: never };
+  /** The worker tells how busy its machine is. */
   "dispatch.worker.load": { params: TellLoad; result: null; error: never };
 }
 
+/** One job with its state, without its output. Only for who started it and the owner of the machine. */
 export type GetJob = {
   id: Id<"Job">;
 };
@@ -102,6 +108,7 @@ export type ListJobs = {
   worker?: Id<"WorkerRow"> | null;
 };
 
+/** All machines of the workspace that have a worker, whether they are online, and how busy they are. */
 export type ListMachines = Record<string, never>;
 
 export type Load = {
@@ -182,14 +189,17 @@ export type Run = {
   job: NewJob;
 };
 
+/** Runs a command on a machine and gives back at once. Ask with `dispatch.job.get` how it goes. */
 export type StartJob = {
   job: NewJob;
 };
 
+/** Stops a job, or keeps it from starting. If it is over, nothing happens. */
 export type StopJob = {
   id: Id<"Job">;
 };
 
+/** The worker tells how busy its machine is. */
 export type TellLoad = {
   load: Load;
 };
