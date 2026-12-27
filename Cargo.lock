@@ -4582,6 +4582,7 @@ dependencies = [
  "serde_json",
  "tacktick",
  "tacktick-api",
+ "tempfile",
  "tokio",
  "twodb-agent",
  "twodb-contract",

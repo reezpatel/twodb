@@ -20,7 +20,7 @@ pub struct TestKernel {
     kernel: Kernel,
     workspace: Workspace,
     files: MemoryFiles,
-    _folder: TempDir,
+    _folder: Option<TempDir>,
 }
 
 impl TestKernel {
@@ -33,7 +33,18 @@ impl TestKernel {
             .unwrap_or_else(|e| panic!("{e}"));
         kernel.workspaces().set_user_name(user(OWNER), OWNER);
         let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
-        TestKernel { kernel, workspace, files, _folder: folder }
+        TestKernel { kernel, workspace, files, _folder: Some(folder) }
+    }
+    /// In a folder that stays, so that another program can go on there after this one was killed. Files are not kept.
+    pub async fn start_in(folder: &std::path::Path, plugins: impl FnOnce(Builder<Server>) -> Builder<Server>) -> Self {
+        let files = MemoryFiles::default();
+        let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32])).files(files.clone())).start(folder).unwrap_or_else(|e| panic!("{e}"));
+        kernel.workspaces().set_user_name(user(OWNER), OWNER);
+        let workspace = match kernel.workspaces().list().first() {
+            Some(w) => kernel.workspaces().get(*w).expect("the workspace"),
+            None => kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace"),
+        };
+        TestKernel { kernel, workspace, files, _folder: None }
     }
     pub fn kernel(&self) -> &Kernel {
         &self.kernel
@@ -65,7 +76,7 @@ impl TestKernel {
         .unwrap_or_else(|e| panic!("{e}"));
         kernel.workspaces().set_user_name(user(OWNER), OWNER);
         let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
-        TestKernel { kernel, workspace, files, _folder: folder }
+        TestKernel { kernel, workspace, files, _folder: Some(folder) }
     }
 
     /// Runs the actual browser file route with the signed-in context of `name`.

@@ -15,28 +15,30 @@ use twodb_kernel::{OutsideCall, SignedIn};
 use twodb_sdk::{Id, Json, Result, StreamMethod};
 use twodb_sdk_test::{Caller, TestKernel, user};
 
+fn plugins(k: twodb_kernel::Builder<twodb_sdk::host::Server>) -> twodb_kernel::Builder<twodb_sdk::host::Server> {
+    k.private_hosts(vec!["127.0.0.1".into(), "localhost".into()])
+        .plugin::<tworouter::TwoRouter>()
+        .plugin::<decode::Decode>()
+        .plugin::<dispatch::Dispatch>()
+        .plugin::<tacktick::Tacktick>()
+        .plugin::<Membrain>()
+}
 pub struct T {
     pub k: TestKernel,
 }
 impl T {
     pub async fn new() -> T {
         std::sync::LazyLock::force(&model::FAKE);
-        let k = TestKernel::start(|k| {
-            k.private_hosts(vec!["127.0.0.1".into(), "localhost".into()])
-                .plugin::<tworouter::TwoRouter>()
-                .plugin::<decode::Decode>()
-                .plugin::<dispatch::Dispatch>()
-                .plugin::<tacktick::Tacktick>()
-                .plugin::<Membrain>()
-        })
-        .await;
-        let t = T { k };
-        let c = tworouter_api::CreateConnection { name: "fake".into(), provider: "fake".into(), base_url: None, fields: [("api_key".to_string(), "k".to_string())].into(), default_model: Some("big".into()) };
-        t.asha().call(c).await.unwrap();
-        for name in ["asha", "ben"] {
-            t.who(name).call(Start { zone: "Asia/Kolkata".into() }).await.unwrap();
-        }
+        let t = T { k: TestKernel::start(plugins).await };
+        t.set_up().await;
         t
+    }
+    async fn set_up(&self) {
+        let c = tworouter_api::CreateConnection { name: "fake".into(), provider: "fake".into(), base_url: None, fields: [("api_key".to_string(), "k".to_string())].into(), default_model: Some("big".into()) };
+        self.asha().call(c).await.unwrap();
+        for name in ["asha", "ben"] {
+            self.who(name).call(Start { zone: "Asia/Kolkata".into() }).await.unwrap();
+        }
     }
     pub fn who(&self, name: &str) -> Caller<'_> {
         self.k.as_user(name).in_space("Work")

@@ -149,37 +149,57 @@ async fn many_at_once() {
     running.await.unwrap();
 }
 
-/// A server that stops in the middle of the work of many loses nothing and says nothing twice.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_stop_in_the_middle() {
-    let t = T::new().await;
-    const MANY: usize = 40;
-    let run = || {
+const FOLDER: &str = "MEMBRAIN_TEST_FOLDER";
+const MANY: usize = 40;
+/// Only runs when it is started below: the server that is killed in the middle, or the one after it.
+#[test]
+fn child() {
+    let Ok(folder) = std::env::var(FOLDER) else { return };
+    let folder = std::path::PathBuf::from(folder);
+    let again = folder.join("data").exists();
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        std::sync::LazyLock::force(&crate::model::FAKE);
+        let t = T { k: TestKernel::start_in(&folder.join("data"), plugins).await };
+        // The provider is a part of this program, so it has another address each time.
+        for c in t.asha().call(tworouter_api::ListConnections {}).await.unwrap() {
+            t.asha().call(tworouter_api::DeleteConnection { id: c.id }).await.unwrap();
+        }
+        t.set_up().await;
         let kernel = t.k.kernel().clone();
-        tokio::spawn(async move { kernel.run(std::future::pending()).await })
-    };
-    let work = run();
-    let spawns: Vec<_> = (0..MANY).map(|i| spawn(&format!("Of many {i}"), &format!("wait 600\nwait 600\nsay result {i}."), false, json!({}))).collect();
-    let began = std::time::Instant::now();
-    t.say_as("asha", &(spawns.join("\n") + "\nsay all began")).await;
-    let working = async || t.niris().await.iter().filter(|n| n.status == Status::Working).count();
-    while t.niris().await.len() < MANY {
-        assert!(began.elapsed() < Duration::from_secs(60));
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    assert!(working().await > 16, "more than other jobs may be at once");
-    work.abort();
-    let _ = work.await;
-    let _work = run();
-    while t.niris().await.iter().any(|n| n.status != Status::Done) {
-        assert!(began.elapsed() < Duration::from_secs(120), "{:?}", t.niris().await.iter().map(|n| (n.name.clone(), n.status)).collect::<Vec<_>>());
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    let all = t.niris().await;
-    assert_eq!(all.len(), MANY);
-    for n in &all {
-        let i = n.name.rsplit(' ').next().unwrap();
-        assert_eq!(n.result.as_deref(), Some(&*format!("result {i}.")));
-    }
-    assert_eq!(t.messages().await.iter().filter(|m| m.text == "all began").count(), 1);
+        tokio::spawn(async move { kernel.run(std::future::pending()).await });
+        let began = std::time::Instant::now();
+        if !again {
+            let spawns: Vec<_> = (0..MANY).map(|i| spawn(&format!("Of many {i}"), &format!("wait 600\nwait 600\nsay result {i}."), false, json!({}))).collect();
+            t.say_as("asha", &(spawns.join("\n") + "\nsay all began")).await;
+            // Some have worked for a while then, some have just begun, and some are not there yet.
+            while t.niris().await.len() < 30 {
+                assert!(began.elapsed() < Duration::from_secs(60));
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            std::process::abort();
+        }
+        loop {
+            let all = t.niris().await;
+            if all.len() == MANY && all.iter().all(|n| n.status == Status::Done) && t.messages().await.iter().any(|m| m.text == "all began") {
+                break;
+            }
+            assert!(began.elapsed() < Duration::from_secs(120), "{:?}", all.iter().map(|n| (&n.name, n.status, &n.about)).collect::<Vec<_>>());
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        for n in t.niris().await {
+            let i = n.name.rsplit(' ').next().unwrap();
+            assert_eq!(n.result.as_deref(), Some(&*format!("result {i}.")));
+        }
+        assert_eq!(t.messages().await.len(), 2, "what the user said, and one answer");
+    });
+}
+/// A server that is killed in the middle of the work of many loses nothing and says nothing twice.
+#[test]
+fn killed_in_the_middle() {
+    let folder = tempfile::tempdir().unwrap();
+    let run = || std::process::Command::new(std::env::current_exe().unwrap()).args(["niris::child", "--exact", "--nocapture"]).env(FOLDER, folder.path()).output().unwrap();
+    let first = run();
+    assert_eq!(first.status.code(), None, "{}", String::from_utf8_lossy(&first.stderr));
+    let second = run();
+    assert!(second.status.success(), "{}", String::from_utf8_lossy(&second.stderr));
 }
