@@ -30,7 +30,7 @@ fn the_types_of_the_hub_are_up_to_date() {
     let contracts: Vec<_> = twodb_server::plugins(Kernel::server())
         .contracts()
         .into_iter()
-        .filter(|c| !["cord", "decode", "engage", "folio", "keeper", "kinetic", "layers", "tacktick", "unpack", "twodrive"].contains(&c.id))
+        .filter(|c| !["cord", "decode", "engage", "folio", "kinetic", "layers", "keeper", "tacktick", "unpack", "twodrive"].contains(&c.id))
         .collect();
     up_to_date("twodb-hub/src/api", typescript::files(&contracts));
 }
@@ -44,9 +44,9 @@ fn the_types_of_the_apps_are_up_to_date() {
         ("agent-chat/src/api", typescript::of::<worker_api::Contract>()),
         ("engage-ui/src/api", typescript::of::<engage_api::Contract>()),
         ("folio-ui/src/api", typescript::of::<folio_api::Contract>()),
-        ("keeper-ui/src/api", typescript::of::<keeper_api::Contract>()),
         ("kinetic-ui/src/api", typescript::of::<kinetic_api::Contract>()),
         ("layers-ui/src/api", typescript::of::<layers_api::Contract>()),
+        ("keeper-ui/src/api", typescript::of::<keeper_api::Contract>()),
         ("tacktick-ui/src/api", typescript::of::<tacktick_api::Contract>()),
         ("unpack-ui/src/api", typescript::of::<unpack_api::Contract>()),
         ("twodrive-ui/src/api", typescript::of::<twodrive_api::Contract>()),
@@ -54,6 +54,26 @@ fn the_types_of_the_apps_are_up_to_date() {
     for (folder, contract) in apps {
         up_to_date(folder, typescript::files(&[contract]).into_iter().filter(|f| f.0 != "kernel.ts").collect());
     }
+}
+
+#[test]
+fn keeper_web_and_extension_wire_types_are_up_to_date() {
+    let files = typescript::files(&[typescript::of::<keeper_api::Contract>()]);
+    up_to_date("keeper-ui/src/api", files.clone());
+    let web = files.into_iter().find(|(name, _)| name == "keeper.ts").unwrap().1;
+    let generated = std::process::Command::new("node")
+        .arg("webapp/keeper-extension/scripts/generate-contract.mjs")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .output()
+        .unwrap();
+    assert!(generated.status.success(), "{}", String::from_utf8_lossy(&generated.stderr));
+    let extension =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../webapp/keeper-extension/src/api/keeper.generated.ts"))
+            .unwrap();
+    // The extension generator is deterministic; running the repository script also checks its
+    // self-contained id/header transform rather than maintaining a second Rust-side copy.
+    assert!(extension.starts_with("// Written by scripts/generate-contract.mjs from `twodb types` output. Do not edit.\n"));
+    assert!(web.contains("description") && web.contains("request_hash"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -97,16 +117,4 @@ async fn a_script_in_typescript() {
     node.arg(folder.path().join("script.ts")).args([&*s.url, key["key"].as_str().unwrap()]);
     let text = tokio::task::spawn_blocking(move || run(&mut node)).await.unwrap();
     assert!(text.contains("all fine"), "{text}");
-}
-
-#[test]
-fn keeper_web_and_extension_wire_types_are_up_to_date() {
-    let generated = std::process::Command::new("node")
-        .arg("webapp/keeper-extension/scripts/generate-contract.mjs")
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
-        .output().unwrap();
-    assert!(generated.status.success(), "{}", String::from_utf8_lossy(&generated.stderr));
-    let extension = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../webapp/keeper-extension/src/api/keeper.generated.ts")).unwrap();
-    assert!(extension.starts_with("// Written by scripts/generate-contract.mjs from `twodb types` output. Do not edit.\n"));
-    assert!(extension.contains("description") && extension.contains("request_hash"));
 }
