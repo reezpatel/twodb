@@ -76,7 +76,9 @@ await browser(async (b) => {
   await untilSame("only one after the answer", rows, ["Water 5 plants !high", "Buy seeds", "Mend the hose"]);
   await call("tacktick.ticket.delete", { tickets: ["HOME-3"] });
   // To another board by its short name.
-  await fill("New ticket", "Dig a pond /GAR next mon");
+  // A day that is neither today nor tomorrow, no matter when this runs.
+  const later = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][(new Date().getDay() + 3) % 7];
+  await fill("New ticket", `Dig a pond /GAR next ${later}`);
   await keys("Enter");
   await see("GAR-1 added: Dig a pond");
   await press("Open", "[data-slot=toaster] button");
