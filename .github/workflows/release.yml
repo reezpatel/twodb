@@ -160,7 +160,6 @@ jobs:
         include:
           - { system: x86_64-linux, on: ubuntu-24.04 }
           - { system: aarch64-linux, on: ubuntu-24.04-arm }
-          - { system: aarch64-darwin, on: macos-15 }
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
@@ -350,3 +349,27 @@ jobs:
             docker buildx imagetools create -t "ghcr.io/$OWNER/twodb-$part:$version" "ghcr.io/$OWNER/twodb-$part:$from"
             echo "- twodb-$part:$version is $from" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  # Sometimes GitHub has no Mac for a long time. So this one adds its file later, and nothing waits for it. If it fails, so does the whole
+  # run, and the next release builds it again.
+  worker-mac:
+    needs: [plan, publish]
+    if: needs.publish.result == 'success' && !cancelled() && contains(fromJSON(needs.plan.outputs.build), 'worker')
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked -p twodb-worker -p twodb-holder -p decode-acp
+      - name: Pack
+        run: |
+          set -euo pipefail
+          out="twodb-worker-${GITHUB_REF_NAME#v}-aarch64-darwin.tar.gz"
+          for p in twodb-worker twodb-holder decode-acp; do "target/release/$p" --version; done
+          tar czf "$out" -C target/release twodb-worker twodb-holder decode-acp
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" twodb-worker-*.tar.gz --clobber
