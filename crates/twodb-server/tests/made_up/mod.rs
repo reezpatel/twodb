@@ -273,6 +273,8 @@ fn writing(r: &mut Registrar<Engage>) {
         Ok(())
     });
     r.method(async |_: Cx<Engage>, _: SendMail| Err(invalid("Not for the website.")));
+    r.method(async |_: Cx<Engage>, _: GetMail| Err(invalid("Not for the website.")));
+    r.method(async |_: Cx<Engage>, _: GetSms| Err(invalid("Not for the website.")));
     r.method(async |cx: Cx<Engage>, q: SuggestPeople| {
         let (w, text) = (open(&cx)?, q.text.to_lowercase());
         let people = w.contacts.iter().flat_map(|c| {

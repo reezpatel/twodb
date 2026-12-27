@@ -32,8 +32,12 @@ export function BoardScreen({ id, menu, ended }: { id: BoardInfo["id"]; menu: Re
   return <Loaded of={board}>{(content) => <Open content={content} comments={comments.data ?? []} changes={changes.data} here={here} offline={offline} menu={menu} />}</Loaded>;
 }
 
-function Open({ content, comments, changes, here, offline, menu }: { content: BoardContent; comments: CommentInfo[]; changes: ChangeInfo[] | undefined; here: string[]; offline: boolean; menu: ReactNode }) {
-  const { board, diagrams, themes } = content;
+function Open({ content: saved, comments, changes, here, offline, menu }: { content: BoardContent; comments: CommentInfo[]; changes: ChangeInfo[] | undefined; here: string[]; offline: boolean; menu: ReactNode }) {
+  const { board, themes } = saved;
+  // Where they were moved to, until the server has it. An older place that is read meanwhile must not win.
+  const [places, setPlaces] = useState<Record<string, { x: number; y: number }>>({});
+  const content = useMemo(() => ({ ...saved, diagrams: saved.diagrams.map((d) => ({ ...d, ...places[d.id] })) }), [saved, places]);
+  const { diagrams } = content;
   const host = useHost();
   const { me, nameOf, knows } = useLayers();
   const client = useQueryClient();
@@ -50,8 +54,6 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
     document.title = `${board.name} \u00b7 Layers`;
   }, [board.name]);
 
-  // After a place that could not be saved, the drawings go back to where they are.
-  const [again, setAgain] = useState(0);
   const diagram = diagrams.find((d) => d.id === chosen?.scene);
   const part = diagram && chosen?.part !== undefined ? diagram.parts.find((p) => p.key === chosen.part) : undefined;
 
@@ -91,8 +93,12 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
     (id: string, x: number, y: number) => {
       const key = diagrams.find((d) => d.id === id)?.key;
       if (key === undefined) return;
+      const place = { x, y };
+      setPlaces((all) => ({ ...all, [id]: place }));
+      // Saved and read again, or refused: from now on the server says where it is, unless it was moved again.
+      const over = () => setPlaces((all) => (all[id] === place ? Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)) : all));
       clearTimeout(waiting.current.get(id));
-      waiting.current.set(id, setTimeout(() => void move.start({ key, x, y }).catch(() => setAgain((n) => n + 1)), SETTLE));
+      waiting.current.set(id, setTimeout(() => void move.start({ key, x, y }).then(over, over), SETTLE));
     },
     [diagrams, move.start],
   );
@@ -177,7 +183,6 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
             diagrams={diagrams}
             theme={board.theme}
             themes={themes}
-            again={again}
             chosen={diagram ? chosen : undefined}
             onChoose={choose}
             marks={marks}

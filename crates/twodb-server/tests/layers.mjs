@@ -83,8 +83,9 @@ await browser(async (b) => {
   for (let i = 0; i < 60 && !(far = await placed())[1]; i++) await wait(50);
   if (Math.abs(far[1] - 60 / size) > 60 / size * 0.05 + 2 || Math.abs(far[0]) > 2) throw new Error(`moved by ${far} at ${size}`);
   await run(`${title("Who asks the cache")}.focus()`);
-  for (let i = 0; i < 3; i++) await keys("ArrowDown");
-  await untilSame("moved by keys", placed, [far[0], far[1] + 60]);
+  // Slowly enough that each step is saved while the next ones come; none may be lost.
+  for (let i = 0; i < 8; i++) await keys("ArrowDown"), await wait(i % 2 ? 380 : 90);
+  await untilSame("moved by keys", placed, [far[0], far[1] + 160]);
 
   // The view: wheel, Ctrl and wheel, dragging the ground, buttons.
   await press("Show all");

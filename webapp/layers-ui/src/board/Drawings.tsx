@@ -11,8 +11,6 @@ export interface DrawingsProps {
   diagrams: Drawn[];
   theme: string;
   themes: ThemeInfo[];
-  /** Another number puts the drawings back to where they are. */
-  again?: number;
   chosen: SceneChoice | undefined;
   onChoose: (what: SceneChoice | undefined) => void;
   marks?: SceneMark[];
@@ -21,8 +19,8 @@ export interface DrawingsProps {
   ref?: Ref<SceneViewHandle>;
 }
 /** The diagrams of a board in the colors of its theme. */
-export function Drawings({ name, diagrams, theme, themes, again, ...rest }: DrawingsProps) {
+export function Drawings({ name, diagrams, theme, themes, ...rest }: DrawingsProps) {
   const colors = useColors({ board: { theme }, themes });
-  const scenes = useMemo<Scene[]>(() => diagrams.map((d) => ({ id: d.id, title: d.title || d.key, x: d.x, y: d.y, width: d.width, height: d.height, svg: d.svg })), [diagrams, again]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scenes = useMemo<Scene[]>(() => diagrams.map((d) => ({ id: d.id, title: d.title || d.key, x: d.x, y: d.y, width: d.width, height: d.height, svg: d.svg })), [diagrams]);
   return <SceneView {...rest} label={`Diagrams of ${name}`} scenes={scenes} colors={Object.fromEntries(Object.entries(colors).map(([role, c]) => [`--layers-${role}`, c]))} ground={colors["paper"]!} ink={colors["ink"]!} />;
 }

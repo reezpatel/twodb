@@ -94,7 +94,14 @@ impl Running {
         self.server.kernel().workspaces().get(self.root.open).unwrap().transaction(run).await.unwrap_or_else(|e| panic!("{:?}", e.detail));
     }
     pub async fn work(&self) {
-        for (name, e) in self.server.kernel().run_due_jobs().await { assert_eq!(e, None, "{name}"); }
+        // The server does jobs by itself too, so one may have been taken already and not be finished.
+        for _ in 0..1000 {
+            for (name, e) in self.server.kernel().run_due_jobs().await { assert_eq!(e, None, "{name}"); }
+            let busy = |c: &rusqlite::Connection| c.query_row("SELECT count(*) FROM _kernel_job WHERE state = 1", [], |r| r.get::<_, i64>(0)).map_err(Error::internal);
+            if self.server.kernel().workspaces().get(self.root.open).unwrap().transaction(busy).await.unwrap() == 0 { return }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("a job does not end");
     }
     /// Mail comes in only when it is asked for.
     pub async fn account(&self, who: &User, space: SpaceId, address: &str) -> AccountRow {
