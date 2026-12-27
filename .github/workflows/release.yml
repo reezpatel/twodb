@@ -1,24 +1,96 @@
 name: Release
 
-# Push vX.Y.Z to test everything and publish ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z,
-# the Decode app for Android, decode-X.Y.Z.apk, the signed ARM64 Unpack app,
-# unpack-X.Y.Z.apk, and the worker for Linux and Mac, twodb-worker-X.Y.Z-<system>.tar.gz,
-# beside the release.
+# A push to main tests what it affects. A tag vX.Y.Z tests and builds what has changed since the last release that went well, and publishes
+# - ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z, always. If nothing of it has changed, it is the image of that release.
+# - only if they have changed, beside the release: decode-X.Y.Z.apk, unpack-X.Y.Z.apk (both signed, ARM64),
+#   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac.
+# `affected.py` says what a change affects. It is built while the tests run, but published only after they passed.
+# Started by hand, it tests everything and publishes nothing.
 # Never publish it as ghcr.io/<owner>/twodb: the old server pulls that by itself.
 
 on:
   push:
+    branches: [main]
     tags: ["v*.*.*"]
-  # By hand: only the tests, nothing is published.
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
+
+# Of the pushes to main that wait only the last one is tested, compared with the last commit that passed. What runs is never stopped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  test:
+  plan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tests: ${{ steps.plan.outputs.tests }}
+      build: ${{ steps.plan.outputs.build }}
+      images: ${{ steps.plan.outputs.images }}
+      last: ${{ steps.plan.outputs.last }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          # The last run that went well, of a commit that is part of this one. $1: only releases, or any.
+          last() {
+            gh run list --workflow release.yml --status success --limit 100 --json headSha,headBranch,event \
+              -q ".[] | select($1) | .headBranch + \" \" + .headSha" | while read -r name sha; do
+              if git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then echo "$name $sha"; break; fi
+            done
+          }
+          tested=; release=; version=
+          if [ "$EVENT" = push ]; then
+            read -r _ tested <<< "$(last true)" || true
+            read -r version release <<< "$(last '.event == "push" and (.headBranch | test("^v[0-9]+[.][0-9]+[.][0-9]+$"))')" || true
+          fi
+          python3 .github/affected.py HEAD $tested > tests.json
+          python3 .github/affected.py HEAD $release > build.json
+          build='[]'; if [ "$GITHUB_REF_TYPE" = tag ] && [ "$EVENT" = push ]; then build=$(jq -c .build build.json); fi
+          {
+            echo "tests=$(jq -c .tests tests.json)"
+            echo "build=$build"
+            echo "images=$(jq -c '[{ part: "server", file: "Dockerfile" }, { part: "worker", file: "crates/twodb-worker/docker/Dockerfile" }] | map(select(.part | IN($b[])))' --argjson b "$build" -n)"
+            echo "last=${version#v}"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "Tests, compared with ${tested:-nothing}: $(jq -r .why tests.json)"
+            jq -r '.tests[] | "- **\(.name)**: `\(.first)`"' tests.json
+            echo; echo "Builds, compared with ${version:-nothing}: $build"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.tests != '[]'
+    name: test ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.tests) }}
+    env:
+      CHROMIUM: google-chrome
+      TSC: ${{ github.workspace }}/webapp/twodb-hub/node_modules/.bin/tsc
+      FIRST: ${{ matrix.first }}
+      SECOND: ${{ matrix.second }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -27,25 +99,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # Only main saves it: what a tag saves can be read by no other tag.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+      # One test asks cargo about all crates, without a network.
+      - run: cargo fetch --locked
+      - name: Build the tests
+        run: cargo test --locked --no-run $FIRST
+      # Its tests start programs of the worker.
+      - if: contains(matrix.first, '-p decode-client')
+        run: cargo build --locked -p twodb-worker --examples
       # Compile-fail tests compare the exact messages of one compiler version, so they run locally only.
-      - run: cargo test --workspace --locked --no-fail-fast -- --skip does_not_compile
-        env:
-          CHROMIUM: google-chrome
-          TSC: ${{ github.workspace }}/webapp/twodb-hub/node_modules/.bin/tsc
+      - run: cargo test --locked --no-fail-fast $FIRST -- --skip does_not_compile
+      - if: matrix.second != '' && !cancelled()
+        run: cargo test --locked --no-fail-fast $SECOND
 
+  # Everything below is built beside the tests. Only `publish` gives it a version.
   image:
-    needs: test
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
+    name: image ${{ matrix.part }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
-        include:
-          - { name: twodb-server, file: Dockerfile }
-          - { name: twodb-worker, file: crates/twodb-worker/docker/Dockerfile }
+        include: ${{ fromJSON(needs.plan.outputs.images || '[]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -54,26 +141,20 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
           file: ${{ matrix.file }}
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ steps.version.outputs.version }}
+          tags: ghcr.io/${{ github.repository_owner }}/twodb-${{ matrix.part }}:untested-${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   # Programs for machines that run the worker themselves, e.g. with Nix.
   worker:
-    needs: test
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.build), 'worker')
     runs-on: ${{ matrix.on }}
     timeout-minutes: 60
-    permissions:
-      contents: write
     strategy:
       matrix:
         include:
@@ -84,25 +165,24 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo build --release --locked -p twodb-worker -p twodb-holder -p decode-acp
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pack
         run: |
           set -euo pipefail
           out="twodb-worker-${GITHUB_REF_NAME#v}-${{ matrix.system }}.tar.gz"
           for p in twodb-worker twodb-holder decode-acp; do "target/release/$p" --version; done
           tar czf "$out" -C target/release twodb-worker twodb-holder decode-acp
-          # Another job may make it at the same moment.
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "" || gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" "$out" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.system }}
+          path: twodb-worker-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
 
   unpack-android:
-    needs: test
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.build), 'unpack')
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -113,7 +193,6 @@ jobs:
         with:
           flutter-version: 3.50.1
           channel: stable
-          cache: true
       # The Flutter project uses Android SDK 36, while the NDK version is fixed in Flutter 3.50.1.
       - uses: android-actions/setup-android@v3
         with:
@@ -137,13 +216,12 @@ jobs:
             --android-project-arg=-PANDROID_ABI=arm64-v8a \
             --android-project-arg=-Punpack-rust-profile=release \
             --build-name="${GITHUB_REF_NAME#v}"
-      - name: Sign, verify and publish Unpack
+      - name: Sign and verify
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           umask 077
@@ -172,17 +250,18 @@ jobs:
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$out"
           "$tools/apksigner" verify --verbose "$out"
           "$tools/aapt" dump badging "$out" | grep -F "package: name='io.twodb.unpack'" | grep -F "versionName='${GITHUB_REF_NAME#v}'"
-          # Another job may make it at the same moment.
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "" || gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" "$out" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unpack
+          path: unpack-*.apk
+          if-no-files-found: error
+          retention-days: 7
 
   android:
-    needs: test
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.build), 'decode')
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -191,7 +270,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -210,13 +288,12 @@ jobs:
           # not the old aarch64-linux-android-ranlib name.
           export RANLIB="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
           pnpm tauri android build --apk --target aarch64 --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
-      - name: Sign and publish
+      - name: Sign
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           umask 077
@@ -228,6 +305,48 @@ jobs:
           "$tools/zipalign" -P 16 -f 4 apps/decode/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk "$out"
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$out"
           "$tools/apksigner" verify "$out"
-          # Another job may make it at the same moment.
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "" || gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" "$out" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decode
+          path: decode-*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [plan, test, image, worker, unpack-android, android]
+    # What had nothing to do was skipped.
+    if: github.ref_type == 'tag' && github.event_name == 'push' && !failure() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+      actions: read
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD: ${{ needs.plan.outputs.build }}
+          LAST: ${{ needs.plan.outputs.last }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+          if [ -d files ]; then gh release upload "$GITHUB_REF_NAME" files/* --clobber; fi
+          for part in worker server; do
+            if jq -e --arg p "$part" 'index($p) != null' <<< "$BUILD" >/dev/null; then from="untested-$GITHUB_SHA"; else from="$LAST"; fi
+            docker buildx imagetools create -t "ghcr.io/$OWNER/twodb-$part:$version" "ghcr.io/$OWNER/twodb-$part:$from"
+            echo "- twodb-$part:$version is $from" >> "$GITHUB_STEP_SUMMARY"
+          done
