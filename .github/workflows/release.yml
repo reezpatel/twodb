@@ -1,6 +1,6 @@
 name: Release
 
-# A push to main tests what it affects. A tag vX.Y.Z tests and builds what has changed since the last release that went well, and publishes
+# A push to main tests what it affects. A tag vX.Y.Z tests and builds what has changed since the last release, and publishes
 # - ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z, always. If nothing of it has changed, it is the image of that release.
 # - only if they have changed, beside the release: decode-X.Y.Z.apk, unpack-X.Y.Z.apk (both signed, ARM64),
 #   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac.
@@ -51,21 +51,28 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          # The last run that went well, of a commit that is part of this one. $1: only releases, or any.
-          last() {
-            gh run list --workflow release.yml --status success --limit 100 --json headSha,headBranch,event \
-              -q ".[] | select($1) | .headBranch + \" \" + .headSha" | while read -r name sha; do
-              if git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then echo "$name $sha"; break; fi
-            done
-          }
-          tested=; release=; version=
+          # The first line "<name> <commit>" with a commit that is part of this one.
+          part() { while read -r name sha; do if git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then echo "$name $sha"; break; fi; done; }
+          tested=; release=; version=; worker=
           if [ "$EVENT" = push ]; then
-            read -r _ tested <<< "$(last true)" || true
-            read -r version release <<< "$(last '.event == "push" and (.headBranch | test("^v[0-9]+[.][0-9]+[.][0-9]+$"))')" || true
+            # What passed: runs of main, and releases, which are only made after the tests.
+            gh release list --limit 50 --json tagName,isDraft -q '.[] | select(.isDraft | not) | .tagName' | while read -r tag; do
+              if sha=$(git rev-parse -q --verify "$tag^{commit}"); then echo "$tag $sha"; fi
+            done > releases
+            gh run list --workflow release.yml --branch main --status success --limit 50 --json headSha -q '.[] | "main " + .headSha' > runs
+            read -r version release <<< "$(part < releases)" || true
+            read -r _ tested <<< "$(part < runs)" || true
+            if [ -z "$tested" ] || { [ -n "$release" ] && git merge-base --is-ancestor "$tested" "$release"; }; then tested=$release; fi
+            # The last release with the worker for all systems.
+            while read -r tag sha; do
+              if gh release view "$tag" --json assets -q '.assets[].name' | grep -q 'worker.*darwin'; then echo "$tag $sha"; fi
+            done < <(head -n 15 releases) > workers
+            read -r _ worker <<< "$(part < workers)" || true
           fi
           python3 .github/affected.py HEAD $tested > tests.json
           python3 .github/affected.py HEAD $release > build.json
-          build='[]'; if [ "$GITHUB_REF_TYPE" = tag ] && [ "$EVENT" = push ]; then build=$(jq -c .build build.json); fi
+          python3 .github/affected.py HEAD $worker > worker.json
+          build='[]'; if [ "$GITHUB_REF_TYPE" = tag ] && [ "$EVENT" = push ]; then build=$(jq -c --slurpfile w worker.json '.build + [$w[0].build[] | select(. == "worker")] | unique' build.json); fi
           {
             echo "tests=$(jq -c .tests tests.json)"
             echo "build=$build"
@@ -345,16 +352,21 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
-          if [ -d files ]; then gh release upload "$GITHUB_REF_NAME" files/* --clobber; fi
           for part in worker server; do
             if jq -e --arg p "$part" 'index($p) != null' <<< "$BUILD" >/dev/null; then from="untested-$GITHUB_SHA"; else from="$LAST"; fi
             docker buildx imagetools create -t "ghcr.io/$OWNER/twodb-$part:$version" "ghcr.io/$OWNER/twodb-$part:$from"
             echo "- twodb-$part:$version is $from" >> "$GITHUB_STEP_SUMMARY"
           done
+          # Last, as the next release is compared with the last one that is there.
+          files=(); if [ -d files ]; then files=(files/*); fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            if [ ${#files[@]} -gt 0 ]; then gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber; fi
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+          fi
 
-  # Sometimes GitHub has no Mac for a long time. So this one adds its file later, and nothing waits for it. If it fails, so does the whole
-  # run, and the next release builds it again.
+  # Sometimes GitHub has no Mac for a long time. So this one adds its file later, and nothing waits for it. If it fails, the
+  # next release builds the worker again for all systems. `gh run rerun <id> --failed` tries it once more.
   worker-mac:
     needs: [plan, publish]
     if: needs.publish.result == 'success' && !cancelled() && contains(fromJSON(needs.plan.outputs.build), 'worker')
