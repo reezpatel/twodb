@@ -203,7 +203,7 @@ try {
   await wait("the list", async () => (await app.text()).includes("New session") || (await app.js(`location.pathname`)).startsWith("/s/"));
   if (!(await app.js("location.pathname")).startsWith("/s/")) {
     await app.tap("Show menu");
-    await app.tap("say Hello from the machine");
+    await app.tap("say Hello from the machine", "[data-slot=business-sidebar-row] button");
   }
   await app.sees("After the break");
   const log = await app.js(`document.querySelector("main").innerText`);
@@ -294,7 +294,7 @@ try {
   await app.sees("Choose the session for a text");
   await app.picture("8-given");
   await app.tap("Show menu");
-  await app.tap("say Hello from the machine");
+  await app.tap("say Hello from the machine", "[data-slot=business-sidebar-row] button");
   await wait("the text", () => app.js(`document.querySelector("[data-slot=composer] textarea")?.value.includes("Look-at-this")`));
   await app.js(`(() => { const e = document.querySelector("[data-slot=composer] textarea"); e.focus(); e.select(); document.execCommand("delete"); })()`);
   // A picture, as the gallery gives it. `am` lets the app read only what is also the address, while a real app gives the right to both.
@@ -305,7 +305,7 @@ try {
   sh(`am start -a android.intent.action.SEND -t image/png -d content://media/external/images/media/${row} --eu android.intent.extra.STREAM content://media/external/images/media/${row} --grant-read-uri-permission -n ${APP}/.MainActivity`);
   await app.sees("Choose the session for decode-shared.png");
   await app.tap("Show menu");
-  await app.tap("say Hello from the machine");
+  await app.tap("say Hello from the machine", "[data-slot=business-sidebar-row] button");
   await app.sees("decode-shared.png");
   await app.tap("Send");
   await wait("the picture at the agent", async () => (await app.js(`document.querySelector("main").innerText`)).includes("[image]"), 100);

@@ -91,6 +91,8 @@ function Frame({ above, pages, phone = false, offline = false }: Omit<DecodeProp
   const large = useLargeViewport();
   const { pathname } = useLocation();
   useEffect(guard, []);
+  /** On a phone the menu covers the page. A new shell has it closed; what was written stays. */
+  const [shell, setShell] = useState(0);
 
   const at = pathname.slice(base.length).replace(/\/+$/, "");
   const [, place, first, second, part] = at.split("/").map(decodeURIComponent);
@@ -171,13 +173,14 @@ function Frame({ above, pages, phone = false, offline = false }: Omit<DecodeProp
   return (
     <>
       <SidebarShell
+        key={shell}
         sidebar={{
           title: "Decode",
           defaultWidth: 280,
           toolbar: (
             <Stack gap="sm">
               {above}
-              <Button size="sm" variant="secondary" width="full" onClick={() => go("")}>
+              <Button size="sm" variant="secondary" width="full" onClick={() => (go(""), large || setShell((n) => n + 1))}>
                 <Plus /> New session
               </Button>
             </Stack>

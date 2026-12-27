@@ -35,6 +35,14 @@ await browser(
     await run(`${row("twodb")}.querySelector("button").click()`);
     await until("the sessions being there again", `!${row("Repair the sum")}.closest("[inert]")`);
 
+    // A new one is not behind the menu.
+    if (phone) {
+      await press("New session");
+      await see("Say what the agent should do");
+      await until("the menu being closed", `!!document.querySelector("[aria-label='Show menu']") && document.querySelector("[role=combobox][aria-label=Agent]").contains((() => { const r = document.querySelector("[role=combobox][aria-label=Agent]").getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); })())`);
+      await menu();
+    }
+
     // A conversation.
     await run(`[...document.querySelectorAll("[data-slot=business-sidebar-row]")].find((r) => r.innerText.includes("Repair the sum")).querySelector("button").click()`);
     await at("/s/w1/talk");
