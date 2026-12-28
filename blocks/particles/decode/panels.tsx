@@ -34,10 +34,12 @@ const parts: Part[] = [
 /** The tools that this session has. */
 export const partsOf = (s: Session) => parts.filter((p) => (!p.commands || workerOf(s).commands) && (!p.own || s.agent === "decode"));
 
+/** For the title of a `Section`, which is larger for pages. */
+const Small = ({ children }: { children: string }) => <Text as="span" type="heading-6">{children}</Text>;
 /** The tabs only have signs, so the name is here. */
 const Body = ({ title, children }: { title?: string; children: ReactNode }) => (
   <Stack grow scroll="y" padding="md" gap="md">
-    {title ? <Text as="h2" variant="heading">{title}</Text> : null}
+    {title ? <Text as="h2" type="heading-6">{title}</Text> : null}
     {children}
   </Stack>
 );
@@ -52,7 +54,7 @@ function Info({ of: s, state, dialog, go }: PanelProps) {
   return (
     <Stack grow fill>
       <Body title="Info">
-        <Section title="Plan">
+        <Section title={<Small>Plan</Small>}>
           {steps.length ? (
             <>
               <Text variant="caption">{text}</Text>
@@ -64,7 +66,7 @@ function Info({ of: s, state, dialog, go }: PanelProps) {
           )}
         </Section>
         {commands ? (
-          <Section title="Pull requests" actions={<IconButton label="Add a pull request" onClick={() => go({ dialog: "pull" })}><Plus /></IconButton>}>
+          <Section title={<Small>Pull requests</Small>} actions={<IconButton label="Add a pull request" onClick={() => go({ dialog: "pull" })}><Plus /></IconButton>}>
             {all.length ? (
               <Rows>
                 {all.map((p) => (
@@ -103,7 +105,7 @@ function Quota({ of: s }: { of: Session }) {
   return (
     <Stack as="section" aria-label="Agent quota" padding="md" gap="md" divider="top">
       <Stack direction="row" gap="sm" align="baseline" justify="between">
-        <Text as="h3" variant="heading">Agent quota</Text>
+        <Text as="h3" type="heading-6">Agent quota</Text>
         <Text variant="caption" truncate>{provider}{quota?.checked ? ` · checked ${ago(quota.checked)}` : ""}</Text>
       </Stack>
       {quota?.problem ? (
