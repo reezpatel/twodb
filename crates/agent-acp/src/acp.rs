@@ -2,7 +2,7 @@
 use crate::about::{About, Secrets, known};
 use crate::ask::Asks;
 use crate::line::{Line, Sizes, lock};
-use crate::{Command, Host, McpServer, Opening, show, tell};
+use crate::{Command, Host, McpServer, More, Opening, show, tell};
 use agent_client_protocol::Error;
 use agent_client_protocol::v1::schema::{
     AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate, ConfigOptionUpdate, SessionConfigOption, SessionConfigOptionCategory,
@@ -266,10 +266,10 @@ impl Inner {
         });
     }
 
-    pub async fn create(&self, line: &Arc<Line>, folder: Option<PathBuf>, mcp: Vec<McpServer>) -> Result<Arc<Opened>, Error> {
+    pub async fn create(&self, line: &Arc<Line>, folder: Option<PathBuf>, mcp: Vec<McpServer>, more: More) -> Result<Arc<Opened>, Error> {
         let id = new_id(&*self.clock);
         let about = About { folder: folder.clone(), mcp: mcp.iter().map(known).collect(), ..About::default() };
-        let (key, opening) = (self.key(&id), Opening { session: id.clone(), folder, mcp });
+        let (key, opening) = (self.key(&id), Opening { session: id.clone(), folder, mcp, more });
         let _key = key.lock().await;
         self.open_now(line, opening, about, true).await
     }
@@ -286,7 +286,7 @@ impl Inner {
             let busy = self.works(&o).await;
             if o.opening == opening || busy {
                 if o.opening != opening {
-                    line.warn(&id, "The session is working, so its folder and MCP servers stay as they are.");
+                    line.warn(&id, "The session is working, so its folder, skills and MCP servers stay as they are.");
                 }
                 self.allow_questions(line, &o).await?;
                 return Ok(o);

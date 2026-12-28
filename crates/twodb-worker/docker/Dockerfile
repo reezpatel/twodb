@@ -8,6 +8,9 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 COPY contracts contracts
 COPY plugins plugins
+# As in a release, without the v.
+ARG TWODB_VERSION=dev
+ENV TWODB_VERSION=$TWODB_VERSION
 RUN cargo build --release --locked -p twodb-worker -p twodb-holder -p decode-acp
 
 FROM debian:bookworm-slim

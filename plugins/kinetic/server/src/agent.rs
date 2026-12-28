@@ -4,7 +4,8 @@ use agent_core::{Agent, Agents, Change, End, Entry, Item, Limits, Model, Open, O
 use agent_mcp::{Client, How as Reach, NewServer, Servers};
 use async_trait::async_trait;
 use base64::{Engine, prelude::BASE64_STANDARD};
-use decode_api::{McpServerRow, SecretsForPlugin, WorkerRow};
+use decode_api::{McpServerRow, Scope, SecretsForPlugin, WorkerRow};
+use decode_core::{Scoped, Who};
 use dispatch_api::{JobPiece, JobState, NewJob};
 use kinetic_api::*;
 use kinetic_core::words::{self, Around};
@@ -41,6 +42,35 @@ impl Drop for Leash {
     }
 }
 
+/// As Decode knows the agent of a workflow.
+pub fn name(id: Id<Workflow>) -> String {
+    format!("kinetic/{id}")
+}
+trait Shared: Scoped {
+    fn enabled(&self) -> bool;
+}
+impl Shared for decode_api::SkillRow {
+    fn enabled(&self) -> bool {
+        self.enabled
+    }
+}
+impl Shared for McpServerRow {
+    fn enabled(&self) -> bool {
+        self.enabled
+    }
+}
+/// Those that were chosen, and those that are only for this workflow.
+fn pick<'a, R: Shared, I: PartialEq>(who: &Who, all: &'a [R], ids: &[I], id: impl Fn(&R) -> I, what: &str) -> Result<Vec<&'a R>, Fail> {
+    for i in ids {
+        let Some(x) = all.iter().find(|x| id(x) == *i && x.enabled()) else { return Err(Fail::for_good(format!("{what} of this agent does not exist any more, or is switched off."))) };
+        if !who.has(x) {
+            return Err(Fail::for_good(format!("{what} of this agent, {}, is only for other spaces, folders or agents.", x.name())));
+        }
+    }
+    let mine = |x: &R| x.scopes().zip(who.local.as_ref()).is_some_and(|(all, me)| all.contains(me));
+    Ok(who.pick(all.iter().filter(|x| x.enabled() && (ids.contains(&id(x)) || mine(x)))))
+}
+
 pub async fn work(cx: &Cx, w: &Work, around: &Around, input: &mut Option<Value>) -> Result<Outcome, Fail> {
     let Does::Agent { model, instructions, prompt, answer, tools, rounds } = &w.step.does else { return Err(Fail::for_good("This is no agent.")) };
     let text = |t: &str| words::text(t, around).map_err(Fail::for_good);
@@ -54,7 +84,8 @@ pub async fn work(cx: &Cx, w: &Work, around: &Around, input: &mut Option<Value>)
     if let Some(v) = result(&entries, &shape) {
         return Ok(Outcome::Done { way: None, output: v });
     }
-    let shared = if tools.mcp_servers.is_empty() && tools.skills.is_empty() { None } else { Some(cx.call(decode_api::Start {}).await.map_err(Error::from)?) };
+    let shared = cx.call(decode_api::Start {}).await.map_err(Error::from)?;
+    let who = Who { local: Some(Scope::Agent { name: name(w.flow.run.workflow_id) }), space: w.spaces.first().copied() };
     let mut s = Settings::new(model, format!("{ABOUT}\n\n{instructions}"));
     s.without = WITHOUT.map(String::from).into();
     s.limits = Limits { rounds: Some((*rounds).clamp(1, MOST_ROUNDS)), ..Limits::default() };
@@ -72,15 +103,14 @@ pub async fn work(cx: &Cx, w: &Work, around: &Around, input: &mut Option<Value>)
         let worker = tools.machine.or(w.flow.rules.machine).ok_or_else(|| Fail::for_good("Choose a machine for the commands of this agent."))?;
         s = s.tool(Shell { cx: cx.clone(), worker, folder, title: format!("Kinetic: {}", w.step.name) });
     }
-    let shared = shared.unwrap_or_else(|| decode_api::Overview { instruction: None, prompts: vec![], skills: vec![], mcp_servers: vec![], subagents: vec![], workers: vec![], folders: vec![], preference: decode_api::PreferenceRow { id: Id::new(), user_id: w.flow.run.run_as, away: false } });
-    for id in &tools.skills {
-        let k = shared.skills.iter().find(|k| k.id == *id && k.enabled).ok_or_else(|| Fail::for_good("A skill of this agent does not exist any more, or is switched off."))?;
-        s.skills.push(Skill { name: k.name.clone(), description: k.description.clone(), text: k.text.clone() });
-    }
+    let skills = pick(&who, &shared.skills, &tools.skills, |k| k.id, "A skill")?;
+    s.skills.extend(skills.into_iter().map(|k| Skill { name: k.name.clone(), description: k.description.clone(), text: k.text.clone() }));
     let mut servers = vec![];
-    for id in &tools.mcp_servers {
-        let m = shared.mcp_servers.iter().find(|m| m.id == *id && m.enabled).ok_or_else(|| Fail::for_good("An MCP server of this agent does not exist any more, or is switched off."))?;
-        servers.push(server(cx, m).await?);
+    for m in pick(&who, &shared.mcp_servers, &tools.mcp_servers, |m| m.id, "An MCP server")? {
+        // One that was only made for this workflow may be for a machine. It was not chosen here, so it is no mistake.
+        if m.address.is_some() || tools.mcp_servers.contains(&m.id) {
+            servers.push(server(cx, m).await?);
+        }
     }
     // Everybody can read what the agent did, so a server that repeats its key must not bring it there.
     let hidden: Vec<String> = servers.iter().flat_map(|s: &NewServer| s.secrets.clone()).collect();

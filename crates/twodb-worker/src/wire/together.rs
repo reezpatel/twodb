@@ -2,7 +2,7 @@
 use super::Worker;
 use crate::{
     hub::{Hub, Place, Shared, mcp},
-    sessions::Settings,
+    sessions::{Given, Settings},
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -11,9 +11,10 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 use subtle::ConstantTimeEq;
+use twodb_contract::SpaceId;
 use worker_api::Archive;
 
-/// Our own agent. It reads the shared settings itself.
+/// Our own agent. It gets everything with the session, others only what ACP knows.
 const OURS: &str = "decode";
 
 pub(super) struct Together {
@@ -57,18 +58,19 @@ impl Together {
         let (session, _) = key.rsplit_once('.')?;
         bool::from(self.key(session).as_bytes().ct_eq(key.as_bytes())).then(|| session.to_string())
     }
-    /// As in `session/new` of ACP. Other agents get the shared servers here, ours has them in its settings.
-    pub fn mcp_servers(&self, agent: &str, session: &str) -> Vec<Value> {
+    /// What a session gets when it is opened.
+    pub fn given(&self, agent: &str, session: &str, folder: &str) -> Given {
         // Not signed in: there is nothing to offer.
         if self.hub.memory().is_none() {
-            return vec![];
+            return Given::default();
         }
         let memory = json!({ "type": "http", "name": "memory", "url": self.address, "headers": [{ "name": "Authorization", "value": format!("Bearer {}", self.key(session)) }] });
-        let mut all = vec![memory];
-        if agent != OURS {
-            all.extend(self.shared().servers.iter().map(|(name, s)| for_acp(name, s, &|n| std::env::var(n).ok().filter(|_| !n.starts_with("TWODB_")))));
+        let (shared, mut servers) = (self.shared(), vec![memory]);
+        if agent == OURS {
+            return Given { servers, more: Some(shared.given(folder)), folders: vec![] };
         }
-        all
+        servers.extend(shared.servers(folder).iter().map(|(name, s)| for_acp(name, s, &|n| std::env::var(n).ok().filter(|_| !n.starts_with("TWODB_")))));
+        Given { servers, more: None, folders: shared.for_others(folder).cloned().into_iter().collect() }
     }
     pub async fn answer(&self, agent: &str, session: &str, folder: &str, m: &Value) -> Option<Value> {
         let shared = self.shared();
@@ -88,8 +90,8 @@ impl Together {
     // ---- folders ----
 
     /// Into the list of the hub. It is only a list, so nothing else fails with it.
-    pub async fn add_folder(&self, path: &str) {
-        if let Err(e) = self.hub.add_folder(path, &last_part(path), None).await {
+    pub async fn add_folder(&self, path: &str, space: Option<SpaceId>) {
+        if let Err(e) = self.hub.add_folder(path, &last_part(path), space).await {
             tracing::warn!(folder = path, "It is not in the list of the hub: {e}");
         }
     }
@@ -108,23 +110,10 @@ fn merged(mut s: Settings, all: &Shared, memory: &str) -> Settings {
     let text = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or_default().trim().to_string();
     let instructions: Vec<_> = [all.instructions.trim().to_string(), text(d.get("instructions"))].into_iter().filter(|t| !t.is_empty()).collect();
     d.insert("instructions".into(), json!(instructions.join("\n\n")));
-    // It may be written like in `.mcp.json`, but not in both ways.
-    let own = d.remove("mcpServers").or_else(|| d.remove("mcp_servers"));
-    let mut servers = all.servers.clone();
-    servers.extend(own.and_then(|v| if let Value::Object(o) = v { Some(o) } else { None }).unwrap_or_default());
-    d.insert("mcp_servers".into(), Value::Object(servers));
-    let mut add = |name: &str, v: Value| match d.entry(name).or_insert_with(|| json!([])) {
-        Value::Array(a) => a.push(v),
-        // Wrong, and `decode-acp` says so.
-        _ => {}
-    };
-    if let Some(f) = &all.skills {
-        add("skills", json!(f));
+    // If it is wrong, `decode-acp` says so.
+    if let Value::Array(near) = d.entry("near_servers").or_insert_with(|| json!([])) {
+        near.push(json!(memory));
     }
-    if let Some(f) = &all.agents {
-        add("agents", json!(f));
-    }
-    add("near_servers", json!(memory));
     // An address without its key would send ours to somebody else.
     if text(d.get("address")).is_empty()
         && let Some(m) = &all.models
@@ -202,7 +191,7 @@ async fn folders(w: &Worker, now: &Shared) {
         new.sort();
         new.dedup();
         for f in new {
-            w.0.together.add_folder(f).await;
+            w.0.together.add_folder(f, None).await;
         }
     }
 }
@@ -219,8 +208,8 @@ mod tests {
     fn shared() -> Shared {
         let prompt = |name: &str| SavedPrompt { name: name.into(), description: String::new(), text: "shared".into() };
         Shared {
-            instructions: "All.\n".into(), prompts: vec![prompt("a"), prompt("b")], servers: map(json!({ "one": { "url": "https://1" }, "two": { "url": "https://2" } })),
-            skills: Some("/s".into()), agents: Some("/a".into()), models: Some(Models { address: "https://hub/v1".into(), key: "tdb_1".into() }), ..Shared::default()
+            instructions: "All.\n".into(), prompts: vec![prompt("a"), prompt("b")], 
+            models: Some(Models { address: "https://hub/v1".into(), key: "tdb_1".into() }), ..Shared::default()
         }
     }
     #[test]
@@ -233,7 +222,7 @@ mod tests {
         let s = merged(own, &shared(), "http://127.0.0.1:1/mcp");
         assert_eq!(s.prompts.iter().map(|p| &*p.text).collect::<Vec<_>>(), ["own", "shared"]);
         let wanted = json!({
-            "instructions": "All.\n\nOwn.", "mcp_servers": { "one": { "url": "https://1" }, "two": { "command": "x" } }, "skills": ["/mine", "/s"], "agents": ["/a"],
+            "instructions": "All.\n\nOwn.", "mcpServers": { "two": { "command": "x" } }, "skills": ["/mine"],
             "near_servers": ["http://127.0.0.1:1/mcp"], "address": "https://hub/v1", "key": "tdb_1",
         });
         assert_eq!(Value::Object(s.decode), wanted);

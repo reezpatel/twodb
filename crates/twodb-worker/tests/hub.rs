@@ -77,7 +77,7 @@ impl World {
     }
 }
 async fn open(data: &Path, name: &str) -> Hub {
-    Hub::open(Settings { data: data.into(), name: name.into(), commands: true }).await.unwrap_or_else(|e| panic!("{e} {:?}", e.detail))
+    Hub::open(Settings { data: data.into(), name: name.into(), commands: true, home: None }).await.unwrap_or_else(|e| panic!("{e} {:?}", e.detail))
 }
 #[track_caller]
 fn until(f: impl AsyncFn() -> bool) -> impl Future<Output = ()> {
@@ -98,19 +98,19 @@ async fn shows(h: &Hub, f: impl Fn(&Shared) -> bool) {
     let found = timeout(Duration::from_secs(25), s.wait_for(|s| f(s))).await.is_ok();
     if !found {
         let s = h.shared().borrow().clone();
-        panic!("not shown: {:?} {:?} {:?} {:?} {:?}", s.instructions, s.prompts.len(), s.servers.keys().collect::<Vec<_>>(), s.folders, s.problems);
+        panic!("not shown: {:?} {:?} {:?} {:?} {:?}", s.instructions, s.prompts.len(), s.servers.iter().map(|s| &s.name).collect::<Vec<_>>(), s.folders, s.problems);
     }
 }
 fn me() -> Id<twodb_client::contract::User> {
     Id::derived("x", "nobody")
 }
 fn skill(name: &str) -> SkillRow {
-    SkillRow { id: Id::new(), name: name.into(), description: "Use it: \"often\" # yes".into(), text: "Do it.".into(), enabled: true, edited_by: me(), edited_at: 0 }
+    SkillRow { id: Id::new(), name: name.into(), description: "Use it: \"often\" # yes".into(), text: "Do it.".into(), enabled: true, edited_by: me(), edited_at: 0, scopes: Json(None), for_others: false }
 }
 fn server() -> McpServerRow {
     McpServerRow {
         id: Id::new(), name: "git".into(), command: Some("mcp-git".into()), arguments: Json(vec!["--token=${TOKEN}".into(), "${HOME}".into()]), variables: Json([("T".to_string(), "${TOKEN}".to_string())].into()),
-        address: None, headers: Json(BTreeMap::new()), secrets: Json(vec![]), enabled: true, edited_by: me(), edited_at: 0,
+        address: None, headers: Json(BTreeMap::new()), secrets: Json(vec![]), enabled: true, edited_by: me(), edited_at: 0, scopes: Json(None),
     }
 }
 
@@ -124,19 +124,19 @@ async fn what_is_shared_reaches_a_worker_and_works_offline() {
     w.call(SaveShared { item: Shared_::Instruction { row: InstructionRow { id: InstructionRow::the_id(), text: "Be kind.".into(), edited_by: me(), edited_at: 0 } } }).await;
     w.call(SaveShared { item: Shared_::McpServer { row: git.clone() } }).await;
     w.call(SetSecret { server: git.id, name: "TOKEN".into(), value: Some("s3cret".into()) }).await;
-    let sub = SubagentRow { id: Id::new(), name: "tester".into(), description: "Tests".into(), instructions: "Test it.".into(), model: Some("m".into()), tools: Json(Some(vec!["read".into()])), enabled: true, edited_by: me(), edited_at: 0 };
+    let sub = SubagentRow { id: Id::new(), name: "tester".into(), description: "Tests".into(), instructions: "Test it.".into(), model: Some("m".into()), tools: Json(Some(vec!["read".into()])), enabled: true, edited_by: me(), edited_at: 0, scopes: Json(None), skills: Json(None), mcp_servers: Json(None) };
     w.call(SaveShared { item: Shared_::Subagent { row: sub.clone() } }).await;
 
     let h = w.worker(d.path(), "divine").await;
     shows(&h, |s| !s.servers.is_empty() && s.instructions == "Be kind.").await;
     let now = h.shared().borrow().clone();
-    assert_eq!(Value::Object(now.servers.clone()), json!({ "git": { "command": "mcp-git", "args": ["--token=s3cret", "${HOME}"], "env": { "T": "s3cret" } } }));
-    let (skills, agents) = (now.skills.clone().unwrap(), now.agents.clone().unwrap());
+    assert_eq!(Value::Object(now.servers("/x")), json!({ "git": { "command": "mcp-git", "args": ["--token=s3cret", "${HOME}"], "env": { "T": "s3cret" } } }));
+    let (skills, agents) = (now.copies.clone().unwrap().join(s.id.to_string()), now.given("/x")["agents"][0].clone());
     let text = std::fs::read_to_string(skills.join("review/SKILL.md")).unwrap();
     assert_eq!(text, "---\nname: \"review\"\ndescription: \"Use it: \\\"often\\\" # yes\"\n---\n\nDo it.\n");
     let script = skills.join("review/scripts/a.sh");
     assert_eq!((std::fs::read_to_string(&script).unwrap(), std::fs::metadata(&script).unwrap().permissions().mode() & 0o777), ("echo".into(), 0o700));
-    assert!(std::fs::read_to_string(agents.join("tester.md")).unwrap().contains("model: \"m\"\ntools: [\"read\"]\n---\n\nTest it."));
+    assert_eq!((&agents["name"], &agents["instructions"], &agents["model"], &agents["tools"], &agents["skills"]), (&json!("tester"), &json!("Test it."), &json!("m"), &json!(["read"]), &Value::Null));
     // Its key can reach models and nothing that is for people.
     let m = now.models.clone().unwrap();
     assert_eq!(m.address, format!("{}/api/x/tworouter/v1", w.url));
@@ -145,7 +145,7 @@ async fn what_is_shared_reaches_a_worker_and_works_offline() {
 
     // Another value of a secret with the same name, a skill that is switched off, one with another name.
     w.call(SetSecret { server: git.id, name: "TOKEN".into(), value: Some("other".into()) }).await;
-    shows(&h, |s| s.servers["git"]["env"]["T"] == "other").await;
+    shows(&h, |s| s.servers.iter().any(|s| s.how["env"]["T"] == "other")).await;
     w.call(SaveShared { item: Shared_::Skill { row: SkillRow { name: "check".into(), ..s.clone() } } }).await;
     until(async || skills.join("check/scripts/a.sh").exists() && !skills.join("review").exists()).await;
     w.call(SaveShared { item: Shared_::Skill { row: SkillRow { name: "check".into(), enabled: false, ..s.clone() } } }).await;
@@ -163,7 +163,7 @@ async fn what_is_shared_reaches_a_worker_and_works_offline() {
     w.off().await;
     let h = open(d.path(), "divine").await;
     let now = h.shared().borrow().clone();
-    assert_eq!((&*now.instructions, now.away, &now.servers["git"]["env"]["T"]), ("Be kind.", true, &json!("other")));
+    assert_eq!((&*now.instructions, now.away, &now.servers[0].how["env"]["T"]), ("Be kind.", true, &json!("other")));
     let place = Place { session: "s1".into(), folder: "twodb".into() };
     h.memory().unwrap().add(&place, "folder", "Deploy", "With tags").await.unwrap();
     w.on().await;
@@ -299,4 +299,62 @@ async fn folders_and_a_worker_that_is_removed() {
     assert!(h.sign_in("http://192.168.1.5").await.is_err());
     h.close().await;
     let _ = &w.folder;
+}
+
+/// Claude Code and Antigravity look for skills in the home folder. What is only for a space must not be there.
+#[tokio::test(flavor = "multi_thread")]
+async fn skills_for_other_agents() {
+    use std::fs;
+    let w = World::start().await;
+    let (d, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    fs::create_dir_all(home.path().join(".claude/skills/mine")).unwrap();
+    fs::create_dir_all(home.path().join(".claude/skills/taken")).unwrap();
+    std::os::unix::fs::symlink("/nowhere", home.path().join(".claude/skills/own-link")).unwrap();
+    let data = d.path().canonicalize().unwrap();
+    let h = Hub::open(Settings { data: data.clone(), name: "divine".into(), commands: true, home: Some(home.path().into()) }).await.unwrap_or_else(|e| panic!("{e}"));
+    let code = h.sign_in(&w.url).await.unwrap().code;
+    w.allow(&code).await;
+    until(async || h.state().await.unwrap().home.is_some_and(|h| h.synced.is_some())).await;
+    let space = w.server.kernel().workspaces().get(w.root.open).unwrap().create_space(w.root.account.user(), "Work").await.unwrap();
+
+    let there = |dir: &Path| {
+        let mut all: Vec<_> = fs::read_dir(dir).into_iter().flatten().flatten().map(|f| f.file_name().into_string().unwrap()).collect();
+        all.sort();
+        all.join(" ")
+    };
+    let (claude, agents) = (home.path().join(".claude/skills"), home.path().join(".agents/skills"));
+    let save = async |s: &SkillRow| w.call(SaveShared { item: Shared_::Skill { row: s.clone() } }).await;
+    let for_all = |name: &str| SkillRow { for_others: true, ..skill(name) };
+    let for_work = |name: &str| SkillRow { scopes: Json(Some(vec![Scope::Space { id: space }])), ..for_all(name) };
+    let (mut plain, taken) = (for_all("plain"), for_all("taken"));
+    for s in [&skill("silent"), &plain, &taken, &for_work("office"), &for_all("both"), &for_work("both")] {
+        save(s).await;
+    }
+    until(async || there(&claude) == "mine own-link plain taken" && h.shared().borrow().others.contains_key(&space)).await;
+    assert!(fs::read_to_string(claude.join("plain/SKILL.md")).unwrap().contains("Do it."));
+    assert!(fs::symlink_metadata(claude.join("taken")).unwrap().is_dir(), "it belongs to the user");
+    assert!(!agents.exists(), "nobody reads that here");
+    let problems = h.state().await.unwrap().home.unwrap().problems;
+    assert!(problems.len() == 1 && problems[0].contains("`taken`"), "{problems:?}");
+    // The home folder would win, so the general one of two with the same name comes over the folder of the space too.
+    let of_space = h.shared().borrow().others[&space].clone();
+    assert_eq!((there(&of_space.join(".claude/skills")), there(&of_space.join(".agents/skills"))), ("both office".into(), "both office".into()));
+    let mine = h.shared().borrow().skills.iter().find(|s| s.name == "both" && s.scopes.is_some()).unwrap().folder.clone();
+    assert_eq!(fs::read_link(of_space.join(".claude/skills/both")).unwrap(), mine);
+
+    // Another agent is installed; one is switched off, one gets another name.
+    fs::create_dir(home.path().join(".gemini")).unwrap();
+    save(&SkillRow { for_others: false, ..taken }).await;
+    plain.name = "simple".into();
+    save(&plain).await;
+    until(async || there(&claude) == "mine own-link simple taken" && there(&agents) == "simple").await;
+    until(async || h.state().await.unwrap().home.unwrap().problems.is_empty()).await;
+    // Started again, and signed out: only what belongs to the user is left.
+    h.close().await;
+    drop(h);
+    let h = Hub::open(Settings { data, name: "divine".into(), commands: true, home: Some(home.path().into()) }).await.unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(there(&agents), "simple");
+    h.sign_out().await.unwrap();
+    assert_eq!((there(&claude), there(&agents), of_space.exists()), ("mine own-link taken".into(), String::new(), false));
+    h.close().await;
 }

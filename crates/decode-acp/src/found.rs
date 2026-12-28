@@ -23,6 +23,10 @@ pub struct Places {
     skills: Vec<Dir>,
     agents: Vec<Dir>,
     prompts: Vec<Dir>,
+    /// Single folders with a skill, after all others.
+    more: Vec<PathBuf>,
+    /// What is really in here is not used if it is found elsewhere.
+    hidden: Option<PathBuf>,
 }
 struct Dir {
     path: PathBuf,
@@ -49,6 +53,11 @@ impl Places {
         p.prompts.extend(free(&s.prompts, true));
         p
     }
+    /// Skills that the client has for this session. The home folder may have links to all of its skills, also to some that are for others.
+    pub fn with(mut self, skills: Vec<PathBuf>, hidden: Option<PathBuf>) -> Self {
+        (self.more, self.hidden) = (skills, hidden.and_then(|h| h.canonicalize().ok()));
+        self
+    }
 }
 
 #[derive(Default)]
@@ -58,15 +67,17 @@ pub struct Found {
     pub commands: Vec<Command>,
 }
 /// A sub-agent. Which tools and models there are is only known later.
+#[derive(Default)]
 pub struct Kind {
-    from: PathBuf,
-    name: String,
-    description: String,
-    text: String,
-    model: Option<String>,
-    effort: Option<Effort>,
-    tools: Option<Vec<String>>,
-    not: Vec<String>,
+    /// For the notes.
+    pub from: String,
+    pub name: String,
+    pub description: String,
+    pub text: String,
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
+    pub tools: Option<Vec<String>>,
+    pub not: Vec<String>,
 }
 
 /// `commands`: whether commands can run at all.
@@ -75,24 +86,33 @@ pub fn find(places: &Places, commands: bool, notes: &mut Vec<String>) -> Found {
     let mut out = Found::default();
     let mut prompts: Vec<(usize, Command)> = vec![];
     let (mut skills, mut agents, mut seen) = (HashSet::new(), HashSet::new(), HashSet::new());
-    for dir in unique(&places.skills) {
-        let mut here = HashSet::new();
-        for (name, path) in r.entries(&dir.path, &dir.reach).into_iter().filter(|(_, p)| p.is_dir()) {
-            let Some(file) = r.file(&path.join("SKILL.md"), &dir.reach) else { continue };
-            let name = file.name().unwrap_or(name);
-            if !r.first(&mut skills, &mut here, &name, &file.path) {
-                continue;
-            }
-            let text = file.with_neighbours(&path, &dir.reach);
-            let description = file.description();
-            if file.flag("user-invocable", true) {
-                let hint = file.text("argument-hint").or_else(|| Some("what to do".into()));
-                let prompt = file.prompt(&text, commands);
-                prompts.push((dir.rank, Command { name: name.clone(), description: description.clone(), hint, prompt }));
-            }
-            if !file.flag("disable-model-invocation", false) {
-                out.skills.push(Skill { name, description, text: cut(text, &file.path) });
-            }
+    let mut found = vec![];
+    for (n, dir) in unique(&places.skills).enumerate() {
+        let hidden = |p: &Path| places.hidden.as_ref().is_some_and(|h| p.canonicalize().is_ok_and(|p| p.starts_with(h)));
+        let here = r.entries(&dir.path, &dir.reach).into_iter().filter(|(_, p)| p.is_dir() && !hidden(p));
+        found.extend(here.map(|(name, path)| (n, dir.rank, &dir.reach, name, path)));
+    }
+    let free = Reach::default();
+    for path in &places.more {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        found.push((usize::MAX, usize::MAX - 1, &free, name, path.clone()));
+    }
+    let mut here = (0, HashSet::new());
+    for (n, rank, reach, name, path) in found {
+        if here.0 != n {
+            here = (n, HashSet::new());
+        }
+        let Some(s) = r.skill(&name, &path, reach) else { continue };
+        if !r.first(&mut skills, &mut here.1, &s.name, &s.file.path) {
+            continue;
+        }
+        if s.file.flag("user-invocable", true) {
+            let hint = s.file.text("argument-hint").or_else(|| Some("what to do".into()));
+            let prompt = s.file.prompt(&s.text, commands);
+            prompts.push((rank, Command { name: s.name.clone(), description: s.file.description(), hint, prompt }));
+        }
+        if !s.file.flag("disable-model-invocation", false) {
+            out.skills.push(s.ready());
         }
     }
     for dir in unique(&places.agents) {
@@ -124,6 +144,22 @@ pub fn find(places: &Places, commands: bool, notes: &mut Vec<String>) -> Found {
     r.not_too_many(&mut out.commands, "commands");
     out
 }
+/// Those in these folders, for a sub-agent.
+pub fn skills(all: &[PathBuf], notes: &mut Vec<String>) -> Vec<Skill> {
+    let mut r = Reading { notes };
+    let one = |path: &PathBuf| r.skill(&path.file_name().unwrap_or_default().to_string_lossy(), path, &Reach::default()).map(OneSkill::ready);
+    all.iter().filter_map(one).collect()
+}
+struct OneSkill {
+    name: String,
+    text: String,
+    file: Text,
+}
+impl OneSkill {
+    fn ready(self) -> Skill {
+        Skill { name: self.name, description: self.file.description(), text: cut(self.text, &self.file.path) }
+    }
+}
 /// The home folder can also be the folder of the session.
 fn unique(all: &[Dir]) -> impl Iterator<Item = &Dir> {
     let mut seen = HashSet::new();
@@ -140,6 +176,10 @@ struct Reading<'a> {
     notes: &'a mut Vec<String>,
 }
 impl Reading<'_> {
+    fn skill(&mut self, name: &str, folder: &Path, reach: &Reach) -> Option<OneSkill> {
+        let file = self.file(&folder.join("SKILL.md"), reach)?;
+        Some(OneSkill { name: file.name().unwrap_or_else(|| name.into()), text: file.with_neighbours(folder, reach), file })
+    }
     /// Name and path of what is in a folder, sorted. Empty if it is not there.
     fn entries(&mut self, dir: &Path, reach: &Reach) -> Vec<(String, PathBuf)> {
         if !dir.exists() {
@@ -307,7 +347,7 @@ impl Text {
         }
         let model = self.text("model").filter(|m| m != "inherit");
         let (description, tools) = (self.description(), self.list("tools"));
-        Kind { name, description, text, model, effort, tools, not: self.list("disallowedTools").unwrap_or_default(), from: self.path }
+        Kind { name, description, text, model, effort, tools, not: self.list("disallowedTools").unwrap_or_default(), from: self.path.display().to_string() }
     }
 }
 fn one_word(name: &str) -> String {
@@ -355,6 +395,7 @@ fn yaml(text: &str) -> Result<Map<String, Value>, String> {
 }
 
 /// What a sub-agent can get.
+#[derive(Clone, Copy)]
 pub struct Offer<'a> {
     pub tools: &'a [String],
     /// Other names for models, from the settings.
@@ -368,7 +409,7 @@ impl Kind {
     }
     /// `more` is added to its instructions.
     pub fn ready(self, o: &Offer, more: &str, notes: &mut Vec<String>) -> SubAgent {
-        let mut tell = |text: String| notes.push(format!("{}: {text}", self.from.display()));
+        let mut tell = |text: String| notes.push(format!("{}: {text}", self.from));
         let mut pick = |names: &[String]| {
             let mut out = vec![];
             for name in names {
@@ -396,7 +437,7 @@ impl Kind {
             found
         });
         let instructions = format!("{}\n\n{more}", self.text).trim().to_owned();
-        SubAgent { name: self.name, description: self.description, instructions, model, effort: self.effort, tools: allowed }
+        SubAgent { name: self.name, description: self.description, instructions, model, effort: self.effort, tools: allowed, ..SubAgent::default() }
     }
 }
 /// The id of a model, if it is sure what is meant. Another model than the one that was asked for is never taken in silence.
@@ -417,7 +458,7 @@ fn model(name: &str, o: &Offer) -> Option<String> {
 }
 /// Our names for a tool, also of Claude Code. `None`: there is no such tool. Those of the loop itself, e.g. for steps and sub-agents, are
 /// always there, and so are not in the list.
-fn tools(name: &str, all: &[String]) -> Option<Vec<String>> {
+pub fn tools(name: &str, all: &[String]) -> Option<Vec<String>> {
     let ours: &[&str] = match name {
         "*" => return Some(all.to_vec()),
         "Read" => &["read"],

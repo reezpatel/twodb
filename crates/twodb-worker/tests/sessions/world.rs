@@ -33,7 +33,7 @@ pub struct Near {
     /// The condition of a command is met once this is set.
     pub met: Mutex<Option<String>>,
     pub job: tokio::sync::Notify,
-    pub servers: Mutex<Vec<Value>>,
+    pub given: Mutex<Given>,
 }
 #[async_trait::async_trait]
 impl Around for Near {
@@ -57,8 +57,8 @@ impl Around for Near {
     async fn session_over(&self, session: &str, deleted: bool) {
         self.log.lock().unwrap().push(format!("over {session} {deleted}"));
     }
-    async fn mcp_servers(&self, _: &str, _: &str, _: &str) -> Vec<Value> {
-        self.servers.lock().unwrap().clone()
+    async fn given(&self, _: &str, _: &str, _: &str) -> Given {
+        self.given.lock().unwrap().clone()
     }
 }
 
@@ -108,7 +108,7 @@ impl World {
 }
 
 pub async fn create(s: &Sessions, w: &World, agent: &str) -> String {
-    s.create(CreateSession { agent: agent.into(), folder: w.folder(), options: vec![] }).await.unwrap().id
+    s.create(CreateSession { agent: agent.into(), folder: w.folder(), options: vec![], space: None }).await.unwrap().id
 }
 pub async fn say(s: &Sessions, id: &str, text: &str) -> SessionInfo {
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

@@ -10,6 +10,7 @@ pub fn register(r: &mut Registrar<Kinetic>) {
     r.job(ended);
     r.job(tell);
     r.job(clear);
+    r.job(async |cx: Cx, _: TellDecode| tell_decode(&cx).await);
     r.on(space_deleting);
     r.on(member_removed);
     r.every("look", Duration::from_secs(3600), look);
@@ -152,9 +153,16 @@ async fn look(cx: Cx) -> Result<()> {
             for r in tx.all(RunRow::query().all_spaces().filter(RunRow::ENDED_AT.eq(None)))? {
                 steps::run_too_late(tx, r.id)?;
             }
-            Ok(())
+            // Also for workflows from before Decode knew them.
+            tx.enqueue(TellDecode {}).map(drop)
         })
         .await
+}
+/// All of them, so nothing is missing if this was once not done.
+async fn tell_decode(cx: &Cx) -> Result<()> {
+    let all = crate::db(cx).all(WorkflowRow::query().all_spaces().filter(WorkflowRow::DELETED.eq(false))).await?;
+    let agents = all.into_iter().map(|w| decode_api::NewAgent { name: crate::agent::name(w.id), title: w.name.split_whitespace().collect::<Vec<_>>().join(" ") }).collect();
+    Ok(cx.call(decode_api::SetAgents { agents }).await?)
 }
 async fn tidy(cx: Cx) -> Result<()> {
     let db = crate::db(&cx);

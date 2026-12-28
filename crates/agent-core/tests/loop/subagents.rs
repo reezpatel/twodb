@@ -192,6 +192,7 @@ async fn kinds_and_their_tools() {
         model: Some("small".into()),
         effort: None,
         tools: Some(vec!["read".into(), "shell".into()]),
+        ..SubAgent::default()
     };
     let write = Probe::new("write", false);
     let a = r.agent(Settings { agents: vec![finder], ..settings().tool(Probe::new("read", true)).tool(write.clone()) }).await;

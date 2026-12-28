@@ -57,12 +57,23 @@ export interface Tables {
   "decode.skill_file": SkillFileRow;
   "decode.mcp_server": McpServerRow;
   "decode.subagent": SubagentRow;
+  "decode.agent": AgentRow;
   "decode.memory": MemoryRow;
   "decode.session_memory": SessionMemoryRow;
   "decode.worker": WorkerRow;
   "decode.folder": FolderRow;
   "decode.preference": PreferenceRow;
 }
+
+/** An agent of another plugin, so that skills and servers can be only for it. The plugin says which ones there are. */
+export type AgentRow = {
+  /** [`AgentRow::id_of`] */
+  id: Id<"AgentRow">;
+  /** As in [`Scope::Agent`]: `kinetic/<workflow>`. Begins with the id of the plugin. */
+  name: string;
+  /** For people. */
+  title: string;
+};
 
 /** Tells a worker who made this ticket. Only for the worker it was made for, with its own key. */
 export type CheckTicket = {
@@ -133,6 +144,7 @@ export type McpServerRow = {
   headers: Record<string, string>;
   id: Id<"McpServerRow">;
   name: string;
+  scopes: Scope[] | null;
   /** Names of those that have a value. The server changes this. */
   secrets: string[];
   variables: Record<string, string>;
@@ -150,6 +162,7 @@ export type McpServerRowInput = {
   headers: Record<string, string>;
   id: Id<"McpServerRow">;
   name: string;
+  scopes: Scope[] | null;
   /** Names of those that have a value. The server changes this. */
   secrets: string[];
   variables: Record<string, string>;
@@ -201,6 +214,8 @@ export type NotifyOwner = {
 };
 
 export type Overview = {
+  /** Of other plugins. */
+  agents: AgentRow[];
   folders: FolderInfo[];
   instruction: (InstructionRow | null);
   mcp_servers: McpServerRow[];
@@ -294,6 +309,21 @@ export type SaveSkillFile = {
   file: SkillFileRow;
 };
 
+/** For whom a skill, an MCP server or a sub-agent is. A list with several counts for each of them, and without a list it is for all. If all that a list names is gone, it counts nowhere: it never becomes one for all by itself. */
+export type Scope = ({
+  id: Id<"Space">;
+  kind: "space";
+} | {
+  id: Id<"FolderRow">;
+  kind: "folder";
+} | {
+  kind: "agent";
+  name: string;
+} | {
+  id: Id<"SubagentRow">;
+  kind: "subagent";
+});
+
 /** The secrets of an MCP server. Only for workers, to start the server. */
 export type ServerSecrets = {
   server: Id<"McpServerRow">;
@@ -379,9 +409,12 @@ export type SkillRow = {
   edited_at: number;
   edited_by: Id<"User">;
   enabled: boolean;
+  /** Claude Code and Antigravity get it too. Only for all or for spaces. */
+  for_others: boolean;
   id: Id<"SkillRow">;
   /** Small letters, digits and `-`. */
   name: string;
+  scopes: Scope[] | null;
   /** What follows in `SKILL.md` after the name and description. */
   text: string;
 };
@@ -398,10 +431,15 @@ export type SubagentRow = {
   enabled: boolean;
   id: Id<"SubagentRow">;
   instructions: string;
+  mcp_servers: Id<"McpServerRow">[] | null;
   /** Without one, that of the agent which starts it. */
   model: string | null;
   /** Small letters, digits and `-`. */
   name: string;
+  /** Which agents can start it. Never a sub-agent. */
+  scopes: Scope[] | null;
+  /** In place of those of the agent that starts it. Without a list, it has the same as that one. What is only for this sub-agent comes on top in both cases. */
+  skills: Id<"SkillRow">[] | null;
   /** Without a list, all tools. */
   tools: string[] | null;
 };
@@ -415,10 +453,15 @@ export type SubagentRowInput = {
   enabled: boolean;
   id: Id<"SubagentRow">;
   instructions: string;
+  mcp_servers: Id<"McpServerRow">[] | null;
   /** Without one, that of the agent which starts it. */
   model?: string | null;
   /** Small letters, digits and `-`. */
   name: string;
+  /** Which agents can start it. Never a sub-agent. */
+  scopes: Scope[] | null;
+  /** In place of those of the agent that starts it. Without a list, it has the same as that one. What is only for this sub-agent comes on top in both cases. */
+  skills: Id<"SkillRow">[] | null;
   /** Without a list, all tools. */
   tools: string[] | null;
 };

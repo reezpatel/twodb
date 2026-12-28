@@ -64,6 +64,8 @@ pub struct Client {
 pub struct Servers {
     all: Vec<Arc<Server>>,
     pub tools: Vec<Arc<dyn Tool>>,
+    /// The name of the server of each tool, in the same order.
+    pub owners: Vec<String>,
     /// What the servers say about their use, for the model.
     pub about: Vec<(String, String)>,
     /// Those that do not work, and why.
@@ -87,6 +89,7 @@ impl Servers {
                     }
                     for t in tools {
                         let name = unique(&server.name, &t.name, &mut names);
+                        out.owners.push(server.name.clone());
                         out.tools.push(Arc::new(One { info: info(name, &t), tool: t.name.into_owned(), server: server.clone() }));
                     }
                     out.all.push(server);

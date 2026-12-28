@@ -1,10 +1,9 @@
 //! What sessions need from the other parts.
 use super::{runs::Runs, together::Together};
-use crate::{folder::Folders, sessions::Around};
+use crate::{folder::Folders, sessions::{Around, Given}};
 use agent_core::Checked;
 use agent_tools::{ToolSettings, Tools};
 use async_trait::async_trait;
-use serde_json::Value;
 use std::{path::PathBuf, sync::Arc};
 use tokio_util::sync::CancellationToken;
 use worker_api::{AddCheckpoint, ReadFile, WorkerError};
@@ -52,8 +51,8 @@ impl Around for Parts {
     async fn session_over(&self, session: &str, deleted: bool) {
         self.runs.end_session(session, deleted).await;
     }
-    async fn mcp_servers(&self, agent: &str, session: &str, _: &str) -> Vec<Value> {
-        self.together.mcp_servers(agent, session)
+    async fn given(&self, agent: &str, session: &str, folder: &str) -> Given {
+        self.together.given(agent, session, folder)
     }
 }
 

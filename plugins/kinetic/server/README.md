@@ -25,6 +25,11 @@ Runs the workflows of a workspace. [What it offers](../../../contracts/kinetic-a
 - Work on a machine is a job of Dispatch. The step sleeps until `dispatch.job_ended` comes, so a restart of the server does not matter.
 - An agent saves everything it does before the next thing begins. After a restart it goes on there. A call without a result is not repeated: the model is told that it is unknown.
 
+## Skills and MCP servers of an agent
+
+- They are those of Decode that were chosen for the step, if they [count](../../decode/server/README.md#where-something-counts) for the space of the workflow, **and those that are only for this workflow**, without being chosen.
+- Decode knows the agent of a workflow as `kinetic/<workflow>`. The job `kinetic.tell_decode` tells it all workflows after each change, and once an hour.
+
 ## Whose access
 
 - **`cx.as_user` is called where a step begins, an event is looked at, and a chat is told of a failure.** The user always comes from the version or, for a draft, from whoever tries it.

@@ -29,6 +29,8 @@ pub struct Overview {
     pub skills: Vec<SkillRow>,
     pub mcp_servers: Vec<McpServerRow>,
     pub subagents: Vec<SubagentRow>,
+    /// Of other plugins.
+    pub agents: Vec<AgentRow>,
     pub workers: Vec<WorkerRow>,
     pub folders: Vec<FolderInfo>,
     pub preference: PreferenceRow,
@@ -80,6 +82,14 @@ impl Returns for ServerSecrets { type Output = BTreeMap<String, String>; type Er
 #[method("decode.mcp_server.secrets_for_plugin", spaces = "none")]
 pub struct SecretsForPlugin { pub server: Id<McpServerRow> }
 impl Returns for SecretsForPlugin { type Output = BTreeMap<String, String>; type Error = Error; }
+
+/// A plugin says which agents it has now. All members see their titles. Those that are missing go from the list; what is only for them
+/// counts nowhere then.
+#[method("decode.agents.set", spaces = "none", allow_system)]
+pub struct SetAgents { pub agents: Vec<NewAgent> }
+impl Returns for SetAgents { type Output = (); type Error = Error; }
+#[data]
+pub struct NewAgent { /** Begins with the id of the plugin: `kinetic/<workflow>` */ pub name: String, pub title: String }
 
 /// Saves the user's own setting whether they are away.
 #[method("decode.preference.save", public, interactive_only, spaces = "none")]

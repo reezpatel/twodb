@@ -14,7 +14,7 @@ contract!("kinetic", methods = [
     ListApprovals, AnswerApproval,
     ListCredentials, SaveCredential, DeleteCredential,
     Export, Import, ListTemplates, SaveTemplate, DeleteTemplate,
-], jobs = [DoStep, DoAgentStep, Wake, TooLate, StopWork, Ended, Due, Tell, Clear], events = [RunEnded]);
+], jobs = [DoStep, DoAgentStep, Wake, TooLate, StopWork, Ended, Due, Tell, Clear, TellDecode], events = [RunEnded]);
 
 // Only names for the ids.
 #[data] pub struct Folder {}
@@ -496,3 +496,6 @@ pub struct Due { pub trigger: Id<OnTime>, pub at: i64 }
 /// Deletes a workflow in steps.
 #[job("kinetic.clear", minutes = 30)]
 pub struct Clear { pub workflow: Id<Workflow> }
+/// Tells Decode which workflows there are, so that skills and servers can be only for one.
+#[job("kinetic.tell_decode", minutes = 5)]
+pub struct TellDecode {}

@@ -29,6 +29,22 @@ pub struct PromptRow {
     pub edited_at: i64,
 }
 
+/// For whom a skill, an MCP server or a sub-agent is. A list with several counts for each of them, and without a list it is for all. If all
+/// that a list names is gone, it counts nowhere: it never becomes one for all by itself.
+#[data]
+#[derive(Eq, Hash, PartialOrd, Ord)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Scope {
+    /// All folders and agents in this space.
+    Space { id: SpaceId },
+    /// The real folder on one machine, not others with its name. Its path is only known to its owner.
+    Folder { id: Id<FolderRow> },
+    /// An agent of a plugin, such as `kinetic/<workflow>`.
+    Agent { name: String },
+    /// A sub-agent from the settings, wherever it is started. What starts it does not get this.
+    Subagent { id: Id<SubagentRow> },
+}
+
 #[table(sync, visible = "workspace")]
 pub struct SkillRow {
     pub id: Id<SkillRow>,
@@ -41,6 +57,9 @@ pub struct SkillRow {
     pub enabled: bool,
     pub edited_by: UserId,
     pub edited_at: i64,
+    pub scopes: Json<Option<Vec<Scope>>>,
+    /// Claude Code and Antigravity get it too. Only for all or for spaces.
+    pub for_others: bool,
 }
 /// A file beside `SKILL.md`.
 #[table(sync, visible = "parent(SkillRow, skill_id)")]
@@ -72,6 +91,7 @@ pub struct McpServerRow {
     pub edited_by: UserId,
     /// Also when a secret got another value.
     pub edited_at: i64,
+    pub scopes: Json<Option<Vec<Scope>>>,
 }
 
 /// An agent that another one can start.
@@ -90,6 +110,28 @@ pub struct SubagentRow {
     pub enabled: bool,
     pub edited_by: UserId,
     pub edited_at: i64,
+    /// Which agents can start it. Never a sub-agent.
+    pub scopes: Json<Option<Vec<Scope>>>,
+    /// In place of those of the agent that starts it. Without a list, it has the same as that one. What is only for this sub-agent comes on
+    /// top in both cases.
+    pub skills: Json<Option<Vec<Id<SkillRow>>>>,
+    pub mcp_servers: Json<Option<Vec<Id<McpServerRow>>>>,
+}
+
+/// An agent of another plugin, so that skills and servers can be only for it. The plugin says which ones there are.
+#[table(sync, visible = "workspace")]
+pub struct AgentRow {
+    /// [`AgentRow::id_of`]
+    pub id: Id<AgentRow>,
+    /// As in [`Scope::Agent`]: `kinetic/<workflow>`. Begins with the id of the plugin.
+    pub name: String,
+    /// For people.
+    pub title: String,
+}
+impl AgentRow {
+    pub fn id_of(name: &str) -> Id<AgentRow> {
+        Id::derived("decode.agent", name)
+    }
 }
 
 /// What agents remember. All members and their agents read it.

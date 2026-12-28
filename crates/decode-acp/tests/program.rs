@@ -511,3 +511,104 @@ fn a_poke_waits_for_a_command_in_the_folder() {
     c.until(|v| v.to_string().contains("Going on."));
     assert!(api.chat(2)["messages"].to_string().contains("the build is done"));
 }
+
+/// Skills, servers and sub-agents that count only for this session, and those that only a sub-agent has.
+#[test]
+fn what_the_client_gives_with_a_session() {
+    let api = provider(|m| {
+        let me = m[0]["content"].as_str().unwrap();
+        for name in ["plain", "chosen", "nothing"] {
+            if me.contains(&format!("You are {name}.")) {
+                return vec![Say::Text("Mine is done.")];
+            }
+        }
+        let turn = m.iter().rposition(|m| m["role"] == "user").unwrap();
+        match m[turn..].iter().filter(|m| m["role"] == "assistant").count() {
+            0 if last(m) == "Go" => ["plain", "chosen", "nothing"].iter().map(|n| Say::Call(format!("c-{n}"), "spawn_subagent", json!({ "task": "Help", "agent": n }))).collect(),
+            1 => vec![Say::Call("w".into(), "wait_subagent", json!({}))],
+            _ => vec![Say::Text("Done.")],
+        }
+    });
+    let p = Place::new(&api);
+    let skill = |name: &str, what: &str| p.put(&format!("shared/{name}/SKILL.md"), format!("---\nname: {name}\ndescription: {what}\n---\nText")).parent().unwrap().to_owned();
+    let (a, b, own, other) = (skill("a", "shared a"), skill("b", "shared b"), skill("own", "only his"), skill("other", "for others"));
+    p.put("project/.claude/skills/a/SKILL.md", "---\nname: a\ndescription: of the project\n---\nx");
+    p.put("home/.claude/skills/mine/SKILL.md", "---\nname: mine\ndescription: of the user\n---\nx");
+    // The home folder has a link to all that is shared.
+    std::os::unix::fs::symlink(&other, p.path("home/.claude/skills/other")).unwrap();
+    std::os::unix::fs::symlink(&b, p.path("home/.claude/skills/b")).unwrap();
+    p.put("project/.claude/agents/taken.md", "---\nname: taken\ndescription: of the project\n---\nx");
+    let server = |role: &str| {
+        std::fs::create_dir_all(p.path(&format!("notes/{role}"))).unwrap();
+        mcp::entry("good", &p.path(&format!("notes/{role}")))
+    };
+    let agent = |name: &str, more: Value| {
+        let mut v = json!({ "name": name, "description": format!("is {name}"), "instructions": format!("You are {name}.") });
+        v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        v
+    };
+    let given = json!({
+        "skills": [a, b], "hidden": p.path("shared"), "mcp_servers": { "all": server("all") }, "notes": ["Something is missing."],
+        "agents": [
+            agent("plain", json!({ "own_skills": [own], "own_mcp_servers": { "own": server("own") }, "tools": ["read"] })),
+            agent("chosen", json!({ "skills": [b, other], "mcp_servers": { "special": server("special"), "own": server("own") } })),
+            agent("nothing", json!({ "skills": [], "mcp_servers": {} })),
+            agent("taken", json!({})),
+        ],
+    });
+    let mut c = p.start();
+    let memory = mcp::entry("good", &p.put("notes/memory/x", "").parent().unwrap().to_owned());
+    let env: Vec<_> = memory["env"].as_object().unwrap().iter().map(|(k, v)| json!({ "name": k, "value": v })).collect();
+    let memory = json!([{ "name": "memory", "command": memory["command"], "args": memory["args"], "env": env }]);
+    let new = |given: &Value| json!({ "cwd": p.path("project"), "mcpServers": memory, "_meta": { "io.twodb/session": given } });
+    c.hello();
+    let s = c.ask("session/new", new(&given)).unwrap()["sessionId"].as_str().unwrap().to_owned();
+    assert_eq!(c.prompt(&s, "Go"), "end_turn");
+    assert!(c.shown().contains("Something is missing."));
+
+    let seen = api.seen.lock().unwrap().clone();
+    let of = |who: &str| seen.iter().find(|b| system(b).contains(who)).unwrap_or_else(|| panic!("{who}")).clone();
+    let servers = |b: &Value| {
+        let mut all: Vec<_> = tools(b).iter().filter_map(|t| t.strip_prefix("mcp__")?.strip_suffix("__echo").map(String::from)).collect();
+        all.sort();
+        all.join(" ")
+    };
+    let has = |b: &Value, what: &str| b["tools"].to_string().contains(what);
+    let top = of("You are a coding agent");
+    assert_eq!(servers(&top), "all memory");
+    assert!(has(&top, "a: of the project") && has(&top, "b: shared b") && has(&top, "mine: of the user") && !has(&top, "only his") && !has(&top, "for others"));
+    assert!(has(&top, "plain: is plain") && has(&top, "taken: of the project") && !has(&top, "is taken"));
+    // Those of the parent within its list of tools, and its own on top.
+    let plain = of("You are plain.");
+    assert_eq!((servers(&plain), tools(&plain).contains(&"shell".into())), ("own".into(), false));
+    assert!(has(&plain, "own: only his") && has(&plain, "b: shared b") && has(&plain, "mine: of the user"));
+    assert!(system(&plain).contains("## own") && system(&plain).contains("- Folder: "));
+    let chosen = of("You are chosen.");
+    assert_eq!(servers(&chosen), "memory own special");
+    assert!(has(&chosen, "b: shared b") && has(&chosen, "other: for others") && !has(&chosen, "mine:") && !has(&chosen, "only his"));
+    assert!(!system(&chosen).contains("## all") && tools(&chosen).contains(&"shell".into()));
+    let nothing = of("You are nothing.");
+    assert_eq!((servers(&nothing), tools(&nothing).contains(&"read_skill".into())), ("memory".into(), false));
+    // The same server for two sub-agents runs once.
+    let starts = |role: &str| p.get(&format!("notes/{role}/good")).matches("start ").count();
+    assert_eq!((starts("all"), starts("own"), starts("special")), (1, 1, 1));
+
+    // Something else is given when it is opened again, without another start of the program.
+    let mut open = new(&json!({ "skills": [a], "agents": [] }));
+    open["sessionId"] = json!(s);
+    c.ask("session/resume", open).unwrap();
+    assert_eq!(c.prompt(&s, "And now?"), "end_turn");
+    let now = api.seen.lock().unwrap().last().unwrap().clone();
+    assert_eq!(servers(&now), "memory");
+    assert!(!has(&now, "is plain") && has(&now, "b: shared b"), "now it comes over the link");
+    for role in ["all", "own", "special"] {
+        wait_for(|| p.get(&format!("notes/{role}/good")).contains("end").then_some(()));
+    }
+    // One that cannot be read says nothing of what is in it.
+    let mut open = new(&json!({ "skills": "sk-very-secret" }));
+    open["sessionId"] = json!(s);
+    c.ask("session/resume", open).unwrap();
+    assert_eq!(c.prompt(&s, "Still there?"), "end_turn");
+    let shown = c.shown();
+    assert!(shown.contains("cannot be read") && !shown.contains("sk-very-secret"), "{shown}");
+}

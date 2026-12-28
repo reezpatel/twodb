@@ -2,7 +2,7 @@
 //! poke, which is taken back if `wait_subagent` gives it first.
 use crate::agent::turn::{Halt, Work};
 use crate::agent::{Agent, Inner, calls, lock};
-use crate::own_tools::{Done, Own};
+use crate::own_tools::Done;
 use crate::{Call, End, Entry, Item, Origin, Output, Part, Poke, Result, Session, State, When, new_id};
 use futures_util::future::BoxFuture;
 use serde::Deserialize;
@@ -99,14 +99,7 @@ impl Work {
                 let all: Vec<&str> = s.agents.iter().map(|k| k.name.as_str()).collect();
                 return Ok(Err(format!("There is no kind `{name}`. There are: {}.", all.join(", "))));
             };
-            s.instructions = kind.instructions;
-            s.model = kind.model.unwrap_or(s.model);
-            s.effort = kind.effort.or(s.effort);
-            if let Some(names) = kind.tools {
-                s.tools.retain(|t| names.contains(&t.info().name));
-                let others = Own::ALL.into_iter().filter(|o| !o.harmless() && !names.iter().any(|n| n == o.name()));
-                s.without.extend(others.map(|o| o.name().to_owned()));
-            }
+            s = kind.from(s);
         }
         let title = if i.title.trim().is_empty() { calls::cut(i.task.clone(), 100) } else { i.title };
         let id = self.a.start_child(&call.id, i.agent, title, i.task, s).await?;

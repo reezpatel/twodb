@@ -22,13 +22,24 @@ pub trait Host: Send + Sync {
     fn exchange(&self, _session: &str, _x: Exchange) {}
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Opening {
     pub session: String,
     /// Absolute. `None` in a plugin on the server, which has no folders.
     pub folder: Option<PathBuf>,
     /// Those that the client gave. They come on top of the ones of the host.
     pub mcp: Vec<McpServer>,
+    /// What a client that knows the host says about the session: `_meta["io.twodb/session"]`. `Null` without it. It is not saved, and a
+    /// session that is opened with something else is put together anew.
+    pub more: More,
+}
+/// `Debug` shows nothing, as it can contain keys.
+#[derive(Clone, PartialEq, Default)]
+pub struct More(pub serde_json::Value);
+impl std::fmt::Debug for More {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("More(..)")
+    }
 }
 pub struct Opened {
     /// `model` is the usual one. What the user chose for the session is put in its place.

@@ -113,10 +113,20 @@ pub trait Around: Send + Sync {
     async fn files_used(&self, _session: &str, _folder: &str, _files: &[String]) {}
     /// It was archived or deleted, so its jobs end.
     async fn session_over(&self, _session: &str, _deleted: bool) {}
-    /// For each session when it is opened at its agent, written as in `session/new` of ACP. `agent`: ours is `decode`.
-    async fn mcp_servers(&self, _agent: &str, _session: &str, _folder: &str) -> Vec<Value> {
-        vec![]
+    /// Asked before each message. If it is something else than the last time, the session is opened anew with it. `agent`: ours is `decode`.
+    async fn given(&self, _agent: &str, _session: &str, _folder: &str) -> Given {
+        Given::default()
     }
+}
+/// For a session when it is opened at its agent. Never log it, as there are keys in it.
+#[derive(Clone, Default, PartialEq)]
+pub struct Given {
+    /// MCP servers, written as in `session/new` of ACP.
+    pub servers: Vec<Value>,
+    /// Only for ours: skills, servers and sub-agents, see `decode-acp`.
+    pub more: Option<Value>,
+    /// Further folders, in which other agents find skills.
+    pub folders: Vec<PathBuf>,
 }
 
 struct Question {
@@ -134,6 +144,8 @@ struct Room {
 #[derive(Default)]
 struct Now {
     link: Option<Arc<Link>>,
+    /// What it was opened with there.
+    given: Given,
     /// The turn whose message was sent and is not answered yet, or 0.
     asking: u64,
     question: Option<Question>,

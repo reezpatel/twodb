@@ -1,22 +1,18 @@
 //! What may be changed, by a method or in an app or worker that was offline, and what follows from it.
 use crate::{Decode, Tx, error, key, missing, now, shared::place};
 use decode_api::*;
-use decode_core::{Check, invalid, same_name};
+use decode_core::{Check, Scoped, invalid, overlap, same_name};
 use twodb_sdk::{Row, prelude::*};
 
-/// Shared by the workspace, with a name that only one has.
-pub trait Named: Row<Contract = Contract> + Check + PartialEq {
+/// Shared by the workspace, with a name that only one has among those for the same folders and agents.
+pub trait Named: Row<Contract = Contract> + Scoped + Check + PartialEq {
     const WHAT: &'static str;
-    fn name(&self) -> &str;
     fn edited(&mut self) -> (&mut UserId, &mut i64);
 }
 macro_rules! named {
     ($($row:ty: $what:literal;)*) => {$(
         impl Named for $row {
             const WHAT: &'static str = $what;
-            fn name(&self) -> &str {
-                &self.name
-            }
             fn edited(&mut self) -> (&mut UserId, &mut i64) {
                 (&mut self.edited_by, &mut self.edited_at)
             }
@@ -45,6 +41,7 @@ pub fn register(r: &mut Registrar<Decode>) {
     r.check(|_, c: &Change<SkillFileRow>| c.new.as_ref().map_or(Ok(()), Check::check));
     r.check(|_, c: &Change<MemoryRow>| c.new.as_ref().map_or(Ok(()), Check::check));
     r.check(|_, c: &Change<SessionMemoryRow>| c.new.as_ref().map_or(Ok(()), Check::check));
+    r.check(|_, _: &Change<AgentRow>| Err(error("forbidden", "Only the plugin itself says which agents it has.")));
     r.check(folder);
     r.check(worker);
     r.check(|tx, c: &Change<PreferenceRow>| match &c.new {
@@ -75,11 +72,28 @@ pub fn register(r: &mut Registrar<Decode>) {
 fn named<R: Named>(tx: &Tx, c: &Change<R>) -> Result<()> {
     let Some(new) = &c.new else { return Ok(()) };
     new.check()?;
-    if c.old.as_ref().is_some_and(|o| o.name() == new.name()) {
+    let old = c.old.as_ref();
+    if old.is_some_and(|o| o.name() == new.name() && o.scopes() == new.scopes()) {
         return Ok(());
     }
+    // One that is gone may stay in the list, as may a folder of somebody else.
+    for s in new.scopes().unwrap_or_default().iter().filter(|s| !old.and_then(Scoped::scopes).unwrap_or_default().contains(s)) {
+        let there = match s {
+            Scope::Space { id } => tx.spaces()?.iter().any(|(s, _)| s == id),
+            Scope::Folder { id } => tx.get::<FolderRow>(id)?.is_some(),
+            Scope::Subagent { id } => tx.get::<SubagentRow>(id)?.is_some(),
+            Scope::Agent { name } => tx.get::<AgentRow>(&AgentRow::id_of(name))?.is_some(),
+        };
+        if !there {
+            return Err(invalid("Something that it is for does not exist any more."));
+        }
+    }
     // There are few of them. The new row is in the table already.
-    if tx.all(R::query())?.iter().filter(|o| same_name(o.name(), new.name())).count() > 1 { Err(Error::new("decode.name_taken", format!("There is already a {} with this name.", R::WHAT))) } else { Ok(()) }
+    if tx.all(R::query())?.iter().filter(|o| same_name(o.name(), new.name()) && overlap(o.scopes(), new.scopes())).count() < 2 {
+        return Ok(());
+    }
+    let whom = if new.scopes().is_none() { "" } else { " for the same space, folder or agent" };
+    Err(Error::new("decode.name_taken", format!("There is already a {} with this name{whom}.", R::WHAT)))
 }
 fn changed<R: Named>(tx: &Tx, c: &Change<R>) -> Result<()> {
     let name = c.new.as_ref().or(c.old.as_ref()).map(|r| r.name().to_string()).unwrap_or_default();

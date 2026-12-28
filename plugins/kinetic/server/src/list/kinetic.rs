@@ -1,5 +1,6 @@
 use super::*;
 use crate::{engine, tables::*};
+use decode_api::Scope;
 use twodb_contract::data;
 
 #[data]
@@ -22,14 +23,17 @@ pub fn events() -> Vec<Happening> {
 }
 /// What steps can choose from that is no field of an action.
 pub async fn choices(cx: Cx, what: &str) -> Result<Vec<Choice>> {
+    // Those of the space. What is only for this workflow it has anyway.
+    let spaces = cx.scope().spaces.clone();
+    let fits = |scopes: &Option<Vec<Scope>>| scopes.as_ref().is_none_or(|all| all.iter().any(|s| matches!(s, Scope::Space { id } if spaces.contains(id))));
     Ok(match what {
         "kinetic.models" => cx.call(tworouter_api::AllModels).await?.into_iter().map(|m| choice(&m.id, &m.id)).collect(),
         "kinetic.machines" => {
             let all = cx.call(dispatch_api::ListMachines {}).await?;
             all.into_iter().filter(|m| m.commands).map(|m| choice(m.id, if m.online { m.name } else { format!("{} (offline)", m.name) })).collect()
         }
-        "kinetic.mcp_servers" => cx.call(decode_api::Start {}).await?.mcp_servers.into_iter().filter(|s| s.enabled && s.address.is_some()).map(|s| choice(s.id, s.name)).collect(),
-        "kinetic.skills" => cx.call(decode_api::Start {}).await?.skills.into_iter().filter(|s| s.enabled).map(|s| choice(s.id, s.name)).collect(),
+        "kinetic.mcp_servers" => cx.call(decode_api::Start {}).await?.mcp_servers.into_iter().filter(|s| s.enabled && s.address.is_some() && fits(&s.scopes.0)).map(|s| choice(s.id, s.name)).collect(),
+        "kinetic.skills" => cx.call(decode_api::Start {}).await?.skills.into_iter().filter(|s| s.enabled && fits(&s.scopes.0)).map(|s| choice(s.id, s.name)).collect(),
         "kinetic.chats" if cx.has_plugin("cord") => super::cord::chats(cx, Value::Null).await?,
         "kinetic.workflows" => {
             let all = cx.db().all(WorkflowRow::query().all_spaces().filter(WorkflowRow::DELETED.eq(false)).order(WorkflowRow::NAME.asc())).await?;

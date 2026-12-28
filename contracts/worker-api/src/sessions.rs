@@ -103,6 +103,10 @@ pub struct CreateSession {
     /// Chosen before the first message: id of the option and value.
     #[serde(default)]
     pub options: Vec<(String, String)>,
+    /// Of the folder, if it is new in the list of TwoDB. Without one it comes into the first. It decides which skills, servers and
+    /// sub-agents count.
+    #[serde(default)]
+    pub space: Option<SpaceId>,
 }
 impl Returns for CreateSession {
     type Output = SessionInfo;

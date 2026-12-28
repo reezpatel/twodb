@@ -2,8 +2,8 @@ import { changeDraft, draftOf, watchDrafts, Write, type ChatHost, type ChatInfo 
 import { addToDraft, choicesOf } from "@twodb/agent-chat/lib";
 import type { Browsed, OptionInfo } from "@twodb/agent-chat/api";
 import { messageOf, useToasts } from "@twodb/app-kit";
-import { Alert, Button, CopyField, EmptyState, Field, FormDialog, Grid, IconButton, Input, ItemCard, OpenRow, OpenRows, Page, PageHeader, Row, Rows, Section, Select, Stack, Text, Tile, useTouch } from "@twodb/blocks";
-import { ArrowUp, Folder, FolderSearch, House, Laptop, X } from "lucide-react";
+import { Alert, Button, Chip, CopyField, EmptyState, Field, FormDialog, Grid, IconButton, Input, ItemCard, OpenRow, OpenRows, Page, PageHeader, Row, Rows, Section, Select, Stack, Text, Tile, useTouch } from "@twodb/blocks";
+import { ArrowUp, Boxes, Folder, FolderSearch, House, Laptop, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
 import { nameOf, shortPath, waitingForUser, type Placed } from "./lib/order.ts";
@@ -68,7 +68,7 @@ export function NewSession({ phone }: { phone: boolean }) {
 }
 
 function Start({ worker, folder: asked, onWorker }: { worker: Worker; folder?: string; onWorker: (id: string) => void }) {
-  const { workers, lost, host: around } = useDecode();
+  const { workers, lost, host: around, shared, spaces } = useDecode();
   const { id: place, name, commands } = worker.place;
   const go = useGo();
   const again = useAgain();
@@ -85,6 +85,12 @@ function Start({ worker, folder: asked, onWorker }: { worker: Worker; folder?: s
   const agent = agents.data?.find((a) => a.id === chosen) ?? agents.data?.find((a) => a.ready) ?? agents.data?.[0];
   const known = folders.data?.filter((f) => !f.missing) ?? [];
   const folder = known.find((f) => f.path === picked) ?? known[0];
+
+  // A folder is in one space, which is chosen when it is used for the first time. A worker that is not signed in has none.
+  const listed = shared?.folders.find((f) => f.folder.worker_id === place && f.folder.path === folder?.path);
+  const asks = !!folder && !listed && spaces.length > 1 && !!shared?.workers.some((w) => w.id === place);
+  const [into, setInto] = useState<string>();
+  const space = asks ? spaces.find((s) => s.id === into)?.id : undefined;
 
   // An agent tells what it offers only in a session, so this is what it offered in the last one. All that is shown is also sent.
   const [options, setOptions] = useState<Record<string, string>>({});
@@ -110,9 +116,9 @@ function Start({ worker, folder: asked, onWorker }: { worker: Worker; folder?: s
       setOption: async (o, value) => setOptions((all) => ({ ...all, [`${agentId} ${o}`]: value })),
       async prompt(id, parts) {
         const chosen = now.current.map((o): [string, string] => [o.id, o.value]);
-        const of = JSON.stringify([agentId, path, chosen]);
+        const of = JSON.stringify([agentId, path, chosen, space]);
         if (made.current?.of !== of) {
-          const s = await worker.call("worker.session.create", { agent: agentId, folder: path, options: chosen });
+          const s = await worker.call("worker.session.create", { agent: agentId, folder: path, options: chosen, ...(space && { space }) });
           worker.remember(s);
           made.current = { of, id: s.id };
         }
@@ -122,7 +128,7 @@ function Start({ worker, folder: asked, onWorker }: { worker: Worker; folder?: s
         go(sessionPath(place, session));
       },
     };
-  }, [worker, agentId, path, place, go]);
+  }, [worker, agentId, path, place, go, space]);
   const chat = useMemo<ChatInfo>(() => ({ id: DRAFT, title: "", status: "new", about: null, until: null, last: 0, seen: 0, queue: [], options: offered, context: null }), [offered]);
 
   const given = useGiven();
@@ -146,9 +152,12 @@ function Start({ worker, folder: asked, onWorker }: { worker: Worker; folder?: s
         <Button size="sm" variant="secondary" disabled={link !== "open"} onClick={() => setBrowse(true)}>
           <FolderSearch /> {folder || !folders.data ? "Browse…" : `Choose a folder on ${name}`}
         </Button>
+        {asks ? <Select aria-label="Space" size="sm" span="auto" contentWidth="auto" placeholder="Choose a space" value={space ?? ""} onValueChange={setInto} options={spaces.map((s) => ({ value: s.id, label: s.name, icon: <Boxes /> }))} /> : null}
+        {listed && spaces.length > 1 ? <Chip readOnly size="sm">{spaces.find((s) => s.id === listed.space)?.name ?? "No space"}</Chip> : null}
         {agent ? <Select aria-label="Agent" size="sm" span="auto" contentWidth="auto" value={agent.id} onValueChange={setAgent} options={agents.data!.map((a) => ({ value: a.id, label: a.name, text: a.name, icon: <AgentIcon id={a.id} />, description: a.ready ? (a.version ?? undefined) : "Not ready" }))} /> : null}
       </Stack>
-      <Write chat={chat} host={host} draft={draft} actions={NONE} offline={link !== "open"} onStop={() => {}} placeholder="What should the agent do? / for commands, @ for files" sendLabel="Start" blocked={!agent?.ready || !folder} autoFocus={!touch} />
+      <Write chat={chat} host={host} draft={draft} actions={NONE} offline={link !== "open"} onStop={() => {}} placeholder="What should the agent do? / for commands, @ for files" sendLabel="Start" blocked={!agent?.ready || !folder || (asks && !space)} autoFocus={!touch} />
+      {asks && !space ? <Text variant="hint">{`${folder.name} is new here. Its space decides which skills, servers and sub-agents its sessions get.`}</Text> : null}
       {link === "lost" ? <Alert tone="warning" icon action={{ label: "Try again", onClick: worker.again }}>{problem ?? `${name} cannot be reached at the moment.`}</Alert> : null}
       {agents.error || folders.error ? <Alert tone="danger" icon action={{ label: "Try again", onClick: () => void again(worker, "worker.agent.list", "worker.folder.list") }}>{messageOf(agents.error ?? folders.error)}</Alert> : null}
       {agent && !agent.ready ? (

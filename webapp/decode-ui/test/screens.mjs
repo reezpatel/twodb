@@ -167,10 +167,15 @@ await browser(
     await until("the commands", `[...document.querySelectorAll("[role=option]")].map((o) => o.innerText).join().includes("/review")`);
     await run(`document.querySelector("[data-slot=composer] textarea").select()`);
     await cdp("Input.insertText", { text: "Sort the notes" });
+    // It is new, so its space is asked for.
+    await see("notes is new here. Its space decides");
+    await until("no start without a space", `[...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === "Start").disabled`);
+    await picture(p("space"));
+    await choose("Choose a space", "Home");
     await press("Start");
     await until("the new session", `location.pathname.startsWith("/s/w1/s")`);
     await see("Sort the notes");
-    assert.deepEqual(await run(`divine.asked.filter((a) => a.method === "worker.session.create").map((a) => a.params)`), [{ agent: "decode", folder: "/home/me/notes", options: [["model", "a"]] }]);
+    assert.deepEqual(await run(`divine.asked.filter((a) => a.method === "worker.session.create").map((a) => a.params)`), [{ agent: "decode", folder: "/home/me/notes", options: [["model", "a"]], space: "sp2" }]);
     assert.equal(await run(`divine.asked.filter((a) => a.method === "worker.session.prompt").at(-1).params.parts[0].text`), "Sort the notes");
     await picture(p("started"));
 
@@ -344,6 +349,57 @@ await browser(
     await press("Edit scripts/check.py");
     await see("Can be run as a program");
     await picture(p("skill-file"));
+
+    // For whom something is. A folder of somebody else stays in the list when it is saved.
+    const saved = (kind, name) => run(`host.hub.all.${kind}.find((x) => x.name === ${JSON.stringify(name)})`);
+    const toggle = async (label, option) => {
+      await run(`[...document.querySelectorAll('[data-slot=multi-select]')].find((m) => m.getAttribute('aria-label').startsWith(${JSON.stringify(label)})).click()`);
+      await until(option, `[...document.querySelectorAll("[role=option]")].some((o) => o.textContent.includes(${JSON.stringify(option)}))`);
+      await run(`[...document.querySelectorAll("[role=option]")].find((o) => o.textContent.includes(${JSON.stringify(option)})).click()`);
+      await key("Escape");
+      await until("the list being closed", `!document.querySelector("[role=option]")`);
+    };
+    await open("/settings/skills");
+    await see("Work and 2 more");
+    await choose("In all places", "twodb, divine");
+    await gone("When a version is released");
+    await see("With Komodo");
+    await picture(p("scopes-filter"));
+    await choose("twodb, divine", "In all places");
+    await press("deploy");
+    await see("twodb, divine");
+    await see("Another folder");
+    await see("the worker there is too old for this");
+    assert(!(await run(`document.body.innerText.includes("Also for other agents")`)), "not for a folder");
+    await toggle("Places", "Sort the mail");
+    await picture(p("scopes"));
+    await press("Save");
+    await see("Work and 3 more");
+    assert.deepEqual((await saved("skills", "deploy")).scopes, [{ kind: "space", id: "sp1" }, { kind: "folder", id: "f1" }, { kind: "folder", id: "of-bob" }, { kind: "agent", name: "kinetic/1" }]);
+    await press("release");
+    await run(`document.querySelector("#others").click()`);
+    await see("so they also have it in a terminal");
+    await choose("Everywhere", "Only in some places");
+    await see("Choose at least one.");
+    assert(await run(`[...document.querySelectorAll("button")].find((b) => b.type === "submit" && b.textContent.includes("Save")).disabled`), "no place at all");
+    await toggle("Places", "Work");
+    await see("They get it in sessions of Decode in these spaces.");
+    await toggle("Places", "reviewer");
+    await gone("Also for other agents");
+    await press("Save");
+    await until("it being saved", `host.hub.all.skills.find((s) => s.name === "release").scopes?.length === 2`);
+    assert.equal((await saved("skills", "release")).for_others, false);
+    // What is only for a sub-agent, and what it has in place of that of its parent.
+    await run(`history.pushState({}, "", "/settings/agents"); dispatchEvent(new PopStateEvent("popstate", { state: {} }))`);
+    await press("reviewer");
+    await see("Always there: release.");
+    await choose("The same as the agent that starts it", "Only these");
+    await toggle("Skills it has instead", "deploy");
+    await choose("The same as the agent that starts it", "Only these");
+    await picture(p("subagent"));
+    await press("Save");
+    await until("it being saved", `host.hub.all.subagents[0].mcp_servers?.length === 0`);
+    assert.deepEqual((await saved("subagents", "reviewer")).skills, ["s2"]);
 
     // A worker without commands.
     await open("/new?worker=w2");

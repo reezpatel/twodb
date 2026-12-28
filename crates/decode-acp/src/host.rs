@@ -2,6 +2,7 @@
 use crate::{
     files::Reach,
     found::{self, Offer, Places},
+    given::{self, Given},
     inspector::Inspector,
     instructions::{self, About},
     mcp::{self, Rules, Servers, config},
@@ -14,7 +15,7 @@ use agent_core::{Checked, Conditions, Error, Exchange, Result, Store};
 use agent_tools::{ToolSettings, Tools};
 use async_trait::async_trait;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, SystemTime},
@@ -42,7 +43,12 @@ pub struct Machine {
 pub struct Sessions(Mutex<HashMap<String, Sitting>>);
 struct Sitting {
     tools: Tools,
-    servers: Arc<Servers>,
+    servers: Vec<Arc<Servers>>,
+}
+impl Sitting {
+    async fn close(self) {
+        futures_util::future::join_all(self.servers.iter().map(|s| s.close())).await;
+    }
 }
 impl Sessions {
     fn all(&self) -> MutexGuard<'_, HashMap<String, Sitting>> {
@@ -60,10 +66,16 @@ impl Machine {
         let tools = self.tools(&folder)?;
         let reach = Reach { only: (!self.commands).then(|| folder.clone()) };
         let rules = Rules { holder: self.holder.clone(), folder: folder.clone(), programs: self.commands, private: self.commands, near: self.settings.near_servers.clone(), tools: tools.clone() };
-        let servers = mcp::start(self.servers(o, &folder, &reach, &mut notes), rules, &mut notes).await;
+        let given = Given::read(&o.more.0, &mut notes);
+        let all = self.servers(o, &given, &folder, &reach, &mut notes);
+        let servers = mcp::start(all.clone(), rules.clone(), &mut notes).await;
+        let always: HashSet<String> = o.mcp.iter().map(|s| s.name.clone()).collect();
+        let common = given::Common { all: &all, running: &servers, always: &always };
+        let plans = given::plans(&given.agents, &variable, &mut notes);
+        let extra = given::start(&plans, &common, &rules, &mut notes).await;
 
         let own_home = std::env::home_dir().filter(|_| self.commands);
-        let places = Places::new(&folder, own_home, &reach, &self.settings);
+        let places = Places::new(&folder, own_home, &reach, &self.settings).with(given.skills, given.hidden);
         let found = found::find(&places, self.commands, &mut notes);
         let zone = self.settings.zone();
         let about = About { folder: &folder, day: self.day(&o.session, &zone).await?, zone: &zone, commands: self.commands };
@@ -80,12 +92,20 @@ impl Machine {
         s.tools = tools.all().into_iter().chain(servers.tools.iter().cloned()).map(|t| self.running.tool(t)).collect();
         s.skills = found.skills;
         let names: Vec<String> = s.tools.iter().map(|t| t.info().name).collect();
-        let models = if found.agents.iter().any(|a| a.wants_model()) { self.provider.ids().await } else { vec![] };
+        let models = if found.agents.iter().any(|a| a.wants_model()) || given.agents.iter().any(|a| a.model.is_some()) { self.provider.ids().await } else { vec![] };
         let offer = Offer { tools: &names, names: &self.settings.model_names, models: &models };
         // A sub-agent has its own text, but works in the same place.
-        let more = join(&[&around, &global, &project, &servers_say]);
-        s.agents = found.agents.into_iter().map(|a| a.ready(&offer, &more, &mut notes)).collect();
-        Ok((Opened { settings: s, commands: found.commands, notes }, Sitting { tools, servers: Arc::new(servers) }))
+        let more = |servers_say: &str| join(&[&around, &global, &project, servers_say]);
+        s.agents = found.agents.into_iter().map(|a| a.ready(&offer, &more(&servers_say), &mut notes)).collect();
+        let around = given::Around { offer, text: &more, running: &self.running };
+        for (a, plan) in given.agents.into_iter().zip(plans) {
+            if !s.agents.iter().any(|o| o.name == a.name) {
+                s.agents.push(given::ready(a, plan, &common, &extra, &around, &mut notes));
+            }
+        }
+        let extra: Vec<_> = extra.servers().collect();
+        let servers = std::iter::once(Arc::new(servers)).chain(extra).collect();
+        Ok((Opened { settings: s, commands: found.commands, notes }, Sitting { tools, servers }))
     }
     fn tools(&self, folder: &Path) -> Result<Tools> {
         let mut t = ToolSettings::new(folder, &self.outputs);
@@ -94,8 +114,8 @@ impl Machine {
         t.private_addresses = self.commands;
         Tools::new(t)
     }
-    /// The nearest wins: client, folder, settings.
-    fn servers(&self, o: &Opening, folder: &Path, reach: &Reach, notes: &mut Vec<String>) -> Vec<McpServer> {
+    /// The nearest wins: client, folder, settings, and then what the client gave as shared.
+    fn servers(&self, o: &Opening, given: &Given, folder: &Path, reach: &Reach, notes: &mut Vec<String>) -> Vec<McpServer> {
         let mut all = o.mcp.clone();
         let mut add = |more: Vec<McpServer>| {
             for s in more {
@@ -104,9 +124,8 @@ impl Machine {
                 }
             }
         };
-        let vars = |name: &str| std::env::var(name).ok();
         // An agent without commands could write this file itself, and so send our environment to any address.
-        let of_folder: Option<config::Vars> = if self.commands { Some(&vars) } else { None };
+        let of_folder: Option<config::Vars> = if self.commands { Some(&variable) } else { None };
         for level in crate::files::levels(folder, reach) {
             let path = level.join(".mcp.json");
             let read = reach.read(&path, 1 << 20).map_err(|e| e.to_string()).and_then(|t| match t {
@@ -120,7 +139,8 @@ impl Machine {
                 Err(why) => notes.push(format!("{} was not read: {why}.", path.display())),
             }
         }
-        add(config::servers(&self.settings.mcp_servers, "the settings", Some(&vars), notes));
+        add(config::servers(&self.settings.mcp_servers, "the settings", Some(&variable), notes));
+        add(config::servers(&given.mcp_servers, "the shared settings", Some(&variable), notes));
         all
     }
     /// When the session began, so that the instructions stay the same.
@@ -139,8 +159,8 @@ impl Machine {
     }
     /// Ends everything that was started for the sessions. Leave the turns before, or they would go on with the next tool.
     pub async fn end(&self) {
-        let all: Vec<_> = self.sessions.all().drain().map(|(_, s)| s.servers).collect();
-        let jobs: Vec<_> = all.into_iter().map(|s| tokio::spawn(async move { s.close().await })).collect();
+        let all: Vec<_> = self.sessions.all().drain().map(|(_, s)| s).collect();
+        let jobs: Vec<_> = all.into_iter().map(|s| tokio::spawn(s.close())).collect();
         self.running.end().await;
         for j in jobs {
             let _ = j.await;
@@ -149,6 +169,10 @@ impl Machine {
             i.close(Duration::from_secs(1));
         }
     }
+}
+
+fn variable(name: &str) -> Option<String> {
+    std::env::var(name).ok()
 }
 
 #[async_trait]
@@ -161,7 +185,7 @@ impl Host for Machine {
         let old = self.sessions.all().insert(o.session.clone(), sitting);
         if let Some(old) = old {
             // Opened anew, so its servers were started anew too.
-            tokio::spawn(async move { old.servers.close().await });
+            tokio::spawn(old.close());
         }
         Ok(opened)
     }
@@ -169,7 +193,7 @@ impl Host for Machine {
         let sitting = self.sessions.all().remove(session);
         if let Some(s) = sitting {
             s.tools.forget(session);
-            s.servers.close().await;
+            s.close().await;
         }
     }
     async fn deleted(&self, session: &str) {

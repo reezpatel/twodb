@@ -181,7 +181,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo build --release --locked -p twodb-worker -p twodb-holder -p decode-acp
+      # The worker tells its version to the apps.
+      - run: TWODB_VERSION="${GITHUB_REF_NAME#v}" cargo build --release --locked -p twodb-worker -p twodb-holder -p decode-acp
       - name: Pack
         run: |
           set -euo pipefail
@@ -394,7 +395,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: pnpm install --frozen-lockfile
       # The three programs of the worker, and the app with them. Not the .dmg: it needs the Finder.
-      - run: pnpm --filter @twodb/decode-app mac --bundles app --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
+      - run: TWODB_VERSION="${GITHUB_REF_NAME#v}" pnpm --filter @twodb/decode-app mac --bundles app --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
       - name: Pack
         run: |
           set -euo pipefail

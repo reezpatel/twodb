@@ -275,6 +275,8 @@ export type CreateSession = {
   folder: string;
   /** Chosen before the first message: id of the option and value. */
   options?: ([string, string])[];
+  /** Of the folder, if it is new in the list of TwoDB. Without one it comes into the first. It decides which skills, servers and sub-agents count. */
+  space?: Id<"Space"> | null;
 };
 
 /** With its log, notes, jobs and sub-agents, also at the agent if it can do that. */
@@ -351,6 +353,8 @@ export type HubCode = {
 
 export type HubHome = {
   problem: string | null;
+  /** What of the shared settings does not work here, e.g. an MCP server without its secrets. */
+  problems: string[];
   server: string;
   spaces: HubSpace[];
   /** Everything was up to date at this time. */

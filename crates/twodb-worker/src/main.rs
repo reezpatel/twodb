@@ -94,7 +94,7 @@ fn options(args: impl Iterator<Item = OsString> + 'static) -> Result<Option<Opti
                 return Ok(None);
             }
             Short('V') | Long("version") => {
-                println!("twodb-worker {}", env!("CARGO_PKG_VERSION"));
+                println!("twodb-worker {}", twodb_worker::VERSION);
                 return Ok(None);
             }
             Value(v) if command.is_none() => {

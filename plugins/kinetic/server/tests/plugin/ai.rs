@@ -1,6 +1,6 @@
 //! Questions and agents, with a provider that is made up.
 use crate::{machines::{machine, work}, *};
-use decode_api::{McpServerRow, SaveShared, SetSecret, Shared, SkillRow};
+use decode_api::{McpServerRow, SaveShared, Scope, SetSecret, Shared, SkillRow};
 use std::sync::{LazyLock, Mutex};
 use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener};
 use tworouter_core::{Provider, Registry, Settings};
@@ -175,12 +175,12 @@ async fn mcp_servers_skills_and_commands() {
     let mine = user("asha");
     let server = |name: &str, address: Option<String>| McpServerRow {
         id: Id::new(), name: name.into(), command: if address.is_none() { Some("npx".into()) } else { None }, arguments: Json(vec![]), variables: Json(Default::default()), address,
-        headers: Json([("Authorization".to_string(), "Bearer ${KEY}".to_string())].into()), secrets: Json(vec![]), enabled: true, edited_by: mine, edited_at: 0,
+        headers: Json([("Authorization".to_string(), "Bearer ${KEY}".to_string())].into()), secrets: Json(vec![]), enabled: true, edited_by: mine, edited_at: 0, scopes: Json(None),
     };
     let (mcp, program) = (server("test", Some(t.world.url("/mcp"))), server("prog", None));
     let mut program = program;
     program.headers = Json(Default::default());
-    let skill = SkillRow { id: Id::new(), name: "greet".into(), description: "How to greet".into(), text: "Say Namaste.".into(), enabled: true, edited_by: mine, edited_at: 0 };
+    let skill = SkillRow { id: Id::new(), name: "greet".into(), description: "How to greet".into(), text: "Say Namaste.".into(), enabled: true, edited_by: mine, edited_at: 0, scopes: Json(None), for_others: false };
     for item in [Shared::McpServer { row: mcp.clone() }, Shared::McpServer { row: program.clone() }, Shared::Skill { row: skill.clone() }] {
         t.asha().call(SaveShared { item }).await.unwrap();
     }
@@ -211,6 +211,55 @@ async fn mcp_servers_skills_and_commands() {
     assert!(why(&alone(&t, agent("say x", None, AgentTools { mcp_servers: vec![program.id], ..AgentTools::default() })).await).contains("it is a program"));
     // Nobody can ask for the secrets from outside.
     refused(t.asha().call(decode_api::SecretsForPlugin { server: mcp.id }).await, "method_not_found");
+}
+
+/// Skills and servers can be for a space, or for one workflow without being chosen there.
+#[tokio::test]
+async fn what_is_only_for_some() {
+    let t = new().await;
+    let agents = async || t.asha().call(decode_api::Start {}).await.unwrap().agents;
+    // The text of the skill, or the answer of the tool that it does not exist.
+    let graph = |skills| chain(vec![agent("call read_skill {\"name\": \"greet\"}\ncall mcp__near__repeat {\"text\": \"hello\"}\ncall finish {\"result\": \"ok\"}", None, AgentTools { skills, ..AgentTools::default() })]);
+    let (one, two) = (t.published(graph(vec![])).await, t.published(graph(vec![])).await);
+    t.jobs().await;
+    let name = |id: Id<Workflow>| format!("kinetic/{id}");
+    assert_eq!(agents().await.len(), 2);
+
+    let only = |scope: Scope| Json(Some(vec![scope]));
+    let skill = |text: &str, scopes| SkillRow { id: Id::new(), name: "greet".into(), description: "How to greet".into(), text: text.into(), enabled: true, edited_by: user("asha"), edited_at: 0, scopes, for_others: false };
+    let mine = || only(Scope::Agent { name: name(one) });
+    let (near, all, away) = (skill("Say Namaste.", mine()), skill("Say Hello.", Json(None)), skill("Say Bye.", only(Scope::Space { id: t.k.space("Elsewhere").await })));
+    let server = McpServerRow {
+        id: Id::new(), name: "near".into(), command: None, arguments: Json(vec![]), variables: Json(Default::default()), address: Some(t.world.url("/mcp")),
+        headers: Json([("Authorization".to_string(), "Bearer key-1234567".to_string())].into()), secrets: Json(vec![]), enabled: true, edited_by: user("asha"), edited_at: 0, scopes: mine(),
+    };
+    // For a program there is no machine here. It was not chosen, so the workflow still runs.
+    let program = McpServerRow { id: Id::new(), name: "program".into(), command: Some("npx".into()), address: None, headers: Json(Default::default()), ..server.clone() };
+    for item in [Shared::Skill { row: near.clone() }, Shared::Skill { row: all.clone() }, Shared::Skill { row: away.clone() }, Shared::McpServer { row: server }, Shared::McpServer { row: program }] {
+        t.asha().call(SaveShared { item }).await.unwrap();
+    }
+    let log = async |id| {
+        let run = t.start(id, Value::Null).await;
+        t.jobs().await;
+        let r = t.run(run).await;
+        assert_eq!(r.state(), RunState::Done, "{:?}", r.d);
+        r.value(r.step("agent"), Which::Log).await.to_string()
+    };
+    let text = log(one).await;
+    assert!(text.contains("Namaste") && text.contains("hello") && !text.contains("Say Hello"), "{text}");
+    let text = log(two).await;
+    assert!(!text.contains("Namaste") && !text.contains("Say Hello") && !text.contains("near: hello"), "{text}");
+    // One that is chosen has the same name as its own, which is nearer.
+    let text = log(t.published(graph(vec![all.id])).await).await;
+    assert!(text.contains("Say Hello") && !text.contains("Namaste"), "{text}");
+    assert!(why(&alone(&t, agent("say x", None, AgentTools { skills: vec![away.id], ..AgentTools::default() })).await).contains("only for other spaces"));
+
+    // Deleted there, it leaves the list.
+    let before = agents().await.len();
+    t.asha().call(DeleteWorkflow { id: one }).await.unwrap();
+    t.jobs().await;
+    let now = agents().await;
+    assert!(now.len() == before - 1 && !now.iter().any(|a| a.name == name(one)));
 }
 
 /// The server stops in the middle of a request to the model, and the run is stopped by a user.

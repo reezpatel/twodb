@@ -178,6 +178,7 @@ function Near({ of: { row, worker } }: { of: One & { worker: Worker } }) {
       <Stack gap="xl">
         {link === "lost" ? <Alert tone="warning" icon title="It cannot be reached" action={{ label: "Try again", onClick: worker.again }}>{state.problem ?? "It has to be on, and in the same private network as this device."}</Alert> : null}
         {problem ? <Alert tone="warning" icon>{problem}</Alert> : null}
+        {home?.problems?.length ? <Alert tone="warning" icon title="Not everything that is shared works here">{home.problems.map((p) => p.replaceAll("`", "")).join(" ")}</Alert> : null}
         {hub.error ? <Alert tone="danger" icon>{messageOf(hub.error)}</Alert> : null}
         {hub.data && !home ? (
           <Section title="Not signed in to TwoDB" description="Shared settings, memory and TwoRouter are missing there.">

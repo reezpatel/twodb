@@ -15,7 +15,7 @@ export function FoldersPage() {
   const worker = (id: string) => shared!.workers.find((w) => w.id === id)?.name ?? "?";
   return (
     <>
-      <PageHeader title="Folders" description="Where your agents work. A folder is in one space, and its sessions with it. Folders with the same name share their memory." />
+      <PageHeader title="Folders" description="Where your agents work. A folder is in one space, which decides the skills, servers and sub-agents of its sessions. Folders with the same name share their memory." />
       {mine.length ? (
         <Rows>
           {mine.map((f) => (

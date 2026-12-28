@@ -7,6 +7,7 @@ import { useDecode } from "../parts/context.tsx";
 import { useAction } from "../parts/data.ts";
 import { many } from "../parts/show.tsx";
 import { OnOff } from "./Subagents.tsx";
+import { ScopeFields } from "./Scopes.tsx";
 import { goodName, linesOf, ListPage, pairsOf, pairsText, toName } from "./parts.tsx";
 import { useHubOrNever } from "./use.ts";
 
@@ -39,7 +40,8 @@ export function McpServersPage() {
             </Button>
           </Field>
         )}
-        fresh={{ edited_at: 0, edited_by: me!.user, name: "", address: "", command: null, arguments: [], headers: {}, variables: {}, secrets: [], enabled: true }}
+        fresh={{ edited_at: 0, edited_by: me!.user, name: "", address: "", command: null, arguments: [], headers: {}, variables: {}, secrets: [], enabled: true, scopes: null }}
+        scoped
         good={(s) => goodName(s.name) && !!(s.address ?? s.command)?.trim()}
         toShared={({ raw, ...row }) => ({ McpServer: { row: raw ? { ...row, ...read(raw, row) } : row } }) as Shared}
         toId={(s) => ({ McpServer: { id: s.id } })}
@@ -90,6 +92,7 @@ function Fields({ s, set }: { s: McpServerRow & { raw?: Raw }; set: (c: Partial<
           </Field>
         </>
       )}
+      <ScopeFields one="server" value={s.scopes} set={(scopes) => set({ scopes })} />
       <OnOff on={s.enabled} set={(enabled) => set({ enabled })} />
     </>
   );

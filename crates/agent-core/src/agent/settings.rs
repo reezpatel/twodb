@@ -1,6 +1,6 @@
 use crate::own_tools::Own;
 use crate::{Effort, Error, Result, Tool, ToolInfo};
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{collections::{HashMap, HashSet}, sync::Arc, time::Duration};
 
 /// How an agent works. Not saved: give it again when a session is opened after a restart.
 #[derive(Clone)]
@@ -47,7 +47,7 @@ pub struct Skill {
     pub text: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 pub struct SubAgent {
     pub name: String,
     /// What it is good for. The model sees this.
@@ -58,6 +58,37 @@ pub struct SubAgent {
     pub effort: Option<Effort>,
     /// Names of tools of its caller. All of them, if not given. Others do nothing.
     pub tools: Option<Vec<String>>,
+    /// Further tools of its caller that it does not have.
+    pub without: Vec<String>,
+    /// In place of the skills of its caller. All of those, if not given.
+    pub skills: Option<Vec<Skill>>,
+    /// On top in both cases. With the name of another one, they take its place.
+    pub own_skills: Vec<Skill>,
+    /// The same for tools. `tools` and `without` do not limit them.
+    pub own_tools: Vec<Arc<dyn Tool>>,
+}
+impl SubAgent {
+    /// Its settings, when an agent with `s` starts it.
+    pub(crate) fn from(self, mut s: Settings) -> Settings {
+        s.instructions = self.instructions;
+        s.model = self.model.unwrap_or(s.model);
+        s.effort = self.effort.or(s.effort);
+        if let Some(names) = self.tools {
+            s.tools.retain(|t| names.contains(&t.info().name));
+            let others = Own::ALL.into_iter().filter(|o| !o.harmless() && !names.iter().any(|n| n == o.name()));
+            s.without.extend(others.map(|o| o.name().to_owned()));
+        }
+        s.tools.retain(|t| !self.without.contains(&t.info().name));
+        s.tools = over(s.tools, self.own_tools, |t| t.info().name);
+        s.skills = over(self.skills.unwrap_or(s.skills), self.own_skills, |k| k.name.clone());
+        s
+    }
+}
+fn over<T>(mut all: Vec<T>, own: Vec<T>, name: impl Fn(&T) -> String) -> Vec<T> {
+    let names: HashSet<String> = own.iter().map(&name).collect();
+    all.retain(|x| !names.contains(&name(x)));
+    all.extend(own);
+    all
 }
 
 /// For one turn. Looked at before each request to the model.

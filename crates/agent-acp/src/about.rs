@@ -81,7 +81,7 @@ mod tests {
         let program = McpServer { name: "p".into(), how: McpHow::Program { command: "/bin/p".into(), args: vec!["--key=secret-2".into()], env } };
         assert_eq!(known(&program), Known { name: "p".into(), at: "/bin/p".into() });
         let web = McpServer { name: "w".into(), how: McpHow::Http { url: "u".into(), headers: vec![("A".into(), "Bearer secret-3".into())] } };
-        let s = Secrets::of(&Opening { session: "s".into(), folder: None, mcp: vec![program, web] });
+        let s = Secrets::of(&Opening { session: "s".into(), folder: None, mcp: vec![program, web], ..Opening::default() });
         assert_eq!(s.hide("1 secret-1, Bearer secret-3, secret-3"), "1 ***, ***, ***");
     }
     #[test]

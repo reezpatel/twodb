@@ -2,7 +2,7 @@
 use crate::acp::{Acp, Has, Inner, error, wrong};
 use crate::line::{Line, Reply};
 use crate::tell::{self, Can, meta};
-use crate::{McpHow, McpServer, Opening, commands};
+use crate::{McpHow, McpServer, More, Opening, commands};
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::*;
 use agent_client_protocol::v1::{ConnectionTo, Responder};
@@ -63,16 +63,16 @@ fn answer<T: JsonRpcResponse>(line: &Arc<Line>, to: Responder<T>, f: impl Future
 }
 /// Opens a session and shows it. `f` makes the reply.
 fn enter<T: JsonRpcResponse>(
-    a: &Arc<Inner>, line: &Arc<Line>, to: Responder<T>, opening: Result<(Option<String>, Option<PathBuf>, Vec<McpServer>), Error>, has: Has,
+    a: &Arc<Inner>, line: &Arc<Line>, to: Responder<T>, opening: Result<(Option<String>, Place), Error>, has: Has,
     f: impl FnOnce(&str, Vec<SessionConfigOption>, Option<Value>) -> T + Send + 'static,
 ) {
     let (a, line) = (a.clone(), line.clone());
     tokio::spawn(async move {
         let opened = async {
-            let (id, folder, mcp) = opening?;
+            let (id, (folder, mcp, more)) = opening?;
             let o = match id {
-                None => a.create(&line, folder, mcp).await?,
-                Some(session) => a.open(&line, Opening { session, folder, mcp }).await?,
+                None => a.create(&line, folder, mcp, more).await?,
+                Some(session) => a.open(&line, Opening { session, folder, mcp, more }).await?,
             };
             if let Err(e) = a.show(&line, &o, &has).await {
                 a.release(o.agent.id()).await;
@@ -205,21 +205,21 @@ async fn connect(a: Arc<Inner>, line: Arc<Line>, transport: impl agent_client_pr
         .on_receive_request(begin, on_receive_request!())
         .on_receive_request(
             with!(|a, line, r: NewSessionRequest, to| {
-                let opening = place(&a, r.cwd, r.mcp_servers).map(|(folder, mcp)| (None, folder, mcp));
+                let opening = place(&a, r.cwd, r.mcp_servers, &r.meta).map(|p| (None, p));
                 enter(&a, &line, to, opening, Has::All, |id, options, _| NewSessionResponse::new(id.to_owned()).config_options(Some(options)))
             }),
             on_receive_request!(),
         )
         .on_receive_request(
             with!(|a, line, r: LoadSessionRequest, to| {
-                let opening = place(&a, r.cwd, r.mcp_servers).map(|(folder, mcp)| (Some(r.session_id.0.to_string()), folder, mcp));
+                let opening = place(&a, r.cwd, r.mcp_servers, &r.meta).map(|p| (Some(r.session_id.0.to_string()), p));
                 enter(&a, &line, to, opening, Has::Nothing, |_, options, _| LoadSessionResponse::new().config_options(Some(options)))
             }),
             on_receive_request!(),
         )
         .on_receive_request(
             with!(|a, line, r: ResumeSessionRequest, to| {
-                let opening = place(&a, r.cwd, r.mcp_servers).map(|(folder, mcp)| (Some(r.session_id.0.to_string()), folder, mcp));
+                let opening = place(&a, r.cwd, r.mcp_servers, &r.meta).map(|p| (Some(r.session_id.0.to_string()), p));
                 let has = r.meta.as_ref().and_then(|m| serde_json::from_value(m.get("io.twodb/after")?.clone()).ok()).map_or(Has::All, Has::Upto);
                 enter(&a, &line, to, opening, has, |_, options, now| {
                     let r = ResumeSessionResponse::new().config_options(Some(options));
@@ -365,7 +365,8 @@ fn can(c: &ClientCapabilities) -> Can {
         saved: c.meta.as_ref().is_some_and(|m| m.get("io.twodb/saved").is_some_and(|v| v == true)),
     }
 }
-fn place(a: &Inner, cwd: PathBuf, servers: Vec<agent_client_protocol::v1::schema::McpServer>) -> Result<(Option<PathBuf>, Vec<McpServer>), Error> {
+type Place = (Option<PathBuf>, Vec<McpServer>, More);
+fn place(a: &Inner, cwd: PathBuf, servers: Vec<agent_client_protocol::v1::schema::McpServer>, meta: &Option<Meta>) -> Result<Place, Error> {
     if a.folders && !cwd.is_absolute() {
         return Err(wrong("`cwd` must be a full path."));
     }
@@ -381,7 +382,8 @@ fn place(a: &Inner, cwd: PathBuf, servers: Vec<agent_client_protocol::v1::schema
         }
         _ => Err(wrong("MCP servers can only be programs, or be reached over HTTP.")),
     };
-    Ok((a.folders.then_some(cwd), servers.into_iter().map(one).collect::<Result<_, _>>()?))
+    let more = meta.as_ref().and_then(|m| m.get("io.twodb/session")).cloned().unwrap_or_default();
+    Ok((a.folders.then_some(cwd), servers.into_iter().map(one).collect::<Result<_, _>>()?, More(more)))
 }
 fn ended(end: agent_core::Result<End>) -> Result<PromptResponse, Error> {
     let end = end.map_err(error)?;

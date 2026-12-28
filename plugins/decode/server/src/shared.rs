@@ -1,6 +1,7 @@
 //! What all members share, and the choices of one.
 use crate::{Cx, Decode, Tx, error, key, missing, now};
 use decode_api::*;
+use decode_core::Check;
 use std::collections::BTreeMap;
 use twodb_sdk::{Row, prelude::*};
 
@@ -17,6 +18,7 @@ pub fn register(r: &mut Registrar<Decode>) {
     r.method(set_secret);
     r.method(secrets);
     r.method(secrets_for_plugin);
+    r.method(set_agents);
     r.method(save_preference);
 }
 
@@ -37,6 +39,7 @@ async fn start(cx: Cx, _: Start) -> Result<Overview> {
                 skills: tx.all(SkillRow::query().order(SkillRow::NAME.asc()))?,
                 mcp_servers: tx.all(McpServerRow::query().order(McpServerRow::NAME.asc()))?,
                 subagents: tx.all(SubagentRow::query().order(SubagentRow::NAME.asc()))?,
+                agents: tx.all(AgentRow::query().order(AgentRow::TITLE.asc()))?,
                 workers: tx.all(WorkerRow::query().order(WorkerRow::NAME.asc()))?,
                 folders,
                 preference: preference(tx, user)?,
@@ -131,6 +134,27 @@ async fn secrets_for_plugin(cx: Cx, q: SecretsForPlugin) -> Result<Secrets> {
         .tx(move |tx| {
             tx.get::<McpServerRow>(&q.server)?.ok_or_else(missing)?;
             Ok(tx.encrypted_kv().get::<Secrets>(&place(q.server))?.map(Secret::into_revealed).unwrap_or_default())
+        })
+        .await
+}
+async fn set_agents(cx: Cx, q: SetAgents) -> Result<()> {
+    let Principal::Plugin(plugin) = cx.caller() else { return Err(error("forbidden", "Only a plugin says which agents it has.")) };
+    let mine = format!("{plugin}/");
+    if q.agents.iter().any(|a| !a.name.starts_with(&mine)) {
+        return Err(decode_core::invalid("The name of an agent begins with its plugin."));
+    }
+    cx.db()
+        .unfiltered("which agents a plugin has")
+        .tx(move |tx| {
+            for old in tx.all(AgentRow::query())?.iter().filter(|a| a.name.starts_with(&mine) && !q.agents.iter().any(|n| n.name == a.name)) {
+                tx.delete::<AgentRow>(&old.id)?;
+            }
+            for a in q.agents {
+                let row = AgentRow { id: AgentRow::id_of(&a.name), name: a.name, title: a.title };
+                row.check()?;
+                put(tx, row)?;
+            }
+            Ok(())
         })
         .await
 }

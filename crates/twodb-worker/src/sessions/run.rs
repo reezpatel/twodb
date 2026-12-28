@@ -229,7 +229,19 @@ impl Inner {
             && l.works()
             && (!l.old.load(SeqCst) || self.works_on(&l, id))
         {
-            return Ok(l);
+            let k = self.top(id)?;
+            let given = self.around.given(&k.agent, id, &k.folder).await;
+            if lock(&room.now).given == given || !self.can_reopen(&l, &k) {
+                return Ok(l);
+            }
+            // The program stays, and with it all other sessions.
+            match self.open_at(&l, &k).await {
+                Ok(()) => return Ok(l),
+                Err(e) => {
+                    tracing::warn!(session = id, "It cannot be opened anew with other skills and servers: {}", text_of(&e));
+                    l.old.store(true, SeqCst);
+                }
+            }
         }
         let k = self.top(id)?;
         let a = self.ready(&k.agent)?;
@@ -241,10 +253,21 @@ impl Inner {
         opened?;
         Ok(l)
     }
+    /// Whether it can get other skills and servers now. What works goes on as it is, and an agent that would repeat the whole session or
+    /// begin a new one gets them when it is started the next time.
+    fn can_reopen(&self, l: &Link, k: &Kept) -> bool {
+        let works = lock(&self.room(&k.id).now).asking != 0 || k.turn.as_ref().is_some_and(|t| t.began) || self.children(&k.id).iter().any(|c| c.busy());
+        !works && k.remote.is_some() && l.init.agent_capabilities.session_capabilities.resume.is_some()
+    }
     async fn open_at(&self, l: &Arc<Link>, k: &Kept) -> Result<(), E> {
         let ours = l.knows("saved");
-        let servers = self.around.mcp_servers(&k.agent, &k.id, &k.folder).await;
-        let servers = servers.into_iter().filter_map(|v| serde_json::from_value::<McpServer>(v).inspect_err(|_| tracing::warn!("An MCP server is written in a wrong way.")).ok());
+        let given = self.around.given(&k.agent, &k.id, &k.folder).await;
+        let folders = if l.init.agent_capabilities.session_capabilities.additional_directories.is_some() { given.folders.clone() } else { vec![] };
+        let mut meta = Meta::new();
+        if let Some(more) = &given.more {
+            meta.insert("io.twodb/session".into(), more.clone());
+        }
+        let servers = given.servers.iter().cloned().filter_map(|v| serde_json::from_value::<McpServer>(v).inspect_err(|_| tracing::warn!("An MCP server is written in a wrong way.")).ok());
         // Every agent must know programs, but not addresses.
         let http = l.init.agent_capabilities.mcp_capabilities.http;
         let servers: Vec<McpServer> = servers.filter(|s| http || !matches!(s, McpServer::Http(_))).collect();
@@ -254,7 +277,7 @@ impl Inner {
         let (config, modes, turn);
         let remote = match &k.remote {
             None => {
-                let r = l.ask(NewSessionRequest::new(&*k.folder).mcp_servers(servers), OPEN).await.map_err(sign_in)?;
+                let r = l.ask(NewSessionRequest::new(&*k.folder).mcp_servers(servers).additional_directories(folders).meta((!meta.is_empty()).then_some(meta)), OPEN).await.map_err(sign_in)?;
                 let remote = r.session_id.0.to_string();
                 l.to.send(Msg::Open { remote: remote.clone(), session: k.id.clone(), history: false }).await.map_err(gone)?;
                 (config, modes, turn) = (r.config_options, r.modes, None);
@@ -266,14 +289,14 @@ impl Inner {
                 if can.session_capabilities.resume.is_some() {
                     let mut has: HashMap<String, u64> = self.children(&k.id).iter().filter_map(|c| Some((c.remote.clone()?, c.upto))).collect();
                     has.insert(remote.clone(), k.upto);
-                    let mut r = ResumeSessionRequest::new(remote.clone(), &*k.folder).mcp_servers(servers);
                     if ours {
-                        r = r.meta(Meta::from_iter([("io.twodb/after".to_owned(), json!(has))]));
+                        meta.insert("io.twodb/after".into(), json!(has));
                     }
+                    let r = ResumeSessionRequest::new(remote.clone(), &*k.folder).mcp_servers(servers).additional_directories(folders).meta((!meta.is_empty()).then_some(meta));
                     let r = l.ask(r, OPEN).await.map_err(sign_in)?;
                     (config, modes, turn) = (r.config_options, r.modes, say::mark(&r.meta, "turn").cloned());
                 } else if can.load_session {
-                    let r = l.ask(LoadSessionRequest::new(remote.clone(), &*k.folder).mcp_servers(servers), OPEN).await.map_err(sign_in)?;
+                    let r = l.ask(LoadSessionRequest::new(remote.clone(), &*k.folder).mcp_servers(servers).additional_directories(folders).meta((!meta.is_empty()).then_some(meta)), OPEN).await.map_err(sign_in)?;
                     (config, modes, turn) = (r.config_options, r.modes, None);
                 } else {
                     return Err(E::AgentFailed { why: "This agent cannot go on with an earlier session. Its log stays here, but a new session is needed.".into() });
@@ -294,7 +317,11 @@ impl Inner {
         })
         .await?;
         self.choose_all(l, k).await;
-        lock(&self.room(&k.id).now).link = Some(l.clone());
+        {
+            let room = self.room(&k.id);
+            let mut now = lock(&room.now);
+            (now.link, now.given) = (Some(l.clone()), given);
+        }
         let (done, ready) = oneshot::channel();
         l.to.send(Msg::Ready { session: k.id.clone(), turn, done }).await.map_err(gone)?;
         ready.await.map_err(|_| E::AgentFailed { why: "The agent ended.".into() })?;

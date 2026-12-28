@@ -241,6 +241,7 @@ pub fn add(tx: &Tx, user: UserId, space: SpaceId, n: NewWorkflow) -> Result<Work
     };
     tx.insert_in(&row, &[space])?;
     triggers::addresses(tx, row.id, &row.graph.0)?;
+    tx.enqueue(TellDecode {})?;
     news(tx, &row)?;
     Ok(row)
 }
@@ -323,6 +324,7 @@ async fn change(cx: Cx, q: ChangeWorkflow) -> Result<WorkflowInfo> {
                 tx.set_spaces::<WorkflowRow>(&q.id, &[q.space])?;
             }
             check_folder(tx, q.folder, q.space)?;
+            tx.enqueue(TellDecode {})?;
             let w = tx.edit(&q.id, |w: &mut WorkflowRow| (w.name, w.description, w.folder_id) = (name, q.description, q.folder))?;
             news(tx, &w)
         })
@@ -348,6 +350,7 @@ async fn delete(cx: Cx, q: DeleteWorkflow) -> Result<()> {
             triggers::rebuild(tx, &w)?;
             triggers::forget_addresses(tx, q.id)?;
             tx.enqueue(Clear { workflow: q.id })?;
+            tx.enqueue(TellDecode {})?;
             news(tx, &w).map(drop)
         })
         .await

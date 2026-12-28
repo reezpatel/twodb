@@ -80,6 +80,18 @@ A session begins with our own short text, then the surroundings, the instruction
 
 The date is the day on which the session **began**. If it changed during the session, the provider could not use its cache any more. The text says so, and `date` tells the time.
 
+## Given with a session
+
+A client can give more for one session, in `_meta["io.twodb/session"]` of `session/new`, `load` and `resume`. What is found in files and settings counts more. It is not saved, so it is given each time.
+
+| | |
+|---|---|
+| `skills` | Folders, each with a `SKILL.md` |
+| `mcp_servers` | As in `.mcp.json` |
+| `agents` | Sub-agents: `name`, `description`, `instructions`, `model`, `tools`. With `skills` or `mcp_servers`, it has these in place of those of the session. `own_skills` and `own_mcp_servers` are only for it, and always there |
+| `hidden` | Skills that are really in this folder are not used if they are found elsewhere, for example over a link in the home folder |
+| `notes` | Shown to the user |
+
 ## MCP servers
 
 - Programs over standard input and output, and servers with an address (streamable HTTP). No sign-in with a browser.

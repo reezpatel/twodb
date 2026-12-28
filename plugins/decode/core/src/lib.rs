@@ -1,4 +1,7 @@
 #![doc = include_str!("../README.md")]
+mod scope;
+pub use scope::*;
+
 use decode_api::*;
 use std::collections::BTreeMap;
 use twodb_contract::prelude::*;
@@ -47,6 +50,10 @@ impl Check for SkillRow {
         short_name(&self.name)?;
         filled(&self.description, "The description")?;
         line(&self.description, "The description", 2000)?;
+        scopes(&self.scopes.0)?;
+        if self.for_others && self.scopes.0.iter().flatten().any(|s| !matches!(s, Scope::Space { .. })) {
+            return Err(invalid("Other agents can only get a skill that is for all or for spaces."));
+        }
         long(&self.text, "The text")
     }
 }
@@ -92,6 +99,7 @@ impl Check for McpServerRow {
         if !self.headers.0.keys().all(header) {
             return Err(invalid("The name of a header has only letters, digits, - and _."));
         }
+        scopes(&self.scopes.0)?;
         values(&self.variables.0)?;
         values(&self.headers.0)
     }
@@ -110,7 +118,22 @@ impl Check for SubagentRow {
         if self.tools.0.iter().flatten().any(|t| t.is_empty() || t.len() > 200) || self.tools.0.iter().flatten().count() > 200 {
             return Err(invalid("The list of tools is wrong."));
         }
-        Ok(())
+        if self.scopes.0.iter().flatten().any(|s| matches!(s, Scope::Subagent { .. })) {
+            return Err(invalid("A sub-agent cannot be only for another sub-agent."));
+        }
+        if self.skills.0.iter().flatten().count() > 200 || self.mcp_servers.0.iter().flatten().count() > 200 {
+            return Err(invalid("At most 200 skills and 200 servers can be chosen."));
+        }
+        scopes(&self.scopes.0)
+    }
+}
+impl Check for AgentRow {
+    fn check(&self) -> Result<()> {
+        if !agent_name(&self.name) || self.id != AgentRow::id_of(&self.name) {
+            return Err(invalid("The name of an agent looks like kinetic/1234."));
+        }
+        filled(&self.title, "The title")?;
+        line(&self.title, "The title", 200)
     }
 }
 impl Check for MemoryRow {
@@ -191,6 +214,21 @@ pub fn variable(name: &str) -> Result<()> {
     if fine { Ok(()) } else { Err(invalid("The name of a variable looks like API_KEY.")) }
 }
 
+fn agent_name(name: &str) -> bool {
+    name.split_once('/').is_some_and(|(plugin, id)| !plugin.is_empty() && !id.is_empty()) && name.len() <= 200 && !name.contains(|c: char| c.is_control())
+}
+fn scopes(all: &Option<Vec<Scope>>) -> Result<()> {
+    let Some(all) = all else { return Ok(()) };
+    if all.is_empty() {
+        return Err(invalid("Choose for whom it is."));
+    }
+    let agent = |s: &Scope| match s {
+        Scope::Agent { name } => agent_name(name),
+        _ => true,
+    };
+    let twice = all.iter().enumerate().any(|(i, s)| all[..i].contains(s));
+    if all.len() > 200 || twice || !all.iter().all(agent) { Err(invalid("The list of those it is for is wrong.")) } else { Ok(()) }
+}
 fn filled(text: &str, what: &str) -> Result<()> {
     if text.trim().is_empty() { Err(invalid(format!("{what} is missing."))) } else { Ok(()) }
 }

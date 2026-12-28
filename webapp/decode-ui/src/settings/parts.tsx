@@ -1,15 +1,18 @@
 import { AskDialog, messageOf, newId, useHubOrNever } from "./use.ts";
-import { Button, Chip, EmptyState, FormDialog, Grid, ItemCard, PageHeader, Stack, Tile } from "@twodb/blocks";
+import { Button, Chip, EmptyState, FormDialog, Grid, ItemCard, PageHeader, Select, Stack, Tile } from "@twodb/blocks";
 import { Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import type { Shared, SharedId } from "../api/decode.ts";
+import { keyOf, used } from "../lib/scopes.ts";
 import { useAction } from "../parts/data.ts";
+import { ScopeMark, useTitles, type Scopes } from "./Scopes.tsx";
 
 interface Item {
   id: string;
   name: string;
   enabled?: boolean;
+  scopes?: Scopes;
 }
 export interface ListPageProps<T extends Item> {
   title: string;
@@ -29,11 +32,14 @@ export interface ListPageProps<T extends Item> {
   toId: (t: T) => SharedId;
   /** The fields of the dialog. */
   edit: (t: T, set: (change: Partial<T>) => void, isNew: boolean) => ReactNode;
+  /** With a mark on each card, and a filter. */
+  scoped?: boolean;
   size?: "md" | "lg" | "xl";
   /** For one that is there already: what has a dialog of its own, such as its files. `ready`: nothing in this one is left to save. */
   more?: (t: T, ready: boolean) => ReactNode;
 }
 const NEW = "new";
+const ALL = "all";
 /** Cards of something that the workspace shares. A card opens its dialog, which is also in the address. */
 export function ListPage<T extends Item>(p: ListPageProps<T>) {
   const { host, whoOf } = useHubOrNever();
@@ -43,12 +49,23 @@ export function ListPage<T extends Item>(p: ListPageProps<T>) {
   const show = (item?: string) => setQuery(item ? { item } : {}, { replace: true });
   const item = query.get("item");
   const open = p.items.find((t) => t.id === item);
-  const sorted = [...p.items].sort((a, b) => a.name.localeCompare(b.name));
+  const { title } = useTitles();
+  const [where, setWhere] = useState("");
+  const places = p.scoped ? used(p.items.map((t) => ({ scopes: t.scopes ?? null }))) : [];
+  // One that is not used any more filters nothing.
+  const filter = where === ALL || places.some((s) => keyOf(s) === where) ? where : "";
+  const fits = (t: T) => !filter || (filter === ALL ? !t.scopes : !!t.scopes?.some((s) => keyOf(s) === filter));
+  const sorted = p.items.filter(fits).sort((a, b) => a.name.localeCompare(b.name));
   const add = <Button size="sm" variant="secondary" onClick={() => show(NEW)}>New {p.one}</Button>;
   return (
     <>
-      <PageHeader title={p.title} description={p.about} actions={sorted.length ? add : null} />
-      {sorted.length ? (
+      <PageHeader title={p.title} description={p.about} actions={p.items.length ? add : null} />
+      {places.length ? (
+        <Stack direction="row">
+          <Select aria-label="Where it counts" size="sm" span="auto" contentWidth="auto" value={filter} onValueChange={setWhere} options={[{ value: "", label: "In all places" }, { value: ALL, label: "Only what is everywhere" }, ...places.map((s) => ({ value: keyOf(s), label: title(s) }))]} />
+        </Stack>
+      ) : null}
+      {p.items.length ? (
         <Grid columns="cards" gap="lg">
           {sorted.map((t) => {
             const { by, at } = whoOf(t);
@@ -67,7 +84,9 @@ export function ListPage<T extends Item>(p: ListPageProps<T>) {
                     <span role="presentation">{at}</span>
                   </>
                 }
-              />
+              >
+                {p.scoped ? <ScopeMark value={t.scopes ?? null} /> : null}
+              </ItemCard>
             );
           })}
         </Grid>
@@ -94,7 +113,7 @@ function Edit<T extends Item>({ of, item, onClose, onDelete }: { of: ListPagePro
     setT((old) => ({ ...old, ...change }));
   };
   return (
-    <FormDialog open size={of.size ?? "lg"} onOpenChange={onClose} title={item ? `Edit ${item.name}` : `New ${of.one}`} submitLabel={item ? "Save" : "Create"} submitDisabled={!of.good(t)} busy={save.isPending} error={save.error && messageOf(save.error)} onSubmit={() => save.mutate(undefined, { onSuccess: onClose })}>
+    <FormDialog open size={of.size ?? "lg"} onOpenChange={onClose} title={item ? `Edit ${item.name}` : `New ${of.one}`} submitLabel={item ? "Save" : "Create"} submitDisabled={!of.good(t) || t.scopes?.length === 0} busy={save.isPending} error={save.error && messageOf(save.error)} onSubmit={() => save.mutate(undefined, { onSuccess: onClose })}>
       {of.edit(t, set, !item)}
       {item ? of.more?.(item, !changed) : null}
       {item ? (

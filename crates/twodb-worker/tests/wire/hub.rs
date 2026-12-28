@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use std::{collections::HashMap, fs, time::Duration};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
-use twodb_client::contract::{Id, Method, Result, UserId};
+use twodb_client::contract::{Id, Json, Method, Result, UserId};
 use twodb_identity::{Login, SignIn, Ticket as SetUp};
 use twodb_kernel::{OutsideCall, SignedIn};
 use twodb_server::Server;
@@ -174,6 +174,72 @@ async fn what_is_shared_and_the_memory(options: &[&str]) {
     // Its key is not written anywhere where others look.
     let log = w.log();
     assert!(!log.contains("tdb_") && !log.contains("Bearer"), "{log}");
+}
+/// Two folders on one machine, in two spaces.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_folder_gets_what_is_for_it() {
+    let hub = Hub::start().await;
+    let odd = std::path::Path::new(env!("CARGO_BIN_EXE_twodb-worker")).parent().unwrap().join("examples/odd-agent");
+    let (w, model) = started(&[], json!([{ "id": "odd", "name": "Odd", "command": odd, "env": { "ODD": "resume http folders", "ODD_DATA": "/tmp" } }])).await;
+    let mut a = w.app().await;
+    hub.sign_in(&mut a).await;
+    let user = hub.root.account.user();
+    let of = hub.server.kernel().workspaces().get(hub.root.open).unwrap();
+    let (work, home) = (of.create_space(user, "Work").await.unwrap(), of.create_space(user, "Home").await.unwrap());
+    let spaces = |v: &Value| v["home"]["spaces"].as_array().is_some_and(|s| s.len() >= 3);
+    until(&mut a, "worker.hub.state", json!({}), spaces).await;
+    fs::create_dir(w.path("other")).unwrap();
+    let other = w.path("other").canonicalize().unwrap().to_str().unwrap().to_owned();
+    let create = |agent: &str, folder: &str, space| json!({ "agent": agent, "folder": folder, "space": space });
+
+    // Both begin with nothing, in the space that was chosen.
+    let s1 = a.call("worker.session.create", create("decode", &w.project(), work)).await["id"].as_str().unwrap().to_owned();
+    let s2 = a.call("worker.session.create", create("decode", &other, home)).await["id"].as_str().unwrap().to_owned();
+    let mut folders = hub.folders().await;
+    while folders.len() < 2 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        folders = hub.folders().await;
+    }
+    let project = folders.iter().find(|f| f.folder.path == w.project()).unwrap().clone();
+    assert_eq!((project.space, folders.iter().find(|f| f.folder.path == other).unwrap().space), (work, home));
+
+    let skill = |name: &str, about: &str, scopes| SkillRow { id: Id::new(), name: name.into(), description: about.into(), text: "x".into(), enabled: true, edited_by: user, edited_at: 0, scopes: Json(scopes), for_others: false };
+    let in_space = |id| Some(vec![Scope::Space { id }]);
+    hub.share(Shared::Skill { row: skill("deploy", "deploy-for-all", None) }).await;
+    hub.share(Shared::Skill { row: skill("deploy", "deploy-at-work", in_space(work)) }).await;
+    hub.share(Shared::Skill { row: skill("cook", "cook-at-home", in_space(home)) }).await;
+    let local = skill("tests", "tests-of-the-project", Some(vec![Scope::Folder { id: project.folder.id }]));
+    hub.share(Shared::Skill { row: local.clone() }).await;
+    let sub = |name: &str, scopes| SubagentRow { id: Id::new(), name: name.into(), description: format!("agent-{name}"), instructions: "i".into(), model: None, tools: Json(None), enabled: true, edited_by: user, edited_at: 0, scopes: Json(scopes), skills: Json(None), mcp_servers: Json(None) };
+    hub.share(Shared::Subagent { row: sub("reviewer", in_space(work)) }).await;
+    // The last change is there: then all are.
+    hub.share(Shared::Prompt { row: PromptRow { id: Id::new(), name: "last".into(), description: String::new(), text: "say x".into(), edited_at: 0, edited_by: user } }).await;
+    until(&mut a, "worker.compose.commands", json!({ "agent": "decode", "folder": w.project(), "session": null }), |v| v.to_string().contains("\"last\"")).await;
+
+    let offered = |m: &Model| {
+        let t = m.requests.lock().unwrap().last().unwrap()["tools"].to_string();
+        ["deploy-for-all", "deploy-at-work", "cook-at-home", "tests-of-the-project", "agent-reviewer"].into_iter().filter(|n| t.contains(n)).collect::<Vec<_>>().join(" ")
+    };
+    let (_, n1) = say(&mut a, &s1, "a1", "say Hi", 0).await;
+    assert_eq!(offered(&model), "deploy-at-work tests-of-the-project agent-reviewer");
+    let (_, n2) = say(&mut a, &s2, "b1", "say Hi", 0).await;
+    assert_eq!(offered(&model), "deploy-for-all cook-at-home");
+
+    // The project moves to the other space, with its open session.
+    let marker = |n: &str| Shared::Prompt { row: PromptRow { id: Id::new(), name: n.into(), description: String::new(), text: "say x".into(), edited_at: 0, edited_by: user } };
+    hub.call(MoveFolder { id: project.folder.id, space: home }).await;
+    hub.share(marker("moved")).await;
+    until(&mut a, "worker.compose.commands", json!({ "agent": "decode", "folder": w.project(), "session": null }), |v| v.to_string().contains("\"moved\"")).await;
+    let (said, n1) = say(&mut a, &s1, "a2", "say Again", n1).await;
+    assert_eq!((said.as_str(), offered(&model)), ("Again", "deploy-for-all cook-at-home tests-of-the-project".into()));
+    // Deleted: it does not become one for all. What was said before is still known.
+    hub.call(DeleteShared { item: SharedId::Skill { id: local.id } }).await;
+    hub.share(marker("deleted")).await;
+    until(&mut a, "worker.compose.commands", json!({ "agent": "decode", "folder": w.project(), "session": null }), |v| v.to_string().contains("\"deleted\"")).await;
+    say(&mut a, &s1, "a3", "say More", n1).await;
+    assert_eq!(offered(&model), "deploy-for-all cook-at-home");
+    assert!(model.requests.lock().unwrap().last().unwrap()["messages"].to_string().contains("say Hi"));
+    say(&mut a, &s2, "b2", "say Bye", n2).await;
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn agents_get_what_is_shared() {

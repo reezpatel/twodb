@@ -1,4 +1,5 @@
 //! What all machines have in common, as this worker uses it.
+use super::counts::{McpServer, Skill};
 use crate::sessions::SavedPrompt;
 use decode_api::*;
 use serde_json::{Map, Value, json};
@@ -12,17 +13,23 @@ pub struct Shared {
     /// For every session.
     pub instructions: String,
     pub prompts: Vec<SavedPrompt>,
-    /// As in `.mcp.json`, with their secrets: never log it.
-    pub servers: Map<String, Value>,
-    /// Folders with the skills and sub-agents. Files in them change by themselves.
-    pub skills: Option<PathBuf>,
-    pub agents: Option<PathBuf>,
+    /// All of them. Which ones count for a session: `Shared::given`.
+    pub skills: Vec<Skill>,
+    /// With their secrets: never log it. Only those that this machine can use.
+    pub servers: Vec<McpServer>,
+    pub subagents: Vec<SubagentRow>,
+    /// Where all skills are.
+    pub copies: Option<PathBuf>,
+    /// Of each space, a folder with skills for other agents than ours. Only if there are any.
+    pub others: BTreeMap<SpaceId, PathBuf>,
+    /// This one, in the list of workers.
+    pub worker: Option<Id<WorkerRow>>,
     pub away: bool,
     pub models: Option<Models>,
     pub folders: Vec<HubFolder>,
     /// Folders that somebody took from the list, or whose space was deleted. See `Hub::forget_folders`.
     pub removed: Vec<String>,
-    /// For the user.
+    /// For the user, on the page of this worker.
     pub problems: Vec<String>,
 }
 /// TwoRouter on the server.
@@ -47,6 +54,7 @@ pub struct Rows {
     pub servers: Vec<McpServerRow>,
     pub away: bool,
     pub folders: Vec<HubFolder>,
+    pub spaces: Vec<SpaceId>,
 }
 pub fn read(w: &Workspace, worker: Id<WorkerRow>) -> Result<Rows> {
     w.read(|r| {
@@ -68,6 +76,7 @@ pub fn read(w: &Workspace, worker: Id<WorkerRow>) -> Result<Rows> {
             servers: r.all(McpServerRow::query().filter(McpServerRow::ENABLED.eq(true)).order(McpServerRow::NAME.asc()))?,
             away: r.get(&PreferenceRow::id_of(r.user()))?.is_some_and(|p: PreferenceRow| p.away),
             folders,
+            spaces: r.spaces()?.into_iter().map(|s| s.0).collect(),
         })
     })
 }

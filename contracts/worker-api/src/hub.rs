@@ -31,6 +31,9 @@ pub struct HubHome {
     /// Everything was up to date at this time.
     pub synced: Option<i64>,
     pub problem: Option<String>,
+    /// What of the shared settings does not work here, e.g. an MCP server without its secrets.
+    #[serde(default)]
+    pub problems: Vec<String>,
 }
 #[data]
 pub struct HubSpace {

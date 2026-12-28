@@ -351,7 +351,7 @@ async fn what_it_gets() {
         std::env::set_var("ODD_HIDDEN", "x");
         std::env::set_var("TWODB_KEY", "x");
     }
-    *w.near.servers.lock().unwrap() = vec![json!({ "type": "http", "name": "memory", "url": "http://127.0.0.1:1", "headers": [] }), json!({ "wrong": 1 })];
+    w.near.given.lock().unwrap().servers = vec![json!({ "type": "http", "name": "memory", "url": "http://127.0.0.1:1", "headers": [] }), json!({ "wrong": 1 })];
     let s = w.open().await;
     let q = |session| Commands { agent: "odd".into(), folder: w.folder(), session };
     assert_eq!(s.commands(q(None)).await.unwrap().iter().map(|c| c.name.clone()).collect::<Vec<_>>(), ["review", "fix"]);
@@ -402,7 +402,7 @@ async fn agents() {
     let i = s.check_agent("odd").await.unwrap();
     assert_eq!((i.ready, i.version.as_deref()), (true, Some("9.8.7")));
     assert!(w.got("session/new").is_empty());
-    let new = |agent: &str| s.create(CreateSession { agent: agent.into(), folder: w.folder(), options: vec![] });
+    let new = |agent: &str| s.create(CreateSession { agent: agent.into(), folder: w.folder(), options: vec![], space: None });
     assert!(matches!(new("odd").await, Err(E::AgentNotReady { why, .. }) if why.contains("not signed in")));
     assert!(matches!(new("nobody").await, Err(E::AgentNotReady { .. })));
     assert!(matches!(new("gone").await, Err(E::AgentNotReady { .. })));
@@ -411,7 +411,7 @@ async fn agents() {
     assert!(s.check_agent("mute").await.unwrap().problem.unwrap().contains("did not answer"));
     testing::set_patience(Duration::ZERO);
     assert!(s.list(true).is_empty());
-    let bad = CreateSession { agent: "odd".into(), folder: "/nowhere/x".into(), options: vec![] };
+    let bad = CreateSession { agent: "odd".into(), folder: "/nowhere/x".into(), options: vec![], space: None };
     assert!(matches!(s.create(bad).await, Err(E::PathWrong { .. })));
     // Without commands no other agent starts.
     s.change_settings(Settings { commands: false, ..w.settings.clone() }).await;
@@ -426,7 +426,7 @@ async fn agents() {
 async fn notes_names_and_the_rest() {
     let w = World::new("resume");
     let s = w.open().await;
-    let q = CreateSession { agent: "odd".into(), folder: w.folder(), options: vec![("model".into(), "b".into()), ("nothing".into(), "x".into())] };
+    let q = CreateSession { agent: "odd".into(), folder: w.folder(), options: vec![("model".into(), "b".into()), ("nothing".into(), "x".into())], space: None };
     let i = s.create(q).await.unwrap();
     let id = i.id;
     assert_eq!(i.options[0].value, "b");
@@ -523,4 +523,53 @@ async fn pokes() {
     let v: Value = json!(told(&s, &id).await);
     assert!(v.to_string().contains("poke [Poke 1 of 1]"));
     s.close().await;
+}
+
+/// Skills and servers are changed while sessions are open. Their program stays the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn other_skills_and_servers_come_with_the_next_message() {
+    let w = World::new("resume http folders");
+    let give = |n: &str| {
+        let servers = vec![json!({ "type": "http", "name": n, "url": "http://127.0.0.1:1", "headers": [] })];
+        *w.near.given.lock().unwrap() = Given { servers, more: Some(json!({ "skills": [n] })), folders: vec![format!("/skills/{n}").into()] };
+    };
+    give("one");
+    let s = w.open().await;
+    let id = create(&s, &w, "odd").await;
+    let first = &w.got("session/new")[0]["params"];
+    assert_eq!((&first["additionalDirectories"], &first["_meta"]["io.twodb/session"]["skills"]), (&json!(["/skills/one"]), &json!(["one"])));
+    say(&s, &id, "say 1").await;
+    is(&s, &id, Status::Done).await;
+    assert_eq!(w.got("session/resume").len(), 0, "nothing has changed");
+    // While it works, it goes on with what it has, also with what waits.
+    say(&s, &id, "go on").await;
+    until(&s, &id, "works", |i| i.status == Status::Working).await;
+    give("two");
+    assert_eq!(w.got("session/resume").len(), 0);
+    w.touch("on");
+    is(&s, &id, Status::Done).await;
+    say(&s, &id, "say 2").await;
+    is(&s, &id, Status::Done).await;
+    say(&s, &id, "say 3").await;
+    is(&s, &id, Status::Done).await;
+    let again = w.got("session/resume");
+    assert_eq!((again.len(), &again[0]["params"]["mcpServers"][0]["name"], &again[0]["params"]["additionalDirectories"]), (1, &json!("two"), &json!(["/skills/two"])));
+    assert_eq!((w.got("start").len(), w.got("session/new").len(), w.texts().len()), (1, 1, 4));
+    // Everything is there once.
+    let said: Vec<_> = log(&s, &id).await.iter().filter_map(|e| match e {
+        LogItem::Text { text, .. } => Some(text.trim().to_owned()),
+        _ => None,
+    }).collect();
+    assert_eq!(said, ["1", "2", "3"]);
+
+    // One that cannot open a session again gets it when it is started the next time.
+    let w = World::new("load");
+    let s = w.open().await;
+    let id = create(&s, &w, "odd").await;
+    say(&s, &id, "say 1").await;
+    is(&s, &id, Status::Done).await;
+    w.near.given.lock().unwrap().folders = vec!["/skills/x".into()];
+    say(&s, &id, "say 2").await;
+    is(&s, &id, Status::Done).await;
+    assert_eq!((w.got("start").len(), w.got("session/load").len(), w.got("session/new")[0]["params"].get("additionalDirectories")), (1, 0, None));
 }

@@ -253,16 +253,17 @@ export function example(w: FakeWorker) {
 }
 
 /** The shared settings, inside of the page. */
-export function fakeHub(): HubHost {
+export function fakeHub(): HubHost & { all: Overview } {
   const by = { edited_at: now, edited_by: "u1" as never };
   const all = {
     folders: [{ space: "sp1", folder: { id: "f1", name: "twodb", path: "/home/me/twodb", worker_id: "w1", user_id: "u1", added_at: now } }],
     instruction: { id: "i1", text: "Write plain English.", ...by },
-    mcp_servers: [{ id: "m1", name: "context7", address: "https://mcp.context7.com/mcp", command: null, arguments: [], variables: {}, headers: { Authorization: "Bearer ${TOKEN}" }, secrets: [], enabled: true, ...by }],
+    agents: [{ id: "k1", name: "kinetic/1", title: "Sort the mail" }],
+    mcp_servers: [{ id: "m1", name: "context7", address: "https://mcp.context7.com/mcp", command: null, arguments: [], variables: {}, headers: { Authorization: "Bearer ${TOKEN}" }, secrets: [], enabled: true, scopes: null, ...by }],
     preference: { id: "p", user_id: "u1", away: false },
     prompts: [{ id: "p1", name: "tidy", description: "Cleans up", text: "Tidy $ARGUMENTS", ...by }],
-    skills: [{ id: "s1", name: "release", description: "When a version is released", text: "1. Test\n2. Tag", enabled: true, ...by }],
-    subagents: [{ id: "a1", name: "reviewer", description: "Looks at changes", instructions: "Be strict.", model: null, tools: null, enabled: false, ...by }],
+    skills: [{ id: "s1", name: "release", description: "When a version is released", text: "1. Test\n2. Tag", enabled: true, scopes: null, for_others: false, ...by }, { id: "s2", name: "deploy", description: "With Komodo", text: "x", enabled: true, scopes: [{ kind: "space", id: "sp1" }, { kind: "folder", id: "f1" }, { kind: "folder", id: "of-bob" }], for_others: false, ...by }],
+    subagents: [{ id: "a1", name: "reviewer", description: "Looks at changes", instructions: "Be strict.", model: null, tools: null, enabled: false, scopes: null, skills: null, mcp_servers: null, ...by }],
     workers: [{ id: "w1", name: "divine", address: "100.1.1.1:4700", commands: true, fingerprint: null, key: "k", seen_at: now, system: "linux", user_id: "u1", version: "0.1.0", added_at: now }, { id: "w9", name: "phone box", address: null, commands: true, fingerprint: null, key: "k", seen_at: now, system: "macos", user_id: "u1", version: "0.1.0", added_at: now }],
   } as unknown as Overview & Record<string, any>;
   const memory: Record<string, any>[] = [{ title: "How to deploy", of: { level: "global" }, text: "With Komodo.", ...by }, { title: "Rules of the repository", of: { level: "principal", name: "folder/twodb" }, text: "Push to main.", ...by }];
@@ -295,13 +296,14 @@ export function fakeHub(): HubHost {
     return null;
   };
   return {
+    all,
     call: async (method: string, params: unknown) => {
       await new Promise((r) => setTimeout(r, 20));
       return answer(method, params) as never;
     },
     onChange: () => () => {},
     canWorkOffline: false,
-  } as unknown as HubHost;
+  } as unknown as HubHost & { all: Overview };
 }
 export function fakeHost(workers: FakeWorker[]): DecodeHost & { told: string[]; pages: string[] } {
   const told: string[] = [];

@@ -12,6 +12,7 @@ async-trait = "0.1"
 base64 = "0.22"
 cord-api.workspace = true
 decode-api.workspace = true
+decode-core.workspace = true
 dispatch-api.workspace = true
 engage-api.workspace = true
 futures-util.workspace = true

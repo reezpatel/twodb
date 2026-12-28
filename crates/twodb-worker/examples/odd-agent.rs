@@ -1,5 +1,5 @@
 //! An agent for the tests of sessions. It does what its prompt says, line by line, also what no agent should do. It speaks raw lines, so
-//! that it can also send what the crate of the protocol would not. In `ODD` stands what it can: `resume`, `load`, `modes`, `embed`, `http`.
+//! that it can also send what the crate of the protocol would not. In `ODD` stands what it can: `resume`, `load`, `modes`, `embed`, `http`, `folders`.
 //! What it gets is written to `$ODD_DATA/got`, one message for each line.
 use serde_json::{Value, json};
 use std::{
@@ -176,7 +176,8 @@ impl Odd {
                 if self.can("mute") {
                     return;
                 }
-                let session = json!({ "delete": {}, "resume": if self.can("resume") { json!({}) } else { Value::Null } });
+                let session = json!({ "delete": {}, "resume": if self.can("resume") { json!({}) } else { Value::Null },
+                    "additionalDirectories": if self.can("folders") { json!({}) } else { Value::Null } });
                 answer(json!({ "protocolVersion": 1, "agentInfo": { "name": "odd", "version": "9.8.7" }, "agentCapabilities": {
                     "loadSession": self.can("load"), "sessionCapabilities": session, "promptCapabilities": { "embeddedContext": self.can("embed"), "image": true },
                     "mcpCapabilities": { "http": self.can("http") } } }));

@@ -12,4 +12,4 @@ mod tell;
 
 pub use acp::{Acp, AcpBuilder, Gone};
 pub use input::fill;
-pub use host::{Command, Host, McpHow, McpServer, ModelChoice, Opened, Opening};
+pub use host::{Command, Host, McpHow, McpServer, ModelChoice, More, Opened, Opening};

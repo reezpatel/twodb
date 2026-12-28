@@ -99,13 +99,20 @@ An app calls `worker.hub.sign_in` with the address of the server and shows the c
 
 | What it brings | |
 |---|---|
-| Shared instructions, prompts, skills, sub-agents, MCP servers and their secrets | For every session, with its next message. **What this machine has under the same name counts more** |
+| Shared instructions, prompts, skills, sub-agents, MCP servers and their secrets | For every session, with its next message. What [counts](../../plugins/decode/server/README.md#where-something-counts) for the folder. **What this machine has under the same name counts more** |
 | Models | TwoRouter of the server, unless `decode.address` is set here |
 | Memory | An MCP server on this machine, `/mcp`. Each session has a key of its own for it, so it reaches only its folder and itself |
 | Folders | They are in the list of the server. One that is removed there: its sessions go to the archive |
 | Jobs | Every member of the workspace can run commands here through [Dispatch](../../plugins/dispatch), unless commands are off. The worker notes each one before it starts it, so none is started twice |
 
-`decode-acp` gets shared settings as its settings. Other agents get the MCP servers through ACP, and the shared instructions with the memory server.
+`decode-acp` gets the shared instructions, prompts and models as its settings, and skills, MCP servers and sub-agents [with each session](../decode-acp/README.md#given-with-a-session). Other agents get the MCP servers through ACP, and the shared instructions with the memory server. If something changes, or the folder goes into another space, a session has it with its next message.
+
+**Skills for other agents**, such as Claude Code, if this is switched on for a skill:
+
+- One for all is a link in `~/.claude/skills` and `~/.agents/skills`. They also have it in a terminal.
+- One for spaces is in a folder that they get with the session (`additionalDirectories`), as `.claude/skills/<name>`. Claude Code reads it. Antigravity takes such folders too, but whether it finds skills there was not tried.
+- A skill of the user with the same name stays. Only links that lead to our copy are ever removed.
+- With `--no-commands` there are no links.
 
 A session that waits, is done or failed, and that nobody looked at within 8 seconds, is told to the server, which sends its owner a [notification](../../plugins/decode/server/README.md#workers). It gets the title, nothing else of the chat.
 

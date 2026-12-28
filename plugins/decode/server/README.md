@@ -18,6 +18,14 @@ What can be asked is in [decode-api](../../../contracts/decode-api/README.md), a
 - **Agents can reach the key of their worker.** So it is one with limits, `decode_api::worker_limits()`, and is no person for the methods. Otherwise an agent on one machine could start programs on all others.
 - Memory is read by all members and their agents. It is not for passwords.
 
+## Where something counts
+
+- A skill, an MCP server or a sub-agent is for all, or for some [scopes](../../../contracts/decode-api/README.md). A folder is the real one on one machine, not others with its name, and gives nothing to the folders inside it.
+- **Two with the same name for the same scope are refused.** With different scopes it is allowed, and the nearest counts.
+- What is only for a deleted folder, agent or sub-agent stays in the list, and counts nowhere.
+- Only the owner sees which folder it is. Others keep it in the list when they save.
+- A plugin calls `decode.agents.set` with all agents it has, for example [Kinetic](../../kinetic/server/README.md) with its workflows. Those that are missing leave the list.
+
 ## Workers
 
 1. A worker signs in with a code that its user confirms, and gets its limited key.

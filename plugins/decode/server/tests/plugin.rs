@@ -57,11 +57,11 @@ fn prompt(name: &str) -> PromptRow {
     PromptRow { id: Id::new(), name: name.into(), description: String::new(), text: "Do $ARGUMENTS".into(), edited_by: user("bob"), edited_at: 5 }
 }
 fn skill(name: &str) -> SkillRow {
-    SkillRow { id: Id::new(), name: name.into(), description: "When needed".into(), text: "Steps".into(), enabled: true, edited_by: user("asha"), edited_at: 0 }
+    SkillRow { id: Id::new(), name: name.into(), description: "When needed".into(), text: "Steps".into(), enabled: true, edited_by: user("asha"), edited_at: 0, scopes: Json(None), for_others: false }
 }
 fn server(name: &str) -> McpServerRow {
     let command = Some("mcp".to_string());
-    McpServerRow { id: Id::new(), name: name.into(), command, arguments: Json(vec!["--token=${TOKEN}".into()]), variables: Json(BTreeMap::new()), address: None, headers: Json(BTreeMap::new()), secrets: Json(vec![]), enabled: true, edited_by: user("asha"), edited_at: 0 }
+    McpServerRow { id: Id::new(), name: name.into(), command, arguments: Json(vec!["--token=${TOKEN}".into()]), variables: Json(BTreeMap::new()), address: None, headers: Json(BTreeMap::new()), secrets: Json(vec![]), enabled: true, edited_by: user("asha"), edited_at: 0, scopes: Json(None) }
 }
 fn folder(worker: Id<WorkerRow>, path: &str) -> FolderRow {
     FolderRow { id: FolderRow::id_of(worker, path), user_id: user("asha"), worker_id: worker, path: path.into(), name: "twodb".into(), added_at: now() }
@@ -395,4 +395,79 @@ async fn somebody_leaves() {
         Ok::<_, Error>(["worker", "folder", "preference", "session_memory", "memory"].map(|t| one(t).unwrap()))
     });
     assert_eq!(left.await.unwrap(), [0, 0, 0, 0, 1]);
+}
+
+fn subagent(name: &str) -> SubagentRow {
+    SubagentRow {
+        id: Id::new(), name: name.into(), description: "Tests".into(), instructions: "Test it.".into(), model: None, tools: Json(None), enabled: true, edited_by: user("asha"), edited_at: 0,
+        scopes: Json(None), skills: Json(None), mcp_servers: Json(None),
+    }
+}
+
+#[tokio::test]
+async fn skills_servers_and_subagents_are_for_all_or_for_some() {
+    let t = T::start().await;
+    let (work, home) = (t.0.space("Work").await, t.0.space("Home").await);
+    let w = t.worker().call(register(Id::new())).await.unwrap();
+    let mut copy = t.copy("asha").await;
+    let f = folder(w.id, "/home/asha/twodb");
+    copy.insert(&f, &[work]);
+    assert!(copy.sync().await.refused.is_empty());
+    let sub = subagent("tester");
+    t.save(Shared::Subagent { row: sub.clone() }).await.unwrap();
+
+    let of = |scopes: Vec<Scope>| SkillRow { scopes: Json(Some(scopes)), ..skill("deploy") };
+    let (in_work, in_home, in_folder) = (Scope::Space { id: work }, Scope::Space { id: home }, Scope::Folder { id: f.id });
+    let agent = |name: &str| Scope::Agent { name: name.into() };
+    let one = of(vec![in_work.clone(), agent("kinetic/1")]);
+    // As if the plugin had said so. The tests of Kinetic do it for real.
+    for name in ["kinetic/1", "kinetic/2"] {
+        let id = AgentRow::id_of(name);
+        t.0.workspace().transaction(move |c| c.execute("INSERT INTO decode__agent (id, name, title) VALUES (?1, ?2, 'Mail')", [&id.to_string(), name]).map(drop).map_err(Error::internal)).await.unwrap();
+    }
+    // The same name for all, for a space, a folder and a sub-agent.
+    for row in [skill("deploy"), one.clone(), of(vec![in_home.clone(), in_folder.clone()]), of(vec![Scope::Subagent { id: sub.id }])] {
+        t.save(Shared::Skill { row }).await.unwrap();
+    }
+    for row in [skill("deploy"), of(vec![in_home.clone()]), of(vec![agent("kinetic/2"), in_work.clone()]), SkillRow { scopes: Json(Some(vec![in_folder.clone()])), ..one.clone() }] {
+        refused(t.save(Shared::Skill { row }).await, "decode.name_taken");
+    }
+    // It becomes one for all, but there is one.
+    refused(t.save(Shared::Skill { row: SkillRow { scopes: Json(None), ..one.clone() } }).await, "decode.name_taken");
+    for wrong in [vec![], vec![in_work.clone(), in_work.clone()], vec![agent("kinetic")], vec![agent("/1")], vec![agent("kinetic/3")], vec![Scope::Space { id: Id::new() }], vec![Scope::Folder { id: Id::new() }], vec![Scope::Subagent { id: Id::new() }]] {
+        refused(t.save(Shared::Skill { row: SkillRow { name: "other".into(), ..of(wrong) } }).await, "decode.invalid");
+    }
+    // Everybody sees for what it is, but only she sees the folder, so only she can choose it. It stays there when somebody else changes the rest.
+    let mut row = t.overview("bob").await.skills.into_iter().find(|s| s.scopes.0.iter().flatten().any(|s| *s == in_folder)).unwrap();
+    refused(t.who("bob").call(SaveShared { item: Shared::Skill { row: SkillRow { name: "mine".into(), ..of(vec![in_folder.clone()]) } } }).await, "decode.invalid");
+    row.text = "Other steps".into();
+    t.who("bob").call(SaveShared { item: Shared::Skill { row } }).await.unwrap();
+
+    // What is gone stays in the list, and never makes it one for all.
+    t.asha().call(DeleteShared { item: SharedId::Subagent { id: sub.id } }).await.unwrap();
+    let left = t.overview("asha").await.skills.into_iter().find(|s| s.scopes.0 == Some(vec![Scope::Subagent { id: sub.id }])).unwrap();
+    t.save(Shared::Skill { row: SkillRow { text: "x".into(), ..left } }).await.unwrap();
+
+    // Which agents there are is only said by their plugin, also not by an app that was offline.
+    refused(t.asha().call(SetAgents { agents: vec![NewAgent { name: "kinetic/9".into(), title: "x".into() }] }).await, "method_not_found");
+    let mut app = t.0.device::<Contract>("asha").await;
+    app.insert(&AgentRow { id: AgentRow::id_of("kinetic/9"), name: "kinetic/9".into(), title: "x".into() }, &[]);
+    assert_eq!(codes(&app.sync().await), ["forbidden"]);
+
+    let sub = |scopes: Vec<Scope>| Shared::Subagent { row: SubagentRow { scopes: Json(Some(scopes)), ..subagent("finder") } };
+    refused(t.save(sub(vec![Scope::Subagent { id: Id::new() }])).await, "decode.invalid");
+    t.save(sub(vec![in_work.clone()])).await.unwrap();
+    t.save(sub(vec![in_home.clone()])).await.unwrap();
+    refused(t.save(sub(vec![in_home.clone()])).await, "decode.name_taken");
+    let mcp = |scopes: Option<Vec<Scope>>| Shared::McpServer { row: McpServerRow { scopes: Json(scopes), ..server("github") } };
+    t.save(mcp(Some(vec![in_folder.clone()]))).await.unwrap();
+    t.save(mcp(None)).await.unwrap();
+    refused(t.save(mcp(Some(vec![in_folder.clone()]))).await, "decode.name_taken");
+
+    let others = |scopes| Shared::Skill { row: SkillRow { name: "all".into(), for_others: true, scopes: Json(scopes), ..skill("all") } };
+    refused(t.save(others(Some(vec![in_work.clone(), in_folder]))).await, "decode.invalid");
+    t.save(others(Some(vec![in_work]))).await.unwrap();
+    t.save(others(None)).await.unwrap();
+    copy.sync().await;
+    assert_eq!(copy.get("SELECT count(*) FROM decode__skill WHERE for_others AND scopes = 'null'"), "1");
 }

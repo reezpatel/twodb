@@ -149,7 +149,7 @@ async fn what_is_shared() {
     app.call(SaveShared { item: Shared::Prompt { row: p.clone() } }).await;
     let now = app.call(Start {}).await;
     assert_eq!((now.prompts.len(), &*now.prompts[0].name), (1, "review"));
-    let skill = SkillRow { id: Id::new(), name: "check".into(), description: "When".into(), text: "Do".into(), enabled: true, edited_by: user, edited_at: 0 };
+    let skill = SkillRow { id: Id::new(), name: "check".into(), description: "When".into(), text: "Do".into(), enabled: true, edited_by: user, edited_at: 0, scopes: twodb_contract::prelude::Json(None), for_others: false };
     app.call(SaveShared { item: Shared::Skill { row: skill.clone() } }).await;
     app.call(SaveSkillFile { file: SkillFileRow { skill_id: skill.id, path: "a.sh".into(), data: "x".into(), base64: false, executable: true } }).await;
     app.call(SavePreference { away: true }).await;

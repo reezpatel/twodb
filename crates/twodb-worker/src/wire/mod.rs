@@ -92,7 +92,7 @@ impl Worker {
         let folders = FolderSettings { data: s.data.join("folders"), commands, root: root.clone(), hide_env: hide.clone() };
         let folders = Folders::new(folders).map_err(|e| format!("The folders cannot be opened: {e}."))?;
         let name = s.name.unwrap_or_else(|| rustix::system::uname().nodename().to_string_lossy().split('.').next().unwrap_or_default().into());
-        let hub = Hub::open(hub::Settings { data: s.data.join("hub"), name: name.clone(), commands }).await.map_err(|e| format!("The copy of the hub cannot be opened: {e}."))?;
+        let hub = Hub::open(hub::Settings { data: s.data.join("hub"), name: name.clone(), commands, home: std::env::home_dir().filter(|_| commands) }).await.map_err(|e| format!("The copy of the hub cannot be opened: {e}."))?;
         let together = Arc::new(Together::new(hub, s.sessions, s.address)?);
         let around = Arc::new(Parts { runs: runs.clone(), folders: folders.clone(), outputs: s.data.join("outputs"), hide, together: together.clone() });
         let editor = editor::Editor::new(s.data.join("editor"), s.editor, s.decode.clone());
@@ -149,7 +149,7 @@ impl Worker {
     fn info(&self) -> WorkerInfo {
         let system = if cfg!(target_os = "macos") { "macos" } else { std::env::consts::OS };
         WorkerInfo {
-            id: self.0.id.clone(), name: self.0.name.clone(), version: env!("CARGO_PKG_VERSION").into(), system: system.into(), commands: self.0.commands,
+            id: self.0.id.clone(), name: self.0.name.clone(), version: crate::VERSION.into(), system: system.into(), commands: self.0.commands,
             home: std::env::var("HOME").unwrap_or_default(),
         }
     }
@@ -157,9 +157,10 @@ impl Worker {
     async fn create(&self, mut q: CreateSession) -> Result<SessionInfo, WorkerError> {
         // Checks it, and gives the one name of it that everything else uses too.
         q.folder = self.0.folders.add_folder(AddFolder { path: q.folder, name: None }).await?.path;
+        // Before the session is opened, as its space decides what it gets.
+        self.0.together.add_folder(&q.folder, q.space).await;
         let s = self.0.sessions.create(q).await?;
         self.0.folders.folder_used(&s.folder).await;
-        self.0.together.add_folder(&s.folder).await;
         self.0.folders.warm(&s.folder);
         Ok(s)
     }

@@ -129,7 +129,7 @@ assert_eq!(agent.pokes().await?.len(), 2);
 
 Each is a session of its own below its parent, with at most the tools of the parent, and without `ask_user` and `poke`. Four work at the same time for one session, three levels deep. The parent gets the last message as the result of `wait_subagent`, or as a poke when nobody waits. Stopping the parent stops them; after a restart, unfinished ones are reported as stopped.
 
-`Settings::agents` has special kinds, with their own instructions, model and fewer tools.
+`Settings::agents` has special kinds, with their own instructions, model and fewer tools. `skills` takes the place of the skills of the parent, `without` takes tools away, and `own_skills` and `own_tools` are only for this kind.
 
 ## Tests
 

@@ -4,6 +4,12 @@ pub mod hub;
 pub mod sessions;
 pub mod wire;
 
+/// The release this was built for.
+pub const VERSION: &str = match option_env!("TWODB_VERSION") {
+    Some(v) => v,
+    None => "dev",
+};
+
 /// A Mac allows a program only 256 open files and connections, which many sessions, terminals and jobs would use up. What is started from
 /// here, such as `twodb-holder`, gets this too.
 pub fn allow_more_files() {

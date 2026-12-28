@@ -73,6 +73,7 @@ fn start(r: &Rows) -> Result<Overview> {
         skills: r.all(SkillRow::query().order(SkillRow::NAME.asc()))?,
         mcp_servers: r.all(McpServerRow::query().order(McpServerRow::NAME.asc()))?,
         subagents: r.all(SubagentRow::query().order(SubagentRow::NAME.asc()))?,
+        agents: r.all(AgentRow::query().order(AgentRow::TITLE.asc()))?,
         workers: r.all(WorkerRow::query().order(WorkerRow::NAME.asc()))?,
         folders,
         preference: r.get(&id)?.unwrap_or(PreferenceRow { id, user_id: user, away: false }),
