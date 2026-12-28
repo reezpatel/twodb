@@ -73,6 +73,32 @@ pub struct ModelInfo {
     pub sees_images: bool,
 }
 
+/// What is left on the account that a model uses.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Quota {
+    /// Its name.
+    pub account: String,
+    /// Empty without a `problem`: it has none.
+    pub limits: Vec<QuotaLimit>,
+    /// When the provider said so, in milliseconds since 1970.
+    pub checked: Option<i64>,
+    /// Why there are no newer numbers.
+    pub problem: Option<String>,
+}
+/// Such as the 5 hours of a subscription, or the money on an account.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct QuotaLimit {
+    pub name: String,
+    /// `percent`, `tokens`, `credits` or `usd`.
+    pub unit: String,
+    pub used: Option<f64>,
+    pub limit: Option<f64>,
+    pub left: Option<f64>,
+    /// When it starts again, in milliseconds since 1970.
+    pub resets: Option<i64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelError {
     pub problem: Problem,

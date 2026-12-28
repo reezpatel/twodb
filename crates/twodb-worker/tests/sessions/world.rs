@@ -218,6 +218,12 @@ fn serve(mut s: TcpStream, all: &Mutex<Vec<Value>>, think: &(dyn Fn(&[Value]) ->
     }
     let mut body = vec![0; size];
     r.read_exact(&mut body)?;
+    if first.starts_with("GET /v1/quotas") {
+        // Only of this model something is known.
+        let left = json!({ "connection": "one", "quotas": [{ "name": "Week", "unit": "percent", "used": 42.0, "limit": 100.0, "left": 58.0, "resets": 9 }], "checked": 5, "problem": null }).to_string();
+        let (status, left) = if first.contains("?model=m ") { ("200 OK", left) } else { ("404 Not Found", "{}".into()) };
+        return write!(s, "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{left}", left.len());
+    }
     if first.starts_with("GET") {
         let models = json!({ "data": [{ "id": "m", "context_window": 200_000 }, { "id": "other" }] }).to_string();
         return write!(s, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{models}", models.len());

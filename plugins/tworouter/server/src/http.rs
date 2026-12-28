@@ -1,5 +1,5 @@
 //! `/v1/..`, for everything that expects the API of OpenAI.
-use crate::{TwoRouter, accounts, chat};
+use crate::{TwoRouter, accounts, chat, quotas};
 use bytes::Bytes;
 use futures_util::stream;
 use serde_json::{Value, json};
@@ -20,8 +20,9 @@ pub async fn answer(cx: Cx, r: HttpRequest) -> HttpReply {
         ("POST", "/v1/chat/completions") => completions(cx, r).await,
         ("GET", "/v1/models") => models(cx, None).await,
         ("GET", p) if p.starts_with("/v1/models/") => models(cx, p.strip_prefix("/v1/models/")).await,
+        ("GET", "/v1/quotas") => left(cx, &r.query).await,
         ("POST", "/v1/audio/transcriptions") => transcriptions(cx, r).await,
-        (_, "/v1/chat/completions" | "/v1/models" | "/v1/audio/transcriptions") => return plain(StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed", "Use another HTTP method."),
+        (_, "/v1/chat/completions" | "/v1/models" | "/v1/quotas" | "/v1/audio/transcriptions") => return plain(StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed", "Use another HTTP method."),
         _ => return plain(StatusCode::NOT_FOUND, "not_found", "There is nothing at this address."),
     };
     done.unwrap_or_else(|e| {
@@ -109,6 +110,14 @@ async fn models(cx: Cx, only: Option<&str>) -> Result<HttpReply, RouterError> {
     };
     let found = all.into_iter().find(|m| m.id == id).ok_or_else(|| RouterError::new(Kind::ModelNotFound, format!("There is no model `{id}`.")))?;
     Ok(HttpReply::json(StatusCode::OK, &one(found)))
+}
+
+/// `?model=<id>`. Not a part of the API of OpenAI.
+async fn left(cx: Cx, query: &str) -> Result<HttpReply, RouterError> {
+    let model = form_urlencoded::parse(query.as_bytes()).find(|(k, _)| k == "model").map(|(_, v)| v.into_owned());
+    let model = model.filter(|m| !m.trim().is_empty()).ok_or_else(|| RouterError::new(Kind::Request, "`model` is needed."))?;
+    let (connection, q) = quotas::current(&cx, &model).await?;
+    Ok(HttpReply::json(StatusCode::OK, &json!({ "object": "quotas", "connection": connection, "quotas": q.quotas, "checked": q.checked, "problem": q.problem })))
 }
 
 async fn transcriptions(cx: Cx, r: HttpRequest) -> Result<HttpReply, RouterError> {

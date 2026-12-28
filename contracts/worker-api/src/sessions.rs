@@ -392,6 +392,41 @@ impl Returns for WriteNotes {
     type Error = WorkerError;
 }
 
+/// What is left on the account that the model of this session uses. `None`: the agent or the provider does not tell it. Only Decode's own
+/// agent does, with a model of TwoRouter. Of a sub-agent: that of the session which started it.
+#[method("worker.session.quota", public)]
+pub struct ReadQuota {
+    pub session: String,
+}
+impl Returns for ReadQuota {
+    type Output = Option<SessionQuota>;
+    type Error = WorkerError;
+}
+#[data]
+pub struct SessionQuota {
+    pub model: String,
+    /// The name of the connection in TwoRouter.
+    pub account: String,
+    /// Empty without a `problem`: it has no quota.
+    pub limits: Vec<QuotaLimit>,
+    /// When the provider said so.
+    pub checked: Option<i64>,
+    /// Why there are no newer numbers.
+    pub problem: Option<String>,
+}
+#[data]
+pub struct QuotaLimit {
+    /// `5 hours`, `Week`, `Balance`, ..
+    pub name: String,
+    /// `percent`, `tokens`, `credits` or `usd`.
+    pub unit: String,
+    pub used: Option<f64>,
+    pub limit: Option<f64>,
+    pub left: Option<f64>,
+    /// When it starts again.
+    pub resets: Option<i64>,
+}
+
 #[method("worker.session.pokes", public)]
 pub struct ListPokes {
     pub session: String,

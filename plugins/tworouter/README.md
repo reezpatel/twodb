@@ -24,6 +24,7 @@ curl https://twodb.example.com/api/x/tworouter/v1/chat/completions \
 |---|---|
 | `POST /v1/chat/completions` | Chats, with tools, images, thinking and `stream` |
 | `GET /v1/models`, `/v1/models/<id>` | All models, with size, price, and whether they see images. An empty `input_modalities` means that it is not known |
+| `GET /v1/quotas?model=<id>` | What is left on the account that this model would use: `{"connection", "quotas": [{"name", "unit", "used", "limit", "left", "resets"}], "checked", "problem"}`, times in milliseconds. The provider is asked if the numbers are older than 5 minutes. If it does not say, the old ones stay and `problem` says why. An empty list without a `problem`: it has no quota |
 | `POST /v1/audio/transcriptions` | Turns speech into text, if the provider can. Without `stream` |
 
 `model` can be:

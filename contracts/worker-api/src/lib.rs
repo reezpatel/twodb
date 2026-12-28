@@ -20,7 +20,7 @@ contract!(
     methods = [
         SignIn, Info, ListAgents, CheckAgent, Commands, Find,
         ListSessions, WatchSessions, CreateSession, OpenSession, Prompt, SendNow, ChangeQueue, Cancel, AnswerQuestion, WakeUp, SetOption,
-        Seen, Rename, Archive, DeleteSession, ReadNotes, WriteNotes, ListPokes, AddPoke, ChangePoke, Inspect,
+        Seen, Rename, Archive, DeleteSession, ReadNotes, WriteNotes, ListPokes, AddPoke, ChangePoke, Inspect, ReadQuota,
         ListCheckpoints, AddCheckpoint, PreviewCheckpoint, RestoreCheckpoint,
         ListFolders, AddFolder, BrowseFolders, ReadFile, UploadFile, Changes, FileChange, Commit, Push, PullRequests, LinkPullRequest,
         ListRuns, StartJob, OpenTerminal, WatchRun, WriteRun, ResizeTerminal, StopRun, RemoveRun, PrepareEditor, OpenEditor,

@@ -9,7 +9,7 @@ use tworouter_core::{ChatEvent, ChatRequest, ChatStream, Fold, Kind, Pieces, Rou
 type Cx = twodb_sdk::prelude::Cx<TwoRouter>;
 
 /// `<connection>/<model>`, a connection with a default model, or the id of a model that one of them has.
-async fn find(cx: &Cx, asked: &str) -> Result<(ConnectionRow, String), RouterError> {
+pub async fn find(cx: &Cx, asked: &str) -> Result<(ConnectionRow, String), RouterError> {
     let asked = asked.trim();
     let all = accounts::all(cx).await.map_err(inside)?;
     let named = |name: &str| all.iter().find(|c| c.name.eq_ignore_ascii_case(name)).cloned();

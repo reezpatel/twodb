@@ -1,6 +1,6 @@
 //! The provider, with what the settings know better about its models.
 use crate::settings::Settings;
-use agent_core::{Model, ModelError, ModelInfo, ModelRequest, ModelStream, OpenAi};
+use agent_core::{Model, ModelError, ModelInfo, ModelRequest, ModelStream, OpenAi, Quota};
 use async_trait::async_trait;
 use serde_json::Value;
 use std::time::Duration;
@@ -34,6 +34,10 @@ impl Provider {
     }
     pub async fn ids(&self) -> Vec<String> {
         self.choices().await.into_iter().map(|(id, _)| id).collect()
+    }
+    /// What is left on the account of this model, if the provider is TwoRouter.
+    pub async fn quota(&self, model: &str) -> Result<Option<Quota>, ModelError> {
+        self.api.quota(model).await
     }
     /// What is sent for this request.
     pub fn body(&self, r: &ModelRequest) -> Value {

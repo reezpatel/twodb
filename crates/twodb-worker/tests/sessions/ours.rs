@@ -307,6 +307,8 @@ async fn sub_agents() {
     let kid = s.list(false).into_iter().find(|k| k.parent.as_ref() == Some(&id)).unwrap();
     let kid = is(&s, &kid.id, Status::Done).await;
     assert_eq!(kid.title, "Helper");
+    assert_eq!(s.quota(&kid.id).await.unwrap(), s.quota(&id).await.unwrap());
+    assert!(s.quota(&kid.id).await.unwrap().is_some());
     let log_ = told(&s, &kid.id).await;
     assert_eq!((log_[0].as_str(), log_[log_.len() - 2].as_str(), log_[log_.len() - 1].as_str()), ("task the task", "text kid done", "end Done"), "{log_:?}");
     let all = log(&s, &id).await;
@@ -340,5 +342,24 @@ async fn without_commands() {
     assert!(shell["function"]["description"].as_str().unwrap().starts_with("Commands are switched off here."), "{shell}");
     let q = AddPoke { session: id.clone(), prompt: "x".into(), when: PokeWhen::Command { command: "true".into(), every: 5000 }, times: 1 };
     assert!(matches!(s.add_poke(q).await, Err(E::CommandsOff)));
+    s.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_left_on_the_account() {
+    let api = provider(|_| done("Hello."));
+    let w = World::new("").provider(&api.address);
+    let mut s = w.open().await;
+    let id = create(&s, &w, "decode").await;
+    let q = s.quota(&id).await.unwrap().unwrap();
+    assert_eq!((q.model.as_str(), q.account.as_str(), q.limits[0].name.as_str(), q.limits[0].used, q.checked), ("m", "one", "Week", Some(42.0), Some(5)));
+    s.set_option(SetOption { session: id.clone(), option: "model".into(), value: "other".into() }).await.unwrap();
+    assert_eq!(s.quota(&id).await.unwrap(), None);
+    s.set_option(SetOption { session: id.clone(), option: "model".into(), value: "m".into() }).await.unwrap();
+    // Also when the worker has just started, and the session is not open at the agent.
+    s.close().await;
+    s = w.open().await;
+    assert_eq!(s.quota(&id).await.unwrap().unwrap().account, "one");
+    assert_eq!(s.quota("x").await.unwrap_err(), E::SessionMissing);
     s.close().await;
 }

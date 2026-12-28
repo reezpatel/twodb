@@ -58,3 +58,23 @@ async fn odd_input() {
     let all = c.call(7, "session/prompt", json!({ "sessionId": id, "prompt": [{ "type": "text", "text": "Hi" }], "new": 1 })).await;
     assert_eq!(all.last().unwrap()["result"]["stopReason"], "end_turn");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_left_on_the_account() {
+    let rig = Rig::new(Script::new([]));
+    let mut c = Raw::new(&rig, 64 * 1024);
+    let r = c.call(0, "initialize", json!({ "protocolVersion": 1 })).await.pop().unwrap();
+    assert!(r["result"]["agentCapabilities"]["_meta"]["io.twodb/quota"].is_object());
+    let id = c.call(1, "session/new", json!({ "cwd": "/work", "mcpServers": [] })).await.pop().unwrap()["result"]["sessionId"].clone();
+    let mut n = 1;
+    let mut ask = async |p: Value| {
+        n += 1;
+        c.call(n, "_io.twodb/quota", p).await.pop().unwrap()
+    };
+    let r = ask(json!({ "sessionId": id })).await;
+    assert_eq!((&r["result"]["model"], &r["result"]["quota"]["account"]), (&json!("m1"), &json!("acc")));
+    assert_eq!(ask(json!({ "model": "m2" })).await["result"], json!({ "model": "m2", "quota": null }));
+    assert!(ask(json!({ "model": "bad" })).await["error"]["message"].as_str().unwrap().contains("The provider is down."));
+    assert_eq!(ask(json!({})).await["error"]["code"], -32602);
+    assert_eq!(ask(json!({ "sessionId": "x" })).await["error"]["code"], -32002);
+}

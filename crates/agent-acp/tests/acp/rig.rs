@@ -98,6 +98,13 @@ impl Host for TestHost {
     async fn models(&self) -> Vec<ModelChoice> {
         self.models.lock().unwrap().clone()
     }
+    async fn quota(&self, model: &str) -> agent_core::Result<Option<agent_core::Quota>> {
+        match model {
+            "m1" => Ok(Some(agent_core::Quota { account: "acc".into(), ..Default::default() })),
+            "bad" => Err(Error::new("model.quota", "The provider is down.")),
+            _ => Ok(None),
+        }
+    }
 }
 
 pub struct Rig {

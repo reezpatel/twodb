@@ -25,10 +25,12 @@ static SUBSCRIPTION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// What the provider answers when asked what is left.
 static LEFT: Mutex<Result<f64, Kind>> = Mutex::new(Ok(1.0));
 
+static READS: AtomicU32 = AtomicU32::new(0);
 struct Left;
 #[async_trait::async_trait]
 impl ReadQuota for Left {
     async fn read(&self, _: tworouter_core::Live<'_>) -> tworouter_core::Result<Vec<Quota>> {
+        READS.fetch_add(1, SeqCst);
         let left = LEFT.lock().unwrap().map_err(|k| RouterError::new(k, "no numbers"))?;
         Ok(vec![Quota { name: "Balance".into(), unit: Unit::Usd, used: None, limit: None, left: Some(left), resets: None }])
     }
@@ -538,6 +540,27 @@ async fn tokens_that_end_and_what_is_left() {
     assert_eq!((second.quotas, second.checked, second.problem.as_deref()), (first.quotas, first.checked, Some("no numbers")));
     assert_eq!(state(&t, id).await, ConnectionState::Works, "it can still chat");
     *LEFT.lock().unwrap() = Ok(1.0);
+
+    // For an agent, by the model it uses.
+    let left = async |query: &str| {
+        let r = HttpRequest { method: Method::GET, path: "/v1/quotas".into(), query: query.into(), headers: Default::default(), browser_credential: None, body: stream::empty().boxed() };
+        let r = t.kernel().http_from_outside("tworouter", SignedIn::ApiKey { key: Id::derived("key", "1"), user: user("asha") }, t.workspace().id(), r).await.unwrap();
+        (r.status.as_u16(), serde_json::from_str::<Value>(&text(r).await).unwrap())
+    };
+    *LEFT.lock().unwrap() = Ok(7.0);
+    let (status, v) = left("a=b&model=sub%2Fbig%2Fone").await;
+    assert_eq!((status, &v["connection"], &v["quotas"][0]), (200, &json!("sub"), &json!({ "name": "Balance", "unit": "usd", "used": null, "limit": null, "left": 1.0, "resets": null })), "young enough");
+    t.workspace().transaction(move |c| c.execute("UPDATE tworouter__connection SET quota_checked = quota_checked - 301000", []).map_err(twodb_sdk::Error::internal)).await.unwrap();
+    let before = READS.load(SeqCst);
+    // Several at once ask the provider once.
+    let all = futures_util::future::join_all((0..5).map(|_| left("model=sub/small"))).await;
+    assert!(all.iter().all(|(_, v)| v["quotas"][0]["left"] == 7.0 && v["problem"].is_null() && v["checked"].is_i64()), "{all:?}");
+    *LEFT.lock().unwrap() = Ok(1.0);
+    assert_eq!(left("model=main/small").await.1, json!({ "object": "quotas", "connection": "main", "quotas": [], "checked": null, "problem": null }), "it has none");
+    assert_eq!(READS.load(SeqCst), before + 1);
+    for (query, status) in [("", 400), ("model=", 400), ("model=nobody/has", 404)] {
+        assert_eq!(left(query).await.0, status, "{query}");
+    }
 
     // It keeps the token for renewing if there is no new one.
     sign_in("right-short-lasting", "lasting").await;

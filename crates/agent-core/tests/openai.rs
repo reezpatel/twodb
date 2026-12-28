@@ -499,3 +499,23 @@ async fn what_is_known_of_models() {
     let m = s.model();
     assert_eq!((m.info("a").await, m.models().await, s.count()), (None, vec![], 1));
 }
+
+#[tokio::test]
+async fn what_is_left() {
+    let told = json!({ "connection": "claude", "quotas": [{ "name": "Week", "unit": "percent", "used": 42.5, "limit": 100.0, "left": 57.5, "resets": 9 }], "checked": 5, "problem": "refused secret-key" });
+    let s = Server::new(vec![
+        status("200 OK", told),
+        status("404 Not Found", json!({ "error": { "code": "not_found", "message": "x" } })),
+        status("200 OK", json!("<html>")),
+        status("500 Internal Server Error", json!({ "error": { "message": "down" } })),
+    ])
+    .await;
+    let m = OpenAi::new(&s.address, "secret-key").unwrap();
+    let q = m.quota("claude/a b&c").await.unwrap().unwrap();
+    assert!(s.seen.lock().unwrap()[0].0.starts_with("GET /v1/quotas?model=claude%2Fa+b%26c "), "{}", s.seen.lock().unwrap()[0].0);
+    assert_eq!((q.account.as_str(), q.limits[0].left, q.limits[0].unit.as_str(), q.checked, q.problem.as_deref()), ("claude", Some(57.5), "percent", Some(5), Some("refused [key]")));
+    // Other providers.
+    assert_eq!(m.quota("a").await.unwrap(), None);
+    assert_eq!(m.quota("a").await.unwrap(), None);
+    assert_eq!(m.quota("a").await.unwrap_err().message, "The provider answered: down");
+}

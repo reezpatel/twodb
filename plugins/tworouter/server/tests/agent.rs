@@ -344,7 +344,7 @@ async fn router() -> String {
         use_registry(Registry::standard(&Settings::default())
             .with(of("claude", || Box::new(wire::Anthropic::first_party())).auth(auth::XApiKey).list(models::AnthropicList))
             .with(of("codex", || Box::new(wire::Responses)).list(known(&[("gpt-6-sol", Some(272_000))])).public_list())
-            .with(of("plain", || Box::new(wire::OpenAi::default())).list(known(&[("some", None)])).public_list())
+            .with(of("plain", || Box::new(wire::OpenAi::default())).list(known(&[("some", None)])).public_list().quota(Left))
             .with(of("gemini", || Box::new(wire::CloudCode::default())).list(known(&[("gemini-3-pro", None)])).public_list()));
     });
     let fake = serve(Router::new().fallback(provider)).await;
@@ -366,7 +366,7 @@ async fn router() -> String {
             let r = HttpRequest {
                 method: head.method,
                 path: head.uri.path().into(),
-                query: String::new(),
+                query: head.uri.query().unwrap_or_default().into(),
                 headers: head.headers,
                 browser_credential: None,
                 body: body.into_data_stream().map(|b| b.map_err(|e| twodb_sdk::prelude::Error::new("body", e.to_string()))).boxed(),
@@ -379,6 +379,18 @@ async fn router() -> String {
         }
     };
     serve(Router::new().fallback(plugin)).await + "/v1"
+}
+
+struct Left;
+#[async_trait::async_trait]
+impl tworouter_core::quota::ReadQuota for Left {
+    async fn read(&self, _: tworouter_core::Live<'_>) -> tworouter_core::Result<Vec<tworouter_core::Quota>> {
+        use tworouter_core::{Quota, Unit};
+        Ok(vec![
+            Quota { name: "Week".into(), unit: Unit::Percent, used: Some(42.0), limit: Some(100.0), left: Some(58.0), resets: Some(9) },
+            Quota { name: "Balance".into(), unit: Unit::Usd, used: None, limit: None, left: Some(1.5), resets: None },
+        ])
+    }
 }
 
 struct Look(&'static str);
@@ -546,3 +558,15 @@ async fn a_long_silence_is_no_silence() {
     ask(&m, request("claude/claude-opus-5-6", "Slowly.", vec![says("take your time")])).await.unwrap();
 }
 
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_agent_knows_what_is_left() {
+    let m = OpenAi::new(&router().await, "").unwrap();
+    let q = m.quota("plain/some").await.unwrap().unwrap();
+    assert_eq!((q.account.as_str(), q.checked.is_some(), &q.problem), ("plain", true, &None));
+    let all: Vec<_> = q.limits.iter().map(|l| (l.name.as_str(), l.unit.as_str(), l.used, l.limit, l.left, l.resets)).collect();
+    assert_eq!(all, [("Week", "percent", Some(42.0), Some(100.0), Some(58.0), Some(9)), ("Balance", "usd", None, None, Some(1.5), None)]);
+    let none = m.quota("claude/some").await.unwrap().unwrap();
+    assert_eq!((none.account.as_str(), none.limits.len(), none.checked, none.problem), ("claude", 0, None, None));
+    assert_eq!(m.quota("nobody").await.unwrap(), None);
+}

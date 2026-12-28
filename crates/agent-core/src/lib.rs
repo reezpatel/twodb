@@ -26,7 +26,7 @@ pub use error::{Error, Result};
 pub use events::{Event, Events, State, silent};
 pub use item::{Answer, Call, End, Entry, Image, Item, Origin, Output, Part, Question, Reply, Step, StepState, Usage};
 pub use memory::MemoryStore;
-pub use model::{Effort, Finish, Message, Model, ModelError, ModelEvent, ModelInfo, ModelRequest, ModelStream, Problem};
+pub use model::{Effort, Finish, Message, Model, ModelError, ModelEvent, ModelInfo, ModelRequest, ModelStream, Problem, Quota, QuotaLimit};
 pub use openai::{OpenAi, Replies};
 pub use own_tools::questions;
 pub use saved::fill;

@@ -61,6 +61,7 @@ pub(super) async fn call(w: Worker, caller: Caller, method: &str, p: Value) -> R
         AddPoke q => s.add_poke(q).await,
         ChangePoke q => s.change_poke(q).await,
         Inspect q => s.inspect(q).await,
+        ReadQuota q => s.quota(&q.session).await,
 
         ListCheckpoints q => f.checkpoints(q).await,
         AddCheckpoint q => f.add_checkpoint(q, None).await,

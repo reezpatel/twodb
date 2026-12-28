@@ -6,7 +6,7 @@ import {
 import { useMockCall } from "../parts/loaded";
 import type { ScreenProps } from "./index";
 import { checkpoints, files, logs, notes, plan, pokes, pulls, quotas, requests, runs } from "./mock";
-import { ago, count, time, useMockSave, workerOf } from "./show";
+import { agentOf, ago, count, time, useMockSave, workerOf } from "./show";
 import type { ChangedFile, Run, Session } from "./types";
 
 type PanelProps = ScreenProps & { of: Session };
@@ -96,8 +96,10 @@ function Info({ of: s, state, dialog, go }: PanelProps) {
 }
 /** What is left of the account that the model of this session uses. */
 function Quota({ of: s }: { of: Session }) {
-  const provider = s.model.split("/")[0]!;
-  const quota = quotas[provider];
+  // Others do not tell which account they use.
+  const own = s.agent === "decode";
+  const provider = own ? s.model.split("/")[0]! : agentOf(s).name;
+  const quota = own ? quotas[provider] : undefined;
   return (
     <Stack as="section" aria-label="Agent quota" padding="md" gap="md" divider="top">
       <Stack direction="row" gap="sm" align="baseline" justify="between">
@@ -109,7 +111,7 @@ function Quota({ of: s }: { of: Session }) {
       ) : quota ? (
         quota.windows.map((w) => <Meter key={w.name} label={w.name} part={w.used} value={`${Math.round(w.used * 100)}% used · starts again ${ago(w.resets)}`} tone={w.used < 0.7 ? "success" : w.used < 0.9 ? "warning" : "danger"} />)
       ) : (
-        <Text variant="hint">This provider has no quota.</Text>
+        <Text variant="hint">{own ? "This provider has no quota." : `${provider} does not tell its quota.`}</Text>
       )}
     </Stack>
   );

@@ -113,6 +113,7 @@ export const decode: Particle = {
       ["/summary?panel=info", "Info without commands"],
       ["/backups?panel=info", "Quota could not be checked"],
       ["/icons?panel=info", "Provider without a quota"],
+      ["/invoices?panel=info", "Agent that does not tell its quota"],
       ["/sign-in?panel=changes", "Changes"],
       ["/sign-in?panel=changes&item=crates%2Ftwodb-client%2Fsrc%2Fclient.rs", "Changes of a file"],
       ["/sign-in?panel=changes&dialog=commit", "Commit"],

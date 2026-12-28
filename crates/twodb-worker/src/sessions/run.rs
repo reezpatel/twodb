@@ -76,6 +76,25 @@ impl Sessions {
         }
         Ok(a.about_agent(&agent))
     }
+    /// Asks our agent, as the key and the address of the provider are its settings. The session is not opened for it.
+    pub async fn quota(&self, session: &str) -> Result<Option<SessionQuota>, E> {
+        let a = &self.0;
+        let mut k = a.kept(session)?;
+        while let Some(p) = &k.parent {
+            k = a.kept(p)?;
+        }
+        let model = k.options.iter().find(|o| o.id == "model").map(|o| o.value.clone());
+        let (DECODE, Some(model)) = (k.agent.as_str(), model) else { return Ok(None) };
+        let link = a.link(&a.ready(DECODE)?, "").await?;
+        if !link.knows("quota") {
+            return Ok(None);
+        }
+        let r = link.own("_io.twodb/quota", json!({ "model": model }), ANSWER).await.map_err(failed)?;
+        let Some(q) = r.get("quota").filter(|q| !q.is_null()) else { return Ok(None) };
+        let q: agent_core::Quota = serde_json::from_value(q.clone()).map_err(internal)?;
+        let limits = q.limits.into_iter().map(|l| QuotaLimit { name: l.name, unit: l.unit, used: l.used, limit: l.limit, left: l.left, resets: l.resets }).collect();
+        Ok(Some(SessionQuota { model, account: q.account, limits, checked: q.checked, problem: q.problem }))
+    }
     pub async fn commands(&self, q: Commands) -> Result<Vec<CommandInfo>, E> {
         let a = &self.0;
         a.agent(&q.agent)?;

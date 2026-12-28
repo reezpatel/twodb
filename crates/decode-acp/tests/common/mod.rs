@@ -95,6 +95,13 @@ pub fn provider(think: impl Fn(&[Value]) -> Vec<Say> + Send + Sync + 'static) ->
             let models = json!({ "data": [{ "id": "one/big", "name": "Big", "context_window": 200_000 }, { "id": "one/small" }] });
             return reply(s, "200 OK", "application/json", "", &models.to_string());
         }
+        if q.path == "/v1/quotas?model=one%2Fbig" {
+            let left = json!({ "connection": "one", "quotas": [{ "name": "Week", "unit": "percent", "used": 42.0, "limit": 100.0, "left": 58.0, "resets": 9 }], "checked": 5, "problem": null });
+            return reply(s, "200 OK", "application/json", "", &left.to_string());
+        }
+        if q.path.starts_with("/v1/quotas") {
+            return reply(s, "404 Not Found", "application/json", "", "{}");
+        }
         assert_eq!((q.method.as_str(), q.path.as_str()), ("POST", "/v1/chat/completions"));
         all.lock().unwrap().push(q.body.clone());
         let said = think(q.body["messages"].as_array().unwrap());

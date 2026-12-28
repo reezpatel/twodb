@@ -1,5 +1,5 @@
 //! The methods of ACP 1, for one connection.
-use crate::acp::{Acp, Has, Inner, error, wrong};
+use crate::acp::{Acp, Has, Inner, error, model_of, wrong};
 use crate::line::{Line, Reply};
 use crate::tell::{self, Can, meta};
 use crate::{McpHow, McpServer, More, Opening, commands};
@@ -42,6 +42,14 @@ pub struct PokeRequest {
 #[serde(rename_all = "camelCase")]
 struct WakeRequest {
     session_id: String,
+}
+/// One of both. With a model, no session has to be open.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonRpcRequest)]
+#[request(method = "_io.twodb/quota", response = Value)]
+#[serde(rename_all = "camelCase")]
+struct QuotaRequest {
+    session_id: Option<String>,
+    model: Option<String>,
 }
 /// Whether messages of the user wait on the side of the client. They come before pokes.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonRpcNotification)]
@@ -325,6 +333,21 @@ async fn connect(a: Arc<Inner>, line: Arc<Line>, transport: impl agent_client_pr
             }),
             on_receive_request!(),
         )
+        .on_receive_request(
+            with!(|a, line, r: QuotaRequest, to| {
+                let (a, l) = (a.clone(), line.clone());
+                answer(&line, to, async move {
+                    let model = match (r.model, r.session_id) {
+                        (Some(m), _) => m,
+                        (None, Some(s)) => model_of(&*a.of(&l, &s)?),
+                        (None, None) => return Err(wrong("`sessionId` or `model` is missing.")),
+                    };
+                    let quota = a.host.quota(&model).await.map_err(error)?;
+                    Ok(json!({ "model": model, "quota": quota }))
+                })
+            }),
+            on_receive_request!(),
+        )
         .on_receive_notification(
             hears!(|a, line, r: QueueNotification| {
                 line.set_waiting(&r.session_id, r.waiting);
@@ -345,7 +368,7 @@ fn initialize(a: &Inner) -> InitializeResponse {
         .title(SessionTitleCapabilities::new())
         .resume(SessionResumeCapabilities::new())
         .close(SessionCloseCapabilities::new());
-    let ours = ["poke", "turn", "wake", "queue", "saved"].into_iter().flat_map(|k| meta(k, json!({}))).collect::<Meta>();
+    let ours = ["poke", "turn", "wake", "queue", "saved", "quota"].into_iter().flat_map(|k| meta(k, json!({}))).collect::<Meta>();
     let can = AgentCapabilities::new()
         .load_session(true)
         .prompt_capabilities(PromptCapabilities::new().image(true).embedded_context(true))

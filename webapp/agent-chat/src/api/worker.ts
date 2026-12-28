@@ -51,6 +51,8 @@ export interface Methods {
   "worker.session.change_poke": { params: ChangePoke; result: PokeInfo[]; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   /** What was sent to the model, only for our own agent. Without `request`: the list, without their content. */
   "worker.session.inspect": { params: Inspect; result: unknown[]; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
+  /** What is left on the account that the model of this session uses. `None`: the agent or the provider does not tell it. Only Decode's own agent does, with a model of TwoRouter. Of a sub-agent: that of the session which started it. */
+  "worker.session.quota": { params: ReadQuota; result: (SessionQuota | null); error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   /** The newest first. */
   "worker.checkpoint.list": { params: ListCheckpoints; result: CheckpointInfo[]; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   "worker.checkpoint.add": { params: AddCheckpoint; result: CheckpointInfo; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
@@ -663,6 +665,18 @@ export type Queued = {
   parts: PromptPart[];
 };
 
+export type QuotaLimit = {
+  left: number | null;
+  limit: number | null;
+  /** `5 hours`, `Week`, `Balance`, .. */
+  name: string;
+  /** When it starts again. */
+  resets: number | null;
+  /** `percent`, `tokens`, `credits` or `usd`. */
+  unit: string;
+  used: number | null;
+};
+
 /** A file of the folder, for showing it. */
 export type ReadFile = {
   folder: string;
@@ -673,6 +687,11 @@ export type ReadHub = null;
 
 /** Private notes of the user. The agent never gets them. */
 export type ReadNotes = {
+  session: string;
+};
+
+/** What is left on the account that the model of this session uses. `None`: the agent or the provider does not tell it. Only Decode's own agent does, with a model of TwoRouter. Of a sub-agent: that of the session which started it. */
+export type ReadQuota = {
   session: string;
 };
 
@@ -793,6 +812,18 @@ export type SessionNews = ({
   id: string;
   kind: "deleted";
 });
+
+export type SessionQuota = {
+  /** The name of the connection in TwoRouter. */
+  account: string;
+  /** When the provider said so. */
+  checked: number | null;
+  /** Empty without a `problem`: it has no quota. */
+  limits: QuotaLimit[];
+  model: string;
+  /** Why there are no newer numbers. */
+  problem: string | null;
+};
 
 export type SetOption = {
   option: string;

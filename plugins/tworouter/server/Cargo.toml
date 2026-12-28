@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 bytes.workspace = true
 chrono.workspace = true
+form_urlencoded = "1"
 futures-util.workspace = true
 multer = "3"
 serde.workspace = true

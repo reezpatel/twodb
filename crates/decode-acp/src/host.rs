@@ -11,7 +11,7 @@ use crate::{
     settings::Settings,
 };
 use agent_acp::{Host, McpServer, ModelChoice, Opened, Opening};
-use agent_core::{Checked, Conditions, Error, Exchange, Result, Store};
+use agent_core::{Checked, Conditions, Error, Exchange, Quota, Result, Store};
 use agent_tools::{ToolSettings, Tools};
 use async_trait::async_trait;
 use std::{
@@ -215,6 +215,9 @@ impl Host for Machine {
             all.insert(0, first);
         }
         all
+    }
+    async fn quota(&self, model: &str) -> Result<Option<Quota>> {
+        self.provider.quota(model).await.map_err(|e| Error::new("model.quota", e.message))
     }
     fn conditions(&self) -> Option<Arc<dyn Conditions>> {
         self.commands.then(|| Arc::new(InFolder { sessions: self.sessions.clone(), store: self.store.clone(), running: self.running.clone() }) as Arc<dyn Conditions>)

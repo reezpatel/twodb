@@ -1,4 +1,4 @@
-use agent_core::{Conditions, Exchange, Result, Settings};
+use agent_core::{Conditions, Exchange, Quota, Result, Settings};
 use async_trait::async_trait;
 use std::{path::PathBuf, sync::Arc};
 
@@ -14,6 +14,10 @@ pub trait Host: Send + Sync {
     async fn deleted(&self, _session: &str) {}
     /// All that can be chosen, the usual one first. Empty if they are not known.
     async fn models(&self) -> Vec<ModelChoice>;
+    /// What is left on the account of this model. `None` if nobody tells it.
+    async fn quota(&self, _model: &str) -> Result<Option<Quota>> {
+        Ok(None)
+    }
     /// For pokes that wait for a command. Gets the id of the session, also of a sub-agent.
     fn conditions(&self) -> Option<Arc<dyn Conditions>> {
         None

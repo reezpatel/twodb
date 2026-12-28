@@ -612,3 +612,16 @@ fn what_the_client_gives_with_a_session() {
     let shown = c.shown();
     assert!(shown.contains("cannot be read") && !shown.contains("sk-very-secret"), "{shown}");
 }
+
+#[test]
+fn what_is_left_on_the_account() {
+    let p = Place::new(&quiet());
+    let mut c = p.start();
+    c.hello();
+    let s = c.open(&p.path("project"));
+    let mut left = |q: Value| c.ask("_io.twodb/quota", q).unwrap();
+    let r = left(json!({ "sessionId": s }));
+    assert_eq!((&r["model"], &r["quota"]["account"], &r["quota"]["limits"][0]["used"]), (&json!("one/big"), &json!("one"), &json!(42.0)));
+    // The provider does not know it.
+    assert_eq!(left(json!({ "model": "one/small" }))["quota"], Value::Null);
+}

@@ -1,7 +1,7 @@
 //! Any provider with the API of OpenAI, e.g. TwoRouter.
 mod reply;
 
-use crate::{Effort, Image, Message, Model, ModelError, ModelInfo, ModelRequest, ModelStream, Part, Problem, Reply};
+use crate::{Effort, Image, Message, Model, ModelError, ModelInfo, ModelRequest, ModelStream, Part, Problem, Quota, Reply};
 use async_trait::async_trait;
 use bytes::Bytes;
 use futures_util::{StreamExt, stream::{self, BoxStream}};
@@ -12,6 +12,8 @@ use std::{collections::HashMap, fmt, net::{IpAddr, SocketAddr}, sync::{Arc, Mute
 /// Some models think for minutes without a word.
 const SILENCE: Duration = Duration::from_secs(300);
 const HOUR: Duration = Duration::from_secs(3600);
+/// TwoRouter itself waits for 8 seconds at most.
+const QUOTA: Duration = Duration::from_secs(15);
 /// After the list of models could not be read.
 const MINUTE: Duration = Duration::from_secs(60);
 /// The most that is read, in bytes: of a reply, of the list of models, of an error.
@@ -19,7 +21,7 @@ const REPLY: usize = 64 << 20;
 const MODELS: usize = 16 << 20;
 const ERROR: usize = 64 << 10;
 
-/// Speaks `/chat/completions` and `/models`.
+/// Speaks `/chat/completions` and `/models`, and `/quotas` of TwoRouter.
 pub struct OpenAi {
     address: String,
     key: Key,
@@ -168,6 +170,25 @@ impl OpenAi {
         let mut all: Vec<_> = all.iter().collect();
         all.sort_by_key(|(_, k)| k.place);
         all.into_iter().map(|(id, k)| (id.clone(), k.name.clone())).collect()
+    }
+    /// What is left on the account of this model. Only TwoRouter tells it, so `None` with others.
+    pub async fn quota(&self, model: &str) -> Result<Option<Quota>, ModelError> {
+        let mut url = Url::parse(&format!("{}/quotas", self.address)).map_err(|e| ModelError::new(Problem::Request, e.to_string()))?;
+        url.query_pairs_mut().append_pair("model", model);
+        let r = self.send(self.http.get(url).timeout(QUOTA)).await?;
+        let status = r.status().as_u16();
+        let text = whole(&self.key, r, ERROR).await?;
+        match status {
+            200..300 => {}
+            // It does not know the address, or not the model.
+            404 | 405 => return Ok(None),
+            _ => return Err(refusal(&self.key, status, &text)),
+        }
+        let v: Value = serde_json::from_str(&text).unwrap_or_default();
+        // Others may answer anything, e.g. a page.
+        let (Some(account), Ok(limits)) = (v["connection"].as_str(), serde_json::from_value(v["quotas"].clone())) else { return Ok(None) };
+        let problem = v["problem"].as_str().map(|p| self.key.clean(p));
+        Ok(Some(Quota { account: account.into(), limits, checked: v["checked"].as_i64(), problem }))
     }
     /// What is sent to `/chat/completions` if nothing is known about the provider. For those who bring it there themselves, see [`Replies`].
     pub fn plain_body(r: &ModelRequest, sees_images: bool) -> Value {
