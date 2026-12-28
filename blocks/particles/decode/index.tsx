@@ -1,4 +1,5 @@
-import { EmptyState, Page } from "../../src";
+import { useState } from "react";
+import { EmptyState, Page, useLargeViewport } from "../../src";
 import { open, type Particle } from "../particle";
 import { ArchivePage } from "./ArchivePage";
 import { sessions, workers } from "./mock";
@@ -11,7 +12,7 @@ import { Shell } from "./Shell";
 type Query = Record<"state" | "dialog" | "panel" | "item", string | null>;
 /** The path says all of it: page, state of the data, the open tool, and the dialog. */
 export interface ScreenProps extends Query {
-  /** Changes some of it. `null` closes or forgets it. */
+  /** Changes some of it. `null` closes or forgets it, and the panel "none" hides the tools until they are opened again. */
   go: (change: Partial<Query>) => void;
 }
 
@@ -19,10 +20,16 @@ function View({ path }: { path: string }) {
   const [page = "", search = ""] = path.split("?");
   const query = new URLSearchParams(search);
   const now: Query = { state: query.get("state"), dialog: query.get("dialog"), panel: query.get("panel"), item: query.get("item") };
+  const large = useLargeViewport();
+  const [hidden, setHidden] = useState(false);
   const props: ScreenProps = {
     ...now,
+    // The tools are there from the start, but not on a small screen: they would cover the chat.
+    panel: now.panel ?? (large && !hidden ? "changes" : null),
     go: (change) => {
-      const next = Object.entries({ ...now, ...change }).filter((e): e is [string, string] => !!e[1]);
+      if (change.panel === "none") setHidden(true);
+      else if (change.panel && change.panel !== "plan") setHidden(false);
+      const next = Object.entries({ ...now, ...change, ...(change.panel === "none" ? { panel: null } : {}) }).filter((e): e is [string, string] => !!e[1]);
       open(page + (next.length ? `?${new URLSearchParams(next)}` : ""));
     },
   };

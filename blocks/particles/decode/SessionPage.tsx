@@ -1,6 +1,6 @@
 import { Ellipsis, PanelRight, X } from "lucide-react";
 import {
-  AppShellBody, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, PlanSteps, Progress, SidePanel, SidePanelHeader, Stack, Tabs, Text, useLargeViewport,
+  AppShellBody, AppShellMain, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, PlanSteps, Progress, SidePanel, SidePanelHeader, Stack, Tabs, Text, useLargeViewport,
 } from "../../src";
 import { Chat } from "./Chat";
 import type { ScreenProps } from "./index";
@@ -18,7 +18,7 @@ export function SessionActions({ of: s, panel, go }: ScreenProps & { of: Session
   return (
     <>
       {large ? <StatusChip of={s} /> : null}
-      <IconButton label={tools ? "Hide the tools" : "Show the tools"} aria-expanded={tools} size={large ? "md" : "lg"} onClick={() => go({ panel: tools ? null : "changes", item: null })}>
+      <IconButton label={tools ? "Hide the tools" : "Show the tools"} aria-expanded={tools} size={large ? "md" : "lg"} onClick={() => go({ panel: tools ? "none" : "changes", item: null })}>
         <PanelRight />
       </IconButton>
       <DropdownMenu>
@@ -53,9 +53,10 @@ function One({ of: s, ...props }: ScreenProps & { of: Session }) {
         <Chat of={s} {...props} />
       </Stack>
       {/* On a phone it is over the chat, with all of the width. */}
-      <SidePanel variant="fixed" mode={large ? "push" : "overlay"} open={!!part} onOpenChange={() => go({ panel: null })} defaultWidth={Math.min(520, Math.max(380, Math.round(window.innerWidth * 0.36)))} minWidth={380} maxWidth={760} maxOverlayWidth={window.innerWidth} aria-label="Tools" resizeLabel="Resize the tools">
+      <SidePanel variant="fixed" mode={large ? "push" : "overlay"} open={!!part} onOpenChange={() => go({ panel: "none" })} defaultWidth={Math.min(520, Math.max(380, Math.round(window.innerWidth * 0.36)))} minWidth={380} maxWidth={760} maxOverlayWidth={window.innerWidth} aria-label="Tools" resizeLabel="Resize the tools">
         {part ? (
-          <>
+          // Gives it the colour of the drawer.
+          <AppShellMain>
             <SidePanelHeader>
               <Tabs
                 label="Tools"
@@ -71,12 +72,12 @@ function One({ of: s, ...props }: ScreenProps & { of: Session }) {
                   ),
                 }))}
               />
-              <IconButton label="Hide the tools" onClick={() => go({ panel: null })}>
+              <IconButton label="Hide the tools" onClick={() => go({ panel: "none" })}>
                 <X />
               </IconButton>
             </SidePanelHeader>
             <part.View key={part.id} of={s} {...props} />
-          </>
+          </AppShellMain>
         ) : null}
       </SidePanel>
       {/* It pushes the chat aside, and floats over it where there is no room. */}
