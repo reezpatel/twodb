@@ -2,6 +2,7 @@ import { Archive, Pencil, Trash2 } from "lucide-react";
 import { DropdownMenuItem, DropdownMenuSeparator, Field, FormDialog, Input, Text } from "../../src";
 import { useToast } from "../parts/toasts";
 import { useMockSave } from "./show";
+import { TagItems } from "./tags";
 import type { Session } from "./types";
 
 /** What can be done with a session: in its header, and in the list. */
@@ -12,6 +13,14 @@ export function SessionMenu({ of: s, onDialog }: { of: Session; onDialog: (dialo
       <DropdownMenuItem onSelect={() => onDialog("rename")}>
         <Pencil /> Rename
       </DropdownMenuItem>
+      {/* Only the list has them, and a sub-agent is not in it. */}
+      {s.parent ? null : (
+        <>
+          <DropdownMenuSeparator />
+          <TagItems of={s} />
+          <DropdownMenuSeparator />
+        </>
+      )}
       {s.parent ? null : (
         <DropdownMenuItem onSelect={() => toast("This is a mock, nothing was changed.")}>
           <Archive /> {s.archived ? "Take out of the archive" : "Archive"}

@@ -7,6 +7,7 @@ import { FolderDialog, FolderMenu, type FolderAsk } from "./folder-menu";
 import { folders, sessions } from "./mock";
 import { SessionDialog, SessionMenu } from "./session-menu";
 import { isGone, markerOf } from "./show";
+import { byTag, TagBadge, useTags } from "./tags";
 import type { Folder as Place, Session } from "./types";
 
 /** One for each directory. The same name on another machine is another one. The one used last comes first. */
@@ -34,6 +35,7 @@ export function Shell({ active, way, actions, empty = false, children }: ShellPr
   const large = useLargeViewport();
   /** A new one is closed on a small screen, so the menu does not stay in front of the page. */
   const [shell, setShell] = useState(0);
+  const tags = useTags();
   const [closed, setClosed] = useState<string[]>([]);
   const toggle = (id: string) => setClosed(closed.includes(id) ? closed.filter((c) => c !== id) : [...closed, id]);
   /** The session or folder whose menu is open, and the one with a dialog. */
@@ -82,11 +84,13 @@ export function Shell({ active, way, actions, empty = false, children }: ShellPr
       ) : undefined,
       expanded: isOpen,
       onExpandedChange: () => toggle(id),
-      children: all.map((s) => {
+      children: [...all].sort(byTag(tags)).map((s) => {
         const marker = markerOf(s);
+        const tag = tags[s.id];
         return {
           id: `/decode/s/${s.id}`,
           label: s.title,
+          meta: tag ? <TagBadge tag={tag} /> : undefined,
           // Under the pointer, the menu takes the place of it.
           badge: marker || s.queue?.length ? (
             <Stack direction="row" gap="xs" align="center" justify="end">

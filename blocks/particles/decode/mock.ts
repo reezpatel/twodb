@@ -32,14 +32,15 @@ export const spaces = ["Work", "Home"];
 
 const session = (id: string, title: string, more: Partial<Session>): Session => ({ id, title, agent: "decode", worker: "divine", folder: "twodb", status: "done", used: now - DAY, model: "claude/claude-opus-4-8", ...more });
 export const sessions: Session[] = [
-  session("sign-in", "Fix the sign-in loop on Android", { status: "working", about: "Runs the tests of twodb-client", used: now - MINUTE, changed: { added: 42, removed: 11 }, queue: ["Also write a line for the release notes"], effort: "high", context: { used: 84_200, size: 1_000_000, cost: 1.84 } }),
+  session("sign-in", "Fix the sign-in loop on Android", { tag: "progress", status: "working", about: "Runs the tests of twodb-client", used: now - MINUTE, changed: { added: 42, removed: 11 }, queue: ["Also write a line for the release notes"], effort: "high", context: { used: 84_200, size: 1_000_000, cost: 1.84 } }),
   session("review", "Review the change of the sign-in", { parent: "sign-in", status: "working", about: "Reads client.rs", used: now - MINUTE, context: { used: 18_400, size: 1_000_000, cost: 0.21 } }),
   session("invoices", "Move invoices to the new table", { agent: "claude", worker: "ace", folder: "ledger", status: "waiting", about: "What should happen to invoices without a customer?", used: now - 6 * MINUTE, changed: { added: 118, removed: 64 }, context: { used: 132_000, size: 1_000_000, cost: 2.6 } }),
   session("backups", "Check the backups each night", { folder: "infra", status: "sleeping", about: "Next look at 03:00", used: now - 3 * HOUR, context: { used: 22_100, size: 400_000, cost: 0.12 }, model: "codex/gpt-5.5" }),
-  session("dependencies", "Update the dependencies", { status: "done", unseen: true, used: now - 40 * MINUTE, changed: { added: 212, removed: 198 }, context: { used: 61_000, size: 1_000_000, cost: 0.94 } }),
-  session("search", "Make the search faster", { status: "failed", unseen: true, about: "The model could not be reached", used: now - 2 * HOUR, context: { used: 48_000, size: 1_000_000, cost: 0.7 } }),
+  session("dependencies", "Update the dependencies", { tag: "review", status: "done", unseen: true, used: now - 40 * MINUTE, changed: { added: 212, removed: 198 }, context: { used: 61_000, size: 1_000_000, cost: 0.94 } }),
+  session("search", "Make the search faster", { tag: "attention", status: "failed", unseen: true, about: "The model could not be reached", used: now - 2 * HOUR, context: { used: 48_000, size: 1_000_000, cost: 0.7 } }),
   session("board", "Show the board on small screens", { status: "working", retrying: true, about: "The model did not answer. It is asked again in 20 seconds", used: now - 2 * MINUTE, changed: { added: 9, removed: 3 }, context: { used: 31_000, size: 1_000_000, cost: 0.4 } }),
-  session("release", "Write the release notes", { used: now - DAY, context: { used: 12_000, size: 1_000_000, cost: 0.08 } }),
+  session("icons", "Try other icons in the menu", { tag: "hold", used: now - 5 * HOUR, context: { used: 7_000, size: 1_000_000, cost: 0.03 } }),
+  session("release", "Write the release notes", { tag: "done", used: now - DAY, context: { used: 12_000, size: 1_000_000, cost: 0.08 } }),
   session("summary", "Summarize the meeting notes", { worker: "hub", folder: "notes", used: now - 2 * DAY, context: { used: 9_000, size: 1_000_000, cost: 0.05 } }),
   session("cleanup", "Clean up the test data", { worker: "atomata", folder: "ledger", status: "stopped", used: now - 3 * DAY }),
   session("new", "New session", { status: "new", used: now }),

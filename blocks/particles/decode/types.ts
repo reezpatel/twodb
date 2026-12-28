@@ -1,5 +1,7 @@
 /** As in `contracts/worker-api` and `contracts/decode-api`, but only what the screens need. */
 export type Status = "new" | "working" | "waiting" | "sleeping" | "done" | "failed" | "stopped";
+/** Given by the user, to keep order. It says nothing about what the agent does. */
+export type Tag = "progress" | "review" | "hold" | "done" | "attention";
 export interface Session {
   id: string;
   title: string;
@@ -15,6 +17,7 @@ export interface Session {
   unseen?: boolean;
   /** The one that has started it. */
   parent?: string;
+  tag?: Tag;
   archived?: boolean;
   used: number;
   /** Changed lines in its folder. */
