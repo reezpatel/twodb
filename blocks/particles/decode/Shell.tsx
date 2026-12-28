@@ -1,6 +1,6 @@
 import { Archive, Ellipsis, Folder, FolderOpen, Plus, Settings } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, SidebarShell, Stack, Text, type BreadcrumbItem, type SidebarItem } from "../../src";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, SidebarShell, Stack, Text, useLargeViewport, type BreadcrumbItem, type SidebarItem } from "../../src";
 import { open } from "../particle";
 import { Toasts } from "../parts/toasts";
 import { sessions } from "./mock";
@@ -30,6 +30,9 @@ export interface ShellProps {
 /** Decode as an app of its own, with its own menu. The hub is around it and has the choice of the workspace. */
 export function Shell({ active, way, actions, empty = false, children }: ShellProps) {
   const listed = empty ? [] : sessions.filter((s) => !s.parent && !s.archived && s.status !== "new");
+  const large = useLargeViewport();
+  /** A new one is closed on a small screen, so the menu does not stay in front of the page. */
+  const [shell, setShell] = useState(0);
   const [closed, setClosed] = useState<string[]>([]);
   const toggle = (id: string) => setClosed(closed.includes(id) ? closed.filter((c) => c !== id) : [...closed, id]);
   /** The session whose menu is open, and the one with a dialog. */
@@ -79,14 +82,11 @@ export function Shell({ active, way, actions, empty = false, children }: ShellPr
   return (
     <Toasts>
       <SidebarShell
+        key={shell}
         sidebar={{
           title: "Decode",
           defaultWidth: 280,
-          toolbar: (
-            <Button size="sm" variant="secondary" width="full" onClick={() => open("/decode")}>
-              <Plus /> New session
-            </Button>
-          ),
+          actions: [{ label: "New session", icon: <Plus />, onClick: () => (open("/decode"), large || setShell((n) => n + 1)) }],
           items,
           empty: "No sessions yet",
           footerItems: [
