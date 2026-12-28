@@ -56,7 +56,8 @@ export interface TextProps extends Omit<React.HTMLAttributes<HTMLElement>, "colo
 function Text({ as = "p", type, variant, truncate, wrap, align, grow, className, ...props }: TextProps) {
   return React.createElement(as, {
     "data-slot": "text",
-    className: cn(type ? roleClass[type] : textVariants({ variant: variant as VariantProps<typeof textVariants>["variant"], truncate, wrap, align, grow }), type && textVariants({ truncate, wrap, align, grow }), className),
+    // With a `type` there is no variant, not even the usual one. Its class would win over some roles, such as the headings.
+    className: cn(type && roleClass[type], textVariants({ variant: type ? null : (variant as VariantProps<typeof textVariants>["variant"]), truncate, wrap, align, grow }), className),
     ...props,
   });
 }
