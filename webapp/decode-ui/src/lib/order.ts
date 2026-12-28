@@ -1,4 +1,4 @@
-import type { SessionInfo, Status } from "@twodb/agent-chat/api";
+import type { SessionInfo, Status, Tag } from "@twodb/agent-chat/api";
 
 /** A session and the worker on which it is. */
 export interface Placed {
@@ -19,8 +19,11 @@ export function directories(all: readonly Placed[]): { id: string; worker: strin
     if (old) old.sessions.push(p);
     else by.set(id, { id, worker: p.worker, folder: p.session.folder, sessions: [p] });
   }
-  return [...by.values()];
+  return [...by.values()].map((d) => ({ ...d, sessions: d.sessions.sort((a, b) => rank(a.session) - rank(b.session)) }));
 }
+/** The place in a folder. One without a tag comes first, as nobody has looked after it yet. With the same tag, the one used last comes first. */
+const RANKS: Record<Tag, number> = { attention: 1, progress: 2, review: 3, hold: 4, done: 5 };
+const rank = (s: SessionInfo) => (s.tag && RANKS[s.tag]) || 0;
 /** The most urgent first, for a folder that is closed. */
 const STATES = ["input", "failed", "stopped", "unseen", "retrying", "working", "sleeping", "new", "done"] as const;
 export type State = (typeof STATES)[number];

@@ -457,7 +457,7 @@ impl Hub {
                 let Some(space) = space.or(all.first().map(|s| s.0)) else { return Ok((false, false)) };
                 let name: String = name.chars().filter(|c| !c.is_control()).take(100).collect();
                 let name = if name.trim().is_empty() { "/".to_string() } else { name.trim().to_string() };
-                tx.insert_in(&FolderRow { id, user_id: tx.user(), worker_id: o.worker, path, name, added_at: now() }, &[space])?;
+                tx.insert_in(&FolderRow { id, user_id: tx.user(), worker_id: o.worker, path, name, added_at: now(), title: None }, &[space])?;
                 Ok((true, true))
             })
         })

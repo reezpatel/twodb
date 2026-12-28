@@ -1,5 +1,6 @@
-import { AgentLog, Alert, LogNote, PlanSteps, Text, WorkingLine } from "@twodb/blocks";
+import { AgentLog, Alert, LogNote, Plan, Text, WorkingLine } from "@twodb/blocks";
 import { useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { tasksOf } from "./words.ts";
 import { grouped, Log, openQuestion, type ChatHost } from "./lib/index.ts";
 import { GroupRow, RowView, type RowActions } from "./Rows.tsx";
 
@@ -27,7 +28,7 @@ export function Steps({ label, host, working, about, above }: StepsProps) {
       {above}
       {deleted ? <Text variant="muted">This is not there any more.</Text> : !ready && !rows.length ? <Text variant="muted">Loading…</Text> : null}
       {ready && !working && rows.length && !thought ? <LogNote>This model does not tell its thoughts.</LogNote> : null}
-      {plan.length ? <PlanSteps steps={plan} /> : null}
+      {plan.length ? <Plan todos={tasksOf(plan)} /> : null}
       {items.map((r) => ("tools" in r ? <GroupRow key={r.key} group={r} actions={actions} /> : <RowView key={r.key} row={r} actions={actions} />))}
       {question ? <LogNote>It asks: {question.card.text || question.card.fields[0]?.text}</LogNote> : null}
       {offline ? <Alert tone="warning">{error ?? "The server cannot be reached. It is tried again by itself."}</Alert> : null}

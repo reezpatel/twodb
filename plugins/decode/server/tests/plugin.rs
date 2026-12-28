@@ -64,7 +64,7 @@ fn server(name: &str) -> McpServerRow {
     McpServerRow { id: Id::new(), name: name.into(), command, arguments: Json(vec!["--token=${TOKEN}".into()]), variables: Json(BTreeMap::new()), address: None, headers: Json(BTreeMap::new()), secrets: Json(vec![]), enabled: true, edited_by: user("asha"), edited_at: 0, scopes: Json(None) }
 }
 fn folder(worker: Id<WorkerRow>, path: &str) -> FolderRow {
-    FolderRow { id: FolderRow::id_of(worker, path), user_id: user("asha"), worker_id: worker, path: path.into(), name: "twodb".into(), added_at: now() }
+    FolderRow { id: FolderRow::id_of(worker, path), user_id: user("asha"), worker_id: worker, path: path.into(), name: "twodb".into(), added_at: now(), title: None }
 }
 fn codes(r: &twodb_sdk_test::Report) -> Vec<&str> {
     r.refused.iter().map(|r| r.code.as_str()).collect()
@@ -318,6 +318,16 @@ async fn folders_are_in_one_space_and_on_one_worker() {
     t.asha().call(RenameFolder { id: f.id, name: "TwoDB".into() }).await.unwrap();
     refused(t.asha().call(RenameFolder { id: f.id, name: " x".into() }).await, "decode.invalid");
     refused(t.who("bob").call(MoveFolder { id: f.id, space: work }).await, "not_found");
+    // How it is shown is something else than whose memory it uses.
+    let title = |t: &str| SetFolderTitle { id: f.id, title: Some(t.into()) };
+    t.asha().call(title("My app")).await.unwrap();
+    let shown = t.overview("asha").await.folders.remove(0).folder;
+    assert_eq!((&*shown.name, shown.title.as_deref()), ("TwoDB", Some("My app")));
+    refused(t.asha().call(title(" ")).await, "decode.invalid");
+    refused(t.asha().call(title("a\nb")).await, "decode.invalid");
+    refused(t.who("bob").call(title("Mine")).await, "not_found");
+    t.asha().call(SetFolderTitle { id: f.id, title: None }).await.unwrap();
+    assert_eq!(t.overview("asha").await.folders[0].folder.title, None);
     w.sync().await;
     w.run(&format!("INSERT INTO decode__folder__space(item, space) VALUES('{}', '{work}')", f.id));
     assert_eq!(codes(&w.sync().await), ["decode.invalid"]);

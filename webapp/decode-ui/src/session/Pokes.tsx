@@ -5,7 +5,7 @@ import { Bell, Pause, Play, Plus, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { useAgain, useAsk, useDo } from "../parts/context.tsx";
 import { time } from "../parts/show.tsx";
-import { Panel, type PanelProps } from "./Panel.tsx";
+import { Panel, type Of, type PanelProps } from "./Panel.tsx";
 
 /** Messages that come to the agent by themselves. */
 export function PokesPanel({ worker, session }: PanelProps) {
@@ -15,7 +15,7 @@ export function PokesPanel({ worker, session }: PanelProps) {
   const [add, setAdd] = useState(false);
   const change = (id: string, change: "now" | "pause" | "resume" | "delete") => doIt(worker.call("worker.session.change_poke", { session: session.id, id, change }), () => void again(worker, "worker.session.pokes"));
   return (
-    <Panel title="Pokes">
+    <Panel>
       <Text variant="hint">A poke wakes the agent with a message: later, again and again, or when something has happened. Stop pauses all of them.</Text>
       {pokes.error ? <Alert tone="danger">{messageOf(pokes.error)}</Alert> : null}
       {pokes.data?.length ? (
@@ -50,7 +50,7 @@ export function PokesPanel({ worker, session }: PanelProps) {
 }
 
 const KINDS = { after: "Once, later", cron: "Again and again", command: "When a command succeeds" };
-function NewPoke({ worker, session, onClose }: PanelProps & { onClose: () => void }) {
+function NewPoke({ worker, session, onClose }: Of & { onClose: () => void }) {
   const again = useAgain();
   const [prompt, setPrompt] = useState("");
   const [kind, setKind] = useState<keyof typeof KINDS>("after");

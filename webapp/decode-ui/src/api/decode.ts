@@ -47,8 +47,10 @@ export interface Methods {
   "decode.worker.rename": { params: RenameWorker; result: null; error: never };
   /** Takes a worker of the user off the list, with its folders. Nothing is deleted on the machine, but no app can connect any more. Not with an API key. */
   "decode.worker.remove": { params: RemoveWorker; result: null; error: never };
-  /** Changes the name under which a folder of the user is listed. The folder on the machine keeps its name. Not with an API key. */
+  /** Changes whose memory the agents in this folder use: that of all folders with this name. The folder on the machine keeps its name. Not with an API key. */
   "decode.folder.rename": { params: RenameFolder; result: null; error: never };
+  /** Changes how the apps show a folder of the user, and nothing else. Without a title they show its name. Not with an API key. */
+  "decode.folder.set_title": { params: SetFolderTitle; result: null; error: never };
   /** Moves a folder with its sessions to another space. Not with an API key. */
   "decode.folder.move": { params: MoveFolder; result: null; error: never };
   /** Takes a folder off the list. Nothing is deleted on the machine. Not with an API key. */
@@ -130,6 +132,8 @@ export type FolderRow = {
   /** Also decides whose memory it uses: `folder/<name>`. */
   name: string;
   path: string;
+  /** Only how the apps show it. Without one, the name. */
+  title: string | null;
   user_id: Id<"User">;
   worker_id: Id<"WorkerRow">;
 };
@@ -342,7 +346,7 @@ export type RemoveWorker = {
   id: Id<"WorkerRow">;
 };
 
-/** Changes the name under which a folder of the user is listed. The folder on the machine keeps its name. */
+/** Changes whose memory the agents in this folder use: that of all folders with this name. The folder on the machine keeps its name. */
 export type RenameFolder = {
   id: Id<"FolderRow">;
   name: string;
@@ -413,6 +417,12 @@ export type SessionMemoryRow = {
   text: string;
   title: string;
   user_id: Id<"User">;
+};
+
+/** Changes how the apps show a folder of the user, and nothing else. Without a title they show its name. */
+export type SetFolderTitle = {
+  id: Id<"FolderRow">;
+  title?: string | null;
 };
 
 /** Without a value, it is deleted. Nobody can read it again. */

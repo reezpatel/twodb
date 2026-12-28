@@ -17,6 +17,9 @@ await browser(
     const row = (name) => `[...document.querySelectorAll("[data-slot=business-sidebar-row]")].find((r) => r.innerText.includes(${JSON.stringify(name)}))`;
     const marker = (name) => run(`${row(name)}?.querySelector("[data-slot=state-dot], [role=status], [role=img]")?.getAttribute("aria-label") ?? null`);
 
+    /** A button that is only there under the pointer. */
+    const below = (label) => run(`(() => { const b = document.querySelector(${JSON.stringify(`[aria-label="${label}"]`)}); if (b.getAttribute("aria-haspopup") === "menu") b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: false })); else b.click(); })()`);
+
     // The list: one group for each folder, the one used last first.
     await open("/");
     await see("Say what the agent should do, and where it works.");
@@ -35,6 +38,46 @@ await browser(
     await run(`${row("twodb")}.querySelector("button").click()`);
     await until("the sessions being there again", `!${row("Repair the sum")}.closest("[inert]")`);
 
+    // The buttons of a folder: always there without a pointer, and else under it.
+    assert.equal(await run(`${row("twodb")}.querySelector("[aria-label='New session in twodb']")?.checkVisibility({ opacityProperty: true }) ?? false`), phone);
+    // The name in the list is only a name.
+    await below("Menu of twodb");
+    await press("Edit");
+    await type("Display name", "The base");
+    await picture(p("folder-edit"));
+    await press("Save");
+    await until("the new name", `!!${row("The base")} && !${row("twodb")}`);
+    assert.deepEqual(await run(`({ name: host.hub.all.folders[0].folder.name, title: host.hub.all.folders[0].folder.title })`), { name: "twodb", title: "The base" });
+    await below("Menu of The base");
+    await press("Edit");
+    await type("Display name", "twodb");
+    await press("Save");
+    await until("the old name", `!!${row("twodb")} && host.hub.all.folders[0].folder.title === null`);
+    // What counts only here.
+    await below("Configure twodb");
+    await see("/home/me/twodb");
+    await see("All MCP servers of the workspace count everywhere");
+    await choose("Work", "Home");
+    await run(`document.querySelector("[aria-label='Remove deploy']").click()`);
+    await picture(p("folder-configure"));
+    await press("Save");
+    await until("both being saved", `host.hub.all.folders[0].space === "sp2" && !host.hub.all.skills[1].scopes.some((s) => s.id === "f1") && host.hub.all.skills[1].scopes.length === 2`);
+    // Tags decide the order in a folder.
+    const order = () => run(`[...document.querySelectorAll("[data-slot=business-sidebar-row]")].map((r) => r.innerText.split("\\n").filter((t) => t.trim().length > 2)[0])`);
+    const tag = async (session, name) => {
+      await below(`Menu of ${session}`);
+      await run(`(async () => { for (let i = 0; i < 40; i++) { const o = [...document.querySelectorAll("[role=menuitemradio]")].find((o) => o.innerText.startsWith(${JSON.stringify(name)})); if (o) return o.click(); await new Promise((r) => setTimeout(r, 50)); } throw new Error("no tag"); })()`);
+    };
+    await tag("Choose a database", "Hold");
+    await tag("Repair the sum", "In progress");
+    await until("the badges", `document.querySelectorAll("[aria-label^='Tag: ']").length === 2`);
+    const tagged = await order();
+    assert(tagged.indexOf("Repair the sum") < tagged.indexOf("Choose a database") && tagged.indexOf("Move the board") < tagged.indexOf("Repair the sum"), tagged.join());
+    await picture(p("tags"));
+    await tag("Choose a database", "None");
+    await tag("Repair the sum", "None");
+    await until("no badges", `!document.querySelector("[aria-label^='Tag: ']")`);
+
     // A new one is not behind the menu.
     if (phone) {
       await press("New session");
@@ -42,6 +85,11 @@ await browser(
       await until("the menu being closed", `!!document.querySelector("[aria-label='Show menu']") && document.querySelector("[role=combobox][aria-label=Agent]").contains((() => { const r = document.querySelector("[role=combobox][aria-label=Agent]").getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); })())`);
       await menu();
     }
+
+    // In a folder of the list, which is then chosen.
+    await below("New session in infra");
+    await until("the folder being chosen", `document.querySelector("[role=combobox][aria-label=Folder]")?.textContent.includes("infra")`);
+    await menu();
 
     // A conversation.
     await run(`[...document.querySelectorAll("[data-slot=business-sidebar-row]")].find((r) => r.innerText.includes("Repair the sum")).querySelector("button").click()`);
@@ -88,6 +136,9 @@ await browser(
     await write(" as well");
     await press("Save the message");
     await until("the changed message", `divine.sessions.get("talk").queue[0].parts[0].text === "Then this as well"`);
+    // What lies behind the button to the end is not to be judged.
+    await run(`document.querySelector("[aria-label='To the end']")?.click()`);
+    await until("the end", `!document.querySelector("[aria-label='To the end']")`);
     await picture(p("waits"));
     await press("Remove this message");
     await gone("Then this as well");
@@ -130,19 +181,34 @@ await browser(
     await see("Answered by Mac");
     assert.deepEqual((await asked("session.answer"))[0].answers, [{ field: "question_0", chosen: ["Postgres"], own: "" }, { field: "question_1", chosen: ["Backup", "Search"], own: "" }]);
 
-    // The plan is not in the chat, but in a drawer.
+    // The plan is not in the chat, but beside it.
     await open("/s/w1/busy");
     await see("Plan updated, 1 of 3 done");
-    assert(!(await run(`[...document.querySelectorAll("*")].some((e) => !e.children.length && e.textContent === "Write the parts" && !e.closest("[inert]") && e.checkVisibility({ opacityProperty: true }))`)));
+    assert(!(await run(`[...document.querySelectorAll("[role=log] *")].some((e) => !e.children.length && e.textContent === "Write the parts" && !e.closest("[inert]") && e.checkVisibility({ opacityProperty: true }))`)));
     await picture(p("plan-note"));
     await press("Show plan");
-    await at("/s/w1/busy/plan");
-    await see("Write the parts");
-    await see("1 of 3 done");
-    await until("the drawer", `document.querySelector("[data-slot=drawer]")?.dataset.mode === ${JSON.stringify(phone ? "overlay" : "push")}`);
-    await picture(p("plan"));
-    await press("Close drawer");
+    await at("/s/w1/busy/info");
+    await until("the plan", `[...document.querySelectorAll("[data-slot=plan-task]")].map((t) => t.dataset.status).join() === "in_progress,pending,completed"`);
+    await see("Repair the sum");
+    // And how much of the account is used, in three colours.
+    await see("Agent quota");
+    await until("the gauges", `document.querySelectorAll("[aria-label='Agent quota'] [role=meter]").length === 3`);
+    await see("Resets");
+    await picture(p("info"));
+    await run(`divine.quota = { ...divine.quota, limits: [{ name: "Balance", unit: "usd", used: null, limit: null, left: 12.5, resets: null }] }; divine.change("busy", { status: "sleeping" })`);
+    await see("$12.50 left");
+    await run(`divine.quota = null; divine.change("busy", { status: "working" })`);
+    await see("The provider of this model does not tell its quota.");
+    await press("Hide the tools");
     await at("/s/w1/busy");
+    await gone("Agent quota");
+    // Hidden, it stays so for the others too.
+    await open("/s/w1/talk");
+    await see("It is repaired");
+    await gone("Agent quota");
+    await press("Show the tools");
+    await at("/s/w1/talk/info");
+    await see("Agent quota");
 
     // A new session: a folder is looked for with the keyboard, and Enter never ends the dialog.
     await open("/");
@@ -186,13 +252,14 @@ await browser(
     // The parts beside a session.
     await open("/s/w1/talk");
     await see("It is repaired");
-    await press("Show the tools");
+    if (phone) await press("Show the tools");
+    else await see("Agent quota");
+    await press("Changes", "[role=tab]");
     await at("/s/w1/talk/changes");
     await see("my notes.md");
-    assert.equal(await run(`document.querySelectorAll("[role=tab]").length`), 7);
+    assert.equal(await run(`document.querySelectorAll("[role=tab]").length`), 8);
     await press("src/main.rs", "[data-slot=button]");
     await see('println!("hi {name}");');
-    await see("Repair the sum");
     await picture(p("changes"));
     await press("Commit all");
     await type("Message", "Repair the sum");
@@ -243,7 +310,7 @@ await browser(
     }
     await picture(p("terminal"));
     await open("/s/w1/talk/editor?installs");
-    await until("how far it is", `document.querySelector("[role=meter]")?.getAttribute("aria-valuenow") === "25"`);
+    await until("how far it is", `document.querySelector("[aria-label=Tools] [role=meter]")?.getAttribute("aria-valuenow") === "25"`);
     await see("56 of 224 MB");
     await picture(p("editor-installs"));
     await see("Unpacking");

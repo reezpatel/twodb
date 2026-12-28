@@ -53,6 +53,7 @@ pub(super) async fn call(w: Worker, caller: Caller, method: &str, p: Value) -> R
         SetOption q => s.set_option(q).await,
         Seen q => s.seen(q).await,
         Rename q => s.rename(q).await,
+        SetTag q => s.set_tag(q).await,
         Archive q => s.archive(q).await,
         DeleteSession q => w.delete(&q.session).await,
         ReadNotes q => s.read_notes(&q.session).await,

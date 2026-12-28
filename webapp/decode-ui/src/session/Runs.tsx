@@ -43,7 +43,7 @@ export function RunsPanel({ worker, session }: PanelProps) {
       </Stack>
     );
   return (
-    <Panel title="Terminals and jobs">
+    <Panel>
       <Stack direction="row" gap="sm">
         <Button size="sm" variant="secondary" onClick={() => doIt(worker.call("worker.run.open_terminal", { session: id, folder, columns: 80, rows: 24 }), started)}>
           <SquareTerminal /> New terminal

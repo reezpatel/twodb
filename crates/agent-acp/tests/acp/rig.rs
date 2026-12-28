@@ -122,7 +122,7 @@ impl Rig {
     pub fn with(model: Arc<Script>, store: Arc<dyn Store>, f: impl FnOnce(AcpBuilder) -> AcpBuilder) -> Self {
         let tool = Probe { name: "shell", open: Arc::default(), log: Arc::default() };
         let settings = Settings::new("m1", "Be good.").tool(tool.clone()).tool(Probe { name: "read", ..tool.clone() });
-        let choice = |id: &str| ModelChoice { id: id.into(), name: id.to_uppercase() };
+        let choice = |id: &str| ModelChoice { id: id.into(), name: id.to_uppercase(), ..Default::default() };
         let host = Arc::new(TestHost {
             settings: Mutex::new(settings),
             log: Mutex::default(),

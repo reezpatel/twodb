@@ -164,12 +164,12 @@ impl OpenAi {
         *kept = Some((Instant::now(), valid, all.clone()));
         all
     }
-    /// Id and name of each model, in the order of the provider. Empty if there is no list.
-    pub async fn models(&self) -> Vec<(String, String)> {
+    /// Id, name and what is known of each model, in the order of the provider. Empty if there is no list.
+    pub async fn models(&self) -> Vec<(String, String, ModelInfo)> {
         let all = self.kept().await;
         let mut all: Vec<_> = all.iter().collect();
         all.sort_by_key(|(_, k)| k.place);
-        all.into_iter().map(|(id, k)| (id.clone(), k.name.clone())).collect()
+        all.into_iter().map(|(id, k)| (id.clone(), k.name.clone(), k.info.clone())).collect()
     }
     /// What is left on the account of this model. Only TwoRouter tells it, so `None` with others.
     pub async fn quota(&self, model: &str) -> Result<Option<Quota>, ModelError> {
@@ -361,6 +361,8 @@ fn known(place: usize, m: &Value) -> Known {
         context: first(&[&m["context_window"], &m["top_provider"]["context_length"], &m["context_length"], &m["max_model_len"], &m["max_context_length"]]),
         max_output: first(&[&m["max_output_tokens"], &m["top_provider"]["max_completion_tokens"], &m["max_completion_tokens"]]),
         sees_images: sees == Some(true),
+        // Of TwoRouter, OpenRouter and Mistral.
+        thinks: m["thinking"] == true || m["capabilities"]["reasoning"] == true || m["supported_parameters"].as_array().is_some_and(|p| p.iter().any(|v| v == "reasoning")),
     };
     // TwoRouter has an empty list if it does not know.
     let name = [&m["name"], &m["display_name"], &m["id"]].into_iter().filter_map(Value::as_str).find(|n| !n.trim().is_empty()).unwrap_or_default();

@@ -7,6 +7,8 @@ import { choicesOf, groupsOf } from "./options.ts";
 import { countOf, diffLines, grouped, plainOutput } from "./tools.ts";
 import type { Row } from "./log.ts";
 
+const choice = (value: string, name: string) => ({ value, name, context: null, thinks: false });
+
 const file = (path: string) => mentionOf({ path, ignored: false, matched: [], outside: false });
 
 test("what is being typed", () => {
@@ -49,7 +51,7 @@ test("a message can be changed again", () => {
   assert.deepEqual(partsOf(back.text, back.mentions), parts);
 });
 test("answers", () => {
-  const f = (over: Partial<QuestionField>): QuestionField => ({ id: "q", text: "", options: [{ name: "A", value: "a" }, { name: "B", value: "b" }], multiple: false, own: true, kind: "text", required: false, ...over });
+  const f = (over: Partial<QuestionField>): QuestionField => ({ id: "q", text: "", options: [choice("a", "A"), choice("b", "B")], multiple: false, own: true, kind: "text", required: false, ...over });
   const one = choose(f({}), choose(f({}), NOTHING, "a"), "b");
   assert.deepEqual(one.chosen, ["b"]);
   assert.deepEqual(write(f({}), one, "c").chosen, []);
@@ -96,11 +98,14 @@ test("calls that only look are put together", () => {
 });
 
 test("the model and how much it thinks are chosen together", () => {
-  const option = (id: string, category: string | null, ...values: string[]) => ({ id, name: id, category, value: values[0]!, choices: values.map((v) => ({ value: v, name: v })) });
+  const option = (id: string, category: string | null, ...values: string[]) => ({ id, name: id, category, value: values[0]!, choices: values.map((v) => choice(v, v)) });
   const all = [option("model", "model", "claude/opus", "codex/gpt/5", "own"), option("effort", "thinking", "default", "high"), option("mode", "mode", "a", "b"), option("one", null, "x")];
   const { model, thinking, others } = choicesOf(all);
   assert.deepEqual([model?.id, thinking?.id, others.map((o) => o.id)], ["model", "effort", ["mode"]]);
   assert.deepEqual(groupsOf(model!, thinking).map((g) => [g.label, g.models[0]!.id, g.models[0]!.label, g.models[0]!.efforts]), [["claude", "claude/opus", "opus", ["high"]], ["codex", "codex/gpt/5", "gpt/5", ["high"]], ["model", "own", "own", ["high"]]]);
+  // An older worker tells only the names.
+  const known = { ...model!, choices: [{ value: "claude/opus", name: "claude/opus", context: 1_000_000, thinks: true }, { value: "own", name: "own" }] };
+  assert.deepEqual(groupsOf(known as never).flatMap((g) => g.models), [{ id: "claude/opus", label: "opus", efforts: undefined, context: "1M", thinks: true }, { id: "own", label: "own", efforts: undefined }]);
   // Without a word for "as usual" the picker could not go back to it.
   assert.deepEqual(choicesOf([all[0]!, option("t", "thinking", "low", "high")]).others.map((o) => o.id), ["t"]);
 });

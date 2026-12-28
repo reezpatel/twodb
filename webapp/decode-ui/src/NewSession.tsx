@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useSearchParams } from "react-router";
 import { nameOf, shortPath, waitingForUser, type Placed } from "./lib/order.ts";
 import type { Worker } from "./lib/worker.ts";
-import { sessionPath, useAgain, useAsk, useDecode, useDo, useGo, useWorkerState } from "./parts/context.tsx";
+import { sessionPath, useAgain, useAsk, useDecode, useDo, useFolders, useGo, useWorkerState } from "./parts/context.tsx";
 import { giveToDecode, useGiven, wordsOf } from "./parts/given.ts";
 import { AgentIcon, ago, StatusChip } from "./parts/show.tsx";
 
@@ -72,6 +72,7 @@ function Start({ worker, folder: asked, onWorker }: { worker: Worker; folder?: s
   const { id: place, name, commands } = worker.place;
   const go = useGo();
   const again = useAgain();
+  const names = useFolders();
   const doIt = useDo();
   const touch = useTouch();
   const { link, info, problem, sessions } = useWorkerState(worker);
@@ -148,7 +149,7 @@ function Start({ worker, folder: asked, onWorker }: { worker: Worker; folder?: s
       ) : null}
       <Stack direction="row" gap="sm" wrap>
         <Select aria-label="Worker" size="sm" span="auto" contentWidth="auto" value={place} onValueChange={onWorker} options={workers.map(({ place: w }) => ({ value: w.id, label: w.name, text: w.name, icon: <Laptop />, disabled: lost.has(w.id) && w.id !== place, description: lost.has(w.id) ? "Not reachable" : w.commands ? undefined : "Without commands" }))} />
-        {folder ? <Select aria-label="Folder" size="sm" span="auto" contentWidth="auto" searchable={known.length > 8} value={folder.path} onValueChange={setPicked} options={known.map((f) => ({ value: f.path, text: `${f.name} ${f.path}`, label: f.name, description: shortPath(f.path, info?.home), icon: <Folder /> }))} /> : null}
+        {folder ? <Select aria-label="Folder" size="sm" span="auto" contentWidth="auto" searchable={known.length > 8} value={folder.path} onValueChange={setPicked} options={known.map((f) => ({ value: f.path, text: `${names.name(place, f.path)} ${f.path}`, label: names.name(place, f.path), description: shortPath(f.path, info?.home), icon: <Folder /> }))} /> : null}
         <Button size="sm" variant="secondary" disabled={link !== "open"} onClick={() => setBrowse(true)}>
           <FolderSearch /> {folder || !folders.data ? "Browse…" : `Choose a folder on ${name}`}
         </Button>
@@ -187,10 +188,11 @@ const above = (path: string) => path.replace(/\/+[^/]*\/*$/, "") || "/";
 
 function SessionCard({ of: { worker, session: s, gone } }: { of: Placed }) {
   const { base, workers } = useDecode();
+  const folders = useFolders();
   const go = useGo();
   const path = sessionPath(worker, s.id);
   return (
-    <ItemCard hatched media={<Tile name={s.agent} icon={<AgentIcon id={s.agent} />} />} title={s.title || "New session"} href={base + path} onOpen={() => go(path)} description={`${nameOf(s.folder)} · ${workers.find((w) => w.place.id === worker)?.place.name ?? ""}`} badge={<StatusChip of={s} gone={gone} />} footer={<span role="presentation">{ago(s.used)}</span>}>
+    <ItemCard hatched media={<Tile name={s.agent} icon={<AgentIcon id={s.agent} />} />} title={s.title || "New session"} href={base + path} onOpen={() => go(path)} description={`${folders.name(worker, s.folder)} · ${workers.find((w) => w.place.id === worker)?.place.name ?? ""}`} badge={<StatusChip of={s} gone={gone} />} footer={<span role="presentation">{ago(s.used)}</span>}>
       {s.about ? <Text type="body-muted">{s.about}</Text> : null}
     </ItemCard>
   );

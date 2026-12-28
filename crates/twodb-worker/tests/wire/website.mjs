@@ -51,7 +51,9 @@ await browser(
     await see("Good day Asha");
     await see("Hello from the worker");
     // What changed in the folder, from git, and a terminal.
-    await press("Show the tools");
+    if (phone) await press("Show the tools");
+    await see("does not tell its quota");
+    await press("Changes", "[role=tab]");
     await see("made.txt");
     await picture(p("changes"));
     await open(at + "/runs");

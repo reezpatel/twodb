@@ -4,6 +4,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@twodb/blocks";
 import { Archive, Pencil, Trash2 } from "lucide-react";
 import type { Worker } from "../lib/worker.ts";
 import { sessionPath, useDo, useGo } from "../parts/context.tsx";
+import { TagItems } from "./tags.tsx";
 
 export type SessionAsk = "rename" | "delete";
 interface Of {
@@ -23,6 +24,14 @@ export function SessionMenu({ worker, of: s, open, onAsk }: Of & { onAsk: (dialo
       <DropdownMenuItem onSelect={() => onAsk("rename")}>
         <Pencil /> Rename
       </DropdownMenuItem>
+      {/* Only the list has them, and a sub-agent is not in it. */}
+      {s.parent ? null : (
+        <>
+          <DropdownMenuSeparator />
+          <TagItems worker={worker} of={s} />
+          <DropdownMenuSeparator />
+        </>
+      )}
       {s.parent ? null : (
         <DropdownMenuItem
           onSelect={() =>

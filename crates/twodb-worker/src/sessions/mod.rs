@@ -468,6 +468,14 @@ impl Sessions {
         }
         Ok(())
     }
+    pub async fn set_tag(&self, q: SetTag) -> Result<(), E> {
+        self.0.top(&q.session)?;
+        self.0.store.change(move |w| {
+            w.session(&q.session)?.tag = q.tag;
+            Ok(())
+        })
+        .await
+    }
     pub async fn archive(&self, q: Archive) -> Result<(), E> {
         let k = self.0.top(&q.session)?;
         if q.archived && k.busy() {

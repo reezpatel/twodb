@@ -55,6 +55,8 @@ export function looks(box) {
       if (right > innerWidth + 1 || l < -1) out.push(`"${text.slice(0, 40)}" sticks out`);
       texts.push({ text, e, l, t, right, b });
       const s = getComputedStyle(e);
+      // Its letters are filled by the background, such as the step that an agent is at.
+      if (s.backgroundClip === "text") continue;
       const back = behind(e);
       const [x, y] = [light(over(rgba(s.color), back)), light(back)].sort((a, b) => b - a);
       const ratio = (x + 0.05) / (y + 0.05);

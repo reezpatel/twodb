@@ -1,10 +1,10 @@
 import { messageOf } from "@twodb/app-kit/lib";
-import { AgentLog, Alert, Button, ComposerPlace, Disclosure, DropZone, EmptyState, LogNote, PlanSteps, Stack, Text, WorkingLine } from "@twodb/blocks";
+import { AgentLog, Alert, Button, ComposerPlace, Disclosure, DropZone, EmptyState, LogNote, Plan, Stack, Text, WorkingLine } from "@twodb/blocks";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Ask } from "./Ask.tsx";
 import { addFiles, draftOf, grouped, Log, openQuestion, watchDrafts, type AppAction, type ChatHost, type ChatInfo } from "./lib/index.ts";
 import { GroupRow, RowView, type RowActions } from "./Rows.tsx";
-import { reached, span } from "./words.ts";
+import { reached, span, tasksOf } from "./words.ts";
 import { Write } from "./Write.tsx";
 
 export interface ChatProps {
@@ -76,8 +76,8 @@ export function Chat({ chat, host, actions = NONE, onChat, onFile, onPlan, log: 
         {shown.offline && rows.length ? <Alert tone="warning">{shown.error ?? `${reached(host)} cannot be reached. This is what was seen last; it connects again by itself.`}</Alert> : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}
         {!onPlan && plan.some((s) => s.state !== "completed") ? (
-          <Disclosure label={`Plan: ${plan.filter((s) => s.state === "completed").length} of ${plan.length} done`} defaultOpen>
-            <PlanSteps steps={plan} />
+          <Disclosure label="Plan" defaultOpen>
+            <Plan title="Steps" todos={tasksOf(plan)} />
           </Disclosure>
         ) : null}
         {readOnly ? null : question ? (

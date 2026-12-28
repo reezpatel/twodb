@@ -154,6 +154,10 @@ impl Check for SessionMemoryRow {
 impl Check for FolderRow {
     fn check(&self) -> Result<()> {
         folder_name(&self.name)?;
+        if let Some(t) = &self.title {
+            filled(t, "The display name")?;
+            line(t, "The display name", 100)?;
+        }
         if !self.path.starts_with('/') || self.path.len() > 4096 || self.path.contains('\0') {
             return Err(invalid("The path of a folder is a full one."));
         }

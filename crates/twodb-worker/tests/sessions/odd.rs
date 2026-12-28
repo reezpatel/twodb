@@ -573,3 +573,22 @@ async fn other_skills_and_servers_come_with_the_next_message() {
     is(&s, &id, Status::Done).await;
     assert_eq!((w.got("start").len(), w.got("session/load").len(), w.got("session/new")[0]["params"].get("additionalDirectories")), (1, 0, None));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tags() {
+    let w = World::new("");
+    let s = w.open().await;
+    let id = create(&s, &w, "odd").await;
+    let used = s.info(&id).unwrap();
+    assert_eq!(used.tag, None);
+    s.set_tag(SetTag { session: id.clone(), tag: Some(Tag::Review) }).await.unwrap();
+    s.close().await;
+    // It is kept, and is not a use of the session.
+    let s = w.open().await;
+    let i = s.info(&id).unwrap();
+    assert_eq!((i.tag, i.used), (Some(Tag::Review), used.used));
+    s.set_tag(SetTag { session: id.clone(), tag: None }).await.unwrap();
+    assert_eq!(s.info(&id).unwrap().tag, None);
+    assert_eq!(s.set_tag(SetTag { session: "x".into(), tag: None }).await.unwrap_err(), E::SessionMissing);
+    s.close().await;
+}

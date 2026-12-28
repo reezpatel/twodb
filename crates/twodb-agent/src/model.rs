@@ -18,7 +18,7 @@ pub async fn info<P: Plugin + Requires<tworouter_api::Contract>>(cx: &Cx<P>, mod
     let all = cx.call(tworouter_api::AllModels).await.ok()?;
     let found = all.iter().find(|m| m.id == model).or_else(|| all.iter().find(|m| m.model.id == model))?;
     let m = &found.model;
-    Some(ModelInfo { context: m.context, max_output: m.max_output, sees_images: m.input.iter().any(|i| i == "image") })
+    Some(ModelInfo { context: m.context, max_output: m.max_output, sees_images: m.input.iter().any(|i| i == "image"), thinks: m.thinks })
 }
 
 #[async_trait]

@@ -1,4 +1,4 @@
-import type { AgentInfo, LogItem, OptionInfo, SessionInfo, ToolCall } from "@twodb/agent-chat/api";
+import type { AgentInfo, LogItem, OptionInfo, SessionInfo, SessionQuota, ToolCall } from "@twodb/agent-chat/api";
 import { HostError } from "@twodb/app-kit/lib";
 import type { Overview } from "../src/api/decode.ts";
 import type { DecodeHost, HubHost, Line, WorkerPlace } from "../src/host.ts";
@@ -6,6 +6,7 @@ import type { DecodeHost, HubHost, Line, WorkerPlace } from "../src/host.ts";
 const now = Date.now();
 const person = { from: "person", device: "Mac" } as const;
 type Params = Record<string, any>;
+const choice = (value: string, name: string) => ({ value, name, context: null, thinks: false });
 const problem = (code: string, message: string, data?: unknown) => Object.assign(new Error(message), { code, data });
 
 /** A worker inside of the page. It does what the real one does, as far as the screens can see it. */
@@ -24,8 +25,8 @@ export class FakeWorker {
     this.place = place;
   }
   add(over: Partial<SessionInfo> & { id: string }, ...log: LogItem[]) {
-    const options: OptionInfo[] = [{ id: "model", name: "Model", category: "model", value: "a", choices: [{ value: "a", name: "Opus" }, { value: "b", name: "GPT-OSS" }] }];
-    this.sessions.set(over.id, { parent: null, agent: "decode", folder: "/home/me/twodb", title: "", status: "new", about: null, until: null, retrying: false, created: now, used: now, last: log.length, seen: 0, archived: false, queue: [], options, context: { used: 48_200, size: 200_000, cost: 0.42 }, pokes: 0, next_poke: null, jobs: 0, ...over });
+    const options: OptionInfo[] = [{ id: "model", name: "Model", category: "model", value: "a", choices: [{ value: "a", name: "claude/Opus", context: 1_000_000, thinks: true }, { value: "b", name: "ollama/GPT-OSS", context: 131_000, thinks: false }] }];
+    this.sessions.set(over.id, { parent: null, agent: "decode", folder: "/home/me/twodb", title: "", status: "new", about: null, until: null, retrying: false, tag: null, created: now, used: now, last: log.length, seen: 0, archived: false, queue: [], options, context: { used: 48_200, size: 200_000, cost: 0.42 }, pokes: 0, next_poke: null, jobs: 0, ...over });
     this.logs.set(over.id, log);
     this.say(over.id);
   }
@@ -99,6 +100,10 @@ export class FakeWorker {
     };
   }
 
+  quota: SessionQuota | null = {
+    account: "claude", model: "a", checked: now - 120_000, problem: null,
+    limits: [{ name: "5 hours", unit: "percent", used: 34, limit: 100, left: 66, resets: now + 7_200_000 }, { name: "Week", unit: "percent", used: 82, limit: 100, left: 18, resets: now + 3 * 86_400_000 }, { name: "Opus, week", unit: "percent", used: 96, limit: 100, left: 4, resets: now + 3 * 86_400_000 }],
+  };
   folders = [{ path: "/home/me/twodb", name: "twodb", git: true, missing: false }, { path: "/home/me/infra", name: "infra", git: true, missing: false }];
   /** What is still to be told of installing the editor. */
   editor: Params[] = [];
@@ -149,6 +154,10 @@ export class FakeWorker {
         return this.change(s!.id, { status: "working", about: "Goes on" });
       case "session.seen":
         return this.change(s!.id, { seen: Math.max(s!.seen, p["n"]) });
+      case "session.set_tag":
+        return this.change(s!.id, { tag: p["tag"] });
+      case "session.quota":
+        return this.quota;
       case "session.rename":
         return this.change(s!.id, { title: p["title"] });
       case "session.archive":
@@ -243,7 +252,7 @@ export function example(w: FakeWorker) {
   w.add(
     { id: "asks", title: "Choose a database", status: "waiting", about: "Which database?" },
     { type: "user", from: person, parts: [{ type: "text", text: "Add storage" }] },
-    { type: "question", question: "q1", text: "", url: null, fields: [{ id: "question_0", text: "Which database?", options: [{ value: "SQLite", name: "SQLite" }, { value: "Postgres", name: "Postgres" }], multiple: false, own: true, kind: "text", required: false }, { id: "question_1", text: "What else is needed?", options: [{ value: "Backup", name: "Backup" }, { value: "Search", name: "Search" }], multiple: true, own: false, kind: "text", required: false }] },
+    { type: "question", question: "q1", text: "", url: null, fields: [{ id: "question_0", text: "Which database?", options: [choice("SQLite", "SQLite"), choice("Postgres", "Postgres")], multiple: false, own: true, kind: "text", required: false }, { id: "question_1", text: "What else is needed?", options: [choice("Backup", "Backup"), choice("Search", "Search")], multiple: true, own: false, kind: "text", required: false }] },
   );
   w.add({ id: "busy", title: "Build the worker", status: "working", about: "Runs `cargo build`", folder: "/home/me/infra" }, { type: "user", from: person, parts: [{ type: "text", text: "Build it" }] }, { type: "plan", steps: [{ text: "Read the plan", state: "completed" }, { text: "Write the parts", state: "in_progress" }, { text: "Test them", state: "pending" }] }, tool("b1", "execute", "Runs `cargo build`", { state: "running", input: { command: "cargo build" } }));
   w.add({ id: "sleeps", title: "Wait for the build", status: "sleeping", about: "Until the build is over", until: now + 600_000 }, { type: "user", from: person, parts: [{ type: "text", text: "Wait" }] });
@@ -256,7 +265,7 @@ export function example(w: FakeWorker) {
 export function fakeHub(): HubHost & { all: Overview } {
   const by = { edited_at: now, edited_by: "u1" as never };
   const all = {
-    folders: [{ space: "sp1", folder: { id: "f1", name: "twodb", path: "/home/me/twodb", worker_id: "w1", user_id: "u1", added_at: now } }],
+    folders: [{ space: "sp1", folder: { id: "f1", name: "twodb", path: "/home/me/twodb", worker_id: "w1", user_id: "u1", added_at: now, title: null } }, { space: "sp1", folder: { id: "f2", name: "infra", path: "/home/me/infra", worker_id: "w1", user_id: "u1", added_at: now, title: null } }],
     instruction: { id: "i1", text: "Write plain English.", ...by },
     agents: [{ id: "k1", name: "kinetic/1", title: "Sort the mail" }],
     mcp_servers: [{ id: "m1", name: "context7", address: "https://mcp.context7.com/mcp", command: null, arguments: [], variables: {}, headers: { Authorization: "Bearer ${TOKEN}" }, secrets: [], enabled: true, scopes: null, ...by }],
@@ -304,6 +313,11 @@ export function fakeHub(): HubHost & { all: Overview } {
     if (method === "decode.own.set_secret") return void own.servers.find((s) => s.id === p.server)!.secrets.push(p.name);
     if (method === "decode.own.use_shared") return void (own.shared.find((s) => s.id === p.id)!.on = p.on);
     if (method === "decode.preference.save") return (all.preference = { ...all.preference, away: p.away });
+    if (method === "decode.folder.set_title" || method === "decode.folder.rename" || method === "decode.folder.move") {
+      const f = all.folders.find((f) => f.folder.id === p.id)! as any;
+      if (method.endsWith("move")) return void (f.space = p.space);
+      return void (method.endsWith("rename") ? (f.folder.name = p.name) : (f.folder.title = p.title));
+    }
     if (method === "decode.memory.list") return memory.map(({ text, ...m }) => m);
     if (method === "decode.memory.read") return memory.find((m) => m["title"] === p.title)?.["text"];
     if (method === "decode.memory.save") return void memory.push({ ...p, ...by });

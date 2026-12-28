@@ -4,7 +4,7 @@ import { ArrowLeft, ScanSearch } from "lucide-react";
 import { useState } from "react";
 import { useAsk } from "../parts/context.tsx";
 import { time } from "../parts/show.tsx";
-import { Panel, type PanelProps } from "./Panel.tsx";
+import { Panel, type Of, type PanelProps } from "./Panel.tsx";
 
 type Entry = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
@@ -16,7 +16,7 @@ export function InspectorPanel({ worker, session }: PanelProps) {
   if (open) return <One worker={worker} session={session} id={open} onClose={() => setOpen(undefined)} />;
   const rows = (all.data ?? []) as Entry[];
   return (
-    <Panel title="Inspector">
+    <Panel>
       <Text variant="hint">Everything that was sent to the model and what came back, kept for 3 days on the worker. It can contain secrets from files.</Text>
       {all.error ? <Alert tone="danger">{messageOf(all.error)}</Alert> : null}
       {rows.length ? (
@@ -33,7 +33,7 @@ export function InspectorPanel({ worker, session }: PanelProps) {
     </Panel>
   );
 }
-function One({ worker, session, id, onClose }: PanelProps & { id: string; onClose: () => void }) {
+function One({ worker, session, id, onClose }: Of & { id: string; onClose: () => void }) {
   const r = useAsk(worker, "worker.session.inspect", { session: session.id, request: id });
   return (
     <>

@@ -63,10 +63,13 @@ pub struct Command {
     pub hint: Option<String>,
     pub prompt: String,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModelChoice {
     pub id: String,
     pub name: String,
+    /// How much it can read, in tokens. A client that knows the host gets this and the next one as `_meta["io.twodb/model"]`.
+    pub context: Option<u64>,
+    pub thinks: bool,
 }
 
 /// `Debug` shows only the name, as the rest can contain keys.

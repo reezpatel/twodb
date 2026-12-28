@@ -140,7 +140,7 @@ fn folder(tx: &Tx, c: &Change<FolderRow>) -> Result<()> {
         return Err(invalid("A folder can only be in one space."));
     }
     if c.old.as_ref().is_some_and(|o| (o.worker_id, &o.path, o.added_at) != (new.worker_id, &new.path, new.added_at)) {
-        return Err(invalid("Only the name of a folder can change."));
+        return Err(invalid("Only the names of a folder can change."));
     }
     new.check()
 }

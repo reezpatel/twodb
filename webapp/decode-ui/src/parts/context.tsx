@@ -3,9 +3,9 @@ import { useAnyHost, useToasts, type Me, type Space } from "@twodb/app-kit";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import type { Overview } from "../api/decode.ts";
+import type { FolderInfo, Overview } from "../api/decode.ts";
 import type { DecodeHost, WorkerPlace } from "../host.ts";
-import { needsUser, noticeOf, type Placed } from "../lib/order.ts";
+import { nameOf, needsUser, noticeOf, type Placed } from "../lib/order.ts";
 import { Worker, type WorkerState } from "../lib/worker.ts";
 
 interface Decode {
@@ -33,6 +33,16 @@ interface Decode {
 }
 const Context = createContext<Decode | null>(null);
 export const useDecode = () => useContext(Context)!;
+
+/** What the hub knows of a folder, and how it is called. A folder that the hub does not know has the name of the one on the disk. */
+export function useFolders() {
+  const { shared } = useDecode();
+  return useMemo(() => {
+    const by = new Map<string, FolderInfo>(shared?.folders.map((f) => [`${f.folder.worker_id} ${f.folder.path}`, f]));
+    const of = (worker: string, path: string) => by.get(`${worker} ${path}`);
+    return { of, name: (worker: string, path: string) => of(worker, path)?.folder.title ?? nameOf(path) };
+  }, [shared?.folders]);
+}
 
 /** Goes to a page of Decode, such as `/settings`. */
 export function useGo() {

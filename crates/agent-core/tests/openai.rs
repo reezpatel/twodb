@@ -477,13 +477,13 @@ async fn what_is_known_of_models() {
     let good = || ok(&[finish("stop")]);
     let s = Server::new(vec![status("200 OK", list), good(), good()]).await;
     let m = s.model();
-    let info = |context, max_output, sees_images| Some(ModelInfo { context, max_output, sees_images });
+    let info = |context, max_output, sees_images| Some(ModelInfo { context, max_output, sees_images, thinks: false });
     assert_eq!(m.info("router").await, info(Some(200_000), Some(32_000), true));
     assert_eq!(m.info("open").await, info(Some(1000), Some(100), false));
     assert_eq!(m.info("vllm").await, info(Some(4096), None, false));
     assert_eq!(m.info("none").await, info(None, None, false));
     assert_eq!(m.info("other").await, None);
-    let names: Vec<_> = m.models().await.into_iter().map(|(id, name)| format!("{id}={name}")).collect();
+    let names: Vec<_> = m.models().await.into_iter().map(|(id, name, _)| format!("{id}={name}")).collect();
     assert_eq!(names, ["router=router", "open=open", "vllm=V", "none=none"]);
     // Asked only once.
     assert_eq!(s.count(), 1);

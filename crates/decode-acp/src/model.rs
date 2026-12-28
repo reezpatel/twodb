@@ -1,5 +1,6 @@
 //! The provider, with what the settings know better about its models.
 use crate::settings::Settings;
+use agent_acp::ModelChoice;
 use agent_core::{Model, ModelError, ModelInfo, ModelRequest, ModelStream, OpenAi, Quota};
 use async_trait::async_trait;
 use serde_json::Value;
@@ -19,21 +20,25 @@ impl Provider {
         let api = OpenAi::new(&s.address, &s.key).map_err(|e| e.message)?;
         Ok(Provider { api, known: s.models.clone() })
     }
-    /// Id and name. Those of the provider first.
-    pub async fn choices(&self) -> Vec<(String, String)> {
+    /// Those of the provider first.
+    pub async fn choices(&self) -> Vec<ModelChoice> {
         // Nobody should wait long for a session because of this.
-        let mut all = tokio::time::timeout(PATIENCE, self.api.models()).await.unwrap_or_default();
+        let told = tokio::time::timeout(PATIENCE, self.api.models()).await.unwrap_or_default();
+        let mut all: Vec<_> = told.into_iter().map(|(id, name, i)| ModelChoice { id, name, context: i.context, thinks: i.thinks }).collect();
         for k in &self.known {
             let name = k.name.clone();
-            match all.iter_mut().find(|(id, _)| *id == k.id) {
-                Some(m) => m.1 = name.unwrap_or(std::mem::take(&mut m.1)),
-                None => all.push((k.id.clone(), name.unwrap_or_else(|| k.id.clone()))),
+            match all.iter_mut().find(|m| m.id == k.id) {
+                Some(m) => {
+                    m.name = name.unwrap_or(std::mem::take(&mut m.name));
+                    m.context = k.context.or(m.context);
+                }
+                None => all.push(ModelChoice { id: k.id.clone(), name: name.unwrap_or_else(|| k.id.clone()), context: k.context, thinks: false }),
             }
         }
         all
     }
     pub async fn ids(&self) -> Vec<String> {
-        self.choices().await.into_iter().map(|(id, _)| id).collect()
+        self.choices().await.into_iter().map(|m| m.id).collect()
     }
     /// What is left on the account of this model, if the provider is TwoRouter.
     pub async fn quota(&self, model: &str) -> Result<Option<Quota>, ModelError> {

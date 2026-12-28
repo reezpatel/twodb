@@ -1,20 +1,22 @@
 import { addToDraft, Chat, Log, type AppAction } from "@twodb/agent-chat";
 import type { SessionInfo } from "@twodb/agent-chat/api";
-import { AppShellBody, Button, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, PlanSteps, Progress, SidePanel, SidePanelHeader, Stack, Tabs, Text, useLargeViewport } from "@twodb/blocks";
-import { Bell, CodeXml, Ellipsis, GitCompare, History, NotebookPen, PanelRight, ScanSearch, SquareTerminal, Unplug, X } from "lucide-react";
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AppShellBody, AppShellMain, Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, SidePanel, SidePanelHeader, Stack, Tabs, useLargeViewport } from "@twodb/blocks";
+import { Bell, CodeXml, Ellipsis, GitCompare, History, Info, NotebookPen, PanelRight, ScanSearch, SquareTerminal, Unplug } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
-import { nameOf, shortPath } from "../lib/order.ts";
+import { shortPath } from "../lib/order.ts";
 import type { Worker } from "../lib/worker.ts";
-import { sessionPath, useDecode, useGo, useWorker, useWorkerState } from "../parts/context.tsx";
+import { sessionPath, useDecode, useFolders, useGo, useWorker, useWorkerState } from "../parts/context.tsx";
 import { giveToDecode, useGiven } from "../parts/given.ts";
 import { StatusChip } from "../parts/show.tsx";
+import { hideTools, useToolsHidden } from "../parts/tools.ts";
 import { ChangesPanel } from "./Changes.tsx";
 import { CheckpointsPanel } from "./Checkpoints.tsx";
 import { EditorPanel } from "./Editor.tsx";
+import { InfoPanel } from "./Info.tsx";
 import { InspectorPanel } from "./Inspector.tsx";
 import { NotesPanel } from "./Notes.tsx";
-import type { PanelProps } from "./Panel.tsx";
+import type { Of as Around, PanelProps } from "./Panel.tsx";
 import { PokesPanel } from "./Pokes.tsx";
 import { RunsPanel } from "./Runs.tsx";
 import { SessionDialog, SessionMenu, type SessionAsk } from "./session-menu.tsx";
@@ -31,29 +33,41 @@ interface Part {
   editor?: boolean;
   View: (p: PanelProps) => ReactNode;
 }
+/** The signs are small enough for all of them to fit on a phone. */
 const PARTS: Part[] = [
-  { id: "changes", name: "Changes", icon: <GitCompare size={16} />, View: ChangesPanel },
-  { id: "runs", name: "Terminal", icon: <SquareTerminal size={16} />, commands: true, View: RunsPanel },
-  { id: "editor", name: "Editor", icon: <CodeXml size={16} />, commands: true, editor: true, View: EditorPanel },
-  { id: "pokes", name: "Pokes", icon: <Bell size={16} />, View: PokesPanel },
-  { id: "checkpoints", name: "Checkpoints", icon: <History size={16} />, View: CheckpointsPanel },
-  { id: "notes", name: "Notes", icon: <NotebookPen size={16} />, View: NotesPanel },
-  { id: "inspector", name: "Inspector", icon: <ScanSearch size={16} />, own: true, View: InspectorPanel },
+  { id: "info", name: "Info", icon: <Info size={14} />, View: InfoPanel },
+  { id: "changes", name: "Changes", icon: <GitCompare size={14} />, View: ChangesPanel },
+  { id: "runs", name: "Terminal", icon: <SquareTerminal size={14} />, commands: true, View: RunsPanel },
+  { id: "editor", name: "Editor", icon: <CodeXml size={14} />, commands: true, editor: true, View: EditorPanel },
+  { id: "pokes", name: "Pokes", icon: <Bell size={14} />, View: PokesPanel },
+  { id: "checkpoints", name: "Checkpoints", icon: <History size={14} />, View: CheckpointsPanel },
+  { id: "notes", name: "Notes", icon: <NotebookPen size={14} />, View: NotesPanel },
+  { id: "inspector", name: "Inspector", icon: <ScanSearch size={14} />, own: true, View: InspectorPanel },
 ];
-/** Beside the tools: what the agent wants to do. It has a drawer of its own in the same place. */
-const PLAN = "plan";
+/** The first one, which is there without being asked for. */
+const INFO = "info";
+/** Without one in the address, it is up to the room and the user. */
+function useShown(part: string | undefined) {
+  const large = useLargeViewport();
+  const hidden = useToolsHidden();
+  return part ?? (large && !hidden ? INFO : undefined);
+}
 
 /** For the header of the app. */
-export function SessionActions({ worker, session: s, part }: PanelProps & { part?: string }) {
+export function SessionActions({ worker, session: s, part }: Around & { part?: string }) {
   const large = useLargeViewport();
   const go = useGo();
   const { link } = useWorkerState(worker);
   const [ask, setAsk] = useState<SessionAsk>();
-  const tools = !!part && part !== PLAN;
+  const tools = !!useShown(part);
+  const show = () => {
+    if (large) hideTools(tools);
+    go(sessionPath(worker.place.id, s.id, tools ? "" : INFO), { replace: !!part });
+  };
   return (
     <>
       {large ? <StatusChip of={s} gone={link !== "open"} /> : null}
-      <IconButton label={tools ? "Hide the tools" : "Show the tools"} aria-expanded={tools} size={large ? "md" : "lg"} onClick={() => go(sessionPath(worker.place.id, s.id, tools ? "" : "changes"), { replace: !!part })}>
+      <IconButton label={tools ? "Hide the tools" : "Show the tools"} aria-expanded={tools} size={large ? "md" : "lg"} onClick={show}>
         <PanelRight />
       </IconButton>
       <DropdownMenu>
@@ -93,13 +107,16 @@ function Open({ worker, session, part }: { worker: Worker; session: SessionInfo;
   const { id } = session;
   const { link, info } = useWorkerState(worker);
   const { host: around } = useDecode();
+  const folders = useFolders();
   const go = useGo();
   const large = useLargeViewport();
   const host = useMemo(() => worker.chat(id), [worker, id]);
   const log = useMemo(() => new Log(host), [host]);
   const commands = info?.commands ?? worker.place.commands;
   const parts = PARTS.filter((p) => (!p.commands || commands) && (!p.own || session.agent === "decode") && (!p.editor || around.openEditor));
-  const open = parts.find((p) => p.id === part);
+  const wanted = useShown(part);
+  // One that this session does not have, or that was there before.
+  const open = wanted === undefined ? undefined : (parts.find((p) => p.id === wanted) ?? parts[0]);
   const show = (to?: string) => go(sessionPath(worker.place.id, id, to), { replace: !!part });
   const actions = useMemo<AppAction[]>(
     () => [
@@ -110,7 +127,7 @@ function Open({ worker, session, part }: { worker: Worker; session: SessionInfo;
     [go, worker, id, commands],
   );
   const onChat = useMemo(() => (chat: string) => go(sessionPath(worker.place.id, chat)), [go, worker]);
-  const onPlan = useMemo(() => () => go(sessionPath(worker.place.id, id, PLAN)), [go, worker, id]);
+  const onPlan = useMemo(() => () => go(sessionPath(worker.place.id, id, INFO)), [go, worker, id]);
 
   const given = useGiven();
   // Only what was there when the user came here. A session that was open already was not chosen for it.
@@ -133,13 +150,15 @@ function Open({ worker, session, part }: { worker: Worker; session: SessionInfo;
           readOnly={!!session.parent}
           onChat={onChat}
           onPlan={onPlan}
-          empty={<EmptyState title={`Works in ${nameOf(session.folder)}`} description={`${shortPath(session.folder, info?.home)} on ${worker.place.name}`} />}
+          empty={<EmptyState title={`Works in ${folders.name(worker.place.id, session.folder)}`} description={`${shortPath(session.folder, info?.home)} on ${worker.place.name}`} />}
         />
       </Stack>
       {/* On a phone it is over the chat, with all of the width. */}
-      <SidePanel variant="fixed" mode={large ? "push" : "overlay"} open={!!open} onOpenChange={() => show()} defaultWidth={Math.min(520, Math.max(380, Math.round(window.innerWidth * 0.36)))} minWidth={380} maxWidth={760} maxOverlayWidth={window.innerWidth} aria-label="Tools" resizeLabel="Resize the tools">
+      <SidePanel variant="fixed" mode={large ? "push" : "overlay"} open={!!open} onOpenChange={() => (large && hideTools(true), show())} defaultWidth={Math.min(520, Math.max(380, Math.round(window.innerWidth * 0.36)))} minWidth={380} maxWidth={760} maxOverlayWidth={window.innerWidth} aria-label="Tools" resizeLabel="Resize the tools">
         {open ? (
-          <>
+          // Gives it the colour of a drawer.
+          <AppShellMain>
+            {/* It is hidden with the button in the header of the app, which is always in sight. */}
             <SidePanelHeader>
               <Tabs
                 label="Tools"
@@ -155,32 +174,11 @@ function Open({ worker, session, part }: { worker: Worker; session: SessionInfo;
                   ),
                 }))}
               />
-              <IconButton label="Hide the tools" onClick={() => show()}>
-                <X />
-              </IconButton>
             </SidePanelHeader>
-            <open.View key={open.id} worker={worker} session={session} />
-          </>
+            <open.View key={open.id} worker={worker} session={session} log={log} />
+          </AppShellMain>
         ) : null}
       </SidePanel>
-      <Plan log={log} open={part === PLAN} large={large} onOpen={(on) => show(on ? PLAN : undefined)} />
     </AppShellBody>
-  );
-}
-
-/** It pushes the chat aside, and floats over it where there is no room. */
-function Plan({ log, open, large, onOpen }: { log: Log; open: boolean; large: boolean; onOpen: (on: boolean) => void }) {
-  const { plan } = useSyncExternalStore(log.watch, log.now);
-  if (!plan.length) return null;
-  const done = plan.filter((p) => p.state === "completed").length;
-  const text = `${done} of ${plan.length} done`;
-  return (
-    <Drawer mode={large ? "push" : "overlay"} size={340} title="Plan" open={open} onOpenChange={onOpen}>
-      <Stack gap="md">
-        <Text variant="caption">{text}</Text>
-        <Progress label={text} value={(done / plan.length) * 100} />
-        <PlanSteps steps={plan} />
-      </Stack>
-    </Drawer>
   );
 }

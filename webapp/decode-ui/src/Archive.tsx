@@ -1,9 +1,9 @@
 import { messageOf } from "@twodb/app-kit";
 import { Alert, EmptyState, OpenRow, OpenRows, Page, PageHeader, Section, Text } from "@twodb/blocks";
 import { Archive as Sign } from "lucide-react";
-import { nameOf, stateOf } from "./lib/order.ts";
+import { stateOf } from "./lib/order.ts";
 import type { Worker } from "./lib/worker.ts";
-import { sessionPath, useAsk, useDecode, useGo, useWorkerState } from "./parts/context.tsx";
+import { sessionPath, useAsk, useDecode, useFolders, useGo, useWorkerState } from "./parts/context.tsx";
 import { date, markerOf } from "./parts/show.tsx";
 
 export function ArchivePage() {
@@ -17,6 +17,7 @@ export function ArchivePage() {
 }
 function Of({ worker }: { worker: Worker }) {
   const go = useGo();
+  const folders = useFolders();
   const { link } = useWorkerState(worker);
   const all = useAsk(worker, "worker.session.list", { archived: true });
   const old = all.data?.filter((s) => s.archived && !s.parent) ?? [];
@@ -28,7 +29,7 @@ function Of({ worker }: { worker: Worker }) {
             <OpenRow
               key={s.id}
               title={s.title || "Without a name"}
-              description={nameOf(s.folder)}
+              description={folders.name(worker.place.id, s.folder)}
               actions={markerOf(stateOf(s))}
               time={date(s.used)}
               onOpen={() => {

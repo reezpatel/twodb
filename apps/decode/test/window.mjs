@@ -85,7 +85,7 @@ try {
   await type("input", SERVER);
   // Without TwoDB, the worker of this machine is there.
   await click("Only use this machine");
-  await sees("New session");
+  await sees("Say what the agent should do");
   await click("Settings");
   await sees("This machine");
   await click("This machine");

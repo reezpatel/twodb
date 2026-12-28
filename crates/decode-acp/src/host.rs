@@ -207,11 +207,11 @@ impl Host for Machine {
         }
     }
     async fn models(&self) -> Vec<ModelChoice> {
-        let mut all: Vec<ModelChoice> = self.provider.choices().await.into_iter().map(|(id, name)| ModelChoice { id, name }).collect();
+        let mut all = self.provider.choices().await;
         let usual = &self.settings.model;
         if !usual.is_empty() {
             let place = all.iter().position(|m| m.id == *usual);
-            let first = place.map(|p| all.remove(p)).unwrap_or_else(|| ModelChoice { id: usual.clone(), name: usual.clone() });
+            let first = place.map(|p| all.remove(p)).unwrap_or_else(|| ModelChoice { id: usual.clone(), name: usual.clone(), ..Default::default() });
             all.insert(0, first);
         }
         all

@@ -116,13 +116,18 @@ pub fn options(all: &[SessionConfigOption], modes: Option<&SessionModeState>) ->
     let mut out: Vec<OptionInfo> = all.iter().filter_map(option).collect();
     // Many agents tell the same in both ways.
     if let Some(m) = modes.filter(|_| !out.iter().any(|o| o.category.as_deref() == Some(MODE))) {
-        let choices = m.available_modes.iter().map(|m| ChoiceInfo { value: m.id.0.to_string(), name: m.name.clone() }).collect();
+        let choices = m.available_modes.iter().map(|m| ChoiceInfo::new(&*m.id.0, &m.name)).collect();
         out.push(OptionInfo { id: MODE.into(), name: "Mode".into(), category: Some(MODE.into()), value: m.current_mode_id.0.to_string(), choices });
     }
     out
 }
 fn option(o: &SessionConfigOption) -> Option<OptionInfo> {
-    let choice = |c: &SessionConfigSelectOption| ChoiceInfo { value: c.value.0.to_string(), name: c.name.clone() };
+    let choice = |c: &SessionConfigSelectOption| {
+        // Only our own agent tells it.
+        let known = c.meta.as_ref().and_then(|m| m.get("io.twodb/model"));
+        let of = |name: &str| known.and_then(|k| k.get(name));
+        ChoiceInfo { context: of("context").and_then(Value::as_u64), thinks: of("thinks").and_then(Value::as_bool) == Some(true), ..ChoiceInfo::new(&*c.value.0, &c.name) }
+    };
     let (value, choices) = match &o.kind {
         SessionConfigKind::Select(s) => {
             let choices = match &s.options {
@@ -134,7 +139,7 @@ fn option(o: &SessionConfigOption) -> Option<OptionInfo> {
         }
         SessionConfigKind::Boolean(b) => {
             let yes_no = [("true", "On"), ("false", "Off")];
-            (b.current_value.to_string(), yes_no.map(|(value, name)| ChoiceInfo { value: value.into(), name: name.into() }).into())
+            (b.current_value.to_string(), yes_no.map(|(value, name)| ChoiceInfo::new(value, name)).into())
         }
         _ => return None,
     };

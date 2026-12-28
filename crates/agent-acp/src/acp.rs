@@ -2,7 +2,7 @@
 use crate::about::{About, Secrets, known};
 use crate::ask::Asks;
 use crate::line::{Line, Sizes, lock};
-use crate::{Command, Host, McpServer, More, Opening, show, tell};
+use crate::{Command, Host, McpServer, ModelChoice, More, Opening, show, tell};
 use agent_client_protocol::Error;
 use agent_client_protocol::v1::schema::{
     AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate, ConfigOptionUpdate, SessionConfigOption, SessionConfigOptionCategory,
@@ -660,7 +660,7 @@ impl Inner {
     }
     pub async fn options(&self, o: &Opened) -> Vec<SessionConfigOption> {
         let now = model_of(o);
-        let mut models: Vec<_> = self.host.models().await.into_iter().map(|m| SessionConfigSelectOption::new(m.id, m.name)).collect();
+        let mut models: Vec<_> = self.host.models().await.into_iter().map(choice).collect();
         if !models.iter().any(|m| *m.value.0 == *now) {
             models.insert(0, SessionConfigSelectOption::new(now.clone(), now.clone()));
         }
@@ -672,6 +672,10 @@ impl Inner {
             SessionConfigOption::select("effort", "Thinking", effort, efforts).category(Some(SessionConfigOptionCategory::ThoughtLevel)),
         ]
     }
+}
+fn choice(m: ModelChoice) -> SessionConfigSelectOption {
+    let known = json!({ "context": m.context, "thinks": m.thinks });
+    SessionConfigSelectOption::new(m.id, m.name).meta(json!({ "io.twodb/model": known }).as_object().cloned())
 }
 pub fn model_of(o: &Opened) -> String {
     lock(&o.about).model.clone().unwrap_or(o.settings.model.clone())

@@ -71,6 +71,8 @@ pub struct ModelInfo {
     pub context: Option<u64>,
     pub max_output: Option<u64>,
     pub sees_images: bool,
+    /// It can think before it answers. Not all providers tell.
+    pub thinks: bool,
 }
 
 /// What is left on the account that a model uses.

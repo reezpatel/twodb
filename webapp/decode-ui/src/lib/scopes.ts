@@ -23,7 +23,7 @@ export function titlesOf(shared: Pick<Overview, "folders" | "workers" | "agents"
         case "folder": {
           const f = folder(s.id);
           // The server does not tell which one it is.
-          return f ? `${f.name}, ${machine(f.worker_id)}` : "Another folder";
+          return f ? `${f.title ?? f.name}, ${machine(f.worker_id)}` : "Another folder";
         }
         case "agent":
           return shared.agents.find((a) => a.name === s.name)?.title ?? "A deleted agent";

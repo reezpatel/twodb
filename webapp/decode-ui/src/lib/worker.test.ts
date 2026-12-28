@@ -7,7 +7,7 @@ import { directories, mostUrgent, needsUser, noticeOf } from "./order.ts";
 import { Worker } from "./worker.ts";
 import { Wire } from "./wire.ts";
 
-const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({ id, parent: null, agent: "decode", folder: "/p", title: id, status: "new", about: null, until: null, retrying: false, created: 0, used: 0, last: 0, seen: 0, archived: false, queue: [], options: [], context: null, pokes: 0, next_poke: null, jobs: 0, ...over });
+const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({ id, parent: null, agent: "decode", folder: "/p", title: id, status: "new", about: null, until: null, retrying: false, tag: null, created: 0, used: 0, last: 0, seen: 0, archived: false, queue: [], options: [], context: null, pokes: 0, next_poke: null, jobs: 0, ...over });
 
 /** The other end of a line. `answer` gets each request. */
 function fake(answer: (m: { id: number; method: string; params: any }, say: (o: object) => void) => void) {
@@ -172,6 +172,9 @@ test("the order of the list", () => {
   ];
   const other = [{ ...p(session("there", { used: 5 })), worker: "v" }, p(session("infra", { used: 20, folder: "/infra", status: "failed" }))];
   assert.deepEqual(directories([...all, ...other]).map((d) => [d.id, ...d.sessions.map((x) => x.session.id)]), [["w /infra", "infra"], ["w /p", "old", "asks later", "new", "asks", "sleeps"], ["v /p", "there"]]);
+  // Those without a tag first, then by tag, and then the one used last.
+  const tagged = (["done", "hold", null, "progress", "attention", "review", "progress"] as const).map((tag, i) => p(session(`${tag} ${i}`, { tag, used: 100 - i })));
+  assert.deepEqual(directories(tagged)[0]!.sessions.map((x) => x.session.id), ["null 2", "attention 4", "progress 3", "progress 6", "review 5", "hold 1", "done 0"]);
   assert.equal(needsUser(all), 3);
   assert.equal(mostUrgent(all), "input");
   assert.equal(mostUrgent(all.slice(0, 2)), "unseen");

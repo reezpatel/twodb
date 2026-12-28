@@ -1,19 +1,22 @@
 import { changed, codeOf, HostProvider, messageOf, ToastProvider, type AnyHost, type Me, type Space } from "@twodb/app-kit";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Chip, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, Page, SidebarShell, Stack, Text, useLargeViewport, type BreadcrumbItem, type SidebarItem } from "@twodb/blocks";
-import { Archive, CornerLeftUp, Ellipsis, Folder, FolderOpen, Plus, Settings as Gear } from "lucide-react";
+import { Alert, Chip, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, Page, SidebarShell, Stack, Text, useLargeViewport, useTouch, type BreadcrumbItem, type SidebarItem } from "@twodb/blocks";
+import { Archive, CornerLeftUp, Ellipsis, Folder, FolderOpen, Plus, Settings as Gear, Settings2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router";
 import { ArchivePage } from "./Archive.tsx";
+import type { FolderInfo } from "./api/decode.ts";
 import type { Area, DecodeHost } from "./host.ts";
-import { directories, mostUrgent, nameOf, type Placed } from "./lib/order.ts";
+import { directories, mostUrgent, type Placed } from "./lib/order.ts";
 import { NewSession } from "./NewSession.tsx";
-import { DecodeProvider, sessionPath, useDecode, useGo, useWorker } from "./parts/context.tsx";
+import { DecodeProvider, sessionPath, useDecode, useFolders, useGo, useWorker } from "./parts/context.tsx";
 import { useRead } from "./parts/data.ts";
+import { FolderDialog, FolderMenu, type FolderAsk } from "./parts/folder.tsx";
 import { markerOf, markOf } from "./parts/show.tsx";
 import { hasUnsaved } from "./parts/unsaved.ts";
 import { SessionDialog, SessionMenu, type SessionAsk } from "./session/session-menu.tsx";
 import { SessionActions, SessionPage } from "./session/SessionPage.tsx";
+import { TagBadge } from "./session/tags.tsx";
 import { Settings, usePages, type SettingsPage } from "./settings/Settings.tsx";
 
 export interface DecodeProps {
@@ -89,7 +92,9 @@ function Frame({ above, pages, phone = false, offline = false }: Omit<DecodeProp
   const { host, base, sessions, shown, workers, connecting, shared, count, lost } = useDecode();
   const go = useGo();
   const large = useLargeViewport();
-  const { pathname } = useLocation();
+  const touch = useTouch();
+  const folders = useFolders();
+  const { pathname, search } = useLocation();
   useEffect(guard, []);
   /** On a phone the menu covers the page. A new shell has it closed; what was written stays. */
   const [shell, setShell] = useState(0);
@@ -102,20 +107,57 @@ function Frame({ above, pages, phone = false, offline = false }: Omit<DecodeProp
 
   const [closed, setClosed] = useState<readonly string[]>([]);
   const toggle = (id: string) => setClosed((all) => (all.includes(id) ? all.filter((c) => c !== id) : [...all, id]));
-  /** The session whose menu is open, and the one with a dialog. */
+  /** A new session, in this folder if there is one. */
+  const start = (at?: { worker: string; folder: string }) => {
+    go(at ? `/new?${new URLSearchParams(at)}` : "");
+    if (!large) setShell((n) => n + 1);
+  };
+  /** The session or folder whose menu is open, and the one with a dialog. */
   const [menu, setMenu] = useState<string>();
+  const [folder, setFolder] = useState<{ of: FolderInfo; ask: FolderAsk }>();
   const [asked, setAsked] = useState<{ of: Placed; ask: SessionAsk }>();
   const active = place === "s" && first && second ? sessionPath(first, parent?.id ?? second) : place === "archive" || place === "settings" ? `/${place}` : "";
 
-  const items = directories(shown).map(({ id, worker: w, folder, sessions }): SidebarItem => {
+  const items = directories(shown).map(({ id, worker: w, folder: path, sessions }): SidebarItem => {
     const isOpen = !closed.includes(id);
+    // Without the hub, there is nothing to set.
+    const of = folders.of(w, path);
+    const name = folders.name(w, path);
+    // Nothing that waits is hidden in a closed one.
+    const marker = isOpen ? undefined : (markerOf(mostUrgent(sessions)) ?? undefined);
     return {
       id,
-      label: nameOf(folder),
+      label: name,
       icon: isOpen ? <FolderOpen /> : <Folder />,
-      meta: <Text as="span" variant="caption">{workers.find((x) => x.place.id === w)?.place.name}{lost.has(w) ? ", not reachable" : ""}</Text>,
-      // Nothing that waits is hidden in a closed one.
-      trailing: isOpen ? null : markerOf(mostUrgent(sessions)),
+      meta: lost.has(w) ? <Text as="span" variant="caption">Not reachable</Text> : undefined,
+      // Under the pointer, the buttons take the place of the marker. Without one, both are always there.
+      badge: touch ? undefined : marker,
+      trailing: touch ? marker : undefined,
+      actionsPinned: touch || menu === id,
+      actions: (
+        <>
+          {of ? (
+            <IconButton label={`Configure ${name}`} size="sm" onClick={() => setFolder({ of, ask: "configure" })}>
+              <Settings2 />
+            </IconButton>
+          ) : null}
+          <IconButton label={`New session in ${name}`} size="sm" disabled={lost.has(w)} onClick={() => start({ worker: w, folder: path })}>
+            <Plus />
+          </IconButton>
+          {of ? (
+            <DropdownMenu open={menu === id} onOpenChange={(on) => setMenu(on ? id : undefined)}>
+              <DropdownMenuTrigger asChild>
+                <IconButton label={`Menu of ${name}`} size="sm">
+                  <Ellipsis />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <FolderMenu onAsk={(ask) => setFolder({ of, ask })} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </>
+      ),
       expanded: isOpen,
       onExpandedChange: () => toggle(id),
       children: sessions.map((p) => {
@@ -126,6 +168,7 @@ function Frame({ above, pages, phone = false, offline = false }: Omit<DecodeProp
         return {
           id: path,
           label: p.session.title || "New session",
+          media: p.session.tag ? <TagBadge tag={p.session.tag} /> : undefined,
           // Under the pointer, the menu takes the place of it.
           badge: marker || waiting ? (
             <Stack direction="row" gap="xs" align="center" justify="end">
@@ -156,7 +199,7 @@ function Frame({ above, pages, phone = false, offline = false }: Omit<DecodeProp
   const way = ((): { label: string; to?: string }[] => {
     if (place === "s") {
       const title = open ? open.title || "New session" : "Session";
-      return parent ? [{ label: parent.title || "Session", to: sessionPath(first!, parent.id) }, { label: title }] : [...(open ? [{ label: nameOf(open.folder) }] : []), { label: title }];
+      return parent ? [{ label: parent.title || "Session", to: sessionPath(first!, parent.id) }, { label: title }] : [...(open ? [{ label: folders.name(first!, open.folder) }] : []), { label: title }];
     }
     if (place === "archive") return [{ label: "Archive" }];
     if (place !== "settings") return [{ label: "New session" }];
@@ -177,14 +220,8 @@ function Frame({ above, pages, phone = false, offline = false }: Omit<DecodeProp
         sidebar={{
           title: "Decode",
           defaultWidth: 280,
-          toolbar: (
-            <Stack gap="sm">
-              {above}
-              <Button size="sm" variant="secondary" width="full" onClick={() => (go(""), large || setShell((n) => n + 1))}>
-                <Plus /> New session
-              </Button>
-            </Stack>
-          ),
+          actions: [{ label: "New session", icon: <Plus />, onClick: () => start() }],
+          toolbar: above,
           items,
           empty: connecting ? "Connecting…" : "No sessions yet",
           footerItems: [
@@ -213,11 +250,12 @@ function Frame({ above, pages, phone = false, offline = false }: Omit<DecodeProp
           <Route path="s/:worker/:session/:part?" element={<SessionPage />} />
           <Route path="archive" element={<ArchivePage />} />
           <Route path="settings/:page?/:item?" element={<Settings pages={all} />} />
-          <Route path="new" element={<NewSession phone={phone} />} />
+          <Route path="new" element={<NewSession key={search} phone={phone} />} />
           <Route index element={<NewSession phone={phone} />} />
           <Route path="*" element={<EmptyState size="fill" title="There is no such page" />} />
         </Routes>
       </SidebarShell>
+      {folder ? <FolderDialog {...folder} onClose={() => setFolder(undefined)} /> : null}
       {asked && askedOf ? <SessionDialog worker={askedOf} of={asked.of.session} open={active === sessionPath(asked.of.worker, asked.of.session.id)} ask={asked.ask} onClose={() => setAsked(undefined)} /> : null}
     </>
   );

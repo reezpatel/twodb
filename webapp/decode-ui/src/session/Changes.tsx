@@ -1,12 +1,12 @@
 import { diffLines } from "@twodb/agent-chat";
-import type { BothSides, ChangedFile, PullRequestInfo } from "@twodb/agent-chat/api";
+import type { BothSides, ChangedFile } from "@twodb/agent-chat/api";
 import { messageOf } from "@twodb/app-kit";
-import { Alert, Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, IconButton, Input, LineCount, Row, Rows, Section, Spacer, Stack, Text, Textarea } from "@twodb/blocks";
-import { ExternalLink, GitCompare, GitPullRequest, Plus, RefreshCw, X } from "lucide-react";
+import { Alert, Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, IconButton, LineCount, Row, Rows, Spacer, Stack, Text, Textarea } from "@twodb/blocks";
+import { GitCompare, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Worker } from "../lib/worker.ts";
 import { nameOf } from "../lib/order.ts";
-import { useAgain, useAsk, useDecode, useDo, useWorkerState } from "../parts/context.tsx";
+import { useAgain, useAsk, useDo, useWorkerState } from "../parts/context.tsx";
 import { Panel, type PanelProps } from "./Panel.tsx";
 
 const STATES: Record<ChangedFile["state"], [string, "success" | "neutral" | "danger" | "info" | "warning"]> = { new: ["New", "info"], changed: ["Changed", "neutral"], deleted: ["Deleted", "danger"], moved: ["Moved", "neutral"], conflict: ["Conflict", "warning"] };
@@ -44,7 +44,7 @@ export function ChangesPanel({ worker, session }: PanelProps) {
   if (!d) return <Stack padding="md">{changes.error ? <Alert tone="info">{messageOf(changes.error)}</Alert> : <Text variant="muted">Loading…</Text>}</Stack>;
   const chosen = d.files.filter((f) => !out.has(f.path));
   return (
-    <Panel title="Changes">
+    <Panel>
       <Stack direction="row" gap="sm" align="center">
         <Text variant="mono" truncate>{d.branch ?? "No branch"}</Text>
         {d.ahead ? <Chip readOnly size="sm">{d.ahead === 1 ? "1 commit" : `${d.ahead} commits`} not pushed</Chip> : null}
@@ -98,7 +98,6 @@ export function ChangesPanel({ worker, session }: PanelProps) {
       ) : (
         <Text variant="hint">Commands are switched off on this worker, so nothing can be committed here.</Text>
       )}
-      {commands ? <PullRequests worker={worker} session={session} /> : null}
       {commit ? <CommitDialog worker={worker} folder={folder} files={chosen} onClose={() => setCommit(false)} onDone={() => (setCommit(false), setOut(new Set()), void refresh())} /> : null}
     </Panel>
   );
@@ -141,54 +140,5 @@ function CommitDialog({ worker, folder, files, onClose, onDone }: { worker: Work
         <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} autoFocus />
       </Field>
     </FormDialog>
-  );
-}
-
-const CHECKS: Record<string, "success" | "danger" | "warning"> = { passed: "success", failed: "danger", running: "warning" };
-const REVIEWS: Record<string, string> = { approved: "Approved", changes_requested: "Changes wanted", required: "Needs a review" };
-function PullRequests({ worker, session }: PanelProps) {
-  const { host } = useDecode();
-  const all = useAsk(worker, "worker.git.pull_requests", { session: session.id }, { every: 60_000 });
-  const again = useAgain();
-  const doIt = useDo();
-  const [url, setUrl] = useState<string>();
-  const link = (url: string, linked: boolean) => doIt(worker.call("worker.git.link_pull_request", { session: session.id, url, linked }), () => void again(worker, "worker.git.pull_requests"));
-  const about = (p: PullRequestInfo) => [p.review && REVIEWS[p.review], p.comments ? `${p.comments} comments` : null, p.can_merge ? "Can be merged" : null, p.problem].filter(Boolean).join(" · ");
-  return (
-    <Section title="Pull requests" actions={<IconButton label="Add a pull request" onClick={() => setUrl("")}><Plus /></IconButton>}>
-      {all.data?.length ? (
-        <Rows>
-          {all.data.map((p) => (
-            <Row
-              key={p.url}
-              media={<GitPullRequest />}
-              title={p.title ?? p.url}
-              badges={
-                <>
-                  {p.state ? <Chip readOnly size="sm">{p.state}</Chip> : null}
-                  {p.checks ? <Chip readOnly size="sm" tone={CHECKS[p.checks]}>Checks {p.checks}</Chip> : null}
-                </>
-              }
-              description={about(p)}
-              actions={
-                <>
-                  <IconButton label="Open" onClick={() => host.openPage(p.url)}><ExternalLink /></IconButton>
-                  <IconButton label="Remove from this session" onClick={() => link(p.url, false)}><X /></IconButton>
-                </>
-              }
-            />
-          ))}
-        </Rows>
-      ) : (
-        <Text variant="hint">{all.error ? messageOf(all.error) : "None yet. The agent adds those that it makes."}</Text>
-      )}
-      {url !== undefined ? (
-        <FormDialog open onOpenChange={() => setUrl(undefined)} title="Add a pull request" submitLabel="Add" submitDisabled={!url.trim().startsWith("https://")} onSubmit={() => (link(url.trim(), true), setUrl(undefined))}>
-          <Field label="Address">
-            <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/…/pull/1" autoFocus />
-          </Field>
-        </FormDialog>
-      ) : null}
-    </Section>
   );
 }

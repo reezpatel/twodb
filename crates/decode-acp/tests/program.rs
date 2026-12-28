@@ -476,6 +476,8 @@ fn models_and_old_outputs() {
     let options = new["configOptions"].to_string();
     let at = |t: &str| options.find(t).unwrap_or_else(|| panic!("{t}: {options}"));
     assert!(at("Better") < at("one/small") && at("one/small") < at("Mine"));
+    let better = new["configOptions"][0]["options"].as_array().unwrap().iter().find(|o| o["name"] == "Better").unwrap();
+    assert_eq!(better["_meta"]["io.twodb/model"]["context"], 70000, "{better}");
     let s = new["sessionId"].as_str().unwrap().to_owned();
     assert_eq!(c.prompt(&s, "Go"), "end_turn");
     // What the settings say of a model counts, also over the provider.

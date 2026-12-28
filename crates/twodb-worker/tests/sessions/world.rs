@@ -225,7 +225,7 @@ fn serve(mut s: TcpStream, all: &Mutex<Vec<Value>>, think: &(dyn Fn(&[Value]) ->
         return write!(s, "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{left}", left.len());
     }
     if first.starts_with("GET") {
-        let models = json!({ "data": [{ "id": "m", "context_window": 200_000 }, { "id": "other" }] }).to_string();
+        let models = json!({ "data": [{ "id": "m", "context_window": 200_000, "thinking": true }, { "id": "other" }] }).to_string();
         return write!(s, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{models}", models.len());
     }
     let q: Value = serde_json::from_slice(&body)?;

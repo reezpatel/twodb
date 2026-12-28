@@ -22,7 +22,7 @@ pub fn card(id: String, r: &CreateElicitationRequest) -> Option<QuestionCard> {
     Some(QuestionCard { question: id, text: r.message.clone(), fields, url })
 }
 fn choice(value: &str, name: &str) -> ChoiceInfo {
-    ChoiceInfo { value: value.into(), name: name.into() }
+    ChoiceInfo::new(value, name)
 }
 fn fields(s: &ElicitationSchema) -> Option<Vec<QuestionField>> {
     let mut out = vec![];

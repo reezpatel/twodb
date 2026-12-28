@@ -200,7 +200,7 @@ try {
   await please("write now");
   sh(`am start -W -n ${APP}/.MainActivity`);
   app = await inApp();
-  await wait("the list", async () => (await app.text()).includes("New session") || (await app.js(`location.pathname`)).startsWith("/s/"));
+  await wait("the list", async () => (await app.text()).includes("Say what the agent should do") || (await app.js(`location.pathname`)).startsWith("/s/"));
   if (!(await app.js("location.pathname")).startsWith("/s/")) {
     await app.tap("Show menu");
     await app.tap("say Hello from the machine", "[data-slot=business-sidebar-row] button");

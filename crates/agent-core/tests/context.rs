@@ -194,7 +194,7 @@ fn nothing_is_shortened_while_it_fits() {
     // Less than a fifth is left.
     assert_ne!(shorten(&e, size(&e), None, &info(size(&e) * 10 / 9), false), Shorten::No);
     // Or not enough for the reply.
-    let reply = ModelInfo { context: Some(size(&e) * 10 / 7), max_output: Some(20_000), sees_images: false };
+    let reply = ModelInfo { context: Some(size(&e) * 10 / 7), max_output: Some(20_000), sees_images: false, thinks: false };
     assert_ne!(shorten(&e, size(&e), None, &reply, false), Shorten::No);
     assert_eq!(shorten(&e, size(&e), None, &info(size(&e) * 10 / 7), false), Shorten::No);
     // Unknown sizes count as 128,000.
@@ -315,7 +315,7 @@ fn the_summary_request_has_the_last_summary_and_stops_at_upto() {
 
 #[test]
 fn room_for_the_reply() {
-    let of = |context, max_output| ModelInfo { context, max_output, sees_images: false };
+    let of = |context, max_output| ModelInfo { context, max_output, sees_images: false, thinks: false };
     assert_eq!(max_output(&of(Some(100_000), None), 10), None);
     assert_eq!(max_output(&of(Some(100_000), Some(8000)), 10), Some(8000));
     assert_eq!(max_output(&of(Some(100_000), Some(64_000)), 60_000), Some(38_000));

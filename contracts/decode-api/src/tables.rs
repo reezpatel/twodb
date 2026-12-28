@@ -204,6 +204,8 @@ pub struct FolderRow {
     /// Also decides whose memory it uses: `folder/<name>`.
     pub name: String,
     pub added_at: i64,
+    /// Only how the apps show it. Without one, the name.
+    pub title: Option<String>,
 }
 impl FolderRow {
     pub fn id_of(worker: Id<WorkerRow>, path: &str) -> Id<FolderRow> {

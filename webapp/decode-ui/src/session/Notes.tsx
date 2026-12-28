@@ -41,7 +41,6 @@ export function NotesPanel({ worker, session }: PanelProps) {
   useEffect(() => () => void (last.current !== undefined && now.current(last.current)), []);
   return (
     <Stack fill grow padding="md" gap="sm">
-      <Text as="h2" variant="heading">Notes</Text>
       <Text variant="hint">Only for you. The agent never gets them.</Text>
       {state === "changed" ? (
         <Alert tone="warning" action={{ label: "Save mine", onClick: () => void save(text!, true) }}>

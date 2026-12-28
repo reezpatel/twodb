@@ -44,6 +44,9 @@ pub struct SessionInfo {
     /// The model did not answer, or broke off, and is asked again. Missing from older workers.
     #[serde(default)]
     pub retrying: bool,
+    /// Given by the user, to keep order. Missing from older workers, which cannot keep one.
+    #[serde(default)]
+    pub tag: Option<Tag>,
     pub created: i64,
     pub used: i64,
     /// The last number in the log.
@@ -58,6 +61,17 @@ pub struct SessionInfo {
     pub pokes: u32,
     pub next_poke: Option<i64>,
     pub jobs: u32,
+}
+/// It says nothing about what the agent does.
+#[data]
+#[derive(Copy, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Tag {
+    Progress,
+    Review,
+    Hold,
+    Done,
+    Attention,
 }
 #[data]
 #[derive(Copy, Eq)]
@@ -94,6 +108,17 @@ pub struct OptionInfo {
 pub struct ChoiceInfo {
     pub value: String,
     pub name: String,
+    /// Of a model: how much it can read, in tokens, if its agent tells it.
+    #[serde(default)]
+    pub context: Option<u64>,
+    /// Of a model: it can think before it answers.
+    #[serde(default)]
+    pub thinks: bool,
+}
+impl ChoiceInfo {
+    pub fn new(value: impl Into<String>, name: impl Into<String>) -> Self {
+        ChoiceInfo { value: value.into(), name: name.into(), context: None, thinks: false }
+    }
 }
 
 #[method("worker.session.create", public)]
@@ -342,6 +367,16 @@ pub struct Rename {
     pub title: String,
 }
 impl Returns for Rename {
+    type Output = ();
+    type Error = WorkerError;
+}
+/// Without `tag`, it has none any more. Sub-agents have none.
+#[method("worker.session.set_tag", public)]
+pub struct SetTag {
+    pub session: String,
+    pub tag: Option<Tag>,
+}
+impl Returns for SetTag {
     type Output = ();
     type Error = WorkerError;
 }

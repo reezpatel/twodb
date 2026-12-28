@@ -1,10 +1,11 @@
 import { codeOf, messageOf, newId } from "@twodb/app-kit/lib";
-import { Alert, Button, Composer, FileCard, FilePicker, IconButton, ModelPicker, Select, Stack, Text, useTouch, type ComposerOffer } from "@twodb/blocks";
+import { Alert, Button, Composer, FileCard, ContextMeter, FilePicker, IconButton, ModelPicker, Select, Stack, Text, useTouch, type ComposerOffer } from "@twodb/blocks";
 import { ArrowUp, Camera, File, Folder, GitCompare, MessageSquareText, Paperclip, Pencil, Square, SquareSlash, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CommandInfo, Found } from "./api/worker.ts";
 import { addFiles, changeDraft, commandOf, DIFF, draftOf, filter, mentionOf, offers, partsOf, typing, writtenOf, type AppAction, type ChatHost, type ChatInfo, type Draft, type NewFile, choicesOf, groupsOf, USUAL } from "./lib/index.ts";
 import { PromptText } from "./Rows.tsx";
+import { ProviderIcon } from "./ProviderIcon.tsx";
 import { contextText, reached } from "./words.ts";
 
 export interface WriteProps {
@@ -231,7 +232,7 @@ export function Write({ chat, host, draft, actions, offline, onStop, placeholder
               <ModelPicker
                 size="sm"
                 span="auto"
-                groups={groupsOf(model, thinking)}
+                groups={groupsOf(model, thinking).map((g) => ({ ...g, icon: <ProviderIcon name={g.id} /> }))}
                 value={model.value}
                 onChange={(v) => act(host.setOption(model.id, v))}
                 effort={thinking?.value === USUAL ? "" : thinking?.choices.find((c) => c.value === thinking.value)?.name}
@@ -241,8 +242,9 @@ export function Write({ chat, host, draft, actions, offline, onStop, placeholder
             {others.map((o) => (
               <Select key={o.id} aria-label={o.name} size="compact" span="auto" contentWidth="auto" searchable={o.choices.length > 8} value={o.value} onValueChange={(v) => act(host.setOption(o.id, v))} options={o.choices.map((c) => ({ value: c.value, label: c.name }))} />
             ))}
-            {chat.context ? (
-              <Text as="span" variant="caption" title="How full the memory of the model is">
+            {chat.context?.size ? <ContextMeter used={chat.context.used} limit={chat.context.size} /> : null}
+            {chat.context && contextText(chat.context) ? (
+              <Text as="span" variant="caption" title={chat.context.size ? "What this session has cost" : "How much the model reads each time"}>
                 {contextText(chat.context)}
               </Text>
             ) : null}

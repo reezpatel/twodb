@@ -15,7 +15,7 @@ impl Host for Mine {
     }
     async fn close(&self, _session: &str) {}
     async fn models(&self) -> Vec<ModelChoice> {
-        vec![ModelChoice { id: "some-model".into(), name: "Some model".into() }]
+        vec![ModelChoice { id: "some-model".into(), name: "Some model".into(), ..Default::default() }]
     }
 }
 

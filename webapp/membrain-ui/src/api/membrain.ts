@@ -153,7 +153,11 @@ export type ChangeNiriQueue = {
 };
 
 export type ChoiceInfo = {
+  /** Of a model: how much it can read, in tokens, if its agent tells it. */
+  context: number | null;
   name: string;
+  /** Of a model: it can think before it answers. */
+  thinks: boolean;
   value: string;
 };
 

@@ -110,7 +110,7 @@ pub fn card(call: &str, questions: &[Question]) -> QuestionCard {
         id: field(i),
         // With one question, it is above already.
         text: if questions.len() > 1 { q.question.clone() } else { String::new() },
-        options: q.options.iter().map(|o| ChoiceInfo { value: o.clone(), name: o.clone() }).collect(),
+        options: q.options.iter().map(|o| ChoiceInfo::new(o, o)).collect(),
         multiple: q.multiple, own: true, kind: "text".into(), required: false,
     };
     QuestionCard { question: call.into(), text, fields: questions.iter().enumerate().map(one).collect(), url: None }

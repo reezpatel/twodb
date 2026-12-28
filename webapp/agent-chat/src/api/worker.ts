@@ -38,6 +38,8 @@ export interface Methods {
   /** The user saw the log up to this number. */
   "worker.session.seen": { params: Seen; result: null; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   "worker.session.rename": { params: Rename; result: null; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
+  /** Without `tag`, it has none any more. Sub-agents have none. */
+  "worker.session.set_tag": { params: SetTag; result: null; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   /** Ends its pokes and jobs. It can be opened again. */
   "worker.session.archive": { params: Archive; result: null; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   /** With its log, notes, jobs and sub-agents, also at the agent if it can do that. */
@@ -237,7 +239,11 @@ export type CheckpointPreview = {
 };
 
 export type ChoiceInfo = {
+  /** Of a model: how much it can read, in tokens, if its agent tells it. */
+  context: number | null;
   name: string;
+  /** Of a model: it can think before it answers. */
+  thinks: boolean;
   value: string;
 };
 
@@ -796,6 +802,8 @@ export type SessionInfo = {
   /** The last number that the user saw, on any device. */
   seen: number;
   status: Status;
+  /** Given by the user, to keep order. Missing from older workers, which cannot keep one. */
+  tag: (Tag | null);
   title: string;
   /** When it goes on by itself: the end of a sleep, or of the pause before the model is asked again. */
   until: number | null;
@@ -829,6 +837,12 @@ export type SetOption = {
   option: string;
   session: string;
   value: string;
+};
+
+/** Without `tag`, it has none any more. Sub-agents have none. */
+export type SetTag = {
+  session: string;
+  tag?: (Tag | null);
 };
 
 /** The first message of a connection, unless the header `Authorization` had the key. Until then nothing else is answered. */
@@ -871,6 +885,9 @@ export type Status = ("working" | "sleeping" | "done" | "failed" | "stopped" | "
 export type StopRun = {
   run: string;
 };
+
+/** It says nothing about what the agent does. */
+export type Tag = "progress" | "review" | "hold" | "done" | "attention";
 
 export type ToolCall = {
   call: string;

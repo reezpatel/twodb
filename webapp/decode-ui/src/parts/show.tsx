@@ -13,6 +13,9 @@ export function ago(ms: number) {
 }
 export const time = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 export const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { dateStyle: "medium" });
+const short = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+/** Of a quota, by its unit. */
+export const amount = (unit: string, n: number) => (unit === "usd" ? new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(n) : unit === "percent" ? `${Math.round(n)}%` : `${short.format(n)}${unit === "tokens" || unit === "credits" ? ` ${unit}` : ""}`);
 export const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 const states: Record<State, { label: string; tone: "neutral" | "info" | "warning" | "success" | "danger"; dot?: StateDotProps["state"] }> = {
@@ -42,6 +45,8 @@ export function markerOf(state: State | undefined) {
 }
 export const markOf = (p: Placed) => markerOf(stateOf(p.session));
 
+const AGENTS: Record<string, string> = { decode: "Decode", claude: "Claude Code", antigravity: "Antigravity" };
+export const agentName = (id: string) => AGENTS[id] ?? id;
 export function AgentIcon({ id }: { id: string }) {
   return id === "claude" || id === "antigravity" ? <BrandIcon brand={id} colored /> : <CodeXml size={16} />;
 }

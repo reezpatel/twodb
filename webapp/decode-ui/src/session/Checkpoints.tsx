@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useAgain, useAsk, useDecode, useDo } from "../parts/context.tsx";
 import { time } from "../parts/show.tsx";
 import { FileRows } from "./Changes.tsx";
-import { Panel, type PanelProps } from "./Panel.tsx";
+import { Panel, type Of, type PanelProps } from "./Panel.tsx";
 
 export function CheckpointsPanel({ worker, session }: PanelProps) {
   const { folder } = session;
@@ -15,7 +15,7 @@ export function CheckpointsPanel({ worker, session }: PanelProps) {
   const doIt = useDo();
   const [back, setBack] = useState<CheckpointInfo>();
   return (
-    <Panel title="Checkpoints">
+    <Panel>
       <Text variant="hint">The files of the folder, saved before each message. Going back changes only the files, not the conversation.</Text>
       {all.error ? <Alert tone="info">{messageOf(all.error)}</Alert> : null}
       {all.data?.length ? (
@@ -44,7 +44,7 @@ export function CheckpointsPanel({ worker, session }: PanelProps) {
   );
 }
 
-function GoBack({ worker, session, to, onClose }: PanelProps & { to: CheckpointInfo; onClose: () => void }) {
+function GoBack({ worker, session, to, onClose }: Of & { to: CheckpointInfo; onClose: () => void }) {
   const { sessions } = useDecode();
   const { folder } = session;
   const p = useAsk(worker, "worker.checkpoint.preview", { folder, id: to.id });

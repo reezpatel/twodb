@@ -37,6 +37,7 @@ async fn a_turn_and_the_inspector() {
     let id = create(&s, &w, "decode").await;
     let model = s.info(&id).unwrap().options.into_iter().find(|o| o.id == "model").unwrap();
     assert_eq!((model.value.as_str(), model.choices.len()), ("m", 2));
+    assert_eq!(model.choices.iter().map(|c| (c.context, c.thinks)).collect::<Vec<_>>(), [(Some(200_000), true), (None, false)]);
     // The key is only in the pipe.
     let p = programs(&w)[0];
     assert!(crate::world::all_programs().iter().any(|a| a.0 == p && !a.1.contains("sk-secret")));
@@ -309,6 +310,7 @@ async fn sub_agents() {
     assert_eq!(kid.title, "Helper");
     assert_eq!(s.quota(&kid.id).await.unwrap(), s.quota(&id).await.unwrap());
     assert!(s.quota(&kid.id).await.unwrap().is_some());
+    assert!(s.set_tag(SetTag { session: kid.id.clone(), tag: Some(Tag::Done) }).await.is_err());
     let log_ = told(&s, &kid.id).await;
     assert_eq!((log_[0].as_str(), log_[log_.len() - 2].as_str(), log_[log_.len() - 1].as_str()), ("task the task", "text kid done", "end Done"), "{log_:?}");
     let all = log(&s, &id).await;

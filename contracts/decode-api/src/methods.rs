@@ -164,10 +164,14 @@ impl Returns for RenameWorker { type Output = (); type Error = Error; }
 pub struct RemoveWorker { pub id: Id<WorkerRow> }
 impl Returns for RemoveWorker { type Output = (); type Error = Error; }
 
-/// Changes the name under which a folder of the user is listed. The folder on the machine keeps its name.
+/// Changes whose memory the agents in this folder use: that of all folders with this name. The folder on the machine keeps its name.
 #[method("decode.folder.rename", public, interactive_only, spaces = "none")]
 pub struct RenameFolder { pub id: Id<FolderRow>, pub name: String }
 impl Returns for RenameFolder { type Output = (); type Error = Error; }
+/// Changes how the apps show a folder of the user, and nothing else. Without a title they show its name.
+#[method("decode.folder.set_title", public, interactive_only, spaces = "none")]
+pub struct SetFolderTitle { pub id: Id<FolderRow>, pub title: Option<String> }
+impl Returns for SetFolderTitle { type Output = (); type Error = Error; }
 /// Moves a folder with its sessions to another space.
 #[method("decode.folder.move", public, interactive_only, spaces = "none")]
 pub struct MoveFolder { pub id: Id<FolderRow>, pub space: SpaceId }
