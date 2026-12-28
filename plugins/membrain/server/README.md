@@ -9,7 +9,8 @@ A private assistant for each user. [What it offers](../../../contracts/membrain-
 | `messages` | The conversation with Nora: writing, quotes, images, buttons, thinking |
 | `niris` | The workers: looking, answering, writing to them, the archive |
 | `glance`, `press` | Surfaces, and what a control or a button does |
-| `settings` | Model, machine, prompts, skills, templates |
+| `settings` | Model, machine, prompts, templates |
+| `mcp` | Connections to MCP servers |
 | `tools` | One file for each group of tools of the agents |
 
 ## Agents
@@ -24,6 +25,13 @@ A private assistant for each user. [What it offers](../../../contracts/membrain-
 - `search_tools`, `get_tool_info` and `call_tool` reach **all public methods of all plugins**, also of those that come later. A plugin does nothing for that except to describe its methods well.
 - Never reachable: methods of Membrain and Dispatch, those with `tool = false`, `interactive_only` or `only`, internal ones and streams.
 - Calls run as the user, in the spaces of the agent, and nobody confirms them. They are written down in `usage` and in the log of the workspace.
+
+## Skills and MCP servers
+
+- They are [kept by Decode](../../decode/server/README.md#for-the-agent-of-one-user), where the user finds them too. Skills that were here before are moved when the user opens Membrain or an agent starts.
+- A change counts from the next turn on. One that is running keeps what it began with.
+- Connections stay for 15 minutes, for each user. If a server does not work, it is tried again after 2 minutes, and the agent is told.
+- Their calls are in the list of the user, like those of plugins. A Niri with a list of tools has only these, and no MCP servers.
 
 ## Surfaces
 

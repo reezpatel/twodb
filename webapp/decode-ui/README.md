@@ -13,6 +13,7 @@ On the web, `@twodb/decode-ui/hub` is a plugin of the [hub](../twodb-hub/README.
 | `src/hub` | The plugin of the hub, and its `DecodeHost` |
 | `src/lib` | Without React, with tests: the connection to a worker, its sessions, the order of the list |
 | `src/session` | A session, and the parts beside it: changes, terminal and jobs, editor, pokes, checkpoints, notes, inspector |
+| `src/own.tsx` | Skills and MCP servers of an agent that belongs to one user. Exported as `@twodb/decode-ui/own`, also for Membrain |
 | `src/settings` | Workers, folders, instructions, prompts, skills, MCP servers, sub-agents, memory, away mode |
 | `src/parts` | Reading and changing |
 | `src/api` | Types of [decode-api](../../contracts/decode-api/README.md). Generated: `UPDATE=1 cargo test -p twodb-server --test types` |

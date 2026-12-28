@@ -7,7 +7,7 @@ The screens of Membrain: Nora, Niris, Glance and the settings. They know only th
 | `src/nora` | The messenger, writing, and "Show thinking" |
 | `src/niris` | The workers. Their conversation is the window of [agent-chat](../agent-chat/README.md) |
 | `src/glance` | Surfaces. `Drawn.tsx` draws the components of `membrain-core` with blocks |
-| `src/settings` | Model, machine, prompts, skills, templates, tools, usage |
+| `src/settings` | Model, machine, prompts, templates, tools, usage. Skills and MCP servers are screens of `@twodb/decode-ui/own` |
 | `src/lib` | Without React, with tests: the conversation, surfaces, mentions, streams |
 | `src/api` | Generated: `UPDATE=1 cargo test -p twodb-server --test types` |
 

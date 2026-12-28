@@ -1,4 +1,4 @@
-//! Prompts, skills and what else can be set.
+//! Prompts and what else can be set.
 use crate::{model::asked, *};
 
 #[tokio::test]
@@ -24,7 +24,7 @@ async fn preference() {
 }
 
 #[tokio::test]
-async fn prompts_and_skills() {
+async fn prompts() {
     let t = T::new().await;
     let prompt = PromptInfo { id: Id::new(), revision: 0, name: "greet".into(), description: "Greets".into(), text: "say Hello $1".into() };
     let saved = t.asha().call(SavePrompt { prompt: prompt.clone() }).await.unwrap();
@@ -34,22 +34,6 @@ async fn prompts_and_skills() {
     assert_eq!(code(t.asha().call(SavePrompt { prompt: PromptInfo { id: Id::new(), name: "a b".into(), ..prompt.clone() } }).await), "membrain.wrong");
     t.say("/greet Ben").await;
     assert!(asked("/greet Ben")[0].to_string().contains("say Hello Ben"));
-
-    let file = |path: &str| SkillFile { path: path.into(), text: "Dear all".into() };
-    let skill = |files| SkillInfo { id: Id::new(), revision: 0, name: "mail".into(), description: "How to write mail".into(), text: "Be short.".into(), files, enabled: true };
-    for path in ["../x", "/x", "a//b", "a\\b", ""] {
-        assert_eq!(code(t.asha().call(SaveSkill { skill: skill(vec![file(path)]) }).await), "membrain.wrong", "{path}");
-    }
-    let s = t.asha().call(SaveSkill { skill: skill(vec![file("examples/one.md")]) }).await.unwrap();
-    let all = t.say(&call("read_skill", json!({ "name": "mail" }))).await;
-    assert!(all[0].text.contains("Be short.") && all[0].text.contains("examples/one.md"), "{}", all[0].text);
-    let all = t.say(&call("read_skill_file", json!({ "skill": "mail", "path": "examples/one.md" }))).await;
-    assert_eq!(all[0].text, "ok: Dear all");
-    // Nobody else can delete it.
-    t.who("ben").call(DeleteSkill { id: s.id }).await.unwrap();
-    assert_eq!(t.asha().call(GetSettings {}).await.unwrap().skills.len(), 1);
-    t.asha().call(DeleteSkill { id: s.id }).await.unwrap();
-    assert!(t.asha().call(GetSettings {}).await.unwrap().skills.is_empty());
 }
 
 #[tokio::test]

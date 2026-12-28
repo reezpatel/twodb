@@ -388,13 +388,23 @@ async fn somebody_leaves() {
     let save = |of, title: &str| SaveMemory { of, title: title.into(), text: "x".into(), was: None };
     t.asha().call(save(MemoryOf::Global, "Stays")).await.unwrap();
     t.asha().call(save(MemoryOf::Session { id: "s".into() }, "Goes")).await.unwrap();
+    // What was only hers, with its secrets.
+    let own = OwnServer { id: Id::new(), revision: 0, name: "notes".into(), address: "https://x.example/mcp".into(), headers: BTreeMap::new(), secrets: vec![], enabled: true };
+    t.asha().call(SaveOwn { agent: "membrain".into(), item: OwnItem::Server { server: own.clone() } }).await.unwrap();
+    t.asha().call(SetOwnSecret { server: own.id, name: "KEY".into(), value: Some("abc".into()) }).await.unwrap();
+    let shared = skill("deploy");
+    t.save(Shared::Skill { row: shared.clone() }).await.unwrap();
+    t.asha().call(UseShared { agent: "membrain".into(), id: shared.id.to_string(), on: false }).await.unwrap();
+    let kept = async || t.0.workspace().transaction(|c| c.query_row("SELECT count(*) FROM _kernel_kv WHERE key LIKE '%own/%'", [], |r| r.get::<_, i64>(0)).map_err(Error::internal)).await.unwrap();
+    assert_eq!(kept().await, 1);
     t.0.workspace().remove_member(user("the owner"), user("asha")).await.unwrap_or_else(|e| panic!("{e}"));
     t.0.run_jobs().await;
     let left = t.0.workspace().transaction(|c| {
         let one = |t: &str| c.query_row(&format!("SELECT count(*) FROM decode__{t}"), [], |r| r.get::<_, i64>(0)).map_err(Error::internal);
-        Ok::<_, Error>(["worker", "folder", "preference", "session_memory", "memory"].map(|t| one(t).unwrap()))
+        Ok::<_, Error>(["worker", "folder", "preference", "session_memory", "own", "not_used", "memory"].map(|t| one(t).unwrap()))
     });
-    assert_eq!(left.await.unwrap(), [0, 0, 0, 0, 1]);
+    assert_eq!(left.await.unwrap(), [0, 0, 0, 0, 0, 0, 1]);
+    assert_eq!(kept().await, 0);
 }
 
 fn subagent(name: &str) -> SubagentRow {

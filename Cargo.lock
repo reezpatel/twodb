@@ -4570,6 +4570,7 @@ name = "membrain"
 version = "0.1.0"
 dependencies = [
  "agent-core",
+ "agent-mcp",
  "axum",
  "base64 0.22.1",
  "decode",

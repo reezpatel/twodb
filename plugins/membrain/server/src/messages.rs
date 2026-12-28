@@ -318,6 +318,7 @@ async fn image_link(cx: Cx, q: ImageLink) -> Result<String> {
 
 async fn start(cx: Cx, q: Start) -> Result<Overview> {
     cx.user()?;
+    settings::move_skills(&cx).await?;
     let has_model = settings::model(&cx, "").await?.is_some();
     let zone = Some(q.zone).filter(|z| is_zone(z));
     let mut all = cx

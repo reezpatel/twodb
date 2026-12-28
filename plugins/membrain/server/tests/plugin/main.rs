@@ -4,6 +4,7 @@ mod glance;
 mod model;
 mod niris;
 mod nora;
+mod own;
 mod settings;
 mod tools;
 

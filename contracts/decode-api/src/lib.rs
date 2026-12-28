@@ -1,13 +1,16 @@
 #![doc = include_str!("../README.md")]
 mod methods;
+mod own;
 mod tables;
 pub use methods::*;
+pub use own::*;
 pub use tables::*;
 use twodb_contract::prelude::*;
 contract!(
     "decode",
     methods = [
         Start, SaveShared, DeleteShared, SkillFiles, SaveSkillFile, DeleteSkillFile, SetSecret, ServerSecrets, SecretsForPlugin, SetAgents, SavePreference,
+        ListOwn, SaveOwn, DeleteOwn, SetOwnSecret, UseShared, ForAgent, AdoptSkills,
         ListMemories, ReadMemory, SaveMemory, DeleteMemory,
         RegisterWorker, NotifyOwner, RenameWorker, RemoveWorker, RenameFolder, MoveFolder, RemoveFolder, CreateTicket, CheckTicket, Machines
     ],

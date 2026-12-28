@@ -374,7 +374,7 @@ async fn server(cx: &Cx, m: &McpServerRow) -> Result<NewServer, Fail> {
     let not = |why: &str| Fail::for_good(format!("The MCP server \"{}\" cannot be used here: {why}", m.name));
     let address = m.address.as_ref().ok_or_else(|| not("it is a program, and only servers with an address work."))?;
     let secrets = if m.secrets.0.is_empty() { BTreeMap::new() } else { cx.call(SecretsForPlugin { server: m.id }).await.map_err(Error::from)? };
-    let fill = |t: &str| fill(t, &secrets).map_err(|name| not(&format!("the secret {name} is not set.")));
+    let fill = |t: &str| decode_core::fill(t, &secrets).map_err(|name| not(&format!("the secret {name} is not set.")));
     let url = fill(address)?;
     let headers = m.headers.0.iter().map(|(k, v)| Ok((k.clone(), fill(v)?))).collect::<Result<Vec<_>, Fail>>()?;
     // An error does not repeat the address, as a key can be in it.
@@ -382,17 +382,6 @@ async fn server(cx: &Cx, m: &McpServerRow) -> Result<NewServer, Fail> {
     let mut hidden = agent_mcp::secrets_of(&url, &headers);
     hidden.extend(secrets.into_values());
     Ok(NewServer { name: m.name.clone(), how: Reach::Http { client, url, headers }, secrets: hidden })
-}
-/// `${NAME}` becomes the secret. Otherwise the name that is missing.
-fn fill(text: &str, secrets: &BTreeMap<String, String>) -> Result<String, String> {
-    let (mut out, mut rest) = (String::new(), text);
-    while let Some((before, after)) = rest.split_once("${") {
-        let (name, end) = after.split_once('}').ok_or("in ${..}")?;
-        out += before;
-        out += secrets.get(name).ok_or(name)?;
-        rest = end;
-    }
-    Ok(out + rest)
 }
 
 /// Where the conversation is.

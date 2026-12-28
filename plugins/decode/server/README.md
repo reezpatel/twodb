@@ -26,6 +26,15 @@ What can be asked is in [decode-api](../../../contracts/decode-api/README.md), a
 - Only the owner sees which folder it is. Others keep it in the list when they save.
 - A plugin calls `decode.agents.set` with all agents it has, for example [Kinetic](../../kinetic/server/README.md) with its workflows. Those that are missing leave the list.
 
+## For the agent of one user
+
+Nora in Membrain belongs to one user, and so do her skills, MCP servers and their secrets. They are in `own`, a table that is **never synced**: no other member, worker or agent gets them.
+
+- `decode.own.list`, `save`, `delete` and `set_secret` are for the user in an app or the browser. API keys and agents are refused.
+- `decode.own.for_agent` is for the plugin: everything that is theirs, and what is shared for all or for **any** space, whichever is selected. If two spaces have the same name, both come, as `deploy-work` and `deploy-home`. What is theirs wins.
+- Only MCP servers with an address, as there is no machine. Files of shared skills only if they are texts.
+- A user can switch off single shared things for it (`decode.own.use_shared`). Nobody else notices.
+
 ## Workers
 
 1. A worker signs in with a code that its user confirms, and gets its limited key.
@@ -45,7 +54,7 @@ The id of a memory comes from its owner and title. If two machines **add** the s
 | | |
 |---|---|
 | A space | Its folders leave the list. Files and chats stay on the machine |
-| A member | With their workers, folders, choices and the memory of their sessions. What they shared stays |
+| A member | With their workers, folders, choices, the memory of their sessions, and what was only theirs. What they shared stays |
 | An MCP server | With its secrets |
 
 ## Tests

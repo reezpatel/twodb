@@ -118,12 +118,15 @@ await browser(async (b) => {
   await until("the end", `!document.body.innerText.includes("Waits for your answer")`);
   await script("Plan the trip", does("ask_user", { questions: [{ question: "Where to?", options: ["Goa", "Pune"] }, { question: "What do you like?", options: ["Beach", "Food"], multiple: true }] }));
   await say("Plan the trip");
-  await see("What do you like?");
+  // One question after the other.
+  await see("Where to?");
   await look("membrain-form");
   await press("Goa", "[role=radio]");
+  await press("Next");
+  await see("What do you like?");
   await press("Beach", "[role=checkbox]");
   await press("Food", "[role=checkbox]");
-  await click("the button of the form", `[...document.querySelectorAll("form button, [data-slot=question-card] button, button")].find((e) => ["Send", "Answer", "Send answers"].includes(nameOf(e)))`);
+  await press("Answer");
   await until("the answers", `${bubble("Where to?")}?.innerText.includes("Goa") && ${bubble("Where to?")}.innerText.includes("Food")`);
 
   // Buttons that do something, and the state that they keep.
@@ -285,6 +288,9 @@ await browser(async (b) => {
   await fill("Instructions", "Trains first.");
   await press("Save");
   await see("travel-booking");
+  await press("MCP servers", "[data-slot=open-row] button");
+  await see("Your MCP servers");
+  await look("membrain-servers");
   await press("Niri templates", "[data-slot=open-row] button");
   await press("New template");
   await fill("Name", "Researcher");

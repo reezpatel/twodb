@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 mod memory;
+mod own;
 mod rules;
 mod shared;
 mod tables;
@@ -16,8 +17,11 @@ impl Plugin for Decode {
     fn register(r: &mut Registrar<Self>) {
         r.table::<tables::TicketRow>();
         r.table::<tables::RemovedRow>();
+        r.table::<tables::OwnRow>();
+        r.table::<tables::NotUsedRow>();
         rules::register(r);
         shared::register(r);
+        own::register(r);
         memory::register(r);
         workers::register(r);
     }

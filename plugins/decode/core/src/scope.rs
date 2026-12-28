@@ -67,6 +67,40 @@ impl Who {
     }
 }
 
+/// For an agent that works in all spaces at once: what is for all or for a space, without `own` names. If several spaces have something
+/// else with the same name, each gets the name of its space: `deploy-work`.
+pub fn in_all_spaces<'a, R: Scoped>(all: impl IntoIterator<Item = &'a R>, spaces: &[(SpaceId, String)], own: &[&str]) -> Vec<(String, &'a R)> {
+    let of = |x: &R| -> Option<Option<&str>> {
+        let Some(scopes) = x.scopes() else { return Some(None) };
+        // One that is for two spaces is still the same one.
+        spaces.iter().find(|(id, _)| scopes.iter().any(|s| matches!(s, Scope::Space { id: i } if i == id))).map(|(_, name)| Some(&**name))
+    };
+    let all: Vec<_> = all.into_iter().filter(|x| !own.iter().any(|o| same_name(o, x.name()))).filter_map(|x| Some((of(x)?, x))).collect();
+    let mut out: Vec<(String, &R)> = vec![];
+    for (space, x) in &all {
+        let with = |s: bool| all.iter().filter(|(o, y)| o.is_some() == s && same_name(x.name(), y.name())).count();
+        let mut name = match space {
+            None if with(true) > 0 => continue,
+            Some(s) if with(true) > 1 => format!("{}-{}", x.name(), word(s)),
+            _ => x.name().to_owned(),
+        };
+        // Spaces can have the same name too.
+        let base = name.clone();
+        let mut n = 1;
+        while out.iter().any(|(o, _)| same_name(o, &name)) || own.iter().any(|o| same_name(o, &name)) {
+            n += 1;
+            name = format!("{base}-{n}");
+        }
+        out.push((name, *x));
+    }
+    out
+}
+fn word(space: &str) -> String {
+    let all: String = space.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let all: Vec<&str> = all.split('-').filter(|w| !w.is_empty()).collect();
+    if all.is_empty() { "space".into() } else { all.join("-").chars().take(30).collect() }
+}
+
 /// Whether two could count for the same session with the same distance, so that nobody could say which one it is.
 pub fn overlap(a: Option<&[Scope]>, b: Option<&[Scope]>) -> bool {
     match (a, b) {
@@ -113,6 +147,24 @@ mod tests {
         assert_eq!(of(Some(folder("/x")), Some(work)), [1, 3, 4]);
         // A folder inside another one gets nothing from it.
         assert_eq!(of(Some(folder("/x/z")), None), [0]);
+    }
+    #[test]
+    fn all_spaces_at_once() {
+        let (work, home, old) = (SpaceId::new(), SpaceId::new(), SpaceId::new());
+        let of = |all: &[SpaceId]| Some(all.iter().map(|id| Scope::Space { id: *id }).collect());
+        let all = [
+            One("deploy", of(&[work])),
+            One("deploy", of(&[home])),
+            One("mail", None),
+            One("Mail", of(&[work, home])),
+            One("plain", None),
+            One("mine", of(&[work])),
+            One("gone", of(&[old])),
+            One("flow", Some(vec![Scope::Agent { name: "kinetic/1".into() }])),
+        ];
+        let spaces = [(work, "Work & Co".to_string()), (home, "家".to_string())];
+        let names: Vec<_> = in_all_spaces(&all, &spaces, &["MINE", "deploy-space"]).into_iter().map(|(n, _)| n).collect();
+        assert_eq!(names, ["deploy-work-co", "deploy-space-2", "Mail", "plain"]);
     }
     #[test]
     fn overlapping() {

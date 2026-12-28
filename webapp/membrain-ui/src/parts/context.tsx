@@ -1,4 +1,4 @@
-import type { Shows } from "@twodb/app-kit";
+import type { Shows, Space } from "@twodb/app-kit";
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import type { Nora, NoraState } from "../lib/nora.ts";
 
@@ -6,6 +6,8 @@ interface Membrain {
   nora: Nora;
   show: Shows;
   zone: string;
+  /** All of the workspace. */
+  spaces: Space[];
   /** Above the settings and in the menu of Nora: choosing the workspace and the spaces. */
   above?: ReactNode;
   links: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];

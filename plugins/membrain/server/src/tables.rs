@@ -176,12 +176,12 @@ pub struct PreferenceRow {
     pub user_id: UserId,
     pub value: Json<Preference>,
 }
-/// Prompts, skills and templates.
+/// Prompts and templates.
 #[table(visible = "owner", owner = "user_id", index = "user_id, kind")]
 pub struct ItemRow {
     pub id: Id<ItemRow>,
     pub user_id: UserId,
-    /// `prompt`, `skill` or `template`.
+    /// `prompt` or `template`. A `skill` is from before, and is moved to Decode.
     pub kind: String,
     pub name: String,
     pub revision: i64,

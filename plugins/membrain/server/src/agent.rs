@@ -1,4 +1,5 @@
 //! What Nora and Niris are told, and what they can do.
+use crate::mcp;
 use crate::{Cx, DAY, Membrain, Tx, changed, messages, missing, nora_chat, same, settings, tables::*, tools::{Who, chat, commands, glance, niris, plugins}, words};
 use agent_core::{Effort as Thinks, Image as Picture, Limits, Part, Settings, Skill as Known};
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -59,12 +60,11 @@ pub struct Setup {
     pub rounds: Option<u32>,
     pub minutes: Option<u32>,
     pub spaces: Vec<String>,
-    pub skills: Vec<SkillInfo>,
 }
 /// `spaces`: those of a control, if it is not about the agent itself.
 pub async fn who(cx: &Cx, niri: Option<Id<Niri>>, spaces: Option<Vec<SpaceId>>) -> Result<(Who, Setup)> {
     let user = cx.user()?;
-    let (p, row, wanted, all, skills) = cx
+    let (p, row, wanted, all) = cx
         .db()
         .tx(move |tx| {
             let row = niri.map(|id| tx.get::<NiriRow>(&id)?.ok_or_else(missing)).transpose()?;
@@ -72,8 +72,7 @@ pub async fn who(cx: &Cx, niri: Option<Id<Niri>>, spaces: Option<Vec<SpaceId>>) 
                 Some(r) => r.spaces.0.clone(),
                 None => messages::nora(tx)?.spaces.0,
             };
-            let skills: Vec<SkillInfo> = settings::items(tx, "skill")?;
-            Ok::<_, Error>((settings::preference(tx)?, row, spaces.unwrap_or(own), tx.spaces()?, skills))
+            Ok::<_, Error>((settings::preference(tx)?, row, spaces.unwrap_or(own), tx.spaces()?))
         })
         .await?;
     // One may have been deleted since.
@@ -81,7 +80,7 @@ pub async fn who(cx: &Cx, niri: Option<Id<Niri>>, spaces: Option<Vec<SpaceId>>) 
     let ids: Vec<SpaceId> = mine.iter().map(|s| s.0).collect();
     let cx = cx.as_user(user, &ids, cx.scope().trace, "an agent works for the user").await?;
     let mut setup = Setup {
-        instructions: p.instructions, language: p.language, model: p.model, effort: p.effort, rounds: None, minutes: None, spaces: mine.into_iter().map(|s| s.1).collect(), skills: skills.into_iter().filter(|s| s.enabled).collect(),
+        instructions: p.instructions, language: p.language, model: p.model, effort: p.effort, rounds: None, minutes: None, spaces: mine.into_iter().map(|s| s.1).collect(),
     };
     let mut who = Who { cx, user, niri, closed: p.closed_tools, only: vec![], commands: p.commands, machine: p.machine, folder: p.folder, seconds: p.command_seconds };
     if let Some(n) = row {
@@ -111,6 +110,8 @@ impl ChatAgent for Membrain {
     async fn settings(cx: Cx, chat: Id<Chat>) -> Result<Settings> {
         let niri = (chat != nora_chat(cx.user()?)).then(|| same(chat));
         let (who, setup) = who(&cx, niri, None).await?;
+        settings::move_skills(&cx).await?;
+        let has = cx.call(decode_api::ForAgent {}).await?;
         let model = settings::model(&cx, &setup.model).await?;
         let model = model.ok_or_else(|| crate::error("membrain.no_model", "I have no model yet. Choose one in the settings, or give an account in TwoRouter a usual model."))?;
         let mut text = format!("{}\n{COMMON}\n# Plugins\nWhat they are about:\n{}", if niri.is_none() { NORA } else { NIRI }, plugins::directory(&who)?);
@@ -135,7 +136,21 @@ impl ChatAgent for Membrain {
             text += &format!("\n# From the user\n{}\n", setup.instructions.trim());
         }
 
+        // With a list of its own, a Niri has only the tools in it.
+        let mut problems = has.problems;
+        let servers = if who.only.is_empty() { Some(mcp::servers(&who, has.servers).await) } else { None };
+        if let Some(s) = &servers {
+            problems.extend(s.failed.iter().map(|(name, why)| format!("The MCP server `{name}` does not work now: {why}.")));
+            if !s.about.is_empty() {
+                text += &format!("\n{}\n", agent_mcp::about(&s.about));
+            }
+        }
+        if !problems.is_empty() {
+            text += &format!("\n# Not working\nTell the user if it matters for what they want.\n{}\n", problems.join("\n"));
+        }
+
         let mut s = Settings::new(model, text);
+        s.tools.extend(servers.iter().flat_map(|all| mcp::tools(&who, all)));
         s.effort = setup.effort.map(|e| match e {
             Effort::Off => Thinks::Off,
             Effort::Low => Thinks::Low,
@@ -186,7 +201,7 @@ impl ChatAgent for Membrain {
             s = s.tool(commands::RunCommand(who.clone()));
         }
         let mut files = vec![];
-        for k in setup.skills {
+        for k in has.skills {
             let list: String = k.files.iter().map(|f| format!("- {}\n", f.path)).collect();
             let more = if list.is_empty() { String::new() } else { format!("\n\nFiles of this skill, for `read_skill_file`:\n{list}") };
             files.extend(k.files.into_iter().map(|f| (k.name.clone(), f)));

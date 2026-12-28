@@ -157,6 +157,7 @@ fn doing(c: &Call) -> String {
         "spawn_niri" => "Starts a Niri".into(),
         "create_surface" | "update_surface" => "Makes a surface".into(),
         "send_message" => "Writes".into(),
+        name if name.starts_with("mcp__") => format!("Works with {}", name.split("__").nth(1).unwrap_or_default()),
         "read_skill" => "Reads a skill".into(),
         _ => "Works".into(),
     }

@@ -401,6 +401,32 @@ await browser(
     await until("it being saved", `host.hub.all.subagents[0].mcp_servers?.length === 0`);
     assert.deepEqual((await saved("subagents", "reviewer")).skills, ["s2"]);
 
+    // What only this user has for Nora.
+    await open("/settings/nora");
+    await see("travel");
+    await picture(p("nora"));
+    await press("Change travel");
+    await type("When to use it", "For all trips");
+    await key("Escape");
+    await see("Your changes are not saved.");
+    await picture(p("nora-skill"));
+    await press("Save");
+    await see("For all trips");
+    await run(`document.querySelector("[aria-label='Nora uses release']").click()`);
+    await until("it being off", `document.querySelector("[aria-label='Nora uses release']").getAttribute("aria-checked") === "false"`);
+    await press("New server");
+    await type("Name", "notes");
+    await type("Address", "https://example.com/mcp");
+    await type("Headers", "Authorization: Bearer ${KEY}");
+    await press("Save");
+    await see("Secret missing");
+    await press("Secrets of notes");
+    await type("Value", "abc");
+    await press("Save");
+    await gone("Used, but without a value");
+    await press("Close");
+    await gone("Secret missing");
+
     // A worker without commands.
     await open("/new?worker=w2");
     await see("Commands are switched off on this worker.");

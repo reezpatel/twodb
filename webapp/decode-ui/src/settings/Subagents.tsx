@@ -3,7 +3,8 @@ import { Bot } from "lucide-react";
 import type { SubagentRow } from "../api/decode.ts";
 import { useDecode } from "../parts/context.tsx";
 import { Chosen, ScopeFields, type Scopes } from "./Scopes.tsx";
-import { goodName, linesOf, ListPage, toName } from "./parts.tsx";
+import { linesOf } from "../lib/pairs.ts";
+import { goodName, ListPage, toName } from "./parts.tsx";
 
 /** Names of those that are only for this sub-agent. */
 const own = (all: readonly { name: string; scopes: Scopes }[], id: string) => all.filter((x) => x.scopes?.some((s) => s.kind === "subagent" && s.id === id)).map((x) => x.name);

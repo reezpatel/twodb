@@ -153,6 +153,7 @@ async fn member_removed(cx: Cx, e: MemberRemoved) -> Result<()> {
             for p in tx.all(PreferenceRow::query().filter(PreferenceRow::USER_ID.eq(e.user)))? {
                 tx.delete::<PreferenceRow>(&p.id)?;
             }
+            crate::own::forget(tx, e.user)?;
             Ok(())
         })
         .await

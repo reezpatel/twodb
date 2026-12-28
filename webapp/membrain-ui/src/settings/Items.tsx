@@ -1,14 +1,14 @@
 import { AskDialog, messageOf, newId } from "@twodb/app-kit";
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Alert, Field, FilePicker, IconButton, Input, Row, Rows, Section, Select, Stack, Textarea, type SelectItems } from "@twodb/blocks";
-import { FilePlus2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Alert, Field, IconButton, Input, Row, Rows, Section, Select, Stack, Textarea, type SelectItems } from "@twodb/blocks";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { ModelChoice, PromptInfo, Settings, SkillInfo, TemplateInfo } from "../api/membrain.ts";
+import type { ModelChoice, PromptInfo, Settings, TemplateInfo } from "../api/membrain.ts";
 import { setUnsaved } from "../lib/unsaved.ts";
 import { useAction, useHost } from "../parts/data.ts";
 import { Toggle } from "./preference.tsx";
 import { ToolPicker } from "./ToolPicker.tsx";
 
-type Item = PromptInfo | SkillInfo | TemplateInfo;
+type Item = PromptInfo | TemplateInfo;
 interface Kind<T extends Item> {
   title: string;
   one: string;
@@ -144,69 +144,6 @@ export const Prompts = ({ of: s }: { of: Settings }) => (
     )}
   />
 );
-
-const SKILLS: Kind<SkillInfo> = {
-  title: "Skills", one: "skill", about: "Instructions that Nora and Niris read when they need them.",
-  fresh: () => ({ id: newId<"Skill">(), revision: 0, name: "", description: "", text: "", files: [], enabled: true }),
-  save: (h, skill) => h.call("membrain.skill.save", { skill }),
-  remove: (h, { id }) => h.call("membrain.skill.delete", { id }),
-};
-export const Skills = ({ of: s }: { of: Settings }) => (
-  <Items
-    of={SKILLS}
-    all={s.skills}
-    form={(i, set) => (
-      <>
-        <Name hint="Without spaces, such as travel-booking." value={i.name} onChange={(name) => set({ name })} />
-        <Line label="When to use it" hint="The agents always see this line, and read the rest only then." value={i.description} max={1000} onChange={(description) => set({ description })} />
-        <Long label="Instructions" hint="Markdown." rows={14} value={i.text} onChange={(text) => set({ text })} />
-        <Files of={i.files} onChange={(files) => set({ files })} />
-        <Toggle label="On" on={i.enabled} onChange={(enabled) => set({ enabled })} />
-      </>
-    )}
-  />
-);
-/** Further texts of a skill, such as examples. */
-function Files({ of: files, onChange }: { of: SkillInfo["files"]; onChange: (files: SkillInfo["files"]) => void }) {
-  const [problem, setProblem] = useState<string>();
-  const change = (n: number, more: Partial<SkillInfo["files"][number]>) => onChange(files.map((f, i) => (i === n ? { ...f, ...more } : f)));
-  const add = async (chosen: File[]) => {
-    setProblem(undefined);
-    const read = await Promise.all(chosen.map(async (f) => ({ path: f.name, text: await f.text(), good: f.size <= 256_000 })));
-    // Something that is no text has signs that no text has.
-    const good = read.filter((f) => f.good && !f.text.includes("\u0000") && !f.text.includes("\ufffd"));
-    if (good.length < read.length) setProblem("Only text files up to 256 KB can be added.");
-    onChange([...files.filter((f) => !good.some((g) => g.path === f.path)), ...good.map(({ path, text }) => ({ path, text }))]);
-  };
-  return (
-    <Stack gap="sm">
-      {files.map((f, n) => (
-        <Stack key={n} gap="xs">
-          <Stack direction="row" gap="sm" align="center">
-            <Input aria-label={`Path of file ${n + 1}`} placeholder="examples/one.md" value={f.path} onChange={(e) => change(n, { path: e.target.value })} />
-            <IconButton label={`Remove ${f.path || `file ${n + 1}`}`} onClick={() => onChange(files.filter((_, i) => i !== n))}>
-              <X />
-            </IconButton>
-          </Stack>
-          <Textarea aria-label={`Text of ${f.path || `file ${n + 1}`}`} rows={5} value={f.text} onChange={(e) => change(n, { text: e.target.value })} />
-        </Stack>
-      ))}
-      {problem ? <Alert tone="danger">{problem}</Alert> : null}
-      <Stack direction="row" gap="sm">
-        <Button type="button" size="sm" variant="secondary" onClick={() => onChange([...files, { path: "", text: "" }])}>
-          <Plus /> New file
-        </Button>
-        <FilePicker onFiles={(f) => void add(f)}>
-          {(open) => (
-            <Button type="button" size="sm" variant="secondary" onClick={open}>
-              <FilePlus2 /> From this device
-            </Button>
-          )}
-        </FilePicker>
-      </Stack>
-    </Stack>
-  );
-}
 
 const TEMPLATES: Kind<TemplateInfo> = {
   title: "Niri templates", one: "template", about: "Recipes that Nora uses for new Niris. Those that work already keep what they began with.",

@@ -2,7 +2,7 @@ id = "membrain"
 version = "0.1.0"
 hosts = ["server"]
 requires = ["decode-api@^0", "dispatch-api@^0", "tworouter-api@^0"]
-capabilities = ["act_as_agent", "act_as_user", "blob", "bus", "db", "push", "queue", "realtime"]
+capabilities = ["act_as_agent", "act_as_user", "blob", "bus", "db", "http.fetch", "push", "queue", "realtime"]
 
 [scope]
 spaces = "multi"

@@ -72,10 +72,6 @@ export interface Methods {
   /** Nothing happens if it is gone already. */
   "membrain.prompt.delete": { params: DeletePrompt; result: null; error: never };
   /** With revision 0, it is new. */
-  "membrain.skill.save": { params: SaveSkill; result: SkillInfo; error: never };
-  /** Nothing happens if it is gone already. */
-  "membrain.skill.delete": { params: DeleteSkill; result: null; error: never };
-  /** With revision 0, it is new. */
   "membrain.template.save": { params: SaveTemplate; result: TemplateInfo; error: never };
   /** Nothing happens if it is gone already. */
   "membrain.template.delete": { params: DeleteTemplate; result: null; error: never };
@@ -172,11 +168,6 @@ export type Clarify = {
 /** Nothing happens if it is gone already. */
 export type DeletePrompt = {
   id: Id<"SavedPrompt">;
-};
-
-/** Nothing happens if it is gone already. */
-export type DeleteSkill = {
-  id: Id<"Skill">;
 };
 
 /** Nothing happens if it is gone already. */
@@ -686,11 +677,6 @@ export type SavePrompt = {
 };
 
 /** With revision 0, it is new. */
-export type SaveSkill = {
-  skill: SkillInfo;
-};
-
-/** With revision 0, it is new. */
 export type SaveTemplate = {
   template: TemplateInfoInput;
 };
@@ -722,26 +708,7 @@ export type Settings = {
   models: ModelChoice[];
   preference: Preference;
   prompts: PromptInfo[];
-  skills: SkillInfo[];
   templates: TemplateInfo[];
-};
-
-export type SkillFile = {
-  /** Like `examples/mail.md` */
-  path: string;
-  text: string;
-};
-
-/** Instructions that an agent reads when it needs them. */
-export type SkillInfo = {
-  /** When to use it. The agents always see this. */
-  description: string;
-  enabled: boolean;
-  files: SkillFile[];
-  id: Id<"Skill">;
-  name: string;
-  revision: number;
-  text: string;
 };
 
 /** For the frame of the app. `zone` is used if the user has set none yet, e.g. `Asia/Kolkata`. */

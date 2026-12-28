@@ -44,7 +44,7 @@ impl Decode {
 }
 
 const SHARED: &[&str] = &[
-    "decode__instruction", "decode__prompt", "decode__skill", "decode__skill_file", "decode__mcp_server", "decode__subagent", "decode__worker", "decode__folder", "decode__preference",
+    "decode__instruction", "decode__prompt", "decode__skill", "decode__skill_file", "decode__mcp_server", "decode__subagent", "decode__agent", "decode__worker", "decode__folder", "decode__preference",
 ];
 const MEMORY: &[&str] = &["decode__memory", "decode__session_memory"];
 const WORKSPACE: &[&str] = &["kernel__workspace", "kernel__member", "kernel__space"];

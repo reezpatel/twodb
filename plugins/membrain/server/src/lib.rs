@@ -2,6 +2,7 @@
 mod agent;
 mod changed;
 mod glance;
+mod mcp;
 mod messages;
 mod niris;
 mod press;

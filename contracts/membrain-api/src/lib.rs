@@ -9,7 +9,7 @@ contract!("membrain", methods = [
     OpenNora, OlderMessages, Prompt, Answer, Press, Stop, SendNow, ChangeMessage, Seen, OpenSteps, GetTurn, AddImage, ImageArrived, ImageLink,
     ListNiris, GetNiri, OpenNiri, Clarify, AnswerNiri, StopNiri, SendNiriNow, ChangeNiriQueue, NiriSeen,
     ListSurfaces, OpenSurface, Act, Present,
-    GetSettings, SavePreference, SavePrompt, DeletePrompt, SaveSkill, DeleteSkill, SaveTemplate, DeleteTemplate, ListMachines, ListTools, ListUsage,
+    GetSettings, SavePreference, SavePrompt, DeletePrompt, SaveTemplate, DeleteTemplate, ListMachines, ListTools, ListUsage,
 ], jobs = [RunAgent, RunPress, Notify]);
 agent_api::runs_agents!(RunAgent);
 
@@ -22,7 +22,6 @@ agent_api::runs_agents!(RunAgent);
 /// One press of a button or a control.
 #[data] pub struct Pressed {}
 #[data] pub struct SavedPrompt {}
-#[data] pub struct Skill {}
 #[data] pub struct Template {}
 
 // ---- all ----
@@ -386,7 +385,6 @@ impl Returns for GetSettings { type Output = Settings; type Error = Error; }
 pub struct Settings {
     pub preference: Preference,
     pub prompts: Vec<PromptInfo>,
-    pub skills: Vec<SkillInfo>,
     pub templates: Vec<TemplateInfo>,
     pub models: Vec<ModelChoice>,
 }
@@ -439,29 +437,6 @@ impl Returns for SavePrompt { type Output = PromptInfo; type Error = Error; }
 #[method("membrain.prompt.delete", public, spaces = "none", tool = false)]
 pub struct DeletePrompt { pub id: Id<SavedPrompt> }
 impl Returns for DeletePrompt { type Output = (); type Error = Error; }
-
-/// Instructions that an agent reads when it needs them.
-#[data]
-pub struct SkillInfo {
-    pub id: Id<Skill>,
-    pub revision: i64,
-    pub name: String,
-    /// When to use it. The agents always see this.
-    pub description: String,
-    pub text: String,
-    pub files: Vec<SkillFile>,
-    pub enabled: bool,
-}
-#[data]
-pub struct SkillFile { /** Like `examples/mail.md` */ pub path: String, pub text: String }
-/// With revision 0, it is new.
-#[method("membrain.skill.save", public, spaces = "none", tool = false)]
-pub struct SaveSkill { pub skill: SkillInfo }
-impl Returns for SaveSkill { type Output = SkillInfo; type Error = Error; }
-/// Nothing happens if it is gone already.
-#[method("membrain.skill.delete", public, spaces = "none", tool = false)]
-pub struct DeleteSkill { pub id: Id<Skill> }
-impl Returns for DeleteSkill { type Output = (); type Error = Error; }
 
 /// A recipe for Niris. Those that are started keep the one they began with.
 #[data]

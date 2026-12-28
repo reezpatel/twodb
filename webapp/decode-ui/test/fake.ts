@@ -267,6 +267,11 @@ export function fakeHub(): HubHost & { all: Overview } {
     workers: [{ id: "w1", name: "divine", address: "100.1.1.1:4700", commands: true, fingerprint: null, key: "k", seen_at: now, system: "linux", user_id: "u1", version: "0.1.0", added_at: now }, { id: "w9", name: "phone box", address: null, commands: true, fingerprint: null, key: "k", seen_at: now, system: "macos", user_id: "u1", version: "0.1.0", added_at: now }],
   } as unknown as Overview & Record<string, any>;
   const memory: Record<string, any>[] = [{ title: "How to deploy", of: { level: "global" }, text: "With Komodo.", ...by }, { title: "Rules of the repository", of: { level: "principal", name: "folder/twodb" }, text: "Push to main.", ...by }];
+  const own = {
+    skills: [{ id: "o1", revision: 1, name: "travel", description: "For trips", text: "Trains first.", files: [{ path: "examples/one.md", text: "Hi" }], enabled: true }],
+    servers: [] as { id: string; secrets: string[] }[],
+    shared: [{ id: "s1", skill: true, name: "release", about: "When a version is released", spaces: [], on: true }, { id: "s2", skill: true, name: "deploy", about: "With Komodo", spaces: ["sp1", "sp2"], on: false }, { id: "m1", skill: false, name: "context7", about: "https://mcp.context7.com/mcp", spaces: [], on: true }],
+  };
   const lists: Record<string, string> = { Prompt: "prompts", Skill: "skills", McpServer: "mcp_servers", Subagent: "subagents" };
   const answer = (method: string, p: any): unknown => {
     if (method === "kernel.members") return [{ user: "u1", name: "Reez", disabled: false, is_owner: true, joined: now }];
@@ -288,6 +293,16 @@ export function fakeHub(): HubHost & { all: Overview } {
       const s = all.mcp_servers.find((x) => x.id === p.server)!;
       return void (s.secrets = p.value === null ? s.secrets.filter((n) => n !== p.name) : [...new Set([...s.secrets, p.name])]);
     }
+    if (method === "decode.own.list") return structuredClone(own);
+    if (method === "decode.own.save") {
+      const it = p.item.Skill?.skill ?? p.item.Server.server;
+      const list = (p.item.Skill ? own.skills : own.servers) as any[];
+      const at = list.findIndex((x) => x.id === it.id);
+      const next = { ...it, revision: it.revision + 1 };
+      return void (at < 0 ? list.push(next) : (list[at] = next));
+    }
+    if (method === "decode.own.set_secret") return void own.servers.find((s) => s.id === p.server)!.secrets.push(p.name);
+    if (method === "decode.own.use_shared") return void (own.shared.find((s) => s.id === p.id)!.on = p.on);
     if (method === "decode.preference.save") return (all.preference = { ...all.preference, away: p.away });
     if (method === "decode.memory.list") return memory.map(({ text, ...m }) => m);
     if (method === "decode.memory.read") return memory.find((m) => m["title"] === p.title)?.["text"];

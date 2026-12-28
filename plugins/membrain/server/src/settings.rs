@@ -1,5 +1,6 @@
 //! What the user can set. Each thing has a revision, so nobody overwrites what was changed on another device.
 use crate::{Cx, DAY, Membrain, Tx, error, niris, tables::*, tools, wrong};
+use decode_api::{AdoptSkills, OwnSkill};
 use dispatch_api as dispatch;
 use membrain_api::*;
 use membrain_core::{tools::is_rule, words::{is_zone, line, time}};
@@ -15,8 +16,6 @@ pub fn register(r: &mut Registrar<Membrain>) {
     r.method(save_preference);
     r.method(async |cx: Cx, q: SavePrompt| save(cx, "prompt", q.prompt).await);
     r.method(async |cx: Cx, q: DeletePrompt| delete(cx, crate::same(q.id)).await);
-    r.method(async |cx: Cx, q: SaveSkill| save(cx, "skill", q.skill).await);
-    r.method(async |cx: Cx, q: DeleteSkill| delete(cx, crate::same(q.id)).await);
     r.method(async |cx: Cx, q: SaveTemplate| save(cx, "template", q.template).await);
     r.method(async |cx: Cx, q: DeleteTemplate| delete(cx, crate::same(q.id)).await);
     r.method(async |cx: Cx, _: ListMachines| machines(&cx).await);
@@ -57,6 +56,24 @@ pub async fn model(cx: &Cx, chosen: &str) -> Result<Option<String>> {
     Ok(all.into_iter().find_map(|c| Some(format!("{}/{}", c.name, c.default_model.filter(|m| !m.is_empty())?))))
 }
 
+/// Skills were here before Decode had a place for them. If this is stopped in the middle, it is done again.
+pub async fn move_skills(cx: &Cx) -> Result<()> {
+    let skills: Vec<OwnSkill> = cx.db().tx(|tx| items(tx, "skill")).await?;
+    if skills.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<Id<ItemRow>> = skills.iter().map(|s| crate::same(s.id)).collect();
+    cx.call(AdoptSkills { skills }).await?;
+    cx.db()
+        .tx(move |tx| {
+            for id in ids.iter().filter(|id| tx.get::<ItemRow>(id).is_ok_and(|r| r.is_some())) {
+                tx.delete::<ItemRow>(id)?;
+            }
+            Ok(())
+        })
+        .await
+}
+
 /// Those of one kind, by name.
 pub fn items<T: DeserializeOwned>(tx: &Tx, kind: &str) -> Result<Vec<T>> {
     let mut all = tx.all(ItemRow::query().filter(ItemRow::KIND.eq(kind.to_owned())))?;
@@ -68,7 +85,7 @@ async fn get(cx: Cx, _: GetSettings) -> Result<Settings> {
     let models = cx.call(AllModels {}).await.map_err(Error::from)?;
     let models = models.into_iter().filter(|m| m.model.output.is_empty() || m.model.output.iter().any(|o| o == "text"));
     let models = models.map(|m| ModelChoice { name: m.model.name.unwrap_or(m.model.id), thinks: m.model.thinks, id: m.id }).collect();
-    cx.db().tx(move |tx| Ok(Settings { preference: preference(tx)?, prompts: items(tx, "prompt")?, skills: items(tx, "skill")?, templates: items(tx, "template")?, models })).await
+    cx.db().tx(move |tx| Ok(Settings { preference: preference(tx)?, prompts: items(tx, "prompt")?, templates: items(tx, "template")?, models })).await
 }
 
 fn old() -> Error {
@@ -141,26 +158,6 @@ item!(PromptInfo, |p| {
     p.description = line(&p.description, 200);
     text(&p.text, "The prompt", LONGEST)?;
     if p.text.trim().is_empty() { Err(wrong("The prompt is empty.")) } else { Ok(()) }
-});
-item!(SkillInfo, |s| {
-    if !is_word(&s.name) {
-        return Err(wrong("The name can have letters, digits, `-`, `_` and `:`."));
-    }
-    s.description = line(&s.description, 1000);
-    if s.description.is_empty() {
-        return Err(wrong("Say when it should be used. The agents only see this until they read it."));
-    }
-    text(&s.text, "The skill", LONGEST)?;
-    let good = |p: &str| !p.is_empty() && p.len() <= 200 && !p.starts_with('/') && !p.contains(['\\', '\0']) && p.split('/').all(|x| !x.is_empty() && x != "." && x != "..");
-    if s.files.iter().any(|f| !good(&f.path)) {
-        return Err(wrong("The path of a file must be like `examples/mail.md`."));
-    }
-    s.files.sort_by(|a, b| a.path.cmp(&b.path));
-    if s.files.windows(2).any(|w| w[0].path == w[1].path) {
-        return Err(wrong("Two files have the same path."));
-    }
-    s.files.iter().try_for_each(|f| text(&f.text, "A file", 256_000))?;
-    if s.files.iter().map(|f| f.text.len()).sum::<usize>() > 1_000_000 { Err(wrong("A skill can have at most 1 MB.")) } else { Ok(()) }
 });
 item!(TemplateInfo, |t| {
     t.description = line(&t.description, 500);

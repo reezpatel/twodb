@@ -52,7 +52,7 @@ function placeOf(path: string) {
 }
 const isId = (id: string | undefined) => !!id && /^[0-9A-Z]{26}$/.test(id);
 
-function Frame({ host, me, above, links = [] }: MembrainProps) {
+function Frame({ host, me, allSpaces, above, links = [] }: MembrainProps) {
   const large = useLargeViewport();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -91,7 +91,7 @@ function Frame({ host, me, above, links = [] }: MembrainProps) {
     document.title = news ? `(${news}) Membrain` : "Membrain";
   }, [page, unread, niris]);
 
-  const value = useMemo(() => ({ nora, show: shows(zone), zone, above, links }), [nora, zone, above, links]);
+  const value = useMemo(() => ({ nora, show: shows(zone), zone, spaces: allSpaces, above, links }), [nora, zone, allSpaces, above, links]);
   const many = (n: number) => (n ? (n > 99 ? "99+" : String(n)) : undefined);
   const item = (path: string, label: string, icon: ReactNode, badge?: number): BottomBarItem => ({ id: path, label, icon, badge: many(badge ?? 0), active: page === path.slice(1), onSelect: () => go(path) });
   const main = [item("/", "Nora", <MessageCircle />, page === "" ? 0 : unread), item("/niris", "Niris", <UsersRound />, niris), item("/glance", "Glance", <LayoutDashboard />)];

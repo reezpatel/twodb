@@ -1,4 +1,5 @@
 import { Loaded, useToasts } from "@twodb/app-kit";
+import { Own } from "@twodb/decode-ui/own";
 import { Alert, Badge, BarChart, Button, EmptyState, Field, Figure, Figures, Input, OpenRow, OpenRows, Page, PaneHead, Row, Rows, Section, Select, Stack, StateDot, Text } from "@twodb/blocks";
 import { useState, type ReactNode } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -6,10 +7,17 @@ import type { Settings, Usage } from "../api/membrain.ts";
 import { count, several } from "../lib/text.ts";
 import { useMembrain, useShows } from "../parts/context.tsx";
 import { useRead } from "../parts/data.ts";
-import { ModelFields, Prompts, Skills, Templates } from "./Items.tsx";
+import { ModelFields, Prompts, Templates } from "./Items.tsx";
+import { setUnsaved } from "../lib/unsaved.ts";
 import { Notices } from "./Notices.tsx";
 import { TextSetting, Toggle, useSave, useSettings } from "./preference.tsx";
 import { ToolPicker } from "./ToolPicker.tsx";
+
+const me = {};
+const unsaved = (is: boolean) => setUnsaved(me, is);
+/** They are kept by Decode, where one can change them too. */
+const Skills = () => <Own agent="membrain" name="Nora" spaces={useMembrain().spaces} area="settings" show="skills" onUnsaved={unsaved} />;
+const Servers = () => <Own agent="membrain" name="Nora" spaces={useMembrain().spaces} area="settings" show="servers" onUnsaved={unsaved} />;
 
 type Part = (props: { of: Settings; save: ReturnType<typeof useSave> }) => ReactNode;
 export const PARTS: { id: string; label: string; about: string; show: Part }[] = [
@@ -17,6 +25,7 @@ export const PARTS: { id: string; label: string; about: string; show: Part }[] =
   { id: "machine", label: "Command machine", about: "Where commands of the agents run", show: Machine },
   { id: "prompts", label: "Prompts", about: "Texts that you send often", show: Prompts },
   { id: "skills", label: "Skills", about: "Instructions for special tasks", show: Skills },
+  { id: "servers", label: "MCP servers", about: "Tools from other programs", show: Servers },
   { id: "templates", label: "Niri templates", about: "Recipes for workers", show: Templates },
   { id: "tools", label: "Tools", about: "What the agents may use", show: Tools },
   { id: "usage", label: "Usage", about: "Tokens and calls", show: UsagePart },

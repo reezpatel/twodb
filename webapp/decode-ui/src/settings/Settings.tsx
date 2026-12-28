@@ -1,8 +1,9 @@
 import { EmptyState, Grid, ItemCard, Page, PageHeader, Tile } from "@twodb/blocks";
-import { Bot, Brain, FileText, FolderCog, Laptop, MessageSquareText, Plug, Settings as Sign, SlidersHorizontal, WandSparkles } from "lucide-react";
+import { Bot, Brain, FileText, FolderCog, Laptop, MessageCircle, MessageSquareText, Plug, Settings as Sign, SlidersHorizontal, WandSparkles } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { useParams } from "react-router";
 import type { Overview } from "../api/decode.ts";
+import { Own } from "../own.tsx";
 import { useDecode, useGo } from "../parts/context.tsx";
 import { ago, many } from "../parts/show.tsx";
 import { FoldersPage } from "./Folders.tsx";
@@ -26,6 +27,17 @@ export interface SettingsPage {
   /** Below it on its card. */
   sum?: string;
 }
+/** What only this user has for the assistant in Membrain. Its settings have the same. */
+function NoraPage() {
+  const { spaces } = useDecode();
+  return (
+    <>
+      <PageHeader title="Nora" description="Skills and MCP servers of your assistant in Membrain and of her Niris. This page is only yours." />
+      <Own agent="membrain" name="Nora" spaces={spaces} area="shared" show="skills" />
+      <Own agent="membrain" name="Nora" spaces={spaces} area="shared" show="servers" />
+    </>
+  );
+}
 const PAGES: Record<string, Omit<SettingsPage, "sum"> & { sum: (all: Overview) => string }> = {
   you: { name: "You", about: "Away mode and notifications", icon: <SlidersHorizontal />, page: YouPage, sum: (o) => (o.preference.away ? "Away" : "Only for you") },
   workers: { name: "Workers", about: "Machines on which agents work", icon: <Laptop />, page: WorkersPage, wide: true, sum: (o) => many(o.workers.length, "machine") },
@@ -45,6 +57,7 @@ const PAGES: Record<string, Omit<SettingsPage, "sum"> & { sum: (all: Overview) =
     },
   },
   agents: { name: "Sub-agents", about: "Agents that another one can start", icon: <Bot />, page: SubagentsPage, wide: true, sum: (o) => many(o.subagents.length, "sub-agent") },
+  nora: { name: "Nora", about: "Your assistant in Membrain", icon: <MessageCircle />, page: NoraPage, sum: () => "Only for you" },
   memory: { name: "Memory", about: "What agents remember", icon: <Brain />, page: MemoryPage, sum: () => "For all agents, folders and sessions" },
 };
 
@@ -67,7 +80,7 @@ export function Settings({ pages }: { pages: Record<string, SettingsPage> }) {
   if (page) return <EmptyState size="fill" icon={<Sign />} title="There is no such page" />;
   return (
     <Page as="div" width="wide">
-      <PageHeader title="Settings" description={shared ? "All but “You” is shared by the members of the workspace and used on all of their machines." : undefined} />
+      <PageHeader title="Settings" description={shared ? "All but “You” and “Nora” is shared by the members of the workspace and used on all of their machines." : undefined} />
       <Grid columns="cards" gap="lg">
         {Object.entries(pages).map(([id, p]) => (
           <ItemCard key={id} media={<Tile name={p.name} icon={p.icon} />} title={p.name} href={`${base}/settings/${id}`} onOpen={() => go(`/settings/${id}`)} description={p.about} footer={p.sum} />

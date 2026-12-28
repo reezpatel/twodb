@@ -15,6 +15,7 @@
     "@twodb/agent-chat": "workspace:*",
     "@twodb/app-kit": "workspace:*",
     "@twodb/blocks": "workspace:*",
+    "@twodb/decode-ui": "workspace:*",
     "lucide-react": "^1.29.0"
   },
   "peerDependencies": {

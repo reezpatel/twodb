@@ -10,12 +10,12 @@ decode-api.workspace = true
 decode-core.workspace = true
 getrandom.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 sha2.workspace = true
 twodb-contract.workspace = true
 twodb-sdk.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 twodb-kernel.workspace = true
 twodb-sdk-test.workspace = true

@@ -1,26 +1,24 @@
-import { AskDialog, messageOf } from "@twodb/app-kit";
-import { Button, Chip, Field, FormDialog, IconButton, Input, Row, Rows, Select, Text, Textarea } from "@twodb/blocks";
-import { KeyRound, Plug, Trash2 } from "lucide-react";
+import { Button, Chip, Field, Input, Select, Textarea } from "@twodb/blocks";
+import { KeyRound, Plug } from "lucide-react";
 import { useState } from "react";
 import type { McpServerRow, Shared } from "../api/decode.ts";
 import { useDecode } from "../parts/context.tsx";
-import { useAction } from "../parts/data.ts";
 import { many } from "../parts/show.tsx";
 import { OnOff } from "./Subagents.tsx";
 import { ScopeFields } from "./Scopes.tsx";
-import { goodName, linesOf, ListPage, pairsOf, pairsText, toName } from "./parts.tsx";
+import { namesIn, Secrets } from "./Secrets.tsx";
+import { linesOf, pairsOf, pairsText } from "../lib/pairs.ts";
+import { goodName, ListPage, toName } from "./parts.tsx";
 import { useHubOrNever } from "./use.ts";
 
-/** Which `${NAME}` are used but have no value. */
-export function wanted(s: Pick<McpServerRow, "arguments" | "variables" | "headers" | "address">): string[] {
-  const all = [...s.arguments, ...Object.values(s.variables), ...Object.values(s.headers), s.address ?? ""].join("\n");
-  return [...new Set([...all.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map((m) => m[1]!))];
-}
+/** The names of secrets that are used. */
+export const wanted = (s: Pick<McpServerRow, "arguments" | "variables" | "headers" | "address">) => namesIn([...s.arguments, ...Object.values(s.variables), ...Object.values(s.headers), s.address ?? ""]);
 
 const missingOf = (s: McpServerRow) => wanted(s).filter((n) => !s.secrets.includes(n));
 
 export function McpServersPage() {
   const { shared, me } = useDecode();
+  const { host } = useHubOrNever();
   const [secrets, setSecrets] = useState<string>();
   const open = shared!.mcp_servers.find((s) => s.id === secrets);
   return (
@@ -47,7 +45,7 @@ export function McpServersPage() {
         toId={(s) => ({ McpServer: { id: s.id } })}
         edit={(s, set) => <Fields s={s} set={set} />}
       />
-      {open ? <Secrets server={open} onClose={() => setSecrets(undefined)} /> : null}
+      {open ? <Secrets server={open} missing={missingOf(open)} area="shared" about="Only workers get them, to start the server." save={(name, value) => host.call("decode.mcp_server.set_secret", { server: open.id, name, value })} onClose={() => setSecrets(undefined)} /> : null}
     </>
   );
 }
@@ -95,38 +93,5 @@ function Fields({ s, set }: { s: McpServerRow & { raw?: Raw }; set: (c: Partial<
       <ScopeFields one="server" value={s.scopes} set={(scopes) => set({ scopes })} />
       <OnOff on={s.enabled} set={(enabled) => set({ enabled })} />
     </>
-  );
-}
-
-function Secrets({ server, onClose }: { server: McpServerRow; onClose: () => void }) {
-  const { host } = useHubOrNever();
-  const missing = missingOf(server);
-  const [name, setName] = useState(missing[0] ?? "");
-  const [value, setValue] = useState("");
-  const [remove, setRemove] = useState<string>();
-  const save = useAction(() => host.call("decode.mcp_server.set_secret", { server: server.id, name: name.trim(), value }), ["shared"], () => (setName(""), setValue("")));
-  if (remove)
-    return (
-      <AskDialog title={`Delete the secret ${remove}?`} submit="Delete" areas={["shared"]} run={() => host.call("decode.mcp_server.set_secret", { server: server.id, name: remove, value: null })} onClose={() => setRemove(undefined)}>
-        The server does not get it any more.
-      </AskDialog>
-    );
-  return (
-    <FormDialog open onOpenChange={onClose} title={`Secrets of ${server.name}`} description="They are encrypted and can never be read here again. Only workers get them, to start the server." submitLabel="Save" cancelLabel="Close" busy={save.isPending} submitDisabled={!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name.trim()) || !value} error={save.error && messageOf(save.error)} onSubmit={() => save.mutate()}>
-      {server.secrets.length ? (
-        <Rows>
-          {server.secrets.map((n) => (
-            <Row key={n} title={n} actions={<IconButton label={`Delete ${n}`} variant="danger" type="button" onClick={() => setRemove(n)}><Trash2 /></IconButton>} />
-          ))}
-        </Rows>
-      ) : null}
-      {missing.length ? <Text variant="hint">Used, but without a value: {missing.join(", ")}</Text> : null}
-      <Field label="Name" hint="An existing one gets the new value.">
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="TOKEN" />
-      </Field>
-      <Field label="Value">
-        <Input type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
-      </Field>
-    </FormDialog>
   );
 }

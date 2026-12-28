@@ -18,3 +18,26 @@ pub struct RemovedRow {
     pub id: Id<RemovedRow>,
     pub at: i64,
 }
+
+/// What a user has for an agent that is theirs alone. Never synced.
+#[table(visible = "owner", owner = "user_id", index = "user_id, agent")]
+pub struct OwnRow {
+    pub id: Id<OwnRow>,
+    pub user_id: UserId,
+    /// The id of its plugin.
+    pub agent: String,
+    pub name: String,
+    pub revision: i64,
+    /// An `OwnItem`.
+    pub item: Json<serde_json::Value>,
+}
+/// Something shared that a user does not want for such an agent.
+#[table(visible = "owner", owner = "user_id", index = "user_id, agent")]
+pub struct NotUsedRow {
+    /// Made from the rest.
+    pub id: Id<NotUsedRow>,
+    pub user_id: UserId,
+    pub agent: String,
+    /// Id of the skill or server.
+    pub item: String,
+}

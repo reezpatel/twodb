@@ -21,6 +21,16 @@ export interface Methods {
   "decode.mcp_server.secrets": { params: ServerSecrets; result: Record<string, string>; error: never };
   /** Saves the user's own setting whether they are away. Not with an API key. */
   "decode.preference.save": { params: SavePreference; result: PreferenceRow; error: never };
+  /** What the user has for one agent, and what of the shared things it gets. Not with an API key. */
+  "decode.own.list": { params: ListOwn; result: OwnList; error: never };
+  /** Fails with `decode.changed` if it was changed elsewhere meanwhile. Not with an API key. */
+  "decode.own.save": { params: SaveOwn; result: null; error: never };
+  /** Nothing happens if it is gone already. Not with an API key. */
+  "decode.own.delete": { params: DeleteOwn; result: null; error: never };
+  /** Without a value, it is deleted. Nobody can read it again. Not with an API key. */
+  "decode.own.set_secret": { params: SetOwnSecret; result: null; error: never };
+  /** Whether the agent of this user gets something shared. Not with an API key. */
+  "decode.own.use_shared": { params: UseShared; result: null; error: never };
   /** Titles of memories, the last changed first. The text comes from `decode.memory.read`. If `of` is empty, it gives all of the workspace, but not those of sessions. */
   "decode.memory.list": { params: ListMemories; result: MemoryInfo[]; error: never };
   /** The text of one memory. Large and small letters in the title make no difference. */
@@ -91,6 +101,11 @@ export type DeleteMemory = {
   title: string;
 };
 
+/** Nothing happens if it is gone already. */
+export type DeleteOwn = {
+  id: Id<"Own">;
+};
+
 /** Deletes a shared prompt, skill, MCP server or sub-agent for the whole workspace. */
 export type DeleteShared = {
   item: SharedId;
@@ -130,6 +145,12 @@ export type InstructionRow = {
 /** Titles of memories, the last changed first. The text comes from `decode.memory.read`. If `of` is empty, it gives all of the workspace, but not those of sessions. */
 export type ListMemories = {
   of: MemoryOf[];
+};
+
+/** What the user has for one agent, and what of the shared things it gets. */
+export type ListOwn = {
+  /** The id of its plugin */
+  agent: string;
 };
 
 /** Has a command or an address. `${NAME}` in the arguments, variables, headers and the address stands for a secret. */
@@ -226,6 +247,54 @@ export type Overview = {
   workers: WorkerRow[];
 };
 
+export type OwnFile = {
+  /** Like `examples/mail.md` */
+  path: string;
+  text: string;
+};
+
+export type OwnItem = ({
+  Skill: {
+    skill: OwnSkill;
+  };
+} | {
+  Server: {
+    server: OwnServer;
+  };
+});
+
+export type OwnList = {
+  servers: OwnServer[];
+  /** For all, or for a space. It gets those of all spaces. */
+  shared: SharedItem[];
+  skills: OwnSkill[];
+};
+
+/** Only with an address, as such an agent runs on the server. */
+export type OwnServer = {
+  address: string;
+  enabled: boolean;
+  /** `${NAME}` stands for a secret. */
+  headers: Record<string, string>;
+  id: Id<"Own">;
+  name: string;
+  revision: number;
+  /** Names of those that have a value. The server changes this. */
+  secrets: string[];
+};
+
+/** With revision 0, it is new. */
+export type OwnSkill = {
+  /** When to use it. The agent always sees this. */
+  description: string;
+  enabled: boolean;
+  files: OwnFile[];
+  id: Id<"Own">;
+  name: string;
+  revision: number;
+  text: string;
+};
+
 export type PreferenceRow = {
   /** No question waits: the first option is taken. */
   away: boolean;
@@ -294,6 +363,12 @@ export type SaveMemory = {
   was?: string | null;
 };
 
+/** Fails with `decode.changed` if it was changed elsewhere meanwhile. */
+export type SaveOwn = {
+  agent: string;
+  item: OwnItem;
+};
+
 /** Saves the user's own setting whether they are away. */
 export type SavePreference = {
   away: boolean;
@@ -338,6 +413,13 @@ export type SessionMemoryRow = {
   text: string;
   title: string;
   user_id: Id<"User">;
+};
+
+/** Without a value, it is deleted. Nobody can read it again. */
+export type SetOwnSecret = {
+  name: string;
+  server: Id<"Own">;
+  value?: string | null;
 };
 
 /** Sets a secret of an MCP server. Without a value it is deleted. It cannot be read again here, only by workers. */
@@ -386,6 +468,17 @@ export type SharedId = ({
     id: Id<"SubagentRow">;
   };
 });
+
+export type SharedItem = {
+  about: string;
+  id: string;
+  name: string;
+  /** The user did not switch it off for this agent. */
+  on: boolean;
+  skill: boolean;
+  /** Without one, it is for all. */
+  spaces: Id<"Space">[];
+};
 
 /** A file beside `SKILL.md`. */
 export type SkillFileRow = {
@@ -469,6 +562,14 @@ export type SubagentRowInput = {
 export type Ticket = {
   expires: number;
   ticket: string;
+};
+
+/** Whether the agent of this user gets something shared. */
+export type UseShared = {
+  agent: string;
+  /** Of a [`SharedItem`] */
+  id: string;
+  on: boolean;
 };
 
 /** A machine with a worker. Belongs to one user. */

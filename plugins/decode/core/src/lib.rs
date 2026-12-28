@@ -229,6 +229,18 @@ fn scopes(all: &Option<Vec<Scope>>) -> Result<()> {
     let twice = all.iter().enumerate().any(|(i, s)| all[..i].contains(s));
     if all.len() > 200 || twice || !all.iter().all(agent) { Err(invalid("The list of those it is for is wrong.")) } else { Ok(()) }
 }
+/// `${NAME}` becomes the secret. Otherwise the name of what is missing.
+pub fn fill(text: &str, secrets: &BTreeMap<String, String>) -> std::result::Result<String, String> {
+    let (mut out, mut rest) = (String::new(), text);
+    while let Some((before, after)) = rest.split_once("${") {
+        let (name, end) = after.split_once('}').ok_or("in ${..}")?;
+        out += before;
+        out += secrets.get(name).ok_or(name)?;
+        rest = end;
+    }
+    Ok(out + rest)
+}
+
 fn filled(text: &str, what: &str) -> Result<()> {
     if text.trim().is_empty() { Err(invalid(format!("{what} is missing."))) } else { Ok(()) }
 }
