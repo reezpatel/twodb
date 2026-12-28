@@ -12,10 +12,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<Show>(
     (message, tone = "success") => {
       const id = ++last.current;
-      setToasts((all) => [...all.slice(-3), { id, message, tone }]);
-      setTimeout(() => dismiss(id), tone === "error" ? 8000 : 4000);
+      setToasts((all) => [...all.slice(-3), { id, message, tone, duration: tone === "error" ? 8000 : 4000 }]);
     },
-    [dismiss],
+    [],
   );
   return (
     <Context value={show}>

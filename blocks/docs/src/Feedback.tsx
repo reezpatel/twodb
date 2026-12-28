@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChartColumn, ChartPie, Inbox, LayoutDashboard, Plus, SearchX } from "lucide-react";
-import { Alert, Button, Stack } from "@twodb/blocks/atoms";
-import { Disclosure, EmptyState, Toaster, type ToastData } from "@twodb/blocks/elements";
+import { Alert, Button } from "@twodb/blocks/atoms";
+import { Disclosure, EmptyState } from "@twodb/blocks/elements";
 import { AtomSection, AtomShowcase, AtomUsage } from "./AtomShowcase";
 
 function DashboardIllustration() {
@@ -32,12 +32,10 @@ export function EmptyStateExample() {
 }
 
 export function FeedbackExample() {
- const [toasts, setToasts] = useState<ToastData[]>([]);
  return <AtomShowcase category="elements" title="Feedback" description="Timely alerts, small disclosures, and transient confirmations that do not interrupt the task.">
   <AtomSection id="feedback-alerts" title="Alerts"><div className="px-4 py-5"><Alert tone="info" title="A helpful update">Everything is up to date. Your workspace has the latest changes.</Alert></div></AtomSection>
-  <AtomSection id="feedback-toast" title="Toast" description="Toasts acknowledge a completed action and disappear without demanding attention."><Stack gap="sm" className="px-4 py-5"><Button variant="outline" onClick={() => setToasts([{ id: Date.now(), message: "Changes saved", tone: "success" }])}>Show toast</Button><Toaster toasts={toasts} onDismiss={() => setToasts([])} /></Stack></AtomSection>
   <AtomSection id="feedback-disclosure" title="Disclosure"><div className="px-4 py-5"><Disclosure label="More details"><p className="typ-body-muted">Disclosure keeps secondary information out of the way until it is needed.</p></Disclosure></div></AtomSection>
-  <AtomUsage label="Feedback" code={`<Alert tone="info" title="A helpful update">\n  Everything is up to date.\n</Alert>\n\n<Toaster toasts={toasts} onDismiss={dismiss} />`} />
+  <AtomUsage label="Feedback" code={`<Alert tone="info" title="A helpful update">\n  Everything is up to date.\n</Alert>`} />
  </AtomShowcase>;
 }
 

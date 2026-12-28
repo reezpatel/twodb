@@ -1,65 +1,30 @@
-import { cva } from "class-variance-authority";
-import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import * as React from "react";
-import { Button } from "./button";
-import { IconButton } from "./icon-button";
+import { ToastViewport } from "./toast-viewport";
+import type { ToastRecord as StoreToastRecord } from "./toast-store";
+
+export type { ToastOptions, ToastAction, ToastPromiseMessages } from "./toast-store";
+export { toast, useToast, ToastProvider } from "./toast-store";
+export type { ToastPosition, ToastViewportProps } from "./toast-viewport";
 
 export type ToastTone = "info" | "success" | "error";
-
-export interface ToastData {
-  id: number | string;
+export type ToastData = Omit<StoreToastRecord, "title" | "tone" | "type"> & {
   message: React.ReactNode;
   tone: ToastTone;
-  action?: { label: string; run: () => void };
-}
-
+};
 export interface ToasterProps {
   toasts: ToastData[];
   onDismiss: (id: ToastData["id"]) => void;
+  duration?: number;
+  position?: import("./toast-viewport").ToastPosition;
+  closeButton?: boolean;
+  label?: string;
+  className?: string;
 }
 
-const toastIconVariants = cva("size-4 shrink-0", {
-  variants: { tone: { success: "typ-success", error: "typ-danger", info: "typ-info" } },
-  defaultVariants: { tone: "info" },
-});
-
-/** Bottom-centered toast stack. State lives in the caller (data in, `onDismiss` out). */
-function Toaster({ toasts, onDismiss }: ToasterProps) {
-  return (
-    <div data-slot="toaster" className="pointer-events-none fixed inset-x-0 bottom-24 z-[80] flex flex-col items-center gap-2 px-3 md:bottom-6">
-      {toasts.map((t) => {
-        const Icon = t.tone === "success" ? CircleCheck : t.tone === "error" ? CircleAlert : Info;
-        return (
-          <div
-            key={t.id}
-            role={t.tone === "error" ? "alert" : "status"}
-            data-tone={t.tone}
-            className="typ-base pointer-events-auto flex w-full max-w-md animate-in items-center gap-3 rounded-lg border border-outline bg-popover px-4 py-3 shadow-xl fade-in-0 slide-in-from-bottom-4"
-          >
-            <Icon className={toastIconVariants({ tone: t.tone })} />
-            <span role="presentation" className="min-w-0 flex-1">{t.message}</span>
-            {t.action ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="typ-warning  hover:bg-warning/10 "
-                onClick={() => {
-                  t.action!.run();
-                  onDismiss(t.id);
-                }}
-              >
-                {t.action.label}
-              </Button>
-            ) : null}
-            <IconButton label="Dismiss" size="sm" className="-mr-1" onClick={() => onDismiss(t.id)}>
-              <X />
-            </IconButton>
-          </div>
-        );
-      })}
-    </div>
-  );
+/** Existing controlled Toaster. For the global API, use `toast()` and AppShell or ToastProvider. */
+function Toaster({ toasts, onDismiss, ...props }: ToasterProps) {
+  return <ToastViewport toasts={toasts.map((item) => ({ ...item, title: item.message, type: item.tone }))} onDismiss={onDismiss} {...props} />;
 }
 
 export { Toaster };
+

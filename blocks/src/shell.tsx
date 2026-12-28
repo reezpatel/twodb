@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./utils";
+import { ToastProvider } from "./toast-store";
 
 /**
  * Root shell container — a full-height column. Put `AppShellBody` as its direct child
@@ -23,8 +24,8 @@ const appShellVariants = cva("flex min-h-0 w-full flex-col overflow-hidden bg-pa
   defaultVariants: { height: "fill", frame: "none" },
 });
 
-function AppShell({ className, height, frame, ...props }: React.ComponentProps<"div"> & VariantProps<typeof appShellVariants>) {
-  return <div data-slot="app-shell" className={cn(appShellVariants({ height, frame }), className)} {...props} />;
+function AppShell({ className, height, frame, children, toaster, ...props }: React.ComponentProps<"div"> & VariantProps<typeof appShellVariants> & { toaster?: Omit<React.ComponentProps<typeof ToastProvider>, "children"> | false }) {
+  return toaster === false ? <div data-slot="app-shell" className={cn(appShellVariants({ height, frame }), className)} {...props}>{children}</div> : <ToastProvider {...toaster}><div data-slot="app-shell" className={cn(appShellVariants({ height, frame }), className)} {...props}>{children}</div></ToastProvider>;
 }
 
 /**

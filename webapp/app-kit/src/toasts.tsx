@@ -32,15 +32,14 @@ function Own({ children }: { children: ReactNode }) {
     () => ({
       toast(message, { tone = "success", action, for: time = tone === "error" || action ? 8000 : 4000 } = {}) {
         const id = ++last.current;
-        setToasts((all) => [...all.slice(-2), { id, message, tone, action }]);
-        setTimeout(() => dismiss(id), time);
+        setToasts((all) => [...all.slice(-2), { id, message, tone, action, duration: time }]);
         return () => dismiss(id);
       },
       runLast() {
         const t = now.current.findLast((t) => t.action && (t.action as Options["action"])?.undoes !== false);
         if (!t) return;
         dismiss(t.id);
-        t.action!.run();
+        t.action!.run?.();
       },
     }),
     [dismiss],

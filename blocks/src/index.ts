@@ -81,6 +81,7 @@ export * from "./panel";
 export * from "./panes";
 export * from "./popover";
 export * from "./prose";
+export * from "../compound/pr-list";
 export * from "./query";
 export * from "./rich-editor";
 export * from "./rows";

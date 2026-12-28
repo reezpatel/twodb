@@ -22,6 +22,9 @@ import { PlanExample } from "./Plan";
 import { ContextMeterExample } from "./ContextMeter";
 import { ActivityHeatmapExample } from "./ActivityHeatmap";
 import { DailyAgendaExample } from "./DailyAgenda";
+import { CalendarAgendaExample } from "./CalendarAgenda";
+import { PRListExample } from "./PRList";
+import { ToastExample } from "./Toast";
 import { EmptyStateExample, FeedbackExample } from "./Feedback";
 import { FileTreeExample } from "./FileTree";
 import { ChatSurfaceExample, ChatThreadExample } from "./ChatSurface";
@@ -98,7 +101,7 @@ export const examples: Record<Exclude<ExampleId, "theme-preview" | ParticleId>, 
  interactions: InteractionsExample, "command-palette": CommandPaletteExample,
  fields: FieldsExample, sidebar: SidebarExample, sidenav: SidebarExample, table: TableExample, feedback: FeedbackExample,
  "pins-list": PinsListExample, dashboard: DashboardExample, figures: FiguresExample, "data-grid": DataGridExample,
- "data-table": DataGridExample, plan: PlanExample, "empty-state": EmptyStateExample, "file-tree": FileTreeExample, "activity-heatmap": ActivityHeatmapExample, "daily-agenda": DailyAgendaExample, "context-meter": ContextMeterExample, "ai-composer": AiComposerExample, "chat-surface": ChatSurfaceExample, "chat-thread": ChatThreadExample,
+ "data-table": DataGridExample, plan: PlanExample, "empty-state": EmptyStateExample, "toast": ToastExample, "file-tree": FileTreeExample, "activity-heatmap": ActivityHeatmapExample, "daily-agenda": DailyAgendaExample, "calendar-agenda": CalendarAgendaExample, "pr-list": PRListExample, "context-meter": ContextMeterExample, "ai-composer": AiComposerExample, "chat-surface": ChatSurfaceExample, "chat-thread": ChatThreadExample,
 };
 export const previewIcons = { FileText, Globe };
 
