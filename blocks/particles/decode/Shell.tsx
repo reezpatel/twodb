@@ -20,7 +20,7 @@ function directories(all: Session[]) {
   return [...by];
 }
 
-export interface ShellProps {
+interface ShellProps {
   /** The path of the entry in the menu. */
   active: string;
   way: BreadcrumbItem[];

@@ -37,8 +37,8 @@ export interface ComposerProps {
   /** Below the text: choices at the left, buttons at the right. */
   start?: React.ReactNode;
   end?: React.ReactNode;
-  /** `line`: `start` and `end` are beside the text, as in a messenger. */
-  layout?: "box" | "line";
+  /** `line`: controls beside the text. `adaptive`: one line first, actions below once the text wraps. */
+  layout?: "box" | "line" | "adaptive";
   autoFocus?: boolean;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }
@@ -55,6 +55,8 @@ function Marked({ text, at }: { text: string; at?: readonly number[] }) {
 /** Where one writes to an agent: a text that grows, suggestions while typing, and a line with choices and buttons. */
 export function Composer({ label, placeholder, value, onChange, onCursor, onSend, onEscape, onFiles, suggestions = [], suggestionsLabel = "Suggestions", suggestionsNote, onPick, onCloseSuggestions, hint, above, start, end, layout = "box", autoFocus, inputRef }: ComposerProps) {
   const line = layout === "line";
+  const adaptive = layout === "adaptive";
+  const [multiline, setMultiline] = React.useState(false);
   const id = React.useId();
   const own = React.useRef<HTMLTextAreaElement>(null);
   const field = inputRef ?? own;
@@ -66,13 +68,26 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
   React.useLayoutEffect(() => {
     const f = field.current;
     if (!f) return;
-    f.style.height = "auto";
-    f.style.height = `${f.scrollHeight}px`;
-  }, [value, field]);
+    const size = () => {
+      f.style.height = "auto";
+      f.style.height = `${f.scrollHeight}px`;
+      if (adaptive) {
+        const styles = getComputedStyle(f);
+        const lineHeight = parseFloat(styles.lineHeight) || 20;
+        const padding = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+        setMultiline(f.scrollHeight > Math.ceil(lineHeight + padding) + 1);
+      }
+    };
+    size();
+    if (!adaptive || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(size);
+    observer.observe(f);
+    return () => observer.disconnect();
+  }, [value, field, adaptive]);
   const chosen = suggestions[Math.min(at, suggestions.length - 1)];
   const open = suggestions.length > 0 || !!suggestionsNote;
   return (
-    <div data-slot="composer" className="typ-body relative rounded-[14px] border border-outline bg-elevation-4 focus-within:border-ion-deep">
+    <div data-slot="composer" data-layout={layout} data-multiline={adaptive && multiline ? "" : undefined} className="typ-body relative rounded-[14px] border border-outline bg-elevation-4 focus-within:border-ion-deep">
       {open ? (
         <div className="absolute inset-x-0 bottom-full z-40 mb-2 overflow-hidden rounded-lg border border-outline bg-popover shadow-xl">
           <ul ref={list} id={id} role="listbox" aria-label={suggestionsLabel} className="max-h-72 overflow-y-auto p-1">
@@ -105,8 +120,8 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
         {suggestions.length ? `${suggestions.length} suggestions. Arrow keys choose, Enter takes one` : ""}
       </span>
       {above ? <div className="flex flex-col gap-2 border-b border-outline p-2">{above}</div> : null}
-      <div className={line ? "flex items-end gap-1 p-1" : undefined}>
-        {line && start ? <div className="flex shrink-0 items-center">{start}</div> : null}
+      <div className={line ? "flex items-end gap-1 p-1" : adaptive ? multiline ? "flex flex-col" : "flex items-center gap-1 p-1 pr-1.5" : undefined}>
+        {(line || (adaptive && !multiline)) && start ? <div className="flex shrink-0 items-center">{start}</div> : null}
         <div className="relative min-w-0 flex-1">
         {hint ? (
           <div aria-hidden className="typ-base-muted pointer-events-none absolute inset-0 overflow-hidden px-3.5 py-2.5 leading-5 whitespace-pre-wrap ">
@@ -148,12 +163,12 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
             e.preventDefault();
             e.stopPropagation();
           }}
-          className="typ-base-muted relative block max-h-[33dvh] min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2.5 leading-5 outline-none pointer-coarse:leading-5"
+          className={cn("typ-base-muted relative block max-h-[33dvh] min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2.5 leading-5 outline-none pointer-coarse:leading-5", adaptive && !multiline && "pl-2")}
         />
         </div>
-        {line && end ? <div className="flex shrink-0 items-center gap-1">{end}</div> : null}
+        {(line || (adaptive && !multiline)) && end ? <div className="flex shrink-0 items-center gap-1">{end}</div> : null}
       </div>
-      {!line && (start || end) ? (
+      {((!line && !adaptive) || (adaptive && multiline)) && (start || end) ? (
         <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1.5">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{start}</div>
           <div className="flex shrink-0 items-center gap-1">{end}</div>

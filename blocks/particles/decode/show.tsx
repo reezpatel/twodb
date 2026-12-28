@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { BrandIcon, Chip, Spinner, StateDot, type StateDotProps } from "../../src";
 import { useMockCall } from "../parts/loaded";
 import { useToast } from "../parts/toasts";
-import { workers } from "./mock";
+import { models, workers } from "./mock";
 import type { Session } from "./types";
 
 const short = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
@@ -58,6 +58,10 @@ export function markerOf(...all: Session[]): ReactNode {
 export function AgentIcon({ id }: { id: string }) {
   return id === "claude" || id === "antigravity" ? <BrandIcon brand={id} colored /> : <CodeXml className="size-4" />;
 }
+
+const brands = { claude: "claude", codex: "codex", ollama: "ollama" } as const;
+/** Each provider with its logo. */
+export const modelGroups = models.map((g) => ({ ...g, icon: g.id in brands ? <BrandIcon brand={brands[g.id as keyof typeof brands]} colored /> : undefined }));
 
 /** For the button of a dialog. */
 export function useMockSave(onClose: () => void, text = "This is a mock, nothing was changed.") {

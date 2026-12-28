@@ -1,24 +1,30 @@
 import type { ComponentType } from "react";
 import { useState } from "react";
-import { Alert, Badge, Button, Input, Select, Stack, Textarea } from "@twodb/blocks/atoms";
+import { Badge, Button, Input, Select, Stack, Textarea } from "@twodb/blocks/atoms";
 import { Text } from "@twodb/blocks/photons";
 import {
- Disclosure, EmptyState, Field, Sidebar,
- Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Toaster,
- type ToastData,
+ Field, Sidebar,
+ Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@twodb/blocks/elements";
 import { Dashboard, DataGrid, Figure, Figures, Meter, PinsList, type GridColumn, type GridLine, type PinListItem } from "@twodb/blocks/compound";
-import { FileText, Globe, Inbox, Plus, Settings, Sparkles } from "lucide-react";
+import { FileText, Globe, Inbox, Settings, Sparkles } from "lucide-react";
 import { TypographyExample } from "./Typography";
 import { ColorsExample } from "./Colors";
 import { ButtonsExample } from "./Buttons";
 import { AccordionExample, ChipsExample, BreadcrumbExample, InputExample, TextareaExample, CheckboxExample, SwitchExample, SelectExample } from "./AtomControls";
 import { BadgesExample } from "./Badges";
 import { CollapsibleExample, DrawerExample } from "./AdditionalAtoms";
-import { KbdExample, ProgressExample, RadioGroupExample, TabsExample, SeparatorExample, SkeletonExample, SliderExample, SpinnerExample, ToggleGroupExample } from "./ControlAtoms";
+import { KbdExample, ProgressExample, RadioGroupExample, TabsExample, SeparatorExample, SkeletonExample, SliderExample, ScrubberExample, SpinnerExample, ToggleGroupExample } from "./ControlAtoms";
 import { InteractionsExample } from "./Interactions";
 import { CommandPaletteExample } from "./CommandPalette";
 import { AiComposerExample } from "./AiComposer";
+import { PlanExample } from "./Plan";
+import { ContextMeterExample } from "./ContextMeter";
+import { ActivityHeatmapExample } from "./ActivityHeatmap";
+import { DailyAgendaExample } from "./DailyAgenda";
+import { EmptyStateExample, FeedbackExample } from "./Feedback";
+import { FileTreeExample } from "./FileTree";
+import { ChatSurfaceExample, ChatThreadExample } from "./ChatSurface";
 import { AvatarsExample } from "./Avatars";
 import { DialogExample } from "./Dialogs";
 import { PopoverExample } from "./Popover";
@@ -46,11 +52,6 @@ function SidebarExample() {
 
 function TableExample() {
  return <Table><TableHeader><TableRow><TableHead>Component</TableHead><TableHead>Category</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{[["Button", "Atoms"], ["Field", "Elements"], ["PinsList", "Compound"]].map(([name, category]) => <TableRow key={name}><TableCell>{name}</TableCell><TableCell>{category}</TableCell><TableCell><Badge tone="success" size="sm">Stable</Badge></TableCell></TableRow>)}</TableBody></Table>;
-}
-
-function FeedbackExample() {
- const [toasts, setToasts] = useState<ToastData[]>([]);
- return <Stack gap="lg"><Alert tone="info" title="A helpful update">Everything is up to date.</Alert><EmptyState icon={<Inbox />} title="Nothing here" description="Create the first item." action={<Button size="sm"><Plus /> Create item</Button>} /><Disclosure label="More details"><p className="typ-body-muted">Disclosure keeps secondary information out of the way until it is needed.</p></Disclosure><Button variant="outline" onClick={() => setToasts([{ id: 1, message: "Changes saved", tone: "success" }])}>Show toast</Button><Toaster toasts={toasts} onDismiss={() => setToasts([])} /></Stack>;
 }
 
 const initialPins: PinListItem[] = [{ id: "docs", title: "Blocks documentation", url: "https://app.twodb.io", kind: "link" }, { id: "note", title: "Design principles", note: "Use shared roles and purposeful variants.", kind: "note" }];
@@ -88,7 +89,7 @@ export const examples: Record<Exclude<ExampleId, "theme-preview" | ParticleId>, 
  buttons: ButtonsExample, card: CardsExample, checkbox: CheckboxExample, chips: ChipsExample,
  collapsible: CollapsibleExample, drawer: DrawerExample,
  kbd: KbdExample, progress: ProgressExample, "radio-group": RadioGroupExample, tabs: TabsExample,
- separator: SeparatorExample, skeleton: SkeletonExample, slider: SliderExample, spinner: SpinnerExample, "toggle-group": ToggleGroupExample,
+ separator: SeparatorExample, skeleton: SkeletonExample, slider: SliderExample, spinner: SpinnerExample, scrubber: ScrubberExample, "toggle-group": ToggleGroupExample,
  dialog: DialogExample, input: InputExample, popover: PopoverExample, menu: MenuExample,
  select: SelectExample, switch: SwitchExample, textarea: TextareaExample, colors: ColorsExample, typography: TypographyExample,
  "alert-dialog": AlertDialogExample, "multi-select": MultiSelectExample, calendar: CalendarExample, "confirm-dialog": ConfirmDialogShowcase,
@@ -97,7 +98,7 @@ export const examples: Record<Exclude<ExampleId, "theme-preview" | ParticleId>, 
  interactions: InteractionsExample, "command-palette": CommandPaletteExample,
  fields: FieldsExample, sidebar: SidebarExample, sidenav: SidebarExample, table: TableExample, feedback: FeedbackExample,
  "pins-list": PinsListExample, dashboard: DashboardExample, figures: FiguresExample, "data-grid": DataGridExample,
- "data-table": DataGridExample, "ai-composer": AiComposerExample,
+ "data-table": DataGridExample, plan: PlanExample, "empty-state": EmptyStateExample, "file-tree": FileTreeExample, "activity-heatmap": ActivityHeatmapExample, "daily-agenda": DailyAgendaExample, "context-meter": ContextMeterExample, "ai-composer": AiComposerExample, "chat-surface": ChatSurfaceExample, "chat-thread": ChatThreadExample,
 };
 export const previewIcons = { FileText, Globe };
 

@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Kbd, Progress, RadioGroup, Separator, Skeleton, Slider, Spinner, Stack, Tabs, ToggleGroup } from "@twodb/blocks/atoms";
+import { Kbd, Progress, RadioGroup, Separator, Skeleton, Slider, Spinner, Stack, ToggleGroup, Scrubber } from "@twodb/blocks/atoms";
 import { AtomSection, AtomShowcase, AtomUsage } from "./AtomShowcase";
-
-const tabItems = [{ value: "overview", label: "Overview" }, { value: "activity", label: "Activity" }, { value: "settings", label: "Settings" }];
+export { TabsExample } from "./Tabs";
 
 export function KbdExample() {
  return <AtomShowcase title="Kbd" description="Compact keyboard keys for shortcuts and instructions."><AtomSection id="kbd-shortcuts" title="Keyboard shortcuts"><div className="flex flex-wrap items-center gap-2 px-4 py-5"><Kbd>⌘</Kbd><Kbd>K</Kbd><span className="typ-caption">Command menu</span><Separator orientation="vertical" className="mx-2 h-5" /><Kbd>Shift</Kbd><Kbd>Enter</Kbd><span className="typ-caption">Submit</span><Separator orientation="vertical" className="mx-2 h-5" /><Kbd>Esc</Kbd><span className="typ-caption">Close</span></div></AtomSection><AtomSection id="kbd-variants" title="Variants" count={2}><div className="flex flex-wrap items-center gap-6 px-4 py-5"><div className="flex items-center gap-2"><Kbd>⌘</Kbd><Kbd>K</Kbd><span className="typ-caption">Default</span></div><div className="flex items-center gap-2"><Kbd variant="faded">⌘</Kbd><Kbd variant="faded">K</Kbd><span className="typ-caption">Faded background</span></div></div></AtomSection><AtomUsage label="Kbd" code={`<Kbd>⌘</Kbd><Kbd>K</Kbd>\n<Kbd variant="faded">⌘</Kbd><Kbd variant="faded">K</Kbd>`} /></AtomShowcase>;
@@ -16,11 +15,6 @@ export function RadioGroupExample() {
  const [schedule, setSchedule] = useState("daily");
  const options = [{ value: "daily", label: "Daily", description: "Every day" }, { value: "weekly", label: "Weekly", description: "Once a week" }];
  return <AtomShowcase title="Radio group" description="Choose exactly one option from a short, related set."><AtomSection id="radio-default" title="Schedule"><div className="max-w-lg px-4 py-5"><RadioGroup label="Schedule" value={schedule} onValueChange={setSchedule} options={options} /></div></AtomSection><AtomSection id="radio-disabled" title="Disabled"><div className="max-w-lg px-4 py-5"><RadioGroup label="Disabled schedule" value="daily" disabled options={options} /></div></AtomSection><AtomUsage label="Radio group" code={`<RadioGroup\n  label="Schedule"\n  value={value}\n  onValueChange={setValue}\n  options={options}\n/>`} /></AtomShowcase>;
-}
-
-export function TabsExample() {
- const [value, setValue] = useState("overview");
- return <AtomShowcase title="Tabs" description="Switch between related views without leaving the current context."><AtomSection id="tabs-variants" title="Variants" count={3}><Stack gap="lg" className="px-4 py-5">{(["underline", "pills", "outline"] as const).map((variant) => <Stack key={variant} gap="sm"><p className="typ-caption-strong">{variant}</p><Tabs label={`${variant} tabs`} variant={variant} value={value} onValueChange={setValue} items={tabItems} /></Stack>)}</Stack></AtomSection><AtomSection id="tabs-selected" title="Current selection"><p className="typ-body-muted px-4 py-5">The {value} tab is selected.</p></AtomSection><AtomUsage label="Tabs" code={`<Tabs\n  label="Workspace views"\n  items={items}\n  value={value}\n  onValueChange={setValue}\n  variant="underline"\n/>`} /></AtomShowcase>;
 }
 
 export function SeparatorExample() {
@@ -47,3 +41,9 @@ export function ToggleGroupExample() {
  return <AtomShowcase title="Toggle group" description="A compact group of options that can be switched on or off."><AtomSection id="toggle-multiple" title="Multiple selection"><div className="px-4 py-5"><ToggleGroup label="Text style" multiple value={multiple} onValueChange={setMultiple} options={[{ value: "bold", label: "Bold" }, { value: "italic", label: "Italic" }, { value: "underline", label: "Underline" }]} /></div></AtomSection><AtomSection id="toggle-single" title="Single selection"><div className="px-4 py-5"><ToggleGroup label="Text alignment" value={single} onValueChange={setSingle} options={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" }]} /></div></AtomSection><AtomUsage label="Toggle group" code={`<ToggleGroup\n  label="Text style"\n  multiple\n  value={value}\n  onValueChange={setValue}\n  options={options}\n/>`} /></AtomShowcase>;
 }
 
+
+export function ScrubberExample() {
+ const [opacity, setOpacity] = useState(0.48);
+ const [volume, setVolume] = useState(36);
+ return <AtomShowcase title="Scrubber" description="Drag across a compact field to change a numeric value, or use the arrow keys."><AtomSection id="scrubber-default" title="Continuous value"><Stack gap="sm" className="max-w-lg px-4 py-5"><Scrubber label="Opacity" value={opacity} onValueChange={setOpacity} /><p className="typ-caption">Value: {opacity.toFixed(2)} · Arrow keys adjust by 0.01.</p></Stack></AtomSection><AtomSection id="scrubber-custom" title="Range, step, and ticks"><div className="max-w-lg px-4 py-5"><Scrubber label="Volume" min={0} max={100} step={5} decimals={0} ticks={4} value={volume} onValueChange={setVolume} /></div></AtomSection><AtomSection id="scrubber-uncontrolled" title="Uncontrolled"><div className="max-w-lg px-4 py-5"><Scrubber label="Scale" defaultValue={1.25} min={0.5} max={2} step={0.05} decimals={2} ticks={3} /></div></AtomSection><AtomSection id="scrubber-disabled" title="Disabled"><div className="max-w-lg px-4 py-5"><Scrubber label="Brightness" defaultValue={0.6} disabled /></div></AtomSection><AtomUsage label="Scrubber" code={`<Scrubber label="Opacity" value={value} onValueChange={setValue} min={0} max={1} step={0.01} decimals={2} />`} /></AtomShowcase>;
+}

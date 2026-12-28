@@ -204,10 +204,10 @@ export function QuoteBox({ name, tone, children, onOpen, action }: QuoteBoxProps
   const inside = (
     <>
       <span className={cn(nameVariants({ tone }), "block max-w-full")}>{name}</span>
-      <span className="typ-code line-clamp-2 leading-4 [overflow-wrap:anywhere]">{children}</span>
+      <span className="typ-body line-clamp-2 leading-5 [overflow-wrap:anywhere]">{children}</span>
     </>
   );
-  const box = "typ-body min-w-0 flex-1 rounded-[8px] border-l-[3px] border-ion-deep bg-ink/[0.06] px-2.5 py-1.5 text-left ";
+  const box = "typ-body min-w-0 flex-1 rounded-r-[8px] rounded-l-none border-l-[3px] border-ion-deep bg-ink/[0.06] px-2.5 py-1.5 text-left ";
   return (
     <div data-slot="quote-box" className="flex min-w-0 items-center gap-1">
       {onOpen ? (

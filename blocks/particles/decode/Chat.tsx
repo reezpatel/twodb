@@ -1,15 +1,15 @@
 import { ArrowUp, Bot, File, Paperclip, SquareSlash, Square, X } from "lucide-react";
 import { useState } from "react";
 import {
-  AgentLog, Alert, AskCard, Button, ChatBubble, Composer, ComposerPlace, DiffView, Disclosure, EmptyState, FileCard, FilePicker, IconButton, Input, LineCount, LogNote, Markdown, ModelPicker, OptionList, Output, Spacer, Stack, Step, Text, WorkingLine,
+  AgentLog, Alert, AskCard, Button, ChatBubble, Composer, ComposerPlace, ContextMeter, DiffView, Disclosure, EmptyState, FileCard, FilePicker, IconButton, Input, LineCount, LogNote, Markdown, ModelPicker, OptionList, Output, Spacer, Stack, Step, Text, WorkingLine,
   useLargeViewport, type ComposerOffer,
 } from "../../src";
 import { open } from "../particle";
 import { useMockCall } from "../parts/loaded";
 import { useToast } from "../parts/toasts";
 import type { ScreenProps } from "./index";
-import { commands, found, logs, longQuestions, models, questions } from "./mock";
-import { agentOf, count, isGone, usd } from "./show";
+import { commands, found, logs, longQuestions, questions } from "./mock";
+import { agentOf, isGone, modelGroups, usd } from "./show";
 import type { Entry, Session } from "./types";
 
 /** The conversation, and below it where one writes or answers. */
@@ -145,11 +145,12 @@ function Write({ of: s, busy, lost, state, picking, onPicking }: { of: Session; 
                 </IconButton>
               )}
             </FilePicker>
-            <ModelPicker groups={models} value={model} onChange={setModel} effort={effort} onEffortChange={setEffort} size="sm" span="auto" open={picking} onOpenChange={onPicking} />
+            <ModelPicker groups={modelGroups} value={model} onChange={setModel} effort={effort} onEffortChange={setEffort} size="sm" span="auto" open={picking} onOpenChange={onPicking} />
             {s.context ? (
-              <Text as="span" variant="caption" title="How full the memory of the model is, and what it has cost">
-                {Math.round((s.context.used / s.context.size) * 100)}% of {count(s.context.size)} · {usd(s.context.cost)}
-              </Text>
+              <>
+                <ContextMeter used={s.context.used} limit={s.context.size} />
+                <Text as="span" variant="caption" title="What this session has cost">{usd(s.context.cost)}</Text>
+              </>
             ) : null}
           </>
         }

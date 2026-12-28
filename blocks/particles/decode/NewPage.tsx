@@ -1,12 +1,12 @@
-import { ArrowUp, ChevronDown, Folder as FolderSign, FolderSearch, House, Laptop } from "lucide-react";
+import { ArrowUp, Folder as FolderSign, FolderSearch, House, Laptop } from "lucide-react";
 import { useRef, useState } from "react";
 import { Alert, Button, Composer, EmptyState, Field, FormDialog, Grid, Input, ItemCard, LineCount, ModelPicker, OpenRow, OpenRows, Page, PageHeader, Section, Select, Skeleton, Stack, Text, Tile } from "../../src";
 import { useMockCall } from "../parts/loaded";
 import { open } from "../particle";
 import { useOffers } from "./Chat";
 import type { ScreenProps } from "./index";
-import { disks, folders, models, sessions, workers } from "./mock";
-import { AgentIcon, StatusChip, agentOf, ago } from "./show";
+import { disks, folders, sessions, workers } from "./mock";
+import { AgentIcon, StatusChip, modelGroups, agentOf, ago } from "./show";
 import type { Session, Worker } from "./types";
 
 /** The first page: say what is to be done, and see what needs somebody. */
@@ -50,7 +50,7 @@ function Start({ state, dialog, item, go }: Pick<ScreenProps, "state" | "dialog"
   const folder = here.find((f) => f.path === picked) ?? here[0];
   const [chosen, setAgent] = useState(state === "not-ready" ? "antigravity" : "decode");
   const agent = worker.agents.find((a) => a.id === chosen) ?? worker.agents[0]!;
-  const [model, setModel] = useState(models[0]!.models[0]!.id);
+  const [model, setModel] = useState(modelGroups[0]!.models[0]!.id);
   const [effort, setEffort] = useState("");
   const { list, pick } = useOffers(text, setText);
   const start = useMockCall(() => open("/decode/s/sign-in"));
@@ -76,13 +76,7 @@ function Start({ state, dialog, item, go }: Pick<ScreenProps, "state" | "dialog"
         autoFocus
         start={
           agent.id === "decode" ? (
-            <ModelPicker groups={models} value={model} onChange={setModel} effort={effort} onEffortChange={setEffort} open={dialog === "model"} onOpenChange={(on) => go({ dialog: on ? "model" : null })}>
-              {({ model, effort }) => (
-                <Button variant="quiet" size="sm">
-                  {model?.label} {effort} <ChevronDown />
-                </Button>
-              )}
-            </ModelPicker>
+            <ModelPicker size="sm" span="auto" groups={modelGroups} value={model} onChange={setModel} effort={effort} onEffortChange={setEffort} open={dialog === "model"} onOpenChange={(on) => go({ dialog: on ? "model" : null })} />
           ) : (
             <Text as="span" variant="caption">The agent chooses its model</Text>
           )
@@ -111,7 +105,7 @@ function Start({ state, dialog, item, go }: Pick<ScreenProps, "state" | "dialog"
   );
 }
 
-export function SessionCard({ of: s }: { of: Session }) {
+function SessionCard({ of: s }: { of: Session }) {
   return (
     <ItemCard
       hatched

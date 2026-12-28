@@ -1,5 +1,5 @@
 /** Made-up data in the form of the worker and the hub. */
-import type { ModelGroup } from "../../src";
+import type { ModelGroup, PlanTask } from "../../src";
 import type { ChangedFile, Entry, Folder, Line, Run, Session, Shared, Worker } from "./types";
 
 const MINUTE = 60_000;
@@ -102,11 +102,11 @@ export const logs: Record<string, Entry[]> = {
   "old-1": [{ type: "user", text: "Rename the tables of Fincal." }, { type: "text", text: "Done." }],
   "old-2": [{ type: "user", text: "Try the editor." }, { type: "note", text: "Stopped" }],
 };
-export const plan = [
-  { text: "Find why the session ends", state: "completed" },
-  { text: "Let one call renew the token", state: "completed" },
-  { text: "Run all tests of the client", state: "in_progress" },
-  { text: "Open a pull request", state: "pending" },
+export const plan: PlanTask[] = [
+  { id: "1", content: "Find why the session ends", status: "completed" },
+  { id: "2", content: "Let one call renew the token", status: "completed" },
+  { id: "3", content: "Run all tests of the client", status: "in_progress" },
+  { id: "4", content: "Open a pull request", status: "pending" },
 ];
 export const questions = [
   { id: "missing", text: "What should happen to invoices without a customer?", multiple: false, own: true, options: ["Make one customer “Unknown” for them", "Leave them in the old table", "Stop, I look at them first"] },

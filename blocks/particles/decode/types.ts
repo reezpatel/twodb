@@ -1,5 +1,5 @@
 /** As in `contracts/worker-api` and `contracts/decode-api`, but only what the screens need. */
-export type Status = "new" | "working" | "waiting" | "sleeping" | "done" | "failed" | "stopped";
+type Status = "new" | "working" | "waiting" | "sleeping" | "done" | "failed" | "stopped";
 /** Given by the user, to keep order. It says nothing about what the agent does. */
 export type Tag = "progress" | "review" | "hold" | "done" | "attention";
 export interface Session {
@@ -56,7 +56,7 @@ export interface Folder {
   only?: { skills?: string[]; servers?: string[]; subagents?: string[] };
 }
 export type Line = { kind: "same" | "added" | "removed" | "gap"; text: string; before?: number; after?: number };
-export type StepKind = "read" | "edit" | "search" | "execute" | "agent" | "fetch";
+type StepKind = "read" | "edit" | "search" | "execute" | "agent" | "fetch";
 /** One entry of a conversation. */
 export type Entry =
   | { type: "user"; text: string; from?: string }

@@ -1,7 +1,7 @@
 import { ArrowLeft, Bell, CodeXml, ExternalLink, GitCompare, GitPullRequest, History, Info as InfoSign, NotebookPen, Pause, Play, Plus, RefreshCw, RotateCw, ScanSearch, Square, SquareTerminal, Trash2, X, Zap } from "lucide-react";
 import { useCallback, useState, type ComponentType, type ReactNode } from "react";
 import {
-  Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, Gauge, Grid, IconButton, Input, LineCount, Meter, OpenRow, OpenRows, Output, PlanSteps, Progress, Row, Rows, Section, Select, Spacer, Stack, StateDot, TerminalView, Text, Textarea, Toolbar, WebFrame, type TerminalControl,
+  Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, Gauge, Grid, IconButton, Input, LineCount, Meter, OpenRow, OpenRows, Output, Plan, Row, Rows, Section, Select, Spacer, Stack, StateDot, TerminalView, Text, Textarea, Toolbar, WebFrame, type TerminalControl,
 } from "../../src";
 import { useMockCall } from "../parts/loaded";
 import type { ScreenProps } from "./index";
@@ -36,10 +36,8 @@ export const partsOf = (s: Session) => parts.filter((p) => (!p.commands || worke
 
 /** For the title of a `Section`, which is larger for pages. */
 const Small = ({ children }: { children: string }) => <Text as="span" type="heading-6">{children}</Text>;
-/** The tabs only have signs, so the name is here. */
-const Body = ({ title, children }: { title?: string; children: ReactNode }) => (
+const Body = ({ children }: { children: ReactNode }) => (
   <Stack grow scroll="y" padding="md" gap="md">
-    {title ? <Text as="h2" type="heading-6">{title}</Text> : null}
     {children}
   </Stack>
 );
@@ -48,23 +46,11 @@ const Body = ({ title, children }: { title?: string; children: ReactNode }) => (
 function Info({ of: s, state, dialog, go }: PanelProps) {
   const { commands } = workerOf(s);
   const steps = state !== "loading" && logs[s.id]?.some((e) => e.type === "plan") ? plan : [];
-  const done = steps.filter((p) => p.state === "completed").length;
-  const text = `${done} of ${steps.length} done`;
   const all = s.id === "sign-in" ? pulls : [];
   return (
     <Stack grow fill>
-      <Body title="Info">
-        <Section title={<Small>Plan</Small>}>
-          {steps.length ? (
-            <>
-              <Text variant="caption">{text}</Text>
-              <Progress label={text} value={(done / steps.length) * 100} />
-              <PlanSteps steps={steps} />
-            </>
-          ) : (
-            <Text variant="hint">None yet. The agent makes one for longer tasks.</Text>
-          )}
-        </Section>
+      <Body>
+        <Plan todos={steps} emptyText="None yet. The agent makes one for longer tasks." />
         {commands ? (
           <Section title={<Small>Pull requests</Small>} actions={<IconButton label="Add a pull request" onClick={() => go({ dialog: "pull" })}><Plus /></IconButton>}>
             {all.length ? (
@@ -133,7 +119,7 @@ function Changes({ of: s, state, dialog, item, go }: PanelProps) {
   const all = state === "clean" || !s.changed ? [] : files;
   const chosen = all.filter((f) => !out.includes(f.path));
   return (
-    <Body title="Changes">
+    <Body>
       <Stack direction="row" gap="sm" align="center">
         <Text variant="mono" truncate>{s.id}</Text>
         <Chip readOnly size="sm">1 commit not pushed</Chip>
@@ -210,7 +196,7 @@ function Runs({ state, dialog, item, go }: PanelProps) {
       </Stack>
     );
   return (
-    <Body title="Terminals and jobs">
+    <Body>
       <Stack direction="row" gap="sm">
         <Button size="sm" variant="secondary" onClick={() => go({ item: "shell" })}><SquareTerminal /> New terminal</Button>
         <Button size="sm" variant="secondary" onClick={() => go({ dialog: "job" })}><Play /> Start a job</Button>
@@ -233,7 +219,7 @@ const editorPage = `data:text/html,${encodeURIComponent('<body style="margin:0;h
 function Editor({ of: s, state }: PanelProps) {
   if (state === "installing")
     return (
-      <Body title="Editor">
+      <Body>
         <Meter label="Installing the editor" part={0.42} value="50 of 119 MB" hint={`Only this once on ${s.worker}.`} />
       </Body>
     );
@@ -254,7 +240,7 @@ function Pokes({ of: s, dialog, go }: PanelProps) {
   const [kind, setKind] = useState("after");
   const all = s.id === "sign-in" ? pokes : [];
   return (
-    <Body title="Pokes">
+    <Body>
       <Text variant="hint">A poke wakes the agent with a message: later, again and again, or when something has happened. Stop pauses all of them.</Text>
       {all.length ? (
         <Rows>
@@ -296,7 +282,7 @@ function Pokes({ of: s, dialog, go }: PanelProps) {
 function Checkpoints({ dialog, item, go }: PanelProps) {
   const to = checkpoints.find((c) => c.id === item);
   return (
-    <Body title="Checkpoints">
+    <Body>
       <Text variant="hint">The files of the folder, saved before each message. Going back changes only the files, not the conversation.</Text>
       <Rows>
         {checkpoints.map((c) => (
@@ -321,7 +307,7 @@ function Checkpoints({ dialog, item, go }: PanelProps) {
 
 function Notes({ of: s }: PanelProps) {
   return (
-    <Body title="Notes">
+    <Body>
       <Text variant="hint">Only for you. The agent never gets them.</Text>
       <Textarea aria-label="Notes" rows={18} defaultValue={s.id === "sign-in" ? notes : ""} placeholder="What you want to remember about this session" />
       <Text variant="caption" role="status">Saved</Text>
@@ -351,7 +337,7 @@ function Inspector({ item, go }: PanelProps) {
       </Stack>
     );
   return (
-    <Body title="Inspector">
+    <Body>
       <Text variant="hint">Everything that was sent to the model and what came back, kept for 3 days on the worker. It can contain secrets from files.</Text>
       <OpenRows label="Requests">
         {requests.map((r) => (
