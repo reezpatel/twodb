@@ -25,7 +25,7 @@ function setTag(id: string, tag: Tag | undefined) {
 
 export function TagBadge({ tag }: { tag: Tag }) {
   const { short, name, tone } = tags[tag];
-  return <Badge size="sm" tone={tone} role="img" aria-label={`Tag: ${name}`} title={name}>{short}</Badge>;
+  return <Badge size="xs" tone={tone} role="img" aria-label={`Tag: ${name}`} title={name}>{short}</Badge>;
 }
 /** For the menu of a session. */
 export function TagItems({ of: s }: { of: Session }) {

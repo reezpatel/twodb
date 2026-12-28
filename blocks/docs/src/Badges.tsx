@@ -15,8 +15,8 @@ export function BadgesExample() {
     <AtomSection id="badge-variations" title="Badge variations" count={4}>
      <div className="flex flex-wrap items-center gap-3 px-4 py-5"><Badge shape="pill" icon={<Check />} tone="success">Verified</Badge><Badge size="sm" shape="pill">Compact</Badge><Badge casing="upper" tone="info">Release</Badge><Badge font="mono">v2.0.57</Badge></div>
     </AtomSection>
-    <AtomSection id="badge-sizes" title="Badge sizes" count={3}>
-     <div className="flex flex-wrap items-center gap-4 px-4 py-5"><Badge size="sm">Small</Badge><Badge size="md">Medium</Badge><Badge size="lg">Large</Badge></div>
+    <AtomSection id="badge-sizes" title="Badge sizes" count={4}>
+     <div className="flex flex-wrap items-center gap-4 px-4 py-5"><Badge size="xs">XS</Badge><Badge size="sm">Small</Badge><Badge size="md">Medium</Badge><Badge size="lg">Large</Badge></div>
     </AtomSection>
    </div>
 

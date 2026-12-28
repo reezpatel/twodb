@@ -90,7 +90,7 @@ export function Shell({ active, way, actions, empty = false, children }: ShellPr
         return {
           id: `/decode/s/${s.id}`,
           label: s.title,
-          meta: tag ? <TagBadge tag={tag} /> : undefined,
+          media: tag ? <TagBadge tag={tag} /> : undefined,
           // Under the pointer, the menu takes the place of it.
           badge: marker || s.queue?.length ? (
             <Stack direction="row" gap="xs" align="center" justify="end">

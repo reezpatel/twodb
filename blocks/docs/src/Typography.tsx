@@ -117,11 +117,12 @@ export function TypographyExample() {
         </div>
 
         <section aria-labelledby="special-text" className="overflow-hidden rounded-lg border border-outline bg-card">
-          <SectionTitle id="special-text" title="Display, title & inverse" count={4} />
+          <SectionTitle id="special-text" title="Display, title, inverse & tag" count={5} />
           <div className="border-b border-outline px-4 py-5"><span className="typ-code">typ-display</span><p className="typ-display mt-3">A distinctive opening.</p></div>
           <div className="border-b border-outline px-4 py-4"><span className="typ-code">typ-title</span><span className="typ-hint float-right">24px / 30px · ink · normal</span><p className="typ-title mt-2">A feature or documentation title.</p></div>
           <div className="bg-ink px-4 py-4"><span className="typ-code typ-inverse">typ-inverse</span><span className="typ-hint-inverse float-right">15px · paper · light</span><p className="typ-inverse mt-2">Readable text on a solid ink surface.</p></div>
           <div className="bg-ink border-t border-paper/20 px-4 py-4"><span className="typ-code typ-inverse">typ-hint-inverse</span><span className="typ-hint-inverse float-right">12px · paper · light</span><p className="typ-hint-inverse mt-2">Compact supporting text on a solid ink surface.</p></div>
+          <div className="border-t border-outline px-4 py-4"><span className="typ-code">typ-tag</span><span className="typ-hint float-right">10px · colour of the badge · medium</span><p className="typ-info-body typ-tag mt-2">IP</p></div>
         </section>
 
         <section aria-labelledby="text-layout" className="overflow-hidden rounded-lg border border-outline bg-card">

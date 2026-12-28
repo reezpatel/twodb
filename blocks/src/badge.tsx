@@ -24,6 +24,8 @@ const badgeVariants = cva(
         solid: "border-ink bg-ink typ-body-bold-inverse",
       },
       size: {
+        /** For two or three letters in a dense list. Two letters are equally wide, whichever they are. */
+        xs: "typ-tag h-4 min-w-6 justify-center gap-0.5 px-0.5 [&_svg]:size-2.5",
         sm: "typ-hint h-5 gap-1 px-1.5 [&_svg]:size-3",
         md: "typ-body h-6 px-2 [&_svg]:size-3",
         lg: "typ-body h-7 px-2.5",

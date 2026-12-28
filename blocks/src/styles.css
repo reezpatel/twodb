@@ -357,6 +357,8 @@
   .typ-danger-body { @apply text-[13px] font-light text-destructive; }
   .typ-warning-body { @apply text-[13px] font-light text-warning; }
   .typ-info-body { @apply text-[13px] font-light text-info; }
+  /* Only the size, for tags of a few letters. The colour comes from the role beside it. */
+  .typ-tag { @apply text-[10px] font-medium; }
 }
 
 /* Legacy default border colour. Tailwind v4's preflight leaves borders at

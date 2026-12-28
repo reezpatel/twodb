@@ -26,7 +26,7 @@ Use the semantic `typ-*` classes for all text. The optional `Text` component acc
 <Text type="body-bold">Emphasized content</Text>
 ```
 
-Available roles: `display`, `title`, `heading-1` through `heading-6`, `base`, `base-strong`, `base-muted`, `body`, `body-bold`, `body-bold-inverse`, `body-muted`, `hint`, `hint-strong`, `hint-inverse`, `label`, `caption`, `caption-strong`, `code`, `code-strong`, `inverse`, `success`, `danger`, `warning`, `info`, and their body-sized `*-body` equivalents. This is the complete set; `TextRole`, the CSS classes, and the Typography showcase use the same list. Use wrapping, alignment, and truncation for layout, not custom type styles.
+Available roles: `display`, `title`, `heading-1` through `heading-6`, `base`, `base-strong`, `base-muted`, `body`, `body-bold`, `body-bold-inverse`, `body-muted`, `hint`, `hint-strong`, `hint-inverse`, `label`, `caption`, `caption-strong`, `tag`, `code`, `code-strong`, `inverse`, `success`, `danger`, `warning`, `info`, and their body-sized `*-body` equivalents. This is the complete set; `TextRole`, the CSS classes, and the Typography showcase use the same list. Use wrapping, alignment, and truncation for layout, not custom type styles.
 
 ```sh
 pnpm lint:typography
