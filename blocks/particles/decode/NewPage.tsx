@@ -10,7 +10,7 @@ import { AgentIcon, StatusChip, agentOf, ago } from "./show";
 import type { Session, Worker } from "./types";
 
 /** The first page: say what is to be done, and see what needs somebody. */
-export function NewPage({ state, dialog, go }: ScreenProps) {
+export function NewPage({ state, dialog, item, go }: ScreenProps) {
   const needs = sessions.filter((s) => !s.parent && !s.archived && (s.status === "waiting" || s.unseen)).sort((a, b) => Number(b.status === "waiting") - Number(a.status === "waiting"));
   return (
     <Page as="div" width="narrow">
@@ -19,7 +19,7 @@ export function NewPage({ state, dialog, go }: ScreenProps) {
       ) : (
         <>
           <PageHeader title="New session" description="Say what the agent should do, and where it works." />
-          {state === "loading" ? <Skeleton className="h-28" /> : <Start state={state} dialog={dialog} go={go} />}
+          {state === "loading" ? <Skeleton className="h-28" /> : <Start state={state} dialog={dialog} item={item} go={go} />}
           {state ? null : (
             <Stack gap="none">
               <Section title="Needs you">
@@ -37,14 +37,16 @@ export function NewPage({ state, dialog, go }: ScreenProps) {
   );
 }
 
-function Start({ state, dialog, go }: Pick<ScreenProps, "state" | "dialog" | "go">) {
+function Start({ state, dialog, item, go }: Pick<ScreenProps, "state" | "dialog" | "item" | "go">) {
+  /** The one whose plus was pressed in the menu. */
+  const asked = folders.find((f) => f.id === item);
   const [text, setText] = useState("");
-  const [at, setAt] = useState(state === "no-commands" ? "hub" : "divine");
+  const [at, setAt] = useState(asked?.worker ?? (state === "no-commands" ? "hub" : "divine"));
   const worker = workers.find((w) => w.id === at)!;
   /** Those that were used before. A new one is added when it is chosen. */
   const [known, setKnown] = useState(state === "first" ? [] : folders);
   const here = known.filter((f) => f.worker === at);
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState(asked?.path);
   const folder = here.find((f) => f.path === picked) ?? here[0];
   const [chosen, setAgent] = useState(state === "not-ready" ? "antigravity" : "decode");
   const agent = worker.agents.find((a) => a.id === chosen) ?? worker.agents[0]!;

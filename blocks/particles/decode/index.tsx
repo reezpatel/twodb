@@ -56,7 +56,7 @@ function View({ path }: { path: string }) {
   }
   return (
     <Shell active="/decode" way={[{ label: "New session" }]} empty={now.state === "no-worker" || now.state === "first"}>
-      <NewPage key={key} {...props} />
+      <NewPage key={`${key} ${now.item}`} {...props} />
     </Shell>
   );
 }

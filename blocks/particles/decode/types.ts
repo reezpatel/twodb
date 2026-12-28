@@ -49,6 +49,8 @@ export interface Folder {
   path: string;
   worker: string;
   space: string;
+  /** Names of what only counts in it. */
+  only?: { skills?: string[]; servers?: string[]; subagents?: string[] };
 }
 export type Line = { kind: "same" | "added" | "removed" | "gap"; text: string; before?: number; after?: number };
 export type StepKind = "read" | "edit" | "search" | "execute" | "agent" | "fetch";

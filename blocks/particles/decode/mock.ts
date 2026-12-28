@@ -16,10 +16,11 @@ export const workers: Worker[] = [
   { id: "atomata", name: "atomata", system: "macOS", version: "2.0.51", link: "lost", commands: true, seen: now - 3 * DAY, agents: [decode] },
 ];
 export const folders: Folder[] = [
-  { id: "f1", name: "twodb", path: "~/workspace/twodb", worker: "divine", space: "Work" },
+  { id: "f1", name: "twodb", path: "~/workspace/twodb", worker: "divine", space: "Work", only: { skills: ["browser-test"], servers: ["postgres"] } },
   { id: "f2", name: "ledger", path: "~/workspace/ledger", worker: "ace", space: "Work" },
   { id: "f3", name: "infra", path: "~/infra", worker: "divine", space: "Home" },
   { id: "f4", name: "notes", path: "~/notes", worker: "hub", space: "Home" },
+  { id: "f5", name: "ledger", path: "~/ledger", worker: "atomata", space: "Work" },
 ];
 /** The folders of each machine, as the worker lists them. One that has none is not in here. `~` is the home folder. */
 export const disks: Record<string, { home: string; folders: Record<string, string[]> }> = {

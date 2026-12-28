@@ -1,12 +1,13 @@
-import { Archive, Ellipsis, Folder, FolderOpen, Plus, Settings } from "lucide-react";
+import { Archive, Ellipsis, Folder, FolderOpen, Plus, Settings, Settings2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, SidebarShell, Stack, Text, useLargeViewport, type BreadcrumbItem, type SidebarItem } from "../../src";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, SidebarShell, Stack, Text, useLargeViewport, useTouch, type BreadcrumbItem, type SidebarItem } from "../../src";
 import { open } from "../particle";
 import { Toasts } from "../parts/toasts";
-import { sessions } from "./mock";
+import { FolderDialog, FolderMenu, type FolderAsk } from "./folder-menu";
+import { folders, sessions } from "./mock";
 import { SessionDialog, SessionMenu } from "./session-menu";
-import { isGone, markerOf, workerOf } from "./show";
-import type { Session } from "./types";
+import { isGone, markerOf } from "./show";
+import type { Folder as Place, Session } from "./types";
 
 /** One for each directory. The same name on another machine is another one. The one used last comes first. */
 function directories(all: Session[]) {
@@ -35,18 +36,50 @@ export function Shell({ active, way, actions, empty = false, children }: ShellPr
   const [shell, setShell] = useState(0);
   const [closed, setClosed] = useState<string[]>([]);
   const toggle = (id: string) => setClosed(closed.includes(id) ? closed.filter((c) => c !== id) : [...closed, id]);
-  /** The session whose menu is open, and the one with a dialog. */
+  /** The session or folder whose menu is open, and the one with a dialog. */
   const [menu, setMenu] = useState<string>();
+  const [folder, setFolder] = useState<{ of: Place; dialog: FolderAsk }>();
+  const touch = useTouch();
+  const start = (of?: Place) => {
+    open(of ? `/decode?item=${of.id}` : "/decode");
+    if (!large) setShell((n) => n + 1);
+  };
   const [asked, setAsked] = useState<{ of: Session; dialog: "rename" | "delete" }>();
   const items = directories(listed).map(([id, all]): SidebarItem => {
     const isOpen = !closed.includes(id);
+    const of = folders.find((f) => f.worker === all[0]!.worker && f.name === all[0]!.folder);
+    const gone = isGone(all[0]!);
+    // Nothing that waits is hidden in a closed one.
+    const marker = isOpen ? undefined : (markerOf(...all) ?? undefined);
     return {
       id,
       label: all[0]!.folder,
       icon: isOpen ? <FolderOpen /> : <Folder />,
-      meta: <Text as="span" variant="caption">{workerOf(all[0]!).name}{isGone(all[0]!) ? ", not reachable" : ""}</Text>,
-      // Nothing that waits is hidden in a closed one.
-      trailing: isOpen ? null : markerOf(...all),
+      meta: gone ? <Text as="span" variant="caption">Not reachable</Text> : undefined,
+      // Under the pointer, the buttons take the place of the marker. Without one, both are always there.
+      badge: touch ? undefined : marker,
+      trailing: touch ? marker : undefined,
+      actionsPinned: touch || menu === id,
+      actions: of ? (
+        <>
+          <IconButton label={`Configure ${of.name}`} size="sm" onClick={() => setFolder({ of, dialog: "configure" })}>
+            <Settings2 />
+          </IconButton>
+          <IconButton label={`New session in ${of.name}`} size="sm" disabled={gone} onClick={() => start(of)}>
+            <Plus />
+          </IconButton>
+          <DropdownMenu open={menu === id} onOpenChange={(on) => setMenu(on ? id : undefined)}>
+            <DropdownMenuTrigger asChild>
+              <IconButton label={`Menu of ${of.name}`} size="sm">
+                <Ellipsis />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <FolderMenu onDialog={(dialog) => setFolder({ of, dialog })} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      ) : undefined,
       expanded: isOpen,
       onExpandedChange: () => toggle(id),
       children: all.map((s) => {
@@ -86,7 +119,7 @@ export function Shell({ active, way, actions, empty = false, children }: ShellPr
         sidebar={{
           title: "Decode",
           defaultWidth: 280,
-          actions: [{ label: "New session", icon: <Plus />, onClick: () => (open("/decode"), large || setShell((n) => n + 1)) }],
+          actions: [{ label: "New session", icon: <Plus />, onClick: () => start() }],
           items,
           empty: "No sessions yet",
           footerItems: [
@@ -101,6 +134,7 @@ export function Shell({ active, way, actions, empty = false, children }: ShellPr
       >
         {children}
       </SidebarShell>
+      {folder ? <FolderDialog {...folder} onClose={() => setFolder(undefined)} /> : null}
       {asked ? <SessionDialog {...asked} onClose={() => setAsked(undefined)} /> : null}
     </Toasts>
   );
