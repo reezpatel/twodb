@@ -39,7 +39,7 @@ export const sessions: Session[] = [
   session("dependencies", "Update the dependencies", { tag: "review", status: "done", unseen: true, used: now - 40 * MINUTE, changed: { added: 212, removed: 198 }, context: { used: 61_000, size: 1_000_000, cost: 0.94 } }),
   session("search", "Make the search faster", { tag: "attention", status: "failed", unseen: true, about: "The model could not be reached", used: now - 2 * HOUR, context: { used: 48_000, size: 1_000_000, cost: 0.7 } }),
   session("board", "Show the board on small screens", { status: "working", retrying: true, about: "The model did not answer. It is asked again in 20 seconds", used: now - 2 * MINUTE, changed: { added: 9, removed: 3 }, context: { used: 31_000, size: 1_000_000, cost: 0.4 } }),
-  session("icons", "Try other icons in the menu", { tag: "hold", used: now - 5 * HOUR, context: { used: 7_000, size: 1_000_000, cost: 0.03 } }),
+  session("icons", "Try other icons in the menu", { tag: "hold", used: now - 5 * HOUR, model: "ollama/qwen3-coder:30b", context: { used: 7_000, size: 256_000, cost: 0 } }),
   session("release", "Write the release notes", { tag: "done", used: now - DAY, context: { used: 12_000, size: 1_000_000, cost: 0.08 } }),
   session("summary", "Summarize the meeting notes", { worker: "hub", folder: "notes", used: now - 2 * DAY, context: { used: 9_000, size: 1_000_000, cost: 0.05 } }),
   session("cleanup", "Clean up the test data", { worker: "atomata", folder: "ledger", status: "stopped", used: now - 3 * DAY }),
@@ -169,3 +169,9 @@ export const memory = [
   { id: "m2", title: "Tests need Chromium from Nix", of: "Folder twodb", text: "Set CHROMIUM=/run/current-system/sw/bin/chromium.", by: "Decode", at: now - 6 * DAY },
   { id: "m3", title: "Answer in short sentences", of: "Everybody", text: "Reez prefers short answers.", by: "Reez", at: now - 12 * DAY },
 ];
+
+/** Of the accounts in TwoRouter, by the first part of the model. One that is not in here has no quota. */
+export const quotas: Record<string, { checked: number; problem?: string; windows: { name: string; used: number; resets: number }[] }> = {
+  claude: { checked: now - 4 * MINUTE, windows: [{ name: "5 hours", used: 0.42, resets: now + 3 * HOUR }, { name: "Week", used: 0.78, resets: now + 4 * DAY }, { name: "Week, Opus", used: 0.93, resets: now + 4 * DAY }] },
+  codex: { checked: now - 2 * DAY, problem: "It could not be checked. Sign in to codex again in TwoRouter.", windows: [] },
+};

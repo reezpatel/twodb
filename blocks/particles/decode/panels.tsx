@@ -1,11 +1,11 @@
-import { ArrowLeft, Bell, CodeXml, ExternalLink, GitCompare, GitPullRequest, History, NotebookPen, Pause, Play, Plus, RefreshCw, RotateCw, ScanSearch, Square, SquareTerminal, Trash2, X, Zap } from "lucide-react";
+import { ArrowLeft, Bell, CodeXml, ExternalLink, GitCompare, GitPullRequest, History, Info as InfoSign, NotebookPen, Pause, Play, Plus, RefreshCw, RotateCw, ScanSearch, Square, SquareTerminal, Trash2, X, Zap } from "lucide-react";
 import { useCallback, useState, type ComponentType, type ReactNode } from "react";
 import {
-  Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, IconButton, Input, LineCount, Meter, OpenRow, OpenRows, Output, Row, Rows, Section, Select, Spacer, Stack, StateDot, TerminalView, Text, Textarea, Toolbar, WebFrame, type TerminalControl,
+  Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, IconButton, Input, LineCount, Meter, OpenRow, OpenRows, Output, PlanSteps, Progress, Row, Rows, Section, Select, Spacer, Stack, StateDot, TerminalView, Text, Textarea, Toolbar, WebFrame, type TerminalControl,
 } from "../../src";
 import { useMockCall } from "../parts/loaded";
 import type { ScreenProps } from "./index";
-import { checkpoints, files, notes, pokes, pulls, requests, runs } from "./mock";
+import { checkpoints, files, logs, notes, plan, pokes, pulls, quotas, requests, runs } from "./mock";
 import { ago, count, time, useMockSave, workerOf } from "./show";
 import type { ChangedFile, Run, Session } from "./types";
 
@@ -20,14 +20,16 @@ interface Part {
   own?: boolean;
   View: ComponentType<PanelProps>;
 }
+/** The signs are small enough for all of them to fit on a phone. */
 const parts: Part[] = [
-  { id: "changes", name: "Changes", icon: <GitCompare size={16} />, View: Changes },
-  { id: "runs", name: "Terminal", icon: <SquareTerminal size={16} />, commands: true, View: Runs },
-  { id: "editor", name: "Editor", icon: <CodeXml size={16} />, commands: true, View: Editor },
-  { id: "pokes", name: "Pokes", icon: <Bell size={16} />, View: Pokes },
-  { id: "checkpoints", name: "Checkpoints", icon: <History size={16} />, View: Checkpoints },
-  { id: "notes", name: "Notes", icon: <NotebookPen size={16} />, View: Notes },
-  { id: "inspector", name: "Inspector", icon: <ScanSearch size={16} />, own: true, View: Inspector },
+  { id: "info", name: "Info", icon: <InfoSign size={14} />, View: Info },
+  { id: "changes", name: "Changes", icon: <GitCompare size={14} />, View: Changes },
+  { id: "runs", name: "Terminal", icon: <SquareTerminal size={14} />, commands: true, View: Runs },
+  { id: "editor", name: "Editor", icon: <CodeXml size={14} />, commands: true, View: Editor },
+  { id: "pokes", name: "Pokes", icon: <Bell size={14} />, View: Pokes },
+  { id: "checkpoints", name: "Checkpoints", icon: <History size={14} />, View: Checkpoints },
+  { id: "notes", name: "Notes", icon: <NotebookPen size={14} />, View: Notes },
+  { id: "inspector", name: "Inspector", icon: <ScanSearch size={14} />, own: true, View: Inspector },
 ];
 /** The tools that this session has. */
 export const partsOf = (s: Session) => parts.filter((p) => (!p.commands || workerOf(s).commands) && (!p.own || s.agent === "decode"));
@@ -39,6 +41,79 @@ const Body = ({ title, children }: { title?: string; children: ReactNode }) => (
     {children}
   </Stack>
 );
+
+/** What one wants to know at a glance. The quota stays at the bottom, the rest scrolls above it. */
+function Info({ of: s, state, dialog, go }: PanelProps) {
+  const { commands } = workerOf(s);
+  const steps = state !== "loading" && logs[s.id]?.some((e) => e.type === "plan") ? plan : [];
+  const done = steps.filter((p) => p.state === "completed").length;
+  const text = `${done} of ${steps.length} done`;
+  const all = s.id === "sign-in" ? pulls : [];
+  return (
+    <Stack grow fill>
+      <Body title="Info">
+        <Section title="Plan">
+          {steps.length ? (
+            <>
+              <Text variant="caption">{text}</Text>
+              <Progress label={text} value={(done / steps.length) * 100} />
+              <PlanSteps steps={steps} />
+            </>
+          ) : (
+            <Text variant="hint">None yet. The agent makes one for longer tasks.</Text>
+          )}
+        </Section>
+        {commands ? (
+          <Section title="Pull requests" actions={<IconButton label="Add a pull request" onClick={() => go({ dialog: "pull" })}><Plus /></IconButton>}>
+            {all.length ? (
+              <Rows>
+                {all.map((p) => (
+                  <Row
+                    key={p.url}
+                    media={<GitPullRequest />}
+                    title={p.title}
+                    badges={<Chip readOnly dot size="sm" tone="warning">Checks {p.checks}</Chip>}
+                    description={`${p.number} · ${p.state} · ${p.about}`}
+                    actions={
+                      <>
+                        <IconButton label="Open"><ExternalLink /></IconButton>
+                        <IconButton label="Remove from this session"><X /></IconButton>
+                      </>
+                    }
+                  />
+                ))}
+              </Rows>
+            ) : (
+              <Text variant="hint">None yet. The agent adds those that it makes.</Text>
+            )}
+          </Section>
+        ) : null}
+      </Body>
+      <Quota of={s} />
+      {dialog === "pull" ? <Form title="Add a pull request" submit="Add" onClose={close}><Field label="Address"><Input type="url" placeholder="https://github.com/…/pull/1" autoFocus /></Field></Form> : null}
+    </Stack>
+  );
+}
+/** What is left of the account that the model of this session uses. */
+function Quota({ of: s }: { of: Session }) {
+  const provider = s.model.split("/")[0]!;
+  const quota = quotas[provider];
+  return (
+    <Stack as="section" aria-label="Agent quota" padding="md" gap="md" divider="top">
+      <Stack direction="row" gap="sm" align="baseline" justify="between">
+        <Text as="h3" variant="heading">Agent quota</Text>
+        <Text variant="caption" truncate>{provider}{quota?.checked ? ` · checked ${ago(quota.checked)}` : ""}</Text>
+      </Stack>
+      {quota?.problem ? (
+        <Text variant="hint">{quota.problem}</Text>
+      ) : quota ? (
+        quota.windows.map((w) => <Meter key={w.name} label={w.name} part={w.used} value={`${Math.round(w.used * 100)}% used · starts again ${ago(w.resets)}`} tone={w.used < 0.7 ? "success" : w.used < 0.9 ? "warning" : "danger"} />)
+      ) : (
+        <Text variant="hint">This provider has no quota.</Text>
+      )}
+    </Stack>
+  );
+}
 
 const states: Record<ChangedFile["state"], [label: string, tone: "info" | "neutral" | "danger" | "warning"]> = { new: ["New", "info"], changed: ["Changed", "neutral"], deleted: ["Deleted", "danger"], moved: ["Moved", "neutral"], conflict: ["Conflict", "warning"] };
 function Changes({ of: s, state, dialog, item, go }: PanelProps) {
@@ -95,33 +170,7 @@ function Changes({ of: s, state, dialog, item, go }: PanelProps) {
       ) : (
         <Text variant="hint">Commands are switched off on this worker, so nothing can be committed here.</Text>
       )}
-      {commands ? (
-        <Section title="Pull requests" actions={<IconButton label="Add a pull request" onClick={() => go({ dialog: "pull" })}><Plus /></IconButton>}>
-          {s.id === "sign-in" ? (
-            <Rows>
-              {pulls.map((p) => (
-                <Row
-                  key={p.url}
-                  media={<GitPullRequest />}
-                  title={p.title}
-                  badges={<Chip readOnly dot size="sm" tone="warning">Checks {p.checks}</Chip>}
-                  description={`${p.number} · ${p.state} · ${p.about}`}
-                  actions={
-                    <>
-                      <IconButton label="Open"><ExternalLink /></IconButton>
-                      <IconButton label="Remove from this session"><X /></IconButton>
-                    </>
-                  }
-                />
-              ))}
-            </Rows>
-          ) : (
-            <Text variant="hint">None yet. The agent adds those that it makes.</Text>
-          )}
-        </Section>
-      ) : null}
       {dialog === "commit" ? <Form title={`Commit ${chosen.length} files`} submit="Commit" onClose={close}><Field label="Message"><Textarea rows={4} autoFocus /></Field></Form> : null}
-      {dialog === "pull" ? <Form title="Add a pull request" submit="Add" onClose={close}><Field label="Address"><Input type="url" placeholder="https://github.com/…/pull/1" autoFocus /></Field></Form> : null}
     </Body>
   );
 }

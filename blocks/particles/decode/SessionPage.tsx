@@ -1,10 +1,10 @@
-import { Ellipsis, PanelRight, X } from "lucide-react";
+import { Ellipsis, PanelRight } from "lucide-react";
 import {
-  AppShellBody, AppShellMain, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, PlanSteps, Progress, SidePanel, SidePanelHeader, Stack, Tabs, Text, useLargeViewport,
+  AppShellBody, AppShellMain, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, SidePanel, SidePanelHeader, Stack, Tabs, useLargeViewport,
 } from "../../src";
 import { Chat } from "./Chat";
 import type { ScreenProps } from "./index";
-import { logs, plan, sessions } from "./mock";
+import { sessions } from "./mock";
 import { partsOf } from "./panels";
 import { SessionDialog, SessionMenu } from "./session-menu";
 import { StatusChip } from "./show";
@@ -13,12 +13,11 @@ import type { Session } from "./types";
 /** For the header of the app. */
 export function SessionActions({ of: s, panel, go }: ScreenProps & { of: Session }) {
   const large = useLargeViewport();
-  // The plan has a drawer of its own in the same place.
-  const tools = !!panel && panel !== "plan";
+  const tools = !!panel;
   return (
     <>
       {large ? <StatusChip of={s} /> : null}
-      <IconButton label={tools ? "Hide the tools" : "Show the tools"} aria-expanded={tools} size={large ? "md" : "lg"} onClick={() => go({ panel: tools ? "none" : "changes", item: null })}>
+      <IconButton label={tools ? "Hide the tools" : "Show the tools"} aria-expanded={tools} size={large ? "md" : "lg"} onClick={() => go({ panel: tools ? "none" : "info", item: null })}>
         <PanelRight />
       </IconButton>
       <DropdownMenu>
@@ -57,6 +56,7 @@ function One({ of: s, ...props }: ScreenProps & { of: Session }) {
         {part ? (
           // Gives it the colour of the drawer.
           <AppShellMain>
+            {/* It is hidden with the button in the header of the app, which is always in sight. */}
             <SidePanelHeader>
               <Tabs
                 label="Tools"
@@ -72,33 +72,12 @@ function One({ of: s, ...props }: ScreenProps & { of: Session }) {
                   ),
                 }))}
               />
-              <IconButton label="Hide the tools" onClick={() => go({ panel: "none" })}>
-                <X />
-              </IconButton>
             </SidePanelHeader>
             <part.View key={part.id} of={s} {...props} />
           </AppShellMain>
         ) : null}
       </SidePanel>
-      {/* It pushes the chat aside, and floats over it where there is no room. */}
-      {logs[s.id]?.some((e) => e.type === "plan") ? (
-        <Drawer mode={large ? "push" : "overlay"} size={340} title="Plan" open={panel === "plan"} onOpenChange={(on) => go({ panel: on ? "plan" : null })}>
-          <Plan />
-        </Drawer>
-      ) : null}
       <SessionDialog of={s} dialog={dialog} onClose={close} />
     </AppShellBody>
-  );
-}
-
-function Plan() {
-  const done = plan.filter((p) => p.state === "completed").length;
-  const text = `${done} of ${plan.length} done`;
-  return (
-    <Stack gap="md">
-      <Text variant="caption">{text}</Text>
-      <Progress label={text} value={(done / plan.length) * 100} />
-      <PlanSteps steps={plan} />
-    </Stack>
   );
 }

@@ -25,10 +25,10 @@ function View({ path }: { path: string }) {
   const props: ScreenProps = {
     ...now,
     // The tools are there from the start, but not on a small screen: they would cover the chat.
-    panel: now.panel ?? (large && !hidden ? "changes" : null),
+    panel: now.panel ?? (large && !hidden ? "info" : null),
     go: (change) => {
       if (change.panel === "none") setHidden(true);
-      else if (change.panel && change.panel !== "plan") setHidden(false);
+      else if (change.panel) setHidden(false);
       const next = Object.entries({ ...now, ...change, ...(change.panel === "none" ? { panel: null } : {}) }).filter((e): e is [string, string] => !!e[1]);
       open(page + (next.length ? `?${new URLSearchParams(next)}` : ""));
     },
@@ -86,7 +86,6 @@ export const decode: Particle = {
     ]),
     ...group("Session", "/s", [
       ["/sign-in", "Working"],
-      ["/sign-in?panel=plan", "Working, with the plan"],
       ["/invoices", "Needs input"],
       ["/invoices?state=second", "Needs input: second question"],
       ["/invoices?state=long", "Needs input: a long question"],
@@ -108,6 +107,12 @@ export const decode: Particle = {
       ["/dependencies?dialog=delete", "Delete"],
     ]),
     ...group("Tools of a session", "/s", [
+      ["/sign-in?panel=info", "Info: plan, pull requests, quota"],
+      ["/sign-in?panel=info&dialog=pull", "Add a pull request"],
+      ["/release?panel=info", "Info: nothing yet"],
+      ["/summary?panel=info", "Info without commands"],
+      ["/backups?panel=info", "Quota could not be checked"],
+      ["/icons?panel=info", "Provider without a quota"],
       ["/sign-in?panel=changes", "Changes"],
       ["/sign-in?panel=changes&item=crates%2Ftwodb-client%2Fsrc%2Fclient.rs", "Changes of a file"],
       ["/sign-in?panel=changes&dialog=commit", "Commit"],

@@ -20,7 +20,7 @@ export function Chat({ of: s, state, dialog, go }: ScreenProps & { of: Session }
   return (
     <Stack grow fill>
       <AgentLog label="Conversation">
-        {state === "loading" ? <Text variant="muted">Loading…</Text> : log.length ? log.map((e, i) => <EntryView key={i} of={e} onPlan={() => go({ panel: "plan", item: null })} />) : <EmptyState title={`Works in ${s.folder}`} description={`With ${agentOf(s).name} on ${s.worker}`} />}
+        {state === "loading" ? <Text variant="muted">Loading…</Text> : log.length ? log.map((e, i) => <EntryView key={i} of={e} onPlan={() => go({ panel: "info", item: null })} />) : <EmptyState title={`Works in ${s.folder}`} description={`With ${agentOf(s).name} on ${s.worker}`} />}
         {busy && !lost && state !== "loading" ? (
           <WorkingLine actions={s.status === "sleeping" ? <Button variant="link" size="xs">Go on now</Button> : null}>
             {s.status === "sleeping" ? `Sleeps. ${s.about}` : s.about}
