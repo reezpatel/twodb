@@ -1,7 +1,7 @@
 import { ArrowLeft, Bell, CodeXml, ExternalLink, GitCompare, GitPullRequest, History, Info as InfoSign, NotebookPen, Pause, Play, Plus, RefreshCw, RotateCw, ScanSearch, Square, SquareTerminal, Trash2, X, Zap } from "lucide-react";
 import { useCallback, useState, type ComponentType, type ReactNode } from "react";
 import {
-  Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, IconButton, Input, LineCount, Meter, OpenRow, OpenRows, Output, PlanSteps, Progress, Row, Rows, Section, Select, Spacer, Stack, StateDot, TerminalView, Text, Textarea, Toolbar, WebFrame, type TerminalControl,
+  Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, Gauge, Grid, IconButton, Input, LineCount, Meter, OpenRow, OpenRows, Output, PlanSteps, Progress, Row, Rows, Section, Select, Spacer, Stack, StateDot, TerminalView, Text, Textarea, Toolbar, WebFrame, type TerminalControl,
 } from "../../src";
 import { useMockCall } from "../parts/loaded";
 import type { ScreenProps } from "./index";
@@ -109,7 +109,11 @@ function Quota({ of: s }: { of: Session }) {
       {quota?.problem ? (
         <Text variant="hint">{quota.problem}</Text>
       ) : quota ? (
-        quota.windows.map((w) => <Meter key={w.name} label={w.name} part={w.used} value={`${Math.round(w.used * 100)}% used · starts again ${ago(w.resets)}`} tone={w.used < 0.7 ? "success" : w.used < 0.9 ? "warning" : "danger"} />)
+        <Grid columns={3} gap="md">
+          {quota.windows.map((w) => (
+            <Gauge key={w.name} size="sm" label={w.name} part={w.used} caption="used" tone={w.used < 0.7 ? "success" : w.used < 0.9 ? "warning" : "danger"} hint={<span role="presentation" title={`Starts again ${time(w.resets)}`}>Resets {ago(w.resets)}</span>} />
+          ))}
+        </Grid>
       ) : (
         <Text variant="hint">{own ? "This provider has no quota." : `${provider} does not tell its quota.`}</Text>
       )}
