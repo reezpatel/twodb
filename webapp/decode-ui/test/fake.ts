@@ -17,6 +17,8 @@ export class FakeWorker {
   pokes: Params[] = [];
   asked: { method: string; params: Params }[] = [];
   up = true;
+  /** From before tags and quotas. */
+  old = false;
   readonly place: WorkerPlace;
   private lines = new Set<{ say: (o: object) => void; cut: () => void; watch?: number; open: Map<number, string> }>();
   private runs = new Map<string, any>();
@@ -157,6 +159,7 @@ export class FakeWorker {
       case "session.set_tag":
         return this.change(s!.id, { tag: p["tag"] });
       case "session.quota":
+        if (this.old) throw problem("method_not_found", "There is no method worker.session.quota.");
         return this.quota;
       case "session.rename":
         return this.change(s!.id, { title: p["title"] });

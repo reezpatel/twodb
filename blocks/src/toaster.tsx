@@ -27,4 +27,3 @@ function Toaster({ toasts, onDismiss, ...props }: ToasterProps) {
 }
 
 export { Toaster };
-

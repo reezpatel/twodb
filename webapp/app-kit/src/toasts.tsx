@@ -47,7 +47,7 @@ function Own({ children }: { children: ReactNode }) {
   return (
     <Context value={value}>
       {children}
-      <Toaster toasts={toasts} onDismiss={dismiss} />
+      <Toaster label="Messages" toasts={toasts} onDismiss={dismiss} />
     </Context>
   );
 }

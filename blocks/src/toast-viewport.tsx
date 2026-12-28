@@ -17,7 +17,7 @@ export interface ToastViewportProps {
 }
 
 /** Shared and backward-compatible toast stack. */
-export function ToastViewport({ toasts = [], onDismiss, duration = 4000, position = "bottom-center", closeButton = true, label = "Notifications", className }: ToastViewportProps) {
+export function ToastViewport({ toasts = [], onDismiss, duration = 4000, position = "bottom-right", closeButton = true, label = "Notifications", className }: ToastViewportProps) {
   const [paused, setPaused] = React.useState(false);
   const [hidden, setHidden] = React.useState(false);
   const [leaving, setLeaving] = React.useState(new Set<string | number>());
@@ -36,7 +36,7 @@ export function ToastViewport({ toasts = [], onDismiss, duration = 4000, positio
       setLeaving((current) => { const next = new Set(current); next.delete(id); return next; });
     }, 180);
   };
-  return <section aria-label={label} data-slot="toaster" data-position={position} className={cn("pointer-events-none fixed z-[100] flex w-[min(26rem,calc(100vw-2rem))] flex-col gap-2", position.startsWith("top") ? "top-[max(1rem,env(safe-area-inset-top))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]", position.endsWith("center") ? "left-1/2 -translate-x-1/2" : position.endsWith("left") ? "left-4" : "right-4", className)} onPointerEnter={(event) => { if (event.pointerType === "mouse") setPaused(true); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") setPaused(false); }} onFocusCapture={() => setPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}>
+  return <section aria-label={label} data-slot="toaster" data-position={position} className={cn("pointer-events-none fixed z-[100] flex w-[min(26rem,calc(100vw-2.5rem))] flex-col gap-2", position.startsWith("top") ? "top-[max(1.25rem,env(safe-area-inset-top))]" : "bottom-[max(1.25rem,env(safe-area-inset-bottom))]", position.endsWith("center") ? "left-1/2 -translate-x-1/2" : position.endsWith("left") ? "left-[max(1.25rem,env(safe-area-inset-left))]" : "right-[max(1.25rem,env(safe-area-inset-right))]", className)} onPointerEnter={(event) => { if (event.pointerType === "mouse") setPaused(true); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") setPaused(false); }} onFocusCapture={() => setPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}>
     {toasts.map((item) => <ToastCard key={item.id} toast={item} defaultDuration={duration} paused={paused || hidden} closeButton={closeButton} leaving={leaving.has(item.id)} onClose={() => dismiss(item.id)} />)}
   </section>;
 }

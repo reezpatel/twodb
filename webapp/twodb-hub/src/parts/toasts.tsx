@@ -19,7 +19,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Context value={show}>
       {children}
-      <Toaster toasts={toasts} onDismiss={dismiss} />
+      <Toaster label="Messages of TwoDB" toasts={toasts} onDismiss={dismiss} />
     </Context>
   );
 }

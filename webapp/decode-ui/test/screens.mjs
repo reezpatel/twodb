@@ -199,9 +199,16 @@ await browser(
     await see("$12.50 left");
     await run(`divine.quota = null; divine.change("busy", { status: "working" })`);
     await see("The provider of this model does not tell its quota.");
+    // A worker from before tells nothing of this, and has no tags.
+    await run(`divine.old = true; divine.change("busy", { status: "sleeping", tag: undefined })`);
+    await see("The worker on divine is too old for this.");
     await press("Hide the tools");
     await at("/s/w1/busy");
     await gone("Agent quota");
+    await press("More");
+    await until("why there are no tags", `/tags need a newer worker on divine/i.test(document.querySelector("[role=menu]")?.innerText)`);
+    await key("Escape");
+    await run(`divine.old = false; divine.change("busy", { status: "working", tag: null })`);
     // Hidden, it stays so for the others too.
     await open("/s/w1/talk");
     await see("It is repaired");
