@@ -1,0 +1,7 @@
+{
+  "app": {
+    "withGlobalTauri": false
+  },
+  "identifier": "io.twodb.fincal",
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

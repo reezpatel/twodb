@@ -1,0 +1,15 @@
+[package]
+name = "fincal-core"
+description = "Fincal finance calculations, validation and mutations shared by server and native apps"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+fincal-api.workspace = true
+serde_json.workspace = true
+twodb-contract.workspace = true
+
+[dev-dependencies]
+serde.workspace = true

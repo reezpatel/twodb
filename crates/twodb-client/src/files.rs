@@ -20,10 +20,16 @@ use std::{
     fs,
     io::Read,
     path::PathBuf,
-    sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU64, Ordering::Relaxed}},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
+    },
     time::Duration,
 };
-use tokio::{sync::{Mutex as AsyncMutex, mpsc}, time::{Instant, sleep, sleep_until}};
+use tokio::{
+    sync::{Mutex as AsyncMutex, mpsc},
+    time::{Instant, sleep, sleep_until},
+};
 use twodb_contract::{Error, FileId, Result, UploadLink, Value};
 
 /// If nothing moves for so long, the connection is gone.
@@ -160,14 +166,19 @@ pub(crate) fn note_file(tx: &Tx, f: &NewFile, at: &RowAt) -> Result<()> {
         return Err(Error::new("file.no_row", "Save the row with the id of the file first."));
     }
     let key = serde_json::to_string(&at.key).map_err(Error::internal)?;
-    let values = [id, at.table.clone(), key, f.kind.clone()].map(Value::Text).into_iter().chain([Value::Integer(f.size as i64)]).collect::<Vec<_>>();
+    let values =
+        [id, at.table.clone(), key, f.kind.clone()].map(Value::Text).into_iter().chain([Value::Integer(f.size as i64)]).collect::<Vec<_>>();
     tx.run("INSERT INTO _client_upload(file, tbl, key, kind, size) VALUES(?, ?, ?, ?, ?)", &values).map(|_| ())
 }
 
 impl Workspace {
     /// Copies a file to a safe place, encrypted. Works without a network. `kind` looks like `image/png`.
-    pub fn add_file(&self, mut from: impl Read, kind: &str) -> Result<NewFile> {
-        let id = FileId::new();
+    pub fn add_file(&self, from: impl Read, kind: &str) -> Result<NewFile> {
+        self.add_file_as(FileId::new(), from, kind)
+    }
+    /// Encrypts a file under the id already assigned by a screen. The row and upload handle must
+    /// name the same file; allocating another id here would leave the saved row pointing nowhere.
+    pub fn add_file_as(&self, id: FileId, mut from: impl Read, kind: &str) -> Result<NewFile> {
         let path = self.0.file(&id.to_string());
         let mut copy = || {
             let mut to = Sealer::new(&self.0.database_key, &id.to_string(), &path)?;
@@ -182,7 +193,9 @@ impl Workspace {
                     }
                     Ok(n) => to.write(&buffer[..n])?,
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                    Err(e) => return Err(Error { detail: Some(e.to_string()), ..Error::new("file.unreadable", "This file cannot be read.") }),
+                    Err(e) => {
+                        return Err(Error { detail: Some(e.to_string()), ..Error::new("file.unreadable", "This file cannot be read.") });
+                    }
                 }
             }
         };
@@ -199,12 +212,20 @@ impl Workspace {
         let _ = fs::remove_file(self.0.file(&new.id.to_string()));
     }
     /// For screens: an insert or update, with a new file in this column.
-    pub fn screen_add_file(&self, mut edit: ScreenEdit, column: &str, from: impl Read, kind: &str) -> Result<RowAt> {
+    pub fn screen_add_file(&self, edit: ScreenEdit, column: &str, from: impl Read, kind: &str) -> Result<RowAt> {
+        let new = self.add_file(from, kind)?;
+        self.screen_add_new_file(edit, column, new)
+    }
+    /// Stores bytes under the exact id that the page has already put in the row.
+    pub fn screen_add_file_as(&self, edit: ScreenEdit, column: &str, id: FileId, from: impl Read, kind: &str) -> Result<RowAt> {
+        let new = self.add_file_as(id, from, kind)?;
+        self.screen_add_new_file(edit, column, new)
+    }
+    fn screen_add_new_file(&self, mut edit: ScreenEdit, column: &str, new: NewFile) -> Result<RowAt> {
         let c = self.0.shared.tables.to_write(edit.table())?.column(column)?;
         if !c.file {
             return Err(Error::new("column.no_file", format!("{column} is not for a file.")));
         }
-        let new = self.add_file(from, kind)?;
         let result = edit.set(column, json!(new.id)).and_then(|_| {
             self.edit(|tx| {
                 let at = tx.screen_edit(&edit)?;
@@ -229,7 +250,15 @@ impl Workspace {
                 _ => UploadState::Failed,
             };
             let error = (!w.code.is_empty()).then(|| Error::new(w.code, w.message));
-            Ok(Upload { file: w.file.parse().map_err(Error::internal)?, at: w.at, kind: w.kind, size: w.size, sent: sent.unwrap_or(0), state, error })
+            Ok(Upload {
+                file: w.file.parse().map_err(Error::internal)?,
+                at: w.at,
+                kind: w.kind,
+                size: w.size,
+                sent: sent.unwrap_or(0),
+                state,
+                error,
+            })
         };
         let gone = |w: &Waiting| self.0.with_db(|db| self.0.all_rows(db.device.conn()).has_file(&w.at, &w.file)).is_ok_and(|there| !there);
         self.0.waiting_files()?.into_iter().filter(|w| !gone(w)).map(show).collect()
@@ -284,7 +313,9 @@ impl Workspace {
             }
             let columns = files.iter().map(|name| format!("r.{name}")).collect::<Vec<_>>().join(", ");
             let keys = table.key(&at.key)?;
-            let mut q = c.prepare_cached(&format!("SELECT {columns} FROM {} r WHERE {}", table.name, table.ids_sql("r."))).map_err(Error::internal)?;
+            let mut q = c
+                .prepare_cached(&format!("SELECT {columns} FROM {} r WHERE {}", table.name, table.ids_sql("r.")))
+                .map_err(Error::internal)?;
             let ids = q
                 .query_row(rusqlite::params_from_iter(keys.iter().map(to_sql)), |r| {
                     (0..files.len()).map(|n| r.get::<_, Option<String>>(n)).collect::<rusqlite::Result<Vec<_>>>()
@@ -297,7 +328,12 @@ impl Workspace {
             let mut files = Vec::new();
             for id in ids {
                 let file = id.parse().map_err(Error::internal)?;
-                let kept = c.query_row("SELECT size, kind FROM _client_kept WHERE file = ?1", [&id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).optional().map_err(Error::internal)?;
+                let kept = c
+                    .query_row("SELECT size, kind FROM _client_kept WHERE file = ?1", [&id], |r| {
+                        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+                    })
+                    .optional()
+                    .map_err(Error::internal)?;
                 if let Some((size, kind)) = kept {
                     files.push(CachedFile { id: file, size: size.max(0) as u64, kind });
                 }
@@ -346,18 +382,26 @@ impl Workspace {
                 tx.set_note(&format!("private.{id}"), None)?;
             }
             let had_old = path.exists();
-            if had_old { fs::rename(&path, &backup).map_err(disk)?; }
+            if had_old {
+                fs::rename(&path, &backup).map_err(disk)?;
+            }
             let apply = (|| {
-                if content.is_some() { fs::rename(&part, &path).map_err(disk)?; }
+                if content.is_some() {
+                    fs::rename(&part, &path).map_err(disk)?;
+                }
                 save_folder(&root).map_err(disk)
             })();
             if let Err(error) = apply {
-                if had_old { let _ = fs::rename(&backup, &path); }
+                if had_old {
+                    let _ = fs::rename(&backup, &path);
+                }
                 return Err(error);
             }
             Ok(value)
         });
-        if result.is_err() { let _ = fs::rename(&backup, &path); }
+        if result.is_err() {
+            let _ = fs::rename(&backup, &path);
+        }
         let _ = fs::remove_file(&part);
         let _ = fs::remove_file(&backup);
         result
@@ -418,7 +462,8 @@ impl Inner {
         self.with_db(|db| {
             let c = db.device.conn();
             let prefix = format!("app.{prefix}");
-            let mut q = c.prepare("SELECT name, value FROM _client_note WHERE name >= ?1 AND name < ?2 ORDER BY name").map_err(Error::internal)?;
+            let mut q =
+                c.prepare("SELECT name, value FROM _client_note WHERE name >= ?1 AND name < ?2 ORDER BY name").map_err(Error::internal)?;
             let end = format!("{prefix}\u{10ffff}");
             let rows = q
                 .query_map([prefix.clone(), end], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
@@ -433,10 +478,21 @@ impl Inner {
     }
     fn waiting_files(&self) -> Result<Vec<Waiting>> {
         self.with_db(|db| {
-            let mut q = db.device.conn().prepare_cached("SELECT file, tbl, key, kind, size, code, message FROM _client_upload ORDER BY file").map_err(Error::internal)?;
+            let mut q = db
+                .device
+                .conn()
+                .prepare_cached("SELECT file, tbl, key, kind, size, code, message FROM _client_upload ORDER BY file")
+                .map_err(Error::internal)?;
             let read = |r: &rusqlite::Row| {
                 let key = serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default();
-                Ok(Waiting { file: r.get(0)?, at: RowAt { table: r.get(1)?, key }, kind: r.get(3)?, size: r.get::<_, i64>(4)? as u64, code: r.get(5)?, message: r.get(6)? })
+                Ok(Waiting {
+                    file: r.get(0)?,
+                    at: RowAt { table: r.get(1)?, key },
+                    kind: r.get(3)?,
+                    size: r.get::<_, i64>(4)? as u64,
+                    code: r.get(5)?,
+                    message: r.get(6)?,
+                })
             };
             let all = q.query_map([], read).map_err(Error::internal)?;
             all.collect::<rusqlite::Result<_>>().map_err(Error::internal)
@@ -444,12 +500,19 @@ impl Inner {
     }
     fn set_problem(&self, file: &str, e: Option<&Error>) -> Result<()> {
         let (code, message) = e.map_or(("", ""), |e| (&*e.code, &*e.message));
-        self.with_db(|db| db.device.conn().execute("UPDATE _client_upload SET code = ?2, message = ?3 WHERE file = ?1", [file, code, message]).map(|_| ()).map_err(Error::internal))
+        self.with_db(|db| {
+            db.device
+                .conn()
+                .execute("UPDATE _client_upload SET code = ?2, message = ?3 WHERE file = ?1", [file, code, message])
+                .map(|_| ())
+                .map_err(Error::internal)
+        })
     }
 
     pub fn count_files(&self) -> Result<()> {
         let q = "SELECT count(*), coalesce(sum(code = ''), 0), coalesce(sum(code = 'storage_full'), 0) FROM _client_upload";
-        let (all, new, no_space): (u32, u32, u32) = self.with_db(|db| db.device.conn().query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(Error::internal))?;
+        let (all, new, no_space): (u32, u32, u32) =
+            self.with_db(|db| db.device.conn().query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(Error::internal))?;
         self.set_state(|s| (s.files_waiting, s.files_no_space, s.files_failed) = (new + no_space, no_space, all - new - no_space));
         Ok(())
     }
@@ -467,7 +530,13 @@ impl Inner {
             for (table, name) in [("_client_upload", "file"), ("_client_kept", "name")] {
                 let all: Vec<(String, String, RowAt)> = {
                     let mut q = c.prepare_cached(&format!("SELECT {name}, file, tbl, key FROM {table}")).map_err(Error::internal)?;
-                    let read = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, RowAt { table: r.get(2)?, key: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_default() }));
+                    let read = |r: &rusqlite::Row| {
+                        Ok((
+                            r.get(0)?,
+                            r.get(1)?,
+                            RowAt { table: r.get(2)?, key: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_default() },
+                        ))
+                    };
                     let all = q.query_map([], read).map_err(Error::internal)?;
                     all.collect::<rusqlite::Result<_>>().map_err(Error::internal)?
                 };
@@ -487,9 +556,11 @@ impl Inner {
     /// is just being written.
     pub fn sweep_files(&self) -> Result<()> {
         // Before `with_db`: both take the same lock.
-        let private: HashSet<String> = self.notes("private.")?.into_iter().map(|(name, _)| format!("{}-private", name.trim_start_matches("private."))).collect();
+        let private: HashSet<String> =
+            self.notes("private.")?.into_iter().map(|(name, _)| format!("{}-private", name.trim_start_matches("private."))).collect();
         let known: HashSet<String> = self.with_db(|db| {
-            let mut q = db.device.conn().prepare("SELECT file FROM _client_upload UNION SELECT name FROM _client_kept").map_err(Error::internal)?;
+            let mut q =
+                db.device.conn().prepare("SELECT file FROM _client_upload UNION SELECT name FROM _client_kept").map_err(Error::internal)?;
             let all = q.query_map([], |r| r.get(0)).map_err(Error::internal)?;
             all.collect::<rusqlite::Result<_>>().map_err(Error::internal)
         })?;
@@ -510,7 +581,11 @@ impl Inner {
             let c = db.device.conn();
             let q = "UPDATE _client_kept SET used = (SELECT max(used) + 1 FROM _client_kept) WHERE name = ?1 RETURNING kind";
             let kept = c.query_row(q, [name], |r| r.get::<_, String>(0)).optional().map_err(Error::internal)?;
-            let own = || c.query_row("SELECT kind FROM _client_upload WHERE file = ?1", [file], |r| r.get::<_, String>(0)).optional().map_err(Error::internal);
+            let own = || {
+                c.query_row("SELECT kind FROM _client_upload WHERE file = ?1", [file], |r| r.get::<_, String>(0))
+                    .optional()
+                    .map_err(Error::internal)
+            };
             Ok(match kept {
                 Some(kind) => Some((name, kind)),
                 None => own()?.map(|kind| (file, kind)),
@@ -591,8 +666,13 @@ impl Inner {
         self.with_db(|db| {
             let c = db.device.conn();
             loop {
-                let (total, oldest): (i64, Option<String>) =
-                    c.query_row("SELECT coalesce(sum(size), 0), (SELECT name FROM _client_kept ORDER BY used LIMIT 1) FROM _client_kept", [], |r| Ok((r.get(0)?, r.get(1)?))).map_err(Error::internal)?;
+                let (total, oldest): (i64, Option<String>) = c
+                    .query_row(
+                        "SELECT coalesce(sum(size), 0), (SELECT name FROM _client_kept ORDER BY used LIMIT 1) FROM _client_kept",
+                        [],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .map_err(Error::internal)?;
                 match oldest {
                     Some(name) if total as u64 > self.shared.keep_files => {
                         c.execute("DELETE FROM _client_kept WHERE name = ?1", [&name]).map_err(Error::internal)?;
@@ -704,10 +784,7 @@ impl Inner {
             Err(e) => return Err(e),
         };
         let (key, path, name) = (self.database_key, self.file(&w.file), w.file.clone());
-        let file = blocking(move || {
-            OpenFile::open(&key, &name, &path, "").map_err(|e| lost(e.detail))
-        })
-        .await?;
+        let file = blocking(move || OpenFile::open(&key, &name, &path, "").map_err(|e| lost(e.detail))).await?;
         let (count, damaged) = (sent.clone(), Arc::new(AtomicBool::new(false)));
         let broken = damaged.clone();
         let pieces = futures_util::stream::try_unfold(file, move |mut f| {
@@ -743,7 +820,10 @@ impl Inner {
         };
         // 412: it is there already, because only the reply was lost last time. `finish` checks that.
         if !status.is_success() && status != reqwest::StatusCode::PRECONDITION_FAILED {
-            return Err(Error { detail: Some(format!("the file storage says {status}")), ..Error::new(FAILED, "The file could not be sent.") });
+            return Err(Error {
+                detail: Some(format!("the file storage says {status}")),
+                ..Error::new(FAILED, "The file could not be sent.")
+            });
         }
         self.call_kernel::<()>("kernel.file.finish", of).await
     }
@@ -762,7 +842,20 @@ impl Inner {
     /// `again` is the count from when it began. If the network has changed since then, nothing has to wait.
     fn not_sent(&self, w: &Waiting, e: Error, again: u64) -> Result<()> {
         // All others mean that the server does not want this file.
-        let passes = [UNREACHABLE, WRONG_CERTIFICATE, FAILED, "method_not_found", "internal", "timeout", "too_many_requests", "not_found", "plugin_disabled", "server.stopping", "file.not_uploaded", "user.disabled"];
+        let passes = [
+            UNREACHABLE,
+            WRONG_CERTIFICATE,
+            FAILED,
+            "method_not_found",
+            "internal",
+            "timeout",
+            "too_many_requests",
+            "not_found",
+            "plugin_disabled",
+            "server.stopping",
+            "file.not_uploaded",
+            "user.disabled",
+        ];
         let passes = passes.contains(&&*e.code) || e.code.starts_with("key.") || e.code.starts_with("workspace.");
         tracing::debug!(file = w.file, code = %e.code, detail = e.detail, "a file was not sent: {e}");
         self.set_problem(&w.file, Some(&e).filter(|_| !passes))?;
@@ -815,7 +908,8 @@ mod tests {
         let c = Client::open(Settings::new(folder.path(), Arc::new(MemorySecrets::default()), "twodb://signed-in")).await.unwrap();
         let me = Inner::open(c.shared(), Home::new("http://localhost:1", Id::new(), Id::new(), 0)).unwrap();
         let w = Workspace(me.clone());
-        w.private_transaction("draft-1", Some(b"private text that must not be plaintext"), |tx| tx.set_note("test.draft", Some("bound"))).unwrap();
+        w.private_transaction("draft-1", Some(b"private text that must not be plaintext"), |tx| tx.set_note("test.draft", Some("bound")))
+            .unwrap();
         let mut file = w.read_private("draft-1").unwrap().unwrap();
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).unwrap();
@@ -824,7 +918,10 @@ mod tests {
         assert_eq!(w.read(|r| r.note("private.draft-1")).unwrap().as_deref(), Some("1"));
         let raw = std::fs::read(me.folder.join("files/draft-1-private")).unwrap();
         assert!(!String::from_utf8_lossy(&raw).contains("private text"));
-        assert!(w.private_transaction("draft-1", Some(b"must not replace"), |_tx| Err::<(), _>(Error::new("test.refused", "rollback"))).is_err());
+        assert!(
+            w.private_transaction("draft-1", Some(b"must not replace"), |_tx| Err::<(), _>(Error::new("test.refused", "rollback")))
+                .is_err()
+        );
         let mut old = w.read_private("draft-1").unwrap().unwrap();
         let mut bytes = Vec::new();
         old.read_to_end(&mut bytes).unwrap();
@@ -841,7 +938,14 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let c = Client::open(Settings::new(folder.path(), Arc::new(MemorySecrets::default()), "twodb://signed-in")).await.unwrap();
         let me = Inner::open(c.shared(), Home::new("http://localhost:1", Id::new(), Id::new(), 0)).unwrap();
-        let w = Waiting { file: "a".into(), at: RowAt { table: "x".into(), key: vec![] }, kind: String::new(), size: 0, code: String::new(), message: String::new() };
+        let w = Waiting {
+            file: "a".into(),
+            at: RowAt { table: "x".into(), key: vec![] },
+            kind: String::new(),
+            size: 0,
+            code: String::new(),
+            message: String::new(),
+        };
         let waits = |f: &str| lock(&me.uploading.later).get(f).is_some_and(|l| l.1 > Instant::now());
         let began = me.uploading.again.load(Relaxed);
         me.not_sent(&w, Error::new(UNREACHABLE, ""), began).unwrap();

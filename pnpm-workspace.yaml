@@ -4,6 +4,7 @@ packages:
   - "webapp/*"
   - "apps/decode"
   - "apps/engage-mac"
+  - "apps/fincal"
 onlyBuiltDependencies:
   - esbuild
 strictDepBuilds: false

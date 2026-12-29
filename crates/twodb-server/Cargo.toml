@@ -17,6 +17,8 @@ decode.workspace = true
 decode-api.workspace = true
 dispatch.workspace = true
 engage.workspace = true
+fincal.workspace = true
+fincal-api.workspace = true
 folio.workspace = true
 kinetic.workspace = true
 layers.workspace = true
@@ -66,6 +68,8 @@ engage-api.workspace = true
 engage-core.workspace = true
 reqwest = { version = "0.13", default-features = false }
 rusqlite.workspace = true
+base64 = "0.22"
+md5 = "0.8"
 rusty-s3 = "0.12"
 sha2.workspace = true
 tacktick-api.workspace = true

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Fincal</string>
+    <string name="main_activity_title">Fincal</string>
+    <string name="add_transaction">Add transaction</string>
+</resources>

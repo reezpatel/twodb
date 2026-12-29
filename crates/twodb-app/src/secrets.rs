@@ -1,11 +1,20 @@
 //! Where keys are kept.
 use std::{path::Path, sync::Arc};
+#[cfg(all(feature = "window", target_os = "android"))]
+use tauri::{AppHandle, Runtime};
 use twodb_client::Secrets;
-use twodb_contract::{Error, Result};
+#[cfg(not(all(feature = "window", target_os = "android")))]
+use twodb_contract::Error;
+use twodb_contract::Result;
 
-/// The keychain of a Mac; `service` is the id of the app. On Linux, which is only for working on the app, files in `folder`
-/// that only this user can read.
+#[cfg(all(feature = "window", target_os = "android"))]
+pub fn of_this_system<R: Runtime>(app: &AppHandle<R>, _: &str, _: &Path) -> Result<Arc<dyn Secrets>> {
+    Ok(Arc::new(crate::window::phone::Keystore::new(app)))
+}
+#[cfg(not(all(feature = "window", target_os = "android")))]
 pub fn of_this_system(service: &str, folder: &Path) -> Result<Arc<dyn Secrets>> {
+    #[cfg(target_os = "android")]
+    return Err(Error::new("phone.unavailable", "The Android Keystore needs the running app window."));
     #[cfg(target_os = "macos")]
     return Ok(Arc::new(keychain::Keychain { service: service.into(), _folder: folder.into() }));
     #[cfg(target_os = "linux")]
@@ -47,14 +56,22 @@ mod keychain {
         }
     }
     fn locked(e: security_framework::base::Error) -> Error {
-        Error { detail: Some(e.to_string()), ..Error::new("keychain", "The keychain of this Mac cannot be used. Unlock it, allow this app to use it, and try again.") }
+        Error {
+            detail: Some(e.to_string()),
+            ..Error::new("keychain", "The keychain of this Mac cannot be used. Unlock it, allow this app to use it, and try again.")
+        }
     }
 }
 
 #[cfg(target_os = "linux")]
 mod files {
     use super::*;
-    use std::{fs, io::{ErrorKind, Write}, os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt}, path::PathBuf};
+    use std::{
+        fs,
+        io::{ErrorKind, Write},
+        os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
+        path::PathBuf,
+    };
 
     pub struct Files(PathBuf);
     impl Files {

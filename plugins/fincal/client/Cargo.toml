@@ -1,0 +1,27 @@
+[package]
+name = "fincal-client"
+description = "Offline-first Fincal facade for native Mac and Android apps"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+fincal-api.workspace = true
+fincal-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+twodb-client.workspace = true
+twodb-contract.workspace = true
+
+[dev-dependencies]
+fincal.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+twodb-identity.workspace = true
+twodb-kernel.workspace = true
+twodb-server.workspace = true
+rusty-s3 = "0.12"
+reqwest = { version = "0.13", default-features = false }
+twodb-app = { path = "../../../crates/twodb-app", default-features = false }

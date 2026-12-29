@@ -11,7 +11,13 @@ export interface DrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: React.ReactNode;
+  /** Secondary text immediately below the drawer title. */
+  description?: React.ReactNode;
+  /** Secondary actions in the header, before the close button. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
+  /** Pinned below the scrolling body, such as record metadata or actions. */
+  footer?: React.ReactNode;
   /**
    * `overlay` floats above the viewport and locks page scrolling. `push` joins
    * the parent's flex layout and moves its siblings without a backdrop or lock.
@@ -25,6 +31,8 @@ export interface DrawerProps {
   /** Turn side overlays into bottom sheets on small screens. Overlay mode only. */
   mobileSheet?: boolean;
   className?: string;
+  /** Hide the built-in close icon when a custom header action is supplied. */
+  showClose?: boolean;
 }
 
 const transitionDuration = 250;
@@ -44,17 +52,17 @@ function transforms(side: Side, mobileSheet: boolean): DrawerStyle {
   };
 }
 
-function DrawerHeader({ title, onClose }: Pick<DrawerProps, "title" | "onOpenChange"> & { onClose: () => void }) {
+function DrawerHeader({ title, description, actions, onClose, showClose = true }: Pick<DrawerProps, "title" | "description" | "actions" | "onOpenChange" | "showClose"> & { onClose: () => void }) {
   return (
     <header className="mb-4 flex items-center justify-between gap-3">
-      <h2 className="typ-heading-4">{title}</h2>
-      <IconButton label="Close drawer" onClick={onClose}><X /></IconButton>
+      <div className="min-w-0"><h2 className="typ-heading-4">{title}</h2>{description ? <div className="typ-caption mt-0.5">{description}</div> : null}</div>
+      <div className="flex shrink-0 items-center gap-1">{actions}{showClose ? <IconButton label="Close drawer" onClick={onClose}><X /></IconButton> : null}</div>
     </header>
   );
 }
 
 /** An attached panel whose changing size moves the other flex children. */
-function PushDrawer({ open, onOpenChange, title, children, side = "right", size, className }: Omit<DrawerProps, "mode" | "mobileSheet">) {
+function PushDrawer({ open, onOpenChange, title, description, actions, children, side = "right", size, className, showClose }: Omit<DrawerProps, "mode" | "mobileSheet">) {
   /** Push panels are attached regions, not modal dialogs. Escape is overlay-only. */
   const horizontal = side === "left" || side === "right";
   const pixels = size ?? (horizontal ? 384 : 320);
@@ -82,7 +90,7 @@ function PushDrawer({ open, onOpenChange, title, children, side = "right", size,
       style={dimension}
     >
       <div className="flex flex-col overflow-hidden p-5" style={horizontal ? { width: pixels, height: "100%" } : { width: "100%", height: pixels }}>
-        <DrawerHeader title={title} onOpenChange={onOpenChange} onClose={() => onOpenChange(false)} />
+        <DrawerHeader title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />
         <div className="min-h-0 overflow-y-auto">{children}</div>
       </div>
     </aside>
@@ -90,7 +98,7 @@ function PushDrawer({ open, onOpenChange, title, children, side = "right", size,
 }
 
 /** A modal edge panel that can become a bottom sheet on small screens. */
-function OverlayDrawer({ open, onOpenChange, title, children, side = "right", mobileSheet = true, className }: Omit<DrawerProps, "mode" | "size">) {
+function OverlayDrawer({ open, onOpenChange, title, description, actions, children, footer, side = "right", mobileSheet = true, className, showClose }: Omit<DrawerProps, "mode" | "size">) {
   const [mounted, setMounted] = React.useState(open);
   const [entered, setEntered] = React.useState(false);
   const panelRef = React.useRef<HTMLElement>(null);
@@ -175,8 +183,9 @@ function OverlayDrawer({ open, onOpenChange, title, children, side = "right", mo
           className,
         )}
       >
-        <DrawerHeader title={title} onOpenChange={onOpenChange} onClose={() => onOpenChange(false)} />
-        <div className="min-h-0 overflow-y-auto">{children}</div>
+        <DrawerHeader title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {footer ? <footer className="shrink-0 pt-3">{footer}</footer> : null}
       </section>
     </div>
   );

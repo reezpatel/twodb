@@ -5,10 +5,16 @@ use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard, atomic::{AtomicBool, Ordering::SeqCst}},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering::SeqCst},
+    },
     time::Duration,
 };
-use tokio::{sync::{Mutex as AsyncMutex, mpsc}, task::JoinHandle};
+use tokio::{
+    sync::{Mutex as AsyncMutex, mpsc},
+    task::JoinHandle,
+};
 use twodb_client::{Client, HomeId, RefusedEdit, Removal, Rows, Secrets, Settings, State, Unsent, Workspace};
 use twodb_contract::{Error, FileId, Result, SpaceId, UserId, WorkspaceId};
 
@@ -35,12 +41,17 @@ pub trait System: Send + std::marker::Sync + 'static {
 #[serde(tag = "is", rename_all = "snake_case")]
 pub enum Event {
     /// Something in these parts has changed, here or on another device.
-    Changed { home: HomeId, areas: Vec<&'static str> },
+    Changed {
+        home: HomeId,
+        areas: Vec<&'static str>,
+    },
     Sync(Sync),
     /// Something waits to be taken, see [`App::take_news`].
     News,
     /// An entry of the menu of the app.
-    Menu { id: String },
+    Menu {
+        id: String,
+    },
     /// Save what is only on the page, then answer with the command `quit`.
     Quit,
 }
@@ -87,9 +98,21 @@ impl Sync {
         // What the user can do something about comes first.
         let blocked = ["app_outdated", "server_outdated", "different", "paused"].into_iter().find(|w| s.waiting.iter().any(|t| t.1 == *w));
         Sync {
-            home, offline: code == Some(known[0]), signed_out: code == Some(known[1]), problem: s.problem.as_ref().filter(|p| !known.contains(&&*p.code)).map(|p| p.message.to_string()),
-            days_left: s.days_left, first: s.last_sync.is_none(), rows: s.download.map(|d| d.rows), last: s.last_sync.map(|t| t - t % MINUTE), unsent: s.unsent, refused: s.refused, files_waiting: s.files_waiting,
-            files_no_space: s.files_no_space, files_failed: s.files_failed, blocked, started_again: s.started_again,
+            home,
+            offline: code == Some(known[0]),
+            signed_out: code == Some(known[1]),
+            problem: s.problem.as_ref().filter(|p| !known.contains(&&*p.code)).map(|p| p.message.to_string()),
+            days_left: s.days_left,
+            first: s.last_sync.is_none(),
+            rows: s.download.map(|d| d.rows),
+            last: s.last_sync.map(|t| t - t % MINUTE),
+            unsent: s.unsent,
+            refused: s.refused,
+            files_waiting: s.files_waiting,
+            files_no_space: s.files_no_space,
+            files_failed: s.files_failed,
+            blocked,
+            started_again: s.started_again,
         }
     }
 }
@@ -164,7 +187,17 @@ impl App {
         let client = Client::open((kind.settings)(s)).await?;
         let (sign_ins, links) = mpsc::unbounded_channel();
         let app = App(Arc::new(Inner {
-            kind, client, device, system, open: Mutex::default(), opening: AsyncMutex::default(), pairing: Mutex::default(), sign_ins, news: Mutex::default(), in_front: AtomicBool::new(true), badges: Mutex::default(),
+            kind,
+            client,
+            device,
+            system,
+            open: Mutex::default(),
+            opening: AsyncMutex::default(),
+            pairing: Mutex::default(),
+            sign_ins,
+            news: Mutex::default(),
+            in_front: AtomicBool::new(true),
+            badges: Mutex::default(),
             saved: Mutex::default(),
         }));
         tokio::spawn(network::watch(app.0.client.clone()));
@@ -406,7 +439,9 @@ impl App {
             "kernel.file.finish" => Ok(Value::Null),
             "kernel.me" => self.read(home, me).await,
             "kernel.members" => self.read(home, |r, _| Ok(json!(r.members()?))).await,
-            "kernel.spaces" => self.read(home, |r, _| Ok(r.spaces()?.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect())).await,
+            "kernel.spaces" => {
+                self.read(home, |r, _| Ok(r.spaces()?.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect())).await
+            }
             _ => Err(Error::new("method.not_here", "This app cannot do that.")),
         }
     }
@@ -441,8 +476,42 @@ impl App {
     /// Copies the file for the user, and gives the name it has there.
     pub async fn save_file(&self, home: HomeId, link: &str) -> Result<String> {
         let (h, f) = self.open_file(home, link).await?;
+        self.save_open_file(f, &h.name).await
+    }
+    /// Saves a short-lived link returned by a plugin, such as a generated CSV or XLSX export.
+    ///
+    /// Row attachments always use `here:` and stay in the encrypted local cache. Only a fresh
+    /// presigned HTTPS link returned by the current workspace may take the remote-download path.
+    pub async fn save_linked_file(&self, home: HomeId, link: &str) -> Result<String> {
+        if link.starts_with("here:") {
+            return self.save_file(home, link).await;
+        }
+        if !["https://", "http://localhost", "http://127.0.0.1", "http://[::1]"].iter().any(|prefix| starts_with(link, prefix)) {
+            return Err(Error::new("address.invalid", "Only a local file or a secure server download can be saved."));
+        }
+        let url = reqwest::Url::parse(link).map_err(|_| Error::new("address.invalid", "This is not a valid download link."))?;
+        if url.username() != "" || url.password().is_some() {
+            return Err(Error::new("address.invalid", "This download link is not valid."));
+        }
+        let name = url
+            .query_pairs()
+            .find(|(key, _)| key.eq_ignore_ascii_case("response-content-disposition"))
+            .map(|(_, value)| {
+                value
+                    .split("filename*=UTF-8''")
+                    .nth(1)
+                    .and_then(|encoded| percent_encoding::percent_decode_str(encoded).decode_utf8().ok().map(|name| name.into_owned()))
+                    .unwrap_or_else(|| "fincal-download".into())
+            })
+            .unwrap_or_else(|| "fincal-download".into());
+        let w = self.workspace(home).await?;
+        let (bytes, _) = w.asset_bytes(link, 200 << 20).await.map_err(needs_network)?;
+        self.save_open_file(std::io::Cursor::new(bytes), &name).await
+    }
+    async fn save_open_file(&self, file: impl std::io::Read + Send + 'static, name: &str) -> Result<String> {
         let folder = self.0.device.downloads.clone();
-        let path = blocking(move || files::save(f, &folder, &h.name)).await?;
+        let name = name.to_owned();
+        let path = blocking(move || files::save(file, &folder, &name)).await?;
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         lock(&self.0.saved).push(path);
         Ok(name)
@@ -472,8 +541,11 @@ impl App {
                 find().await?
             }
         };
-        let column = row.as_ref().and_then(|r| files::column_of(r, n.file)).ok_or_else(|| Error::new("not_found", "What this file belongs to is gone."))?;
-        blocking(move || w.screen_add_file(n.edit()?, &column, &bytes[..], &n.kind).map(drop)).await
+        let column = row
+            .as_ref()
+            .and_then(|r| files::column_of(r, n.file))
+            .ok_or_else(|| Error::new("not_found", "What this file belongs to is gone."))?;
+        blocking(move || w.screen_add_file_as(n.edit()?, &column, n.file, &bytes[..], &n.kind).map(drop)).await
     }
 
     // ---- notifications ----
@@ -481,7 +553,11 @@ impl App {
     fn set_badge(&self, home: HomeId, count: u32) {
         let mut all = lock(&self.0.badges);
         let before: u32 = all.values().sum();
-        if count == 0 { all.remove(&home) } else { all.insert(home, count) };
+        if count == 0 {
+            all.remove(&home)
+        } else {
+            all.insert(home, count)
+        };
         let now = all.values().sum();
         if now != before {
             self.0.system.badge(now);
@@ -500,7 +576,11 @@ fn me(r: &Rows, workspace: WorkspaceId) -> Result<Value> {
 }
 /// Most things work without the server, so say that this one does not.
 fn needs_network(e: Error) -> Error {
-    if e.code == "server.unreachable" { Error { message: "This needs the server, which cannot be reached at the moment.".into(), ..e } } else { e }
+    if e.code == "server.unreachable" {
+        Error { message: "This needs the server, which cannot be reached at the moment.".into(), ..e }
+    } else {
+        e
+    }
 }
 
 /// For a plugin while it runs in the background: notifications, and the number at the icon.
@@ -534,7 +614,19 @@ mod tests {
         for yes in ["https://example.com", "HTTP://example.com/x", "mailto:asha@example.com"] {
             assert!(is_web_or_mail(yes), "{yes}");
         }
-        for no in ["", "file:///etc/passwd", "javascript:alert(1)", "ssh://x", "x-apple.systempreferences:", " https://a", "https:/a", "mailt", "https://a\nfile:///b", "ä", "twodb-engage://signed-in"] {
+        for no in [
+            "",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "ssh://x",
+            "x-apple.systempreferences:",
+            " https://a",
+            "https:/a",
+            "mailt",
+            "https://a\nfile:///b",
+            "ä",
+            "twodb-engage://signed-in",
+        ] {
             assert!(!is_web_or_mail(no), "{no}");
         }
     }
@@ -549,7 +641,11 @@ mod tests {
         assert_eq!((s.offline, s.signed_out, s.problem), (false, true, None));
         let s = with("server.failed");
         assert_eq!((s.offline, s.signed_out, s.problem.as_deref()), (false, false, Some("Why")));
-        let s = of(State { last_sync: Some(5 * MINUTE + 17), waiting: vec![("a".into(), "paused"), ("b".into(), "app_outdated")], ..State::default() });
+        let s = of(State {
+            last_sync: Some(5 * MINUTE + 17),
+            waiting: vec![("a".into(), "paused"), ("b".into(), "app_outdated")],
+            ..State::default()
+        });
         assert_eq!((s.last, s.first, s.blocked), (Some(5 * MINUTE), false, Some("app_outdated")));
     }
     #[test]

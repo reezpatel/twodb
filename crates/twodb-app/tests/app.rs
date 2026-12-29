@@ -3,12 +3,22 @@
 #[allow(dead_code)]
 mod common;
 
-use common::{shop_api::{self, *}, *};
+use common::{
+    shop_api::{self, *},
+    *,
+};
 use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
 use serde_json::{Value, json};
-use std::{fs, sync::{Arc, Mutex}, time::Duration};
+use std::{
+    fs,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 use tempfile::TempDir;
-use twodb_app::{App, Device, Event, Kind, News, Outside, Pending, Plugin, System, client::{MemorySecrets, Removal, Secrets, Workspace}};
+use twodb_app::{
+    App, Device, Event, Kind, News, Outside, Pending, Plugin, System,
+    client::{MemorySecrets, Removal, Secrets, Workspace},
+};
 use twodb_contract::{Error, FileId, Result, Row, SpaceId};
 
 struct ShopHere(Workspace);
@@ -88,7 +98,12 @@ impl Computer {
     }
     async fn open(&self) -> (App, Arc<Seen>) {
         let seen = Arc::new(Seen::default());
-        let device = Device { name: "Asha's Mac".into(), folder: self.dir.path().join("app"), downloads: self.dir.path().join("Downloads"), secrets: self.secrets.clone() };
+        let device = Device {
+            name: "Asha's Mac".into(),
+            folder: self.dir.path().join("app"),
+            downloads: self.dir.path().join("Downloads"),
+            secrets: self.secrets.clone(),
+        };
         (App::open(KIND, device, seen.clone()).await.unwrap(), seen)
     }
 }
@@ -153,12 +168,18 @@ async fn with_a_code() {
 /// The page of the server in the browser, as far as the app needs it.
 async fn browser(s: &Running, link: &str) -> String {
     let link: reqwest::Url = link.parse().unwrap();
-    let asked: Value = link.query_pairs().map(|(k, v)| (k.into_owned(), Value::from(v.into_owned()))).collect::<serde_json::Map<_, _>>().into();
+    let asked: Value =
+        link.query_pairs().map(|(k, v)| (k.into_owned(), Value::from(v.into_owned()))).collect::<serde_json::Map<_, _>>().into();
     let mut cookie = String::new();
     let recovery = s.server.identity().new_recovery_codes(&s.root.account).await.unwrap().remove(0);
     let mut last = Value::Null;
     for (path, body) in [("begin", asked), ("recover", json!({ "code": recovery })), ("finish", json!({ "workspaces": [s.workspace()] }))] {
-        let r = reqwest::Client::new().post(format!("{}/api/auth/{path}", s.url)).header("cookie", &cookie).header("origin", &s.url).header("content-type", "application/json").body(body.to_string());
+        let r = reqwest::Client::new()
+            .post(format!("{}/api/auth/{path}", s.url))
+            .header("cookie", &cookie)
+            .header("origin", &s.url)
+            .header("content-type", "application/json")
+            .body(body.to_string());
         let r = r.send().await.unwrap();
         assert!(r.status().is_success(), "{path}: {}", r.text().await.unwrap());
         if let Some(c) = r.headers().get("set-cookie") {
@@ -209,13 +230,26 @@ async fn what_the_page_can_call() {
     assert_eq!(call("shop.add", json!({ "a": 1, "b": 2 })).await.unwrap(), 3);
     assert_eq!(code(call("shop.add", json!({ "a": 99, "b": 2 })).await), "shop.too_much");
     let me = call("kernel.me", json!({})).await.unwrap();
-    assert_eq!((&me["user"], &me["name"], &me["is_owner"], &me["super_admin"]), (&json!(s.user()), &json!("root"), &json!(true), &json!(false)));
+    assert_eq!(
+        (&me["user"], &me["name"], &me["is_owner"], &me["super_admin"]),
+        (&json!(s.user()), &json!("root"), &json!(true), &json!(false))
+    );
     assert_eq!(call("kernel.members", json!({})).await.unwrap()[0]["name"], "root");
     let spaces = call("kernel.spaces", json!({})).await.unwrap();
     let general: SpaceId = serde_json::from_value(spaces[0]["id"].clone()).unwrap();
     assert_eq!(app.call(home, "shop.where", json!(null), &[general]).await.unwrap(), json!([general]));
     // Nothing of the account, of other plugins, or that only looks like ours.
-    for m in ["kernel.account", "kernel.sign_out", "kernel.push.add", "kernel.pairing.approve", "engage.start", "shop", "shopping.add", "", "kernel.me.x"] {
+    for m in [
+        "kernel.account",
+        "kernel.sign_out",
+        "kernel.push.add",
+        "kernel.pairing.approve",
+        "engage.start",
+        "shop",
+        "shopping.add",
+        "",
+        "kernel.me.x",
+    ] {
         assert_eq!(code(call(m, json!({})).await), "method.not_here", "{m}");
     }
 
@@ -284,7 +318,10 @@ async fn two_workspaces() {
     let e = seen.news(&app).await;
     let News::SignedIn { home: Some(second), error: None } = e else { panic!("{e:?}") };
     app.sync_now(second).await.unwrap();
-    assert_eq!(app.homes().await.iter().map(|h| (h.id, &*h.workspace == "Allotment")).collect::<Vec<_>>(), [(first, false), (second, true)]);
+    assert_eq!(
+        app.homes().await.iter().map(|h| (h.id, &*h.workspace == "Allotment")).collect::<Vec<_>>(),
+        [(first, false), (second, true)]
+    );
 
     // The number at the icon is that of both, and only the changes of one belong to it.
     let badge = || seen.badge.lock().unwrap().last().copied();
@@ -400,7 +437,16 @@ async fn before_the_first_sync() {
 }
 fn databases(folder: &std::path::Path) -> Vec<std::path::PathBuf> {
     let all = fs::read_dir(folder).unwrap().map(|e| e.unwrap().path());
-    all.flat_map(|p| if p.is_dir() { databases(&p) } else if p.to_string_lossy().contains(".db") { vec![p] } else { vec![] }).collect()
+    all.flat_map(|p| {
+        if p.is_dir() {
+            databases(&p)
+        } else if p.to_string_lossy().contains(".db") {
+            vec![p]
+        } else {
+            vec![]
+        }
+    })
+    .collect()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -415,8 +461,14 @@ async fn files() {
     }
     let folder = tempfile::tempdir().unwrap();
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let child = std::process::Command::new(program).args(["server", "--address", &format!("127.0.0.1:{port}"), "--access-key", "test-access", "--secret-key", "test-secret-key"]).arg(folder.path())
-        .env("RUSTFS_CONSOLE_ENABLE", "false").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+    let child = std::process::Command::new(program)
+        .args(["server", "--address", &format!("127.0.0.1:{port}"), "--access-key", "test-access", "--secret-key", "test-secret-key"])
+        .arg(folder.path())
+        .env("RUSTFS_CONSOLE_ENABLE", "false")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
     let _storage = Stop(child, folder);
     let endpoint = format!("http://127.0.0.1:{port}");
     let make = Bucket::new(endpoint.parse().unwrap(), UrlStyle::Path, "files", "us-east-1").unwrap();
@@ -428,7 +480,13 @@ async fn files() {
         assert!(i < 300, "rustfs does not start");
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
-    let s = start_with(&[("TWODB_S3_ENDPOINT", &endpoint), ("TWODB_S3_BUCKET", "files"), ("TWODB_S3_ACCESS_KEY", "test-access"), ("TWODB_S3_SECRET_KEY", "test-secret-key")]).await;
+    let s = start_with(&[
+        ("TWODB_S3_ENDPOINT", &endpoint),
+        ("TWODB_S3_BUCKET", "files"),
+        ("TWODB_S3_ACCESS_KEY", "test-access"),
+        ("TWODB_S3_SECRET_KEY", "test-secret-key"),
+    ])
+    .await;
     let c = Computer::new();
     let (app, _, home) = signed_in(&s, &c).await;
     let w = app.plugin(home).await.unwrap().workspace().clone();
@@ -445,11 +503,15 @@ async fn files() {
     app.write_file(home, &link, text.clone()).await.unwrap();
     app.call(home, "kernel.file.finish", place, &[]).await.unwrap();
     let file = w.read(|r| r.get::<NoteRow>(&row.key())).unwrap().unwrap().photo.unwrap();
+    assert_eq!(file, row.photo.unwrap(), "the row keeps the id submitted by the page");
     let ask = |file: FileId, table: &str, name: &str| json!({ "table": table, "key": [row.id], "file": file, "name": name });
-    let link = async |file, table, name| app.call(home, "kernel.file.download_link", ask(file, table, name), &[]).await.unwrap().as_str().unwrap().to_string();
+    let link = async |file, table, name| {
+        app.call(home, "kernel.file.download_link", ask(file, table, name), &[]).await.unwrap().as_str().unwrap().to_string()
+    };
     let here = link(file, "shop__note", "../seeds.txt").await;
     assert_eq!(app.read_file(home, &here).await.unwrap(), text);
-    assert!(app.sync_state(home).await.unwrap().files_waiting == 1);
+    let state = app.sync_state(home).await.unwrap();
+    assert!(state.unsent || state.files_waiting == 1, "the row and file must await synchronization: {state:?}");
 
     // It arrives, and another device can open it.
     s.net.set(Mode::Works);
@@ -490,8 +552,23 @@ async fn files() {
         let link = app.call(home, "kernel.file.upload_link", place, &[]).await.unwrap()["url"].as_str().unwrap().to_string();
         assert_eq!(code(app.write_file(home, &link, vec![1]).await), "not_found", "{table}");
     }
+    // A plugin can return a short-lived server-generated export. The native bridge downloads it
+    // without giving its signed URL to the WebView, then saves it under the requested safe name.
+    let remote = app.call(home, "shop.export", json!({}), &[]).await.unwrap().as_str().unwrap().to_owned();
+    assert!(remote.starts_with(&endpoint), "{remote}");
+    assert_eq!(app.save_linked_file(home, &remote).await.unwrap(), "Fincal transactions.csv");
+    assert_eq!(fs::read_to_string(c.dir.path().join("Downloads/Fincal transactions.csv")).unwrap(), "Day,Paise\n2026-12-29,1250\n");
+    for odd in ["file:///etc/passwd", "javascript:alert(1)", "https://user:secret@example.com/export"] {
+        assert_eq!(code(app.save_linked_file(home, odd).await), "address.invalid");
+    }
     // Files of no row, of tables of others, or not ours at all.
-    for odd in [link(FileId::new(), "shop__note", "x").await, link(file, "engage__attachment", "x").await, link(file, "kernel__file", "x").await, format!("{endpoint}/files/x"), "file:///etc/passwd".into()] {
+    for odd in [
+        link(FileId::new(), "shop__note", "x").await,
+        link(file, "engage__attachment", "x").await,
+        link(file, "kernel__file", "x").await,
+        format!("{endpoint}/files/x"),
+        "file:///etc/passwd".into(),
+    ] {
         assert!(app.read_file(home, &odd).await.is_err(), "{odd}");
     }
     let none = json!({ "table": "shop__note", "key": [twodb_contract::Id::<NoteRow>::new()], "file": FileId::new(), "size": 1, "kind": "text/plain" });

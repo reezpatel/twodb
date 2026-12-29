@@ -1,0 +1,2 @@
+Receipt for the local Fincal browser test.
+Amount: INR 12.50

@@ -1,0 +1,32 @@
+[package]
+name = "fincal-app"
+description = "Fincal for Android: private household finance, offline and synchronized"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+name = "fincal_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+fincal-client = { path = "../../../plugins/fincal/client" }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+twodb-app = { path = "../../../crates/twodb-app" }
+twodb-client = { path = "../../../crates/twodb-client" }
+twodb-contract = { path = "../../../crates/twodb-contract" }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

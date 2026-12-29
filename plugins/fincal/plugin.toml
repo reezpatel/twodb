@@ -1,0 +1,7 @@
+id = "fincal"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["blob", "bus", "db", "http.fetch", "push", "queue", "scheduler"]
+
+[scope]
+spaces = "none"

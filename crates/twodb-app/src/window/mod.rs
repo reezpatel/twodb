@@ -6,12 +6,21 @@ pub use desktop::Entry;
 
 use crate::{App, Device, Event, Kind, System, app::lock, is_web_or_mail, secrets};
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::{AppHandle, Context, Emitter, Manager, RunEvent, Url, WebviewWindowBuilder, WindowEvent, Wry, async_runtime::{JoinHandle, spawn}, webview::NewWindowResponse};
+use tauri::{AppHandle, Context, Emitter, Manager, RunEvent, Url, WindowEvent, Wry, async_runtime::spawn};
+#[cfg(not(target_os = "android"))]
+use tauri::{Url, WebviewWindowBuilder, webview::NewWindowResponse};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Mutex as AsyncMutex;
 use twodb_contract::{Error, Result};
+
+#[cfg(target_os = "android")]
+#[path = "phone.rs"]
+pub(crate) mod phone;
+
+#[cfg(target_os = "android")]
+static APP_IDENTIFIER: OnceLock<String> = OnceLock::new();
 
 /// Every event has this name.
 const EVENT: &str = "app";
@@ -39,6 +48,7 @@ impl System for Tauri {
     }
 }
 /// Ends the app if the page does not answer.
+#[cfg(not(target_os = "android"))]
 #[derive(Default)]
 struct Quitting(Mutex<Option<JoinHandle<()>>>);
 
@@ -65,7 +75,9 @@ impl Running {
             return Ok(a.clone());
         }
         let device = device(&self.handle).map_err(Error::internal)?;
-        let a = App::open(self.kind, device, Arc::new(Tauri(self.handle.clone()))).await.inspect_err(|e| tracing::error!(detail = e.detail, "the app does not open: {e}"))?;
+        let a = App::open(self.kind, device, Arc::new(Tauri(self.handle.clone())))
+            .await
+            .inspect_err(|e| tracing::error!(detail = e.detail, "the app does not open: {e}"))?;
         a.set_in_front(self.handle.get_webview_window(MAIN).is_none_or(|w| w.is_focused().unwrap_or(true)));
         // With the lock, so that no link can come in between.
         let mut early = lock(&self.early);
@@ -84,13 +96,24 @@ impl Running {
 
 fn device(app: &AppHandle) -> std::result::Result<Device, Box<dyn std::error::Error>> {
     let folder = app.path().app_local_data_dir()?;
-    let secrets = secrets::of_this_system(&app.config().identifier, &folder)?;
-    let downloads = app.path().download_dir().or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))?;
+    let secrets = secrets::of_this_system(app, &app.config().identifier, &folder)?;
+    let downloads = if cfg!(target_os = "android") {
+        folder.join("exports")
+    } else {
+        app.path().download_dir().or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))?
+    };
     Ok(Device { name: name(), folder, downloads, secrets })
 }
+#[cfg(target_os = "android")]
+fn name() -> String {
+    APP_IDENTIFIER.get().cloned().unwrap_or_else(|| "Android".into())
+}
+#[cfg(not(target_os = "android"))]
 fn name() -> String {
     // `hostname` gives a name of the network, which changes with it.
-    let program = |p: &str, a: &[&str]| std::process::Command::new(p).args(a).output().ok().filter(|o| o.status.success()).and_then(|o| String::from_utf8(o.stdout).ok());
+    let program = |p: &str, a: &[&str]| {
+        std::process::Command::new(p).args(a).output().ok().filter(|o| o.status.success()).and_then(|o| String::from_utf8(o.stdout).ok())
+    };
     let found = if cfg!(target_os = "macos") { program("/usr/sbin/scutil", &["--get", "ComputerName"]) } else { program("hostname", &[]) };
     let found: String = found.unwrap_or_default().trim().chars().take(60).collect();
     if found.is_empty() { "this computer".into() } else { found }
@@ -99,7 +122,8 @@ fn name() -> String {
 /// The page itself, and the frames it fills in. A link of a stranger must never replace the page, as its commands would work there.
 fn may_show(url: &Url, dev: Option<&Url>) -> bool {
     let own = url.scheme() == "tauri" && url.host_str() == Some("localhost");
-    own || matches!(url.as_str(), "about:blank" | "about:srcdoc") || dev.is_some_and(|d| d.origin() == url.origin())
+    let android = cfg!(target_os = "android") && url.scheme() == "http" && url.host_str() == Some("tauri.localhost");
+    own || android || matches!(url.as_str(), "about:blank" | "about:srcdoc") || dev.is_some_and(|d| d.origin() == url.origin())
 }
 
 impl Window {
@@ -107,21 +131,41 @@ impl Window {
     /// and the label `main`.
     pub fn run(self, context: Context<Wry>) {
         let Window { kind, menu } = self;
-        let app = tauri::Builder::default()
-            // First: a second start only brings this one to the front, with the link it was opened with.
-            .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show(app)))
+        let mut builder = tauri::Builder::default();
+        // Phones have no application menu, tray or single-instance plugin. Android delivers the deep link to this activity.
+        #[cfg(not(target_os = "android"))]
+        {
+            builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show(app)));
+        }
+        #[cfg(target_os = "android")]
+        {
+            builder = builder.plugin(phone::init());
+        }
+        #[cfg(not(target_os = "android"))]
+        let builder = builder.manage(Quitting::default());
+        let app = builder
             .plugin(tauri_plugin_deep_link::init())
             .plugin(tauri_plugin_notification::init())
             .plugin(tauri_plugin_opener::init())
-            .manage(Quitting::default())
             .invoke_handler(commands::all())
             .setup(move |app| {
                 let handle = app.handle().clone();
-                app.manage(Running { kind, handle: handle.clone(), app: OnceLock::new(), opening: AsyncMutex::default(), early: Mutex::default() });
+                app.manage(Running {
+                    kind,
+                    handle: handle.clone(),
+                    app: OnceLock::new(),
+                    opening: AsyncMutex::default(),
+                    early: Mutex::default(),
+                });
+                #[cfg(target_os = "android")]
+                {
+                    let _ = APP_IDENTIFIER.set(handle.state::<Arc<phone::Phone<Wry>>>().name());
+                }
                 app.deep_link().on_open_url({
                     let handle = handle.clone();
                     move |e| {
                         e.urls().iter().for_each(|u| handle.state::<Running>().link(u.as_str()));
+                        #[cfg(not(target_os = "android"))]
                         desktop::show(&handle);
                     }
                 });
@@ -132,8 +176,14 @@ impl Window {
                 // Only our own: which program opens the others is up to the user.
                 #[cfg(target_os = "linux")]
                 app.deep_link().register(kind.link.split("://").next().unwrap_or_default())?;
-                desktop::menu(&handle, kind.name, menu)?;
-                desktop::tray(&handle, kind.name)?;
+                #[cfg(not(target_os = "android"))]
+                {
+                    desktop::menu(&handle, kind.name, menu)?;
+                    desktop::tray(&handle, kind.name)?;
+                }
+                #[cfg(target_os = "android")]
+                let _ = menu;
+                #[cfg(not(target_os = "android"))]
                 make_window(&handle, kind)?;
                 // Not waited for: the page asks as well. Only now, as the number at the icon needs the window.
                 spawn(async move { handle.state::<Running>().app().await.map(drop) });
@@ -150,7 +200,8 @@ impl Window {
                     a.set_in_front(yes);
                 }
             }
-            // It goes on in the menu bar, to tell what is new.
+            // A phone closes the activity; there is no hidden desktop window to keep alive.
+            #[cfg(not(target_os = "android"))]
             RunEvent::WindowEvent { event: WindowEvent::CloseRequested { api, .. }, .. } => {
                 api.prevent_close();
                 desktop::hide(app);
@@ -167,6 +218,7 @@ impl Window {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn make_window(handle: &AppHandle, kind: Kind) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let config = handle.config();
     let window = config.app.windows.iter().find(|w| w.label == MAIN).ok_or("the settings have no window `main`")?;
@@ -202,9 +254,19 @@ mod tests {
         for yes in ["tauri://localhost/", "tauri://localhost/mail/inbox", "about:srcdoc", "about:blank"] {
             assert!(may(yes, None), "{yes}");
         }
-        for no in ["https://example.com", "http://localhost:5179/", "file:///etc/passwd", "tauri://other/", "data:text/html,x", "javascript:alert(1)", "about:config"] {
+        for no in [
+            "https://example.com",
+            "http://localhost:5179/",
+            "file:///etc/passwd",
+            "tauri://other/",
+            "data:text/html,x",
+            "javascript:alert(1)",
+            "about:config",
+        ] {
             assert!(!may(no, None), "{no}");
         }
-        assert!(may("http://localhost:5179/mail", Some("http://localhost:5179")) && !may("http://localhost:1/", Some("http://localhost:5179")));
+        assert!(
+            may("http://localhost:5179/mail", Some("http://localhost:5179")) && !may("http://localhost:1/", Some("http://localhost:5179"))
+        );
     }
 }

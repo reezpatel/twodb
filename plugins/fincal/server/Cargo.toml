@@ -1,0 +1,25 @@
+[package]
+name = "fincal"
+description = "Fincal household finance: the TwoDB server plugin"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+csv = "1.4"
+fincal-api.workspace = true
+fincal-core.workspace = true
+rust_xlsxwriter = { version = "0.92", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+twodb-contract.workspace = true
+twodb-sdk.workspace = true
+zip = { version = "4", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+twodb-kernel.workspace = true
+twodb-sdk-test.workspace = true

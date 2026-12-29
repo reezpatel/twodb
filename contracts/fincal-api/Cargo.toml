@@ -1,0 +1,9 @@
+[package]
+name = "fincal-api"
+description = "Fincal's workspace contract: money rows, methods, events and jobs"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+twodb-contract.workspace = true

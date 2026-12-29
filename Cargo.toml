@@ -51,6 +51,10 @@ engage-api = { path = "contracts/engage-api" }
 engage = { path = "plugins/engage/server" }
 engage-client = { path = "plugins/engage/client" }
 engage-core = { path = "plugins/engage/core" }
+fincal-api = { path = "contracts/fincal-api" }
+fincal = { path = "plugins/fincal/server" }
+fincal-core = { path = "plugins/fincal/core" }
+fincal-client = { path = "plugins/fincal/client" }
 publish = { path = "plugins/publish/server" }
 publish-api = { path = "contracts/publish-api" }
 publish-core = { path = "plugins/publish/core" }

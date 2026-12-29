@@ -2,12 +2,20 @@
 use std::{
     collections::HashMap,
     path::Path,
-    sync::{Arc, Mutex, atomic::{AtomicI64, AtomicU64, Ordering::SeqCst}},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicI64, AtomicU64, Ordering::SeqCst},
+    },
     time::Duration,
 };
 use tempfile::TempDir;
-use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::{TcpListener, TcpStream}, sync::{oneshot, watch}, task::JoinHandle};
-use twodb_client::{Client, HomeId, MemorySecrets, Secrets, State, Settings, Waits, Workspace};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    sync::{oneshot, watch},
+    task::JoinHandle,
+};
+use twodb_client::{Client, HomeId, MemorySecrets, Secrets, Settings, State, Waits, Workspace};
 use twodb_contract::{Id, SpaceId, UserId, WorkspaceId};
 use twodb_identity::{Login, SignIn, Ticket};
 use twodb_sdk::prelude::*;
@@ -15,7 +23,7 @@ use twodb_server::Server;
 
 pub mod shop_api {
     use twodb_contract::prelude::*;
-    contract!("shop", methods = [Where, Add, Numbers, OnlyAdmins], tables = [ItemRow, PartRow, NoteRow]);
+    contract!("shop", methods = [Where, Add, Numbers, OnlyAdmins, Export], tables = [ItemRow, PartRow, NoteRow]);
 
     #[table(sync, spaces, visible = "workspace")]
     pub struct ItemRow {
@@ -61,6 +69,12 @@ pub mod shop_api {
     }
 
     /// The selected spaces.
+    #[method("shop.export", public, spaces = "none")]
+    pub struct Export;
+    impl Returns for Export {
+        type Output = String;
+        type Error = Error;
+    }
     #[method("shop.where", public, spaces = "multi")]
     pub struct Where;
     impl Returns for Where {
@@ -113,14 +127,37 @@ impl Plugin for Shop {
             if n.fail { Err(ShopError::BadWord) } else { Ok(()) }
         });
         r.method(async |_, _: OnlyAdmins| Ok(true));
+        r.method(async |cx: Cx<Self>, _: Export| {
+            let row = NoteRow { id: Id::new(), user_id: cx.user()?, text: "generated export".into(), photo: Some(FileId::new()) };
+            let file = row.photo.unwrap();
+            cx.db()
+                .tx({
+                    let row = row.clone();
+                    move |tx| tx.insert(&row)
+                })
+                .await?;
+            cx.files().save(&row, file, "text/plain", b"Day,Paise\n2026-12-29,1250\n".to_vec()).await?;
+            cx.files().download_link(&row, file, "Fincal transactions.csv").await
+        });
         r.check(|_, c: &Change<ItemRow>| if c.new.as_ref().is_some_and(|n| n.title == "bad") { Err(ShopError::BadWord) } else { Ok(()) });
     }
 }
 
 pub fn item(title: &str) -> ItemRow {
     ItemRow {
-        id: Id::new(), title: title.into(), quantity: 0, seen: 0, done: false, color: None, tags: Json(vec!["x".into()]), at: 5, owner: None, price: 1.5, small: 7,
-        state: Json(Status::Closed), raw: vec![1, 2],
+        id: Id::new(),
+        title: title.into(),
+        quantity: 0,
+        seen: 0,
+        done: false,
+        color: None,
+        tags: Json(vec!["x".into()]),
+        at: 5,
+        owner: None,
+        price: 1.5,
+        small: 7,
+        state: Json(Status::Closed),
+        raw: vec![1, 2],
     }
 }
 pub fn note(user: UserId, text: &str) -> NoteRow {
@@ -334,8 +371,19 @@ pub const DAY: i64 = 24 * 3600 * 1000;
 impl Phone {
     pub fn new() -> Phone {
         // By itself, only edits are sent, so that a test knows what happens when.
-        let waits = Waits { after_edit: Duration::from_millis(50), in_front: Duration::from_secs(3600), behind: None, after_failure: Duration::from_secs(3600) };
-        Phone { folder: tempfile::tempdir().unwrap(), secrets: Arc::new(MemorySecrets::default()), ahead: Arc::default(), waits, keep_files: 1 << 30 }
+        let waits = Waits {
+            after_edit: Duration::from_millis(50),
+            in_front: Duration::from_secs(3600),
+            behind: None,
+            after_failure: Duration::from_secs(3600),
+        };
+        Phone {
+            folder: tempfile::tempdir().unwrap(),
+            secrets: Arc::new(MemorySecrets::default()),
+            ahead: Arc::default(),
+            waits,
+            keep_files: 1 << 30,
+        }
     }
     pub fn settings(&self) -> Settings {
         settings(self.folder.path(), self.secrets.clone(), self.waits.clone(), self.ahead.clone(), self.keep_files)
