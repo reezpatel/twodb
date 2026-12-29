@@ -178,7 +178,7 @@ function TabList({ items, label, value, onValueChange = () => undefined, variant
       activeIndicator.style.transform = `translate(${x}px, ${y}px)`;
     }
     activeIndicator.style.width = `${next.width}px`;
-    activeIndicator.style.height = `${next.height}px`;
+    activeIndicator.style.height = variant === "underline" ? "2px" : `${next.height}px`;
     previous.current = next;
     measure();
     return () => { if (frame.current !== undefined) cancelAnimationFrame(frame.current); };
@@ -218,7 +218,7 @@ function TabList({ items, label, value, onValueChange = () => undefined, variant
       <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cn("relative flex w-max min-w-0 items-center", variant === "pills" ? "gap-1 rounded-lg bg-elevation-3 p-1" : variant === "outline" ? "gap-1 rounded-t-md bg-paper p-1 pb-0" : "gap-1 border-b border-outline", className)}>
         {items.map((item) => <button key={item.value} type="button" role="tab" aria-selected={value === item.value} aria-disabled={item.disabled || undefined} data-value={item.value} tabIndex={value === item.value || (!items.some((entry) => entry.value === value && !entry.disabled) && item === items.find((entry) => !entry.disabled)) ? 0 : -1} onClick={() => { if (!item.disabled) onValueChange(item.value); }} className={cn("relative z-10 inline-flex min-h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-sm px-3 py-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 aria-disabled:pointer-events-none aria-disabled:opacity-45", variant === "outline" && "rounded-b-none", value === item.value ? "typ-body-bold" : "typ-body-muted hover:typ-body")}>{item.label}</button>)}
         {React.Children.map(children, (child) => <TabOrderContext.Provider value={order++}>{child}</TabOrderContext.Provider>)}
-        <span ref={indicator} aria-hidden data-slot="tabs-indicator" className={cn("pointer-events-none absolute top-0 left-0 origin-top-left opacity-0 will-change-transform", variant === "pills" ? "rounded-sm bg-elevation-5" : variant === "outline" ? "rounded-t-sm border border-b-0 border-outline bg-paper" : "bottom-0 h-0.5 rounded-full bg-ink")} />
+        <span ref={indicator} aria-hidden data-slot="tabs-indicator" className={cn("pointer-events-none absolute left-0 origin-top-left opacity-0 will-change-transform", variant === "underline" ? "bottom-0" : "top-0", variant === "pills" ? "rounded-sm bg-elevation-5" : variant === "outline" ? "rounded-t-sm border border-b-0 border-outline bg-paper" : "bottom-0 h-0.5 rounded-full bg-ink")} />
       </div>
     </div>
     {edges.overflow && edges.start ? <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 rounded-l-inherit backdrop-blur-[2px] [mask-image:linear-gradient(to_right,black,transparent)]" /> : null}

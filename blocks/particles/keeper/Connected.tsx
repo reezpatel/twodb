@@ -37,11 +37,9 @@ export function ProfilesPage({ fixture, state, query, openDialog, go, toast }: S
   const profile = fixture.profiles.find((item) => item.id === (query.get("profile") ?? "profile-work")) ?? fixture.profiles[0]!;
   const active = profile.status !== "revoked";
   return <>
-    <PageHeader title="Chrome sync" description="Keep the folders you choose in step with Keeper. Everything else in Chrome stays private and untouched." />
     <StateNotice state={state} />
-    <div className="mt-6">
+    <div>
       <Tabs label="Chrome profiles" value={profile.id} onValueChange={(id) => go(`/keeper/profiles/${id}`)} items={fixture.profiles.map((item) => ({ value: item.id, label: <span className="typ-body inline-flex items-center gap-1.5">{item.name}{item.status === "attention" ? <AlertCircle aria-label="Needs attention" className="size-3.5 shrink-0" /> : null}</span> }))} />
-      <Text variant="hint" className="mt-2">Connect another browser from the Keeper Chrome extension.</Text>
       <main className="mt-6 min-w-0" aria-label={`${profile.name} sync details`}>
         <Stack gap="lg">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline pb-5">

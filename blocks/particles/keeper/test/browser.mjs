@@ -45,6 +45,7 @@ try {
   await waitFor("document.body.innerText.includes('Boards with a point of view')", "Board cards with chips");
   const status = await evaluate(`({online:document.querySelector('[data-slot="app-shell-header"] [data-slot="chip"]')?.textContent,privacy:[...document.querySelectorAll('[data-slot="keeper-board-card"] [data-slot="chip"]')].map(c=>c.textContent),cards:[...document.querySelectorAll('[data-slot="keeper-board-card"]')].map(c=>({role:c.getAttribute('role'),tabIndex:c.tabIndex}))})`);
   assert.equal(status.online,"Online","Online is a Chip");
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-slot=\"app-shell-header\"] [data-slot=\"chip\"]')).fontSize"), "11px", "Small Chips use the compact typography role");
   assert.deepEqual(status.privacy,["Shared","Private"],"Privacy labels are Chips");
   assert(status.cards.every(c=>c.role==="link"&&c.tabIndex===0),"Every whole card is a keyboard-accessible link");
   await evaluate(`(()=>{const card=document.querySelector('[data-slot="keeper-board-card"]');const footer=[...card.querySelectorAll('[data-slot="stack"]')].at(-1);footer.click()})()`);
@@ -107,6 +108,7 @@ try {
     assert.equal(await evaluate("document.querySelectorAll('[role=\"tablist\"][aria-label=\"Chrome profiles\"] [role=\"tab\"]').length"), 3, "Profiles use the shared Tabs atom");
     await waitFor("[...document.querySelectorAll('button')].some(b => b.textContent.includes('Review change'))", "Conflict action available");
     assert(!(await evaluate("document.body.innerText.includes('Generation')")), "Technical generation counters stay out of the page");
+    assert(!(await evaluate("document.body.innerText.includes('Keep the folders you choose') || document.body.innerText.includes('Connect another browser') || Boolean(document.querySelector('[data-slot=\"page-header\"]'))")), "The Chrome sync header and connection hint stay removed");
     assert(!(await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Connect Chrome'))")), "No unsupported pairing action is shown");
     assert(!(await evaluate("document.body.innerText.includes('Compare both retained versions')")), "Conflict comparison stays in the review dialog");
     await click("Review change");

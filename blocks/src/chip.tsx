@@ -3,8 +3,10 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 import { cn } from "./utils";
 
+const chipType = { xs: "typ-micro", sm: "typ-chip", md: "typ-body", lg: "typ-base" } as const;
+
 const chipVariants = cva(
-  "typ-body inline-flex max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full border outline-none transition-colors focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-3.5 [&_svg]:shrink-0",
+  "inline-flex max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full border outline-none transition-colors focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       tone: {
@@ -14,7 +16,7 @@ const chipVariants = cva(
         warning: "border-warning/25 bg-warning/[0.07] typ-warning-body hover:bg-warning/15",
         danger: "border-destructive/25 bg-destructive/[0.07] typ-danger-body hover:bg-destructive/15",
       },
-      size: { xs: "typ-micro h-5 gap-1 px-1 [&_svg]:size-3", sm: "typ-caption h-6 px-2", md: "h-7 px-3", lg: "h-8 px-3.5" },
+      size: { xs: "typ-micro h-5 gap-1 px-1 [&_svg]:size-3", sm: "typ-chip h-6 px-2", md: "h-7 px-3", lg: "h-8 px-3.5" },
       selected: { true: "border-ink bg-ink typ-body-bold-inverse hover:bg-ink/90", false: "" },
     },
     defaultVariants: { tone: "neutral", size: "md", selected: false },
@@ -36,13 +38,13 @@ export interface ChipProps extends Omit<React.ComponentProps<"button">, "childre
 function Chip({ children, icon, dot, count, tone, size, selected, onRemove, removeLabel, readOnly, className, ...props }: ChipProps) {
  if (readOnly)
   return (
-   <span role="presentation" data-slot="chip" {...props} className={cn(chipVariants({ tone, size, selected }), "pointer-events-none", className)}>
+   <span role="presentation" data-slot="chip" {...props} className={cn(chipVariants({ tone, size, selected }), chipType[size ?? "md"], "pointer-events-none", className)}>
     {dot ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" /> : icon}
-    <span role="presentation" className="truncate">{children}</span>
+    <span role="presentation" className={cn("truncate", chipType[size ?? "md"])}>{children}</span>
     {count !== undefined ? <span className="typ-caption pl-1 tabular-nums">{count}</span> : null}
    </span>
   );
- return <button type="button" data-slot="chip" aria-pressed={onRemove ? undefined : (selected ?? undefined)} className={cn(chipVariants({ tone, size, selected }), className)} {...props}>{dot ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" /> : icon}{children ? <span role="presentation" className="truncate">{children}</span> : null}{count !== undefined ? <span className="typ-caption ml-auto pl-1 tabular-nums">{count}</span> : null}{onRemove ? <span role="presentation" aria-label={removeLabel ?? `Remove ${typeof children === "string" ? children : "chip"}`} onClick={(event) => { event.stopPropagation(); onRemove(); }}><X /></span> : null}</button>;
+ return <button type="button" data-slot="chip" aria-pressed={onRemove ? undefined : (selected ?? undefined)} className={cn(chipVariants({ tone, size, selected }), chipType[size ?? "md"], className)} {...props}>{dot ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" /> : icon}{children ? <span role="presentation" className={cn("truncate", chipType[size ?? "md"])}>{children}</span> : null}{count !== undefined ? <span className="typ-caption ml-auto pl-1 tabular-nums">{count}</span> : null}{onRemove ? <span role="presentation" aria-label={removeLabel ?? `Remove ${typeof children === "string" ? children : "chip"}`} onClick={(event) => { event.stopPropagation(); onRemove(); }}><X /></span> : null}</button>;
 }
 
 export { Chip, chipVariants };

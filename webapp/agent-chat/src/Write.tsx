@@ -172,7 +172,7 @@ export function Write({ chat, host, draft, actions, offline, onStop, placeholder
           setCursor(at);
           setClosed(undefined);
         }}
-        onCursor={setCursor}
+        onCursor={(at) => { if (at !== null) setCursor(at); }}
         onSend={() => void send()}
         onEscape={draft.changing ? () => changeDraft(id, { text: "", mentions: [], files: [], changing: undefined }) : undefined}
         onFiles={host.upload ? add : undefined}

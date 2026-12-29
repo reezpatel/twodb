@@ -346,6 +346,7 @@
   .typ-label { @apply font-sans text-xs font-normal uppercase tracking-wide text-ink-muted; }
   .typ-caption { @apply font-sans text-xs font-normal text-ink-muted; }
   .typ-caption-strong { @apply font-sans text-xs font-medium text-ink-muted; }
+  .typ-chip { @apply font-sans text-[11px] font-normal leading-none text-ink; }
   .typ-micro { @apply font-sans text-[10px] font-normal leading-none text-ink-muted; }
   .typ-code { @apply font-mono text-xs font-normal text-ink; }
   .typ-code-strong { @apply font-mono text-xs font-semibold text-ink; }

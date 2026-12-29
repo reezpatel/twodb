@@ -11,7 +11,7 @@ const lint = new URL("../scripts/lint-typography.mjs", import.meta.url).pathname
 const cwd = new URL("../..", import.meta.url).pathname;
 
 test("semantic typography scale and Text types stay in sync", () => {
-  const required = ["display", "title", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6", "base", "base-strong", "base-muted", "body", "body-bold", "body-bold-inverse", "body-muted", "hint", "hint-strong", "hint-inverse", "label", "caption", "caption-strong", "micro", "code", "code-strong", "inverse", "success", "danger", "warning", "info", "success-body", "danger-body", "warning-body", "info-body"];
+  const required = ["display", "title", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6", "base", "base-strong", "base-muted", "body", "body-bold", "body-bold-inverse", "body-muted", "hint", "hint-strong", "hint-inverse", "label", "caption", "caption-strong", "chip", "micro", "code", "code-strong", "inverse", "success", "danger", "warning", "info", "success-body", "danger-body", "warning-body", "info-body"];
   for (const role of required) {
     assert.match(css, new RegExp(`\\.typ-${role} \\{ @apply `), `missing CSS role ${role}`);
     assert.match(component, new RegExp(`"${role}"`), `missing Text type ${role}`);
