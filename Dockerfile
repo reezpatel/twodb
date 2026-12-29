@@ -16,6 +16,7 @@ COPY webapp/decode/package.json webapp/decode/
 COPY webapp/decode-ui/package.json webapp/decode-ui/
 COPY webapp/engage/package.json webapp/engage/
 COPY webapp/engage-ui/package.json webapp/engage-ui/
+COPY webapp/fincal-ui/package.json webapp/fincal-ui/
 COPY webapp/folio/package.json webapp/folio/
 COPY webapp/folio-ui/package.json webapp/folio-ui/
 COPY webapp/kinetic/package.json webapp/kinetic/

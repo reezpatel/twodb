@@ -1,9 +1,12 @@
-//! Public methods, events and jobs. Reads and writes are also implemented by fincal-client except
-//! for explicitly server-only instrument discovery/history and exports.
+//! Public methods, events and jobs for the web and native screens. Fincal's first release has no
+//! AI, so none of these methods is exposed as an AI tool.
+//!
+//! Reads and writes are also implemented by fincal-client except for explicitly server-only
+//! instrument discovery/history and exports.
 use crate::{Contract, tables::*};
 use twodb_contract::prelude::*;
 
-#[method("fincal.start", public, tool = "read")]
+#[method("fincal.start", public, tool = false)]
 pub struct Start {}
 impl Returns for Start {
     type Output = Overview;
@@ -33,7 +36,7 @@ pub struct CardDue {
     pub day: String,
 }
 
-#[method("fincal.report.overview", public, tool = "read")]
+#[method("fincal.report.overview", public, tool = false)]
 pub struct GetOverview {
     pub who: Who,
     pub month: String,
@@ -65,7 +68,7 @@ pub struct Upcoming {
     pub id: String,
 }
 
-#[method("fincal.preference.save", public)]
+#[method("fincal.preference.save", public, tool = false)]
 pub struct SavePreference {
     pub preference: PreferenceRow,
 }
@@ -73,7 +76,7 @@ impl Returns for SavePreference {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.setting.save", public, interactive_only)]
+#[method("fincal.setting.save", public, interactive_only, tool = false)]
 pub struct SaveSetting {
     pub setting: SettingRow,
 }
@@ -82,7 +85,7 @@ impl Returns for SaveSetting {
     type Error = Error;
 }
 
-#[method("fincal.account.list", public, tool = "read")]
+#[method("fincal.account.list", public, tool = false)]
 pub struct ListAccounts {
     pub who: Who,
     pub archived: bool,
@@ -91,7 +94,7 @@ impl Returns for ListAccounts {
     type Output = Vec<AccountInfo>;
     type Error = Error;
 }
-#[method("fincal.account.save", public)]
+#[method("fincal.account.save", public, tool = false)]
 pub struct SaveAccount {
     pub account: AccountRow,
 }
@@ -99,7 +102,7 @@ impl Returns for SaveAccount {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.account.delete", public, interactive_only)]
+#[method("fincal.account.delete", public, interactive_only, tool = false)]
 pub struct DeleteAccount {
     pub id: Id<AccountRow>,
 }
@@ -107,7 +110,7 @@ impl Returns for DeleteAccount {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.account.compare", public, tool = "read")]
+#[method("fincal.account.compare", public, tool = false)]
 pub struct CompareAccount {
     pub id: Id<AccountRow>,
     pub day: String,
@@ -133,7 +136,7 @@ pub enum Cause {
     Typo { transaction: TransactionInfo, amount: i64 },
     NearDay { transaction: TransactionInfo },
 }
-#[method("fincal.account.reconcile", public)]
+#[method("fincal.account.reconcile", public, tool = false)]
 pub struct ReconcileAccount {
     pub reconciliation: ReconciliationRow,
     pub correct: bool,
@@ -143,7 +146,7 @@ impl Returns for ReconcileAccount {
     type Error = Error;
 }
 
-#[method("fincal.transaction.list", public, tool = "read")]
+#[method("fincal.transaction.list", public, tool = false)]
 pub struct ListTransactions {
     pub filter: Filter,
     pub after: Option<String>,
@@ -192,7 +195,7 @@ pub struct TransactionInfo {
     pub fields: Vec<TransactionFieldRow>,
     pub files: Vec<TransactionFileRow>,
 }
-#[method("fincal.transaction.save", public)]
+#[method("fincal.transaction.save", public, tool = false)]
 pub struct SaveTransaction {
     pub transaction: TransactionRow,
     pub payee: Option<String>,
@@ -203,7 +206,7 @@ impl Returns for SaveTransaction {
     type Output = TransactionInfo;
     type Error = Error;
 }
-#[method("fincal.transaction.change", public)]
+#[method("fincal.transaction.change", public, tool = false)]
 pub struct ChangeTransactions {
     pub ids: Vec<Id<TransactionRow>>,
     pub category: Option<Id<CategoryRow>>,
@@ -215,7 +218,7 @@ impl Returns for ChangeTransactions {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.transaction.delete", public)]
+#[method("fincal.transaction.delete", public, tool = false)]
 pub struct DeleteTransactions {
     pub ids: Vec<Id<TransactionRow>>,
 }
@@ -223,7 +226,7 @@ impl Returns for DeleteTransactions {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.transaction.attach", public)]
+#[method("fincal.transaction.attach", public, tool = false)]
 pub struct Attach {
     pub file: TransactionFileRow,
     pub remove: bool,
@@ -232,7 +235,7 @@ impl Returns for Attach {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.transaction.field_names", public, tool = "read")]
+#[method("fincal.transaction.field_names", public, tool = false)]
 pub struct FieldNames {
     pub text: String,
 }
@@ -240,7 +243,7 @@ impl Returns for FieldNames {
     type Output = Vec<String>;
     type Error = Error;
 }
-#[method("fincal.transaction.export", public)]
+#[method("fincal.transaction.export", public, tool = false)]
 pub struct Export {
     pub filter: Filter,
     pub format: String,
@@ -250,7 +253,7 @@ impl Returns for Export {
     type Error = Error;
 }
 
-#[method("fincal.category.save", public)]
+#[method("fincal.category.save", public, tool = false)]
 pub struct SaveCategory {
     pub category: CategoryRow,
 }
@@ -258,7 +261,7 @@ impl Returns for SaveCategory {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.category.delete", public)]
+#[method("fincal.category.delete", public, tool = false)]
 pub struct DeleteCategory {
     pub id: Id<CategoryRow>,
     pub instead: Option<Id<CategoryRow>>,
@@ -267,7 +270,7 @@ impl Returns for DeleteCategory {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.payee.suggest", public, tool = "read")]
+#[method("fincal.payee.suggest", public, tool = false)]
 pub struct SuggestPayees {
     pub text: String,
 }
@@ -275,7 +278,7 @@ impl Returns for SuggestPayees {
     type Output = Vec<PayeeRow>;
     type Error = Error;
 }
-#[method("fincal.payee.save", public)]
+#[method("fincal.payee.save", public, tool = false)]
 pub struct SavePayee {
     pub id: Id<PayeeRow>,
     pub name: String,
@@ -286,7 +289,7 @@ impl Returns for SavePayee {
     type Error = Error;
 }
 
-#[method("fincal.repeat.list", public, tool = "read")]
+#[method("fincal.repeat.list", public, tool = false)]
 pub struct ListRepeats {}
 impl Returns for ListRepeats {
     type Output = Vec<RepeatInfo>;
@@ -297,7 +300,7 @@ pub struct RepeatInfo {
     pub repeat: RepeatRow,
     pub next: Option<String>,
 }
-#[method("fincal.repeat.save", public)]
+#[method("fincal.repeat.save", public, tool = false)]
 pub struct SaveRepeat {
     pub repeat: RepeatRow,
 }
@@ -305,7 +308,7 @@ impl Returns for SaveRepeat {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.repeat.delete", public)]
+#[method("fincal.repeat.delete", public, tool = false)]
 pub struct DeleteRepeat {
     pub id: Id<RepeatRow>,
 }
@@ -314,7 +317,7 @@ impl Returns for DeleteRepeat {
     type Error = Error;
 }
 
-#[method("fincal.budget.list", public, tool = "read")]
+#[method("fincal.budget.list", public, tool = false)]
 pub struct ListBudgets {
     pub who: Who,
     pub month: String,
@@ -328,7 +331,7 @@ pub struct BudgetInfo {
     pub budget: BudgetRow,
     pub spent: i64,
 }
-#[method("fincal.budget.set", public)]
+#[method("fincal.budget.set", public, tool = false)]
 pub struct SetBudget {
     pub who: Who,
     pub category: Id<CategoryRow>,
@@ -339,7 +342,7 @@ impl Returns for SetBudget {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.envelope.list", public, tool = "read")]
+#[method("fincal.envelope.list", public, tool = false)]
 pub struct ListEnvelopes {
     pub archived: bool,
 }
@@ -354,7 +357,7 @@ pub struct EnvelopeInfo {
     pub spent: i64,
     pub left: i64,
 }
-#[method("fincal.envelope.save", public)]
+#[method("fincal.envelope.save", public, tool = false)]
 pub struct SaveEnvelope {
     pub envelope: EnvelopeRow,
 }
@@ -362,7 +365,7 @@ impl Returns for SaveEnvelope {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.envelope.delete", public)]
+#[method("fincal.envelope.delete", public, tool = false)]
 pub struct DeleteEnvelope {
     pub id: Id<EnvelopeRow>,
 }
@@ -370,7 +373,7 @@ impl Returns for DeleteEnvelope {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.envelope.put", public)]
+#[method("fincal.envelope.put", public, tool = false)]
 pub struct PutIntoEnvelope {
     pub id: Id<EnvelopeRow>,
     pub amount: i64,
@@ -382,7 +385,7 @@ impl Returns for PutIntoEnvelope {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.envelope.history", public, tool = "read")]
+#[method("fincal.envelope.history", public, tool = false)]
 pub struct EnvelopeHistory {
     pub id: Id<EnvelopeRow>,
     pub after: Option<String>,
@@ -399,7 +402,7 @@ pub struct EnvelopePage {
     pub next: Option<String>,
 }
 
-#[method("fincal.goal.list", public, tool = "read")]
+#[method("fincal.goal.list", public, tool = false)]
 pub struct ListGoals {
     pub archived: bool,
 }
@@ -415,7 +418,7 @@ pub struct GoalInfo {
     pub monthly_needed: Option<i64>,
     pub entries: Vec<GoalEntryRow>,
 }
-#[method("fincal.goal.save", public)]
+#[method("fincal.goal.save", public, tool = false)]
 pub struct SaveGoal {
     pub goal: GoalRow,
 }
@@ -423,7 +426,7 @@ impl Returns for SaveGoal {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.goal.delete", public)]
+#[method("fincal.goal.delete", public, tool = false)]
 pub struct DeleteGoal {
     pub id: Id<GoalRow>,
 }
@@ -431,7 +434,7 @@ impl Returns for DeleteGoal {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.goal.put", public)]
+#[method("fincal.goal.put", public, tool = false)]
 pub struct PutIntoGoal {
     pub entry: GoalEntryRow,
     pub remove: bool,
@@ -441,7 +444,7 @@ impl Returns for PutIntoGoal {
     type Error = Error;
 }
 
-#[method("fincal.holding.list", public, tool = "read")]
+#[method("fincal.holding.list", public, tool = false)]
 pub struct ListHoldings {
     pub who: Who,
     pub archived: bool,
@@ -464,7 +467,7 @@ pub struct HoldingInfo {
     pub value_on: Option<String>,
     pub at_the_end: Option<i64>,
 }
-#[method("fincal.holding.get", public, tool = "read")]
+#[method("fincal.holding.get", public, tool = false)]
 pub struct GetHolding {
     pub id: Id<HoldingRow>,
 }
@@ -478,7 +481,7 @@ pub struct HoldingDetails {
     pub trades: Vec<TradeRow>,
     pub values: Vec<HoldingValueRow>,
 }
-#[method("fincal.holding.save", public)]
+#[method("fincal.holding.save", public, tool = false)]
 pub struct SaveHolding {
     pub holding: HoldingRow,
 }
@@ -486,7 +489,7 @@ impl Returns for SaveHolding {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.holding.delete", public)]
+#[method("fincal.holding.delete", public, tool = false)]
 pub struct DeleteHolding {
     pub id: Id<HoldingRow>,
 }
@@ -494,7 +497,7 @@ impl Returns for DeleteHolding {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.holding.trade", public)]
+#[method("fincal.holding.trade", public, tool = false)]
 pub struct SaveTrade {
     pub trade: TradeRow,
     pub account: Option<Id<AccountRow>>,
@@ -504,7 +507,7 @@ impl Returns for SaveTrade {
     type Output = HoldingInfo;
     type Error = Error;
 }
-#[method("fincal.holding.set_values", public)]
+#[method("fincal.holding.set_values", public, tool = false)]
 pub struct SetValues {
     pub values: Vec<HoldingValueRow>,
 }
@@ -513,7 +516,7 @@ impl Returns for SetValues {
     type Error = Error;
 }
 
-#[method("fincal.instrument.search", public, tool = "read")]
+#[method("fincal.instrument.search", public, tool = false)]
 pub struct SearchInstruments {
     pub text: String,
     pub kind: Option<String>,
@@ -522,7 +525,7 @@ impl Returns for SearchInstruments {
     type Output = Vec<InstrumentRow>;
     type Error = Error;
 }
-#[method("fincal.instrument.add", public)]
+#[method("fincal.instrument.add", public, tool = false)]
 pub struct AddInstrument {
     pub source: String,
     pub code: String,
@@ -531,7 +534,7 @@ impl Returns for AddInstrument {
     type Output = InstrumentRow;
     type Error = Error;
 }
-#[method("fincal.instrument.prices", public, tool = "read")]
+#[method("fincal.instrument.prices", public, tool = false)]
 pub struct GetPrices {
     pub id: Id<InstrumentRow>,
     pub first_day: String,
@@ -547,7 +550,7 @@ pub struct DayPrice {
     pub price: i64,
 }
 
-#[method("fincal.loan.list", public, tool = "read")]
+#[method("fincal.loan.list", public, tool = false)]
 pub struct ListLoans {
     pub who: Who,
 }
@@ -564,7 +567,7 @@ pub struct LoanInfo {
     pub free_on: Option<String>,
     pub interest_left: Option<i64>,
 }
-#[method("fincal.loan.save", public)]
+#[method("fincal.loan.save", public, tool = false)]
 pub struct SaveLoan {
     pub loan: LoanRow,
     pub pay_from: Option<Id<AccountRow>>,
@@ -573,7 +576,7 @@ impl Returns for SaveLoan {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.loan.delete", public)]
+#[method("fincal.loan.delete", public, tool = false)]
 pub struct DeleteLoan {
     pub id: Id<LoanRow>,
 }
@@ -581,7 +584,7 @@ impl Returns for DeleteLoan {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.loan.schedule", public, tool = "read")]
+#[method("fincal.loan.schedule", public, tool = false)]
 pub struct LoanSchedule {
     pub id: Id<LoanRow>,
     pub extra: i64,
@@ -599,7 +602,7 @@ pub struct LoanMonth {
     pub owed: i64,
 }
 
-#[method("fincal.report.net_worth", public, tool = "read")]
+#[method("fincal.report.net_worth", public, tool = false)]
 pub struct GetNetWorth {
     pub who: Who,
     pub first_day: String,
@@ -618,7 +621,7 @@ pub struct NetWorthDay {
     pub holdings: Vec<KindValue>,
     pub total: i64,
 }
-#[method("fincal.report.spending", public, tool = "read")]
+#[method("fincal.report.spending", public, tool = false)]
 pub struct GetSpending {
     pub who: Who,
     pub first_month: String,
@@ -636,13 +639,13 @@ pub struct SpendingCell {
     pub amount: i64,
 }
 
-#[method("fincal.plan.list", public, tool = "read")]
+#[method("fincal.plan.list", public, tool = false)]
 pub struct ListPlans {}
 impl Returns for ListPlans {
     type Output = Vec<PlanRow>;
     type Error = Error;
 }
-#[method("fincal.plan.save", public)]
+#[method("fincal.plan.save", public, tool = false)]
 pub struct SavePlan {
     pub plan: PlanRow,
 }
@@ -650,7 +653,7 @@ impl Returns for SavePlan {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.plan.delete", public)]
+#[method("fincal.plan.delete", public, tool = false)]
 pub struct DeletePlan {
     pub id: Id<PlanRow>,
 }
@@ -658,7 +661,7 @@ impl Returns for DeletePlan {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.plan.calculate", public, tool = "read")]
+#[method("fincal.plan.calculate", public, tool = false)]
 pub struct Calculate {
     pub input: PlanInput,
 }
@@ -669,7 +672,7 @@ impl Returns for Calculate {
 /// Standalone financial calculators. Inputs use the same integer units as stored rows; `months`,
 /// `years`, `rate` and `inflation` are explicit. `name` is one of emi, sip, single, fd, rd, goal,
 /// withdrawal, fire, cagr, inflation, card_debt or ppf.
-#[method("fincal.calculator.calculate", public, tool = "read")]
+#[method("fincal.calculator.calculate", public, tool = false)]
 pub struct CalculateFinance {
     pub name: String,
     pub input: CalculatorInput,
@@ -732,7 +735,7 @@ pub struct PlanYear {
     pub real_balance: i64,
 }
 
-#[method("fincal.suggestion.list", public, tool = "read")]
+#[method("fincal.suggestion.list", public, tool = false)]
 pub struct ListSuggestions {
     pub state: String,
     pub after: Option<String>,
@@ -754,7 +757,7 @@ pub struct SuggestionInfo {
     pub suggestion: SuggestionRow,
     pub like: Vec<TransactionInfo>,
 }
-#[method("fincal.suggestion.accept", public)]
+#[method("fincal.suggestion.accept", public, tool = false)]
 pub struct AcceptSuggestions {
     pub ids: Vec<Id<SuggestionRow>>,
 }
@@ -762,7 +765,7 @@ impl Returns for AcceptSuggestions {
     type Output = Vec<TransactionInfo>;
     type Error = Error;
 }
-#[method("fincal.suggestion.save", public)]
+#[method("fincal.suggestion.save", public, tool = false)]
 pub struct SaveSuggestion {
     pub suggestion: SuggestionRow,
 }
@@ -770,7 +773,7 @@ impl Returns for SaveSuggestion {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.suggestion.join", public)]
+#[method("fincal.suggestion.join", public, tool = false)]
 pub struct JoinSuggestion {
     pub id: Id<SuggestionRow>,
     pub transaction: Id<TransactionRow>,
@@ -779,7 +782,7 @@ impl Returns for JoinSuggestion {
     type Output = ();
     type Error = Error;
 }
-#[method("fincal.suggestion.dismiss", public)]
+#[method("fincal.suggestion.dismiss", public, tool = false)]
 pub struct DismissSuggestions {
     pub ids: Vec<Id<SuggestionRow>>,
     pub back: bool,

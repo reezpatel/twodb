@@ -96,6 +96,7 @@ impl Server {
         // A server that ran without a storage so far still starts.
         let kernel = plugins(kernel.mounts(s.mount_roots))
             .files_are_optional("unpack")
+            .files_are_optional("fincal")
             .files_are_optional("keeper")
             .files_are_optional("tacktick")
             .files_are_optional("cord")

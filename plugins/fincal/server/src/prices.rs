@@ -419,6 +419,10 @@ async fn store_listings(cx: Cx, day: String, listings: Vec<Listing>) -> Result<(
         .await
 }
 
+fn latest(instrument: &InstrumentRow, day: &str) -> bool {
+    instrument.price_on.as_deref().is_none_or(|old| old <= day)
+}
+
 /// Store a dated observation without letting an older backfill replace a newer close.
 fn store_price(tx: &Tx<'_, Fincal>, id: Id<InstrumentRow>, day: String, price: i64, sip: bool) -> Result<()> {
     let Some(instrument) = tx.get::<InstrumentRow>(&id)? else { return Ok(()) };
@@ -428,7 +432,7 @@ fn store_price(tx: &Tx<'_, Fincal>, id: Id<InstrumentRow>, day: String, price: i
     } else {
         tx.insert(&PriceRow { instrument_id: id, day: day.clone(), price })?;
     }
-    if instrument.price_on.as_deref().is_none_or(|old| old <= day.as_str()) {
+    if latest(&instrument, &day) {
         tx.edit(&id, |i: &mut InstrumentRow| {
             if i.price_on.as_deref() != Some(&day) {
                 i.before = i.price;
@@ -617,5 +621,28 @@ mod tests {
         let rows = nps(r#"{"data":[{"schemeCode":"SM001003","schemeName":"Example NPS","nav":"75.1234"},{"schemeCode":"bad"}]}"#).unwrap();
         assert_eq!((rows[0].code.as_str(), rows[0].price), ("SM001003", 751_234));
         assert!(nps("{}").is_err());
+    }
+    #[test]
+    fn live_nps_shapes_and_history_are_parsed() {
+        let rows = nps(r#"{"data":[{"schemeCode":"SM001003","schemeName":"Example NPS","nav":75.1234,"Last Updated":"29-Dec-2026"}]}"#).unwrap();
+        assert_eq!((rows[0].price, rows[0].day.as_deref()), (751_234, Some("2026-12-29")));
+        let history = nps_history(r#"{"data":[{"date":"2020-01-01","nav":"25.0000"},{"date":"2026-12-29","nav":75.1234}]}"#).unwrap();
+        assert_eq!(history, [("2020-01-01".into(), 250_000), ("2026-12-29".into(), 751_234)]);
+    }
+    #[test]
+    fn older_history_never_replaces_the_latest_price() {
+        let instrument = InstrumentRow {
+            id: instrument_id("nps", "SM001003"),
+            source: "nps".into(),
+            code: "SM001003".into(),
+            isin: None,
+            name: "Example NPS".into(),
+            price: Some(250_000),
+            price_on: Some("2026-12-29".into()),
+            before: Some(200_000),
+        };
+        assert!(!latest(&instrument, "2020-01-01"));
+        assert!(latest(&instrument, "2026-12-29"), "a provider retry may refresh the same day");
+        assert!(latest(&instrument, "2026-12-30"));
     }
 }

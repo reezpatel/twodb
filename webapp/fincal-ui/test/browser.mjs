@@ -2,7 +2,7 @@
 //   CHROMIUM=chromium node test/browser.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -150,7 +150,9 @@ try {
   await call("DOM.enable", {}, sessionId);
   const { root: documentNode } = await call("DOM.getDocument", {}, sessionId);
   const { nodeId: fileInput } = await call("DOM.querySelector", { nodeId: documentNode.nodeId, selector: "input[type=file]" }, sessionId);
-  await call("DOM.setFileInputFiles", { nodeId: fileInput, files: [resolve(root, "test/receipt.txt")] }, sessionId);
+  const receipt = resolve(root, "test/receipt.txt");
+  const receiptBytes = await readFile(receipt);
+  await call("DOM.setFileInputFiles", { nodeId: fileInput, files: [receipt] }, sessionId);
   await click("Save transaction");
   console.log("Browser: transaction saved");
   await waitFor("document.body.innerText.includes('Local shop')", "transaction saved through the real plugin");
@@ -159,10 +161,18 @@ try {
   const rows = await api("fincal.transaction.list", { filter: { text: null, accounts: [], categories: [], payee: null, envelope: null, loan: null, tags: [], kinds: [], first_day: null, last_day: null, least: null, most: null, without_category: false, field: null, with_files: false }, after: null, count: 50 });
   assert.equal(rows.result.transactions.length, 1);
   assert.equal(rows.result.transactions[0].files.length, 1);
-  assert.equal(rows.result.transactions[0].files[0].size, 62);
+  assert.equal(rows.result.transactions[0].files[0].size, receiptBytes.length);
   const transactionId = rows.result.transactions[0].transaction.id;
   await open(`/transactions/${transactionId}?month=2026-12`);
   await waitFor("document.body.innerText.includes('Receipt from the real browser test')", "transaction details");
+  const attachmentLink = await api("kernel.file.download_link", {
+    table: "fincal__transaction_file",
+    key: [transactionId, rows.result.transactions[0].files[0].id],
+    file: rows.result.transactions[0].files[0].file,
+    name: "receipt.txt",
+  });
+  const downloadedReceipt = await evaluate(`fetch(${JSON.stringify(attachmentLink.result)}).then(r=>r.arrayBuffer()).then(b=>Array.from(new Uint8Array(b)))`);
+  assert.deepEqual(downloadedReceipt, Array.from(receiptBytes), "the receipt downloaded byte for byte");
   await click("Save receipt.txt");
   const menuPoint = await evaluate("(() => { const e = document.querySelector('[aria-label=\"Transaction actions\"]'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
   await call("Input.dispatchMouseEvent", { type: "mousePressed", ...menuPoint, button: "left", clickCount: 1 }, sessionId);

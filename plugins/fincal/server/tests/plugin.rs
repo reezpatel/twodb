@@ -1,7 +1,7 @@
 //! Real Fincal plugin integration tests: users, offline sync and ownership.
 use fincal::Fincal;
 use fincal_api::*;
-use twodb_sdk::{Id, Json, Result, UserId};
+use twodb_sdk::{ContractInfo, Id, Json, Result, UserId};
 use twodb_sdk_test::{Caller, TestDevice, TestKernel, user};
 
 struct Test {
@@ -419,4 +419,39 @@ async fn holdings_loans_and_plans_work() {
         .await
         .unwrap();
     assert!(calculated.amount > 0);
+}
+
+#[test]
+fn no_methods_are_ai_tools_in_the_first_release() {
+    assert!(Contract::METHODS.iter().all(|m| m.tool == twodb_sdk::ToolUse::Closed));
+}
+
+/// A server without object storage still serves finance data; only file exports are unavailable.
+#[tokio::test]
+async fn files_are_optional_on_a_server_without_storage() {
+    let folder = tempfile::tempdir().unwrap();
+    let kernel = twodb_kernel::Kernel::server()
+        .master_key(twodb_kernel::MasterKey::new([7; 32]))
+        .plugin::<Fincal>()
+        .files_are_optional("fincal")
+        .start(folder.path())
+        .unwrap_or_else(|e| panic!("{e}"));
+    kernel.workspaces().set_user_name(user("asha"), "asha");
+    let workspace = kernel.workspaces().create("Test", user("asha")).await.unwrap();
+    let scope = twodb_sdk::Scope {
+        workspace: workspace.id(),
+        user: Some(user("asha")),
+        spaces: vec![],
+        trace: Id::new(),
+    };
+    let saved = kernel.call_inside(scope.clone(), SaveAccount { account: account(user("asha"), "Bank") }).await.unwrap();
+    assert_eq!(saved, ());
+    let accounts = kernel.call_inside(scope.clone(), ListAccounts { who: Who::Household, archived: false }).await.unwrap();
+    assert_eq!(accounts.len(), 1);
+    let error = kernel
+        .call_inside(scope, Export { filter: Filter::default(), format: "csv".into() })
+        .await
+        .map_err(twodb_sdk::Error::from)
+        .unwrap_err();
+    assert_eq!(error.code, "file.no_storage");
 }

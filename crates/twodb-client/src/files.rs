@@ -213,19 +213,19 @@ impl Workspace {
     }
     /// For screens: an insert or update, with a new file in this column.
     pub fn screen_add_file(&self, edit: ScreenEdit, column: &str, from: impl Read, kind: &str) -> Result<RowAt> {
-        let new = self.add_file(from, kind)?;
-        self.screen_add_new_file(edit, column, new)
+        self.screen_add_new_file(edit, column, || self.add_file(from, kind))
     }
     /// Stores bytes under the exact id that the page has already put in the row.
     pub fn screen_add_file_as(&self, edit: ScreenEdit, column: &str, id: FileId, from: impl Read, kind: &str) -> Result<RowAt> {
-        let new = self.add_file_as(id, from, kind)?;
-        self.screen_add_new_file(edit, column, new)
+        self.screen_add_new_file(edit, column, || self.add_file_as(id, from, kind))
     }
-    fn screen_add_new_file(&self, mut edit: ScreenEdit, column: &str, new: NewFile) -> Result<RowAt> {
+    fn screen_add_new_file(&self, mut edit: ScreenEdit, column: &str, add: impl FnOnce() -> Result<NewFile>) -> Result<RowAt> {
         let c = self.0.shared.tables.to_write(edit.table())?.column(column)?;
         if !c.file {
             return Err(Error::new("column.no_file", format!("{column} is not for a file.")));
         }
+        // Do not leave an encrypted file behind when the requested column cannot hold one.
+        let new = add()?;
         let result = edit.set(column, json!(new.id)).and_then(|_| {
             self.edit(|tx| {
                 let at = tx.screen_edit(&edit)?;
