@@ -36,6 +36,8 @@ export * from "../src/task-row";
 export * from "../src/textarea";
 export * from "../src/web-frame";
 export * from "./brand-icon";
+export * from "./fab";
+export * from "./floating-toolbar";
 export * from "./gauge";
 export * from "./tile";
 export * from "../src/scrubber";

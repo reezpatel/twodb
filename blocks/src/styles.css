@@ -514,3 +514,6 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .plan-active-text { animation: none; background-image: none; color: var(--ink); }
 }
+
+@keyframes cell-trend-in { from { opacity: 0; transform: scaleY(.2) rotateX(65deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { [data-slot="cell-column-trend"] * { animation: none !important; transition: none !important; } }

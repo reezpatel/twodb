@@ -9,9 +9,9 @@ export interface ContextBreakdownItem {
 }
 
 export interface ContextMeterProps extends Omit<React.ComponentProps<"div">, "children"> {
-  /** Total size of the context window, in tokens. */
+  /** Total capacity of the window, budget, or other resource. */
   limit: number;
-  /** Tokens currently used. */
+  /** Amount currently used. */
   used: number;
   /** An optional split of what is filling the window. */
   breakdown?: ContextBreakdownItem[];
@@ -24,6 +24,13 @@ export interface ContextMeterProps extends Omit<React.ComponentProps<"div">, "ch
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Accessible subject and headings. Defaults preserve the AI context-window use. */
+  label?: string;
+  breakdownLabel?: string;
+  /** Formats values in the ring, description and breakdown. Defaults to compact token counts. */
+  formatValue?: (value: number) => string;
+  /** Show the percentage instead of the used/limit pair inside the ring label. */
+  display?: "values" | "percent" | "total";
 }
 
 /** Compact token counts without losing precision at small thousands. */
@@ -36,7 +43,7 @@ export function formatContextTokens(tokens: number): string {
 }
 
 /** Context-window consumption, with an optional breakdown on hover, click, or keyboard activation. */
-export function ContextMeter({ limit, used, breakdown, warningAt = 0.8, dangerAt = 0.95, placement = "top-start", open, defaultOpen, onOpenChange, className, ...props }: ContextMeterProps) {
+export function ContextMeter({ limit, used, breakdown, warningAt = 0.8, dangerAt = 0.95, placement = "top-start", open, defaultOpen, onOpenChange, label = "Context window", breakdownLabel = "Context used", formatValue = formatContextTokens, display = "values", className, ...props }: ContextMeterProps) {
   const [hovered, setHovered] = React.useState(false);
   const [internalOpen, setInternalOpen] = React.useState(defaultOpen ?? false);
   const fraction = limit > 0 && Number.isFinite(limit) ? Math.min(1, Math.max(0, (Number.isFinite(used) ? used : 0) / limit)) : 0;
@@ -47,8 +54,8 @@ export function ContextMeter({ limit, used, breakdown, warningAt = 0.8, dangerAt
     setInternalOpen(next);
     onOpenChange?.(next);
   };
-  const description = `Context window ${percent}% used, ${formatContextTokens(used)} of ${formatContextTokens(limit)} tokens`;
-  const value = <ContextMeterValue state={state} fraction={fraction} used={used} limit={limit} />;
+  const description = `${label} ${percent}% used, ${formatValue(used)} of ${formatValue(limit)}`;
+  const value = <ContextMeterValue state={state} fraction={fraction} used={used} limit={limit} formatValue={formatValue} display={display} />;
 
   return (
     <div data-slot="context-meter" data-state={state} className={cn("relative inline-flex", className)} {...props}>
@@ -64,7 +71,7 @@ export function ContextMeter({ limit, used, breakdown, warningAt = 0.8, dangerAt
           >{value}</Button>
         </PopoverTrigger>
         <PopoverContent
-          aria-label="Context token breakdown"
+          aria-label={`${label} breakdown`}
           placement={placement}
           size="sm"
           padding="sm"
@@ -75,22 +82,22 @@ export function ContextMeter({ limit, used, breakdown, warningAt = 0.8, dangerAt
           onPointerLeave={() => { setHovered(false); setInternalOpen(false); }}
         >
           <div className="flex items-baseline justify-between gap-4 border-b border-outline px-1.5 pb-2">
-            <p className="typ-caption-strong">Context used</p>
+            <p className="typ-caption-strong">{breakdownLabel}</p>
             <p className="typ-caption tabular-nums">{percent}%</p>
           </div>
           <ul className="mt-1 flex flex-col gap-0.5">
             {breakdown?.map((item, index) => <li key={`${item.label}-${index}`} className="flex items-baseline justify-between gap-4 rounded-sm px-1.5 py-1.5">
               <span className="typ-body-muted min-w-0 truncate" title={item.label}>{item.label}</span>
-              <span className="typ-code shrink-0 tabular-nums">{formatContextTokens(item.tokens)}</span>
+              <span className="typ-body shrink-0 tabular-nums">{formatValue(item.tokens)}</span>
             </li>)}
           </ul>
         </PopoverContent>
-      </Popover> : <div role="meter" aria-label="Context window" aria-valuemin={0} aria-valuemax={Math.max(0, limit)} aria-valuenow={Math.max(0, used)} aria-valuetext={description} className="typ-body-muted inline-flex items-center gap-1.5 rounded-md px-1.5 py-1">{value}</div>}
+      </Popover> : <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={Math.max(0, limit)} aria-valuenow={Math.max(0, used)} aria-valuetext={description} className="typ-body-muted inline-flex items-center gap-1.5 rounded-md px-1.5 py-1">{value}</div>}
     </div>
   );
 }
 
-function ContextMeterValue({ state, fraction, used, limit }: { state: "normal" | "warning" | "danger"; fraction: number; used: number; limit: number }) {
+function ContextMeterValue({ state, fraction, used, limit, formatValue, display }: { state: "normal" | "warning" | "danger"; fraction: number; used: number; limit: number; formatValue: (value: number) => string; display: "values" | "percent" | "total" }) {
   return <>
     <svg aria-hidden="true" className="size-4 shrink-0 -rotate-90" viewBox="0 0 32 32">
       <circle className="stroke-ink/15" cx={16} cy={16} fill="none" r={13} strokeWidth={3} />
@@ -106,7 +113,7 @@ function ContextMeterValue({ state, fraction, used, limit }: { state: "normal" |
         strokeWidth={3}
       />
     </svg>
-    <span className="typ-code whitespace-nowrap tabular-nums">{formatContextTokens(used)}/{formatContextTokens(limit)}</span>
+    <span className="typ-body-bold whitespace-nowrap tabular-nums">{display === "percent" ? `${Math.round(fraction * 100)}%` : display === "total" ? formatValue(limit) : `${formatValue(used)}/${formatValue(limit)}`}</span>
   </>;
 }
 
