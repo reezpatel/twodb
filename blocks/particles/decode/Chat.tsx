@@ -1,15 +1,16 @@
-import { ArrowUp, Bot, File, Paperclip, SquareSlash, Square, X } from "lucide-react";
+import { Bot, X } from "lucide-react";
 import { useState } from "react";
 import {
-  AgentLog, Alert, AskCard, Button, ChatBubble, Composer, ComposerPlace, ContextMeter, DiffView, Disclosure, EmptyState, FileCard, FilePicker, IconButton, Input, LineCount, LogNote, Markdown, ModelPicker, OptionList, Output, Spacer, Stack, Step, Text, WorkingLine,
-  useLargeViewport, type ComposerOffer,
+  AgentLog, AIComposer, Alert, AskCard, Button, ChatBubble, ComposerPlace, DiffView, Disclosure, EmptyState, IconButton, Input, LineCount, LogNote, Markdown, OptionList, Output, Spacer, Stack, Step, Text, WorkingLine,
+  useLargeViewport,
 } from "../../src";
 import { open } from "../particle";
 import { useMockCall } from "../parts/loaded";
 import { useToast } from "../parts/toasts";
 import type { ScreenProps } from "./index";
-import { commands, found, logs, longQuestions, questions } from "./mock";
-import { agentOf, isGone, modelGroups, usd } from "./show";
+import { logs, longQuestions, questions } from "./mock";
+import { agentOf, isGone, modelGroups } from "./show";
+import { composerCommands, composerSources } from "./composer";
 import type { Entry, Session } from "./types";
 
 /** The conversation, and below it where one writes or answers. */
@@ -93,20 +94,15 @@ function EntryView({ of: e, onPlan }: { of: Entry; onPlan: () => void }) {
   );
 }
 
-const typed: Record<string, string> = { commands: "/", files: "Look at @cli" };
+const typed: Record<string, string> = { commands: "/", files: "Look at @crates/twodb-client/src/client.rs" };
+const attached = [
+  new File([new Uint8Array(182_000)], "sign-in-loop.png", { type: "image/png" }),
+  new File([new Uint8Array(48_200)], "logcat.txt", { type: "text/plain" }),
+];
 function Write({ of: s, busy, lost, state, picking, onPicking }: { of: Session; busy: boolean; lost: boolean; state: string | null; picking: boolean; onPicking: (on: boolean) => void }) {
   const toast = useToast();
-  const [text, setText] = useState(typed[state ?? ""] ?? "");
-  const [files, setFiles] = useState(state === "attached" ? [{ name: "sign-in-loop.png", kind: "image/png", size: 182_000 }, { name: "logcat.txt", kind: "text/plain", size: 48_200 }] : []);
-  const [model, setModel] = useState(s.model);
-  const [effort, setEffort] = useState(s.effort ?? "");
   const [queue, setQueue] = useState(s.queue ?? []);
-  const send = useMockCall(() => {
-    setText("");
-    setFiles([]);
-    toast("This is a mock, nothing was sent.");
-  });
-  const { list, pick } = useOffers(text, setText);
+  const send = useMockCall(() => toast("This is a mock, nothing was sent."));
   return (
     <Stack gap="sm">
       {queue.map((q) => (
@@ -119,69 +115,27 @@ function Write({ of: s, busy, lost, state, picking, onPicking }: { of: Session; 
           </IconButton>
         </Stack>
       ))}
-      <Composer
+      <AIComposer
         label="Message"
         placeholder={busy ? "Write the next message. It waits until the agent is done" : "Write a message, / for commands, @ for files"}
-        value={text}
-        onChange={setText}
-        onSend={send.run}
-        suggestions={list}
-        onPick={pick}
-        above={
-          files.length ? (
-            <Stack direction="row" gap="sm" wrap>
-              {files.map((f) => (
-                <FileCard key={f.name} {...f} actions={<IconButton label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((x) => x !== f))}><X /></IconButton>} />
-              ))}
-            </Stack>
-          ) : undefined
-        }
-        start={
-          <>
-            <FilePicker onFiles={(added) => setFiles([...files, ...added.map((f) => ({ name: f.name, kind: f.type, size: f.size }))])}>
-              {(choose) => (
-                <IconButton label="Add files" onClick={choose}>
-                  <Paperclip />
-                </IconButton>
-              )}
-            </FilePicker>
-            <ModelPicker groups={modelGroups} value={model} onChange={setModel} effort={effort} onEffortChange={setEffort} size="sm" span="auto" open={picking} onOpenChange={onPicking} />
-            {s.context ? (
-              <>
-                <ContextMeter used={s.context.used} limit={s.context.size} />
-                <Text as="span" variant="caption" title="What this session has cost">{usd(s.context.cost)}</Text>
-              </>
-            ) : null}
-          </>
-        }
-        end={
-          <>
-            {busy ? (
-              <IconButton label="Stop" size="lg">
-                <Square />
-              </IconButton>
-            ) : null}
-            <Button aria-label={busy ? "Send after this" : "Send"} size="iconMd" disabled={lost || (!text.trim() && !files.length)} loading={send.busy} onClick={send.run}>
-              <ArrowUp />
-            </Button>
-          </>
-        }
+        defaultValue={typed[state ?? ""] ?? ""}
+        defaultFiles={state === "attached" ? attached : undefined}
+        sources={composerSources}
+        commands={composerCommands}
+        modelGroups={modelGroups}
+        defaultModel={s.model}
+        defaultEffort={s.effort ?? ""}
+        modelOpen={picking}
+        onModelOpenChange={onPicking}
+        canSend={!lost}
+        status={lost ? "error" : busy || send.busy ? "streaming" : "ready"}
+        onSubmit={send.run}
+        onStop={() => toast("This is a mock, the agent was not stopped.")}
+        tokenLimit={s.context?.size}
+        usage={s.context ? { input: s.context.input, output: s.context.output, context: s.context.used, cost: s.context.cost } : undefined}
       />
     </Stack>
   );
-}
-
-/** What is offered after `/` at the start, and after `@` anywhere. */
-export function useOffers(text: string, setText: (text: string) => void): { list: ComposerOffer[]; pick: (o: ComposerOffer) => void } {
-  const command = text.match(/^\/(\S*)$/)?.[1];
-  const file = text.match(/(?:^|\s)@(\S*)$/)?.[1];
-  const list: ComposerOffer[] =
-    command !== undefined
-      ? commands.filter((c) => c.name.startsWith(command)).map((c) => ({ id: c.name, name: `/${c.name}`, description: c.description, badge: c.badge, icon: <SquareSlash /> }))
-      : file !== undefined
-        ? found.filter((f) => f.includes(file)).map((f) => ({ id: f, name: f, icon: <File />, matched: Array.from(file, (_, i) => f.indexOf(file) + i) }))
-        : [];
-  return { list, pick: (o) => setText(command !== undefined ? `${o.name} ` : text.replace(/@\S*$/, `@${o.name} `)) };
 }
 
 interface Question {

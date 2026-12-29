@@ -14,7 +14,7 @@ const chipVariants = cva(
         warning: "border-warning/25 bg-warning/[0.07] typ-warning-body hover:bg-warning/15",
         danger: "border-destructive/25 bg-destructive/[0.07] typ-danger-body hover:bg-destructive/15",
       },
-      size: { sm: "typ-caption h-6 px-2", md: "h-7 px-3", lg: "h-8 px-3.5" },
+      size: { xs: "typ-micro h-5 gap-1 px-1 [&_svg]:size-3", sm: "typ-caption h-6 px-2", md: "h-7 px-3", lg: "h-8 px-3.5" },
       selected: { true: "border-ink bg-ink typ-body-bold-inverse hover:bg-ink/90", false: "" },
     },
     defaultVariants: { tone: "neutral", size: "md", selected: false },
@@ -36,7 +36,7 @@ export interface ChipProps extends Omit<React.ComponentProps<"button">, "childre
 function Chip({ children, icon, dot, count, tone, size, selected, onRemove, removeLabel, readOnly, className, ...props }: ChipProps) {
  if (readOnly)
   return (
-   <span role="presentation" data-slot="chip" title={props.title} className={cn(chipVariants({ tone, size, selected }), "pointer-events-none", className)}>
+   <span role="presentation" data-slot="chip" {...props} className={cn(chipVariants({ tone, size, selected }), "pointer-events-none", className)}>
     {dot ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" /> : icon}
     <span role="presentation" className="truncate">{children}</span>
     {count !== undefined ? <span className="typ-caption pl-1 tabular-nums">{count}</span> : null}

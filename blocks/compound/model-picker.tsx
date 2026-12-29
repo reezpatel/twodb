@@ -1,5 +1,6 @@
 import { Brain, Check, ChevronDown, Search } from "lucide-react";
 import * as React from "react";
+import { buttonVariants } from "../src/button";
 import { Chip } from "../src/chip";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "../src/dialog";
 import { Kbd, Tabs, ToggleGroup } from "../src/primitives";
@@ -42,6 +43,8 @@ export interface ModelPickerProps {
   onEffortChange?: (effort: string) => void;
   /** Read by screen readers, before the name of the model. */
   label?: string;
+  /** `field` has the usual input chrome; `ghost` is borderless and omits the provider icon. */
+  variant?: "field" | "ghost";
   size?: "sm" | "md" | "lg";
   /** `auto` is as wide as the name. */
   span?: "full" | "auto";
@@ -61,7 +64,7 @@ const STEP = 100;
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
 /** Chooses one of many models of several providers, and how much it thinks. */
-export function ModelPicker({ groups, value, onChange, effort = "", onEffortChange, label = "Model", size = "md", span = "full", disabled, open: controlled, onOpenChange, children }: ModelPickerProps) {
+export function ModelPicker({ groups, value, onChange, effort = "", onEffortChange, label = "Model", variant = "field", size = "md", span = "full", disabled, open: controlled, onOpenChange, children }: ModelPickerProps) {
   const [own, setOwn] = React.useState(false);
   const open = controlled ?? own;
   const setOpen = (next: boolean) => {
@@ -78,11 +81,11 @@ export function ModelPicker({ groups, value, onChange, effort = "", onEffortChan
       {custom === null ? null : (
         <DialogTrigger asChild disabled={disabled}>
           {custom ?? (
-            <button type="button" data-slot="model-picker" aria-label={`${label}: ${[group?.label, name, thinking].filter(Boolean).join(", ")}`} className={cn(selectTriggerVariants({ size, span }), "max-w-full")}>
+            <button type="button" data-slot="model-picker" data-variant={variant} aria-label={`${label}: ${[group?.label, name, thinking].filter(Boolean).join(", ")}`} className={variant === "ghost" ? cn(buttonVariants({ variant: "ghost", size: "sm", width: "fit", align: "start" }), "max-w-full", span === "full" && "w-full") : cn(selectTriggerVariants({ size, span }), "rounded-sm max-w-full")}>
               <span role="presentation" className="flex min-w-0 items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0">
-                {group?.icon}
+                {variant === "field" ? group?.icon : null}
                 <span role="presentation" className="truncate">{name}</span>
-                {thinking ? <span className="typ-hint shrink-0">{thinking}</span> : null}
+                {thinking ? <span className="typ-caption-strong shrink-0">{thinking}</span> : null}
               </span>
               <ChevronDown aria-hidden className="size-4 opacity-60" />
             </button>
@@ -204,7 +207,7 @@ function Finder({ groups, value, start, onPick }: { groups: ModelGroup[]; value:
               aria-selected={model.id === value}
               onPointerMove={() => i !== active && setActive(i)}
               onClick={() => onPick(model.id)}
-              className={cn("flex cursor-default items-center gap-2.5 rounded-[6px] px-2.5 py-2 pointer-coarse:py-2.5", i === active && "bg-ink/8")}
+              className={cn("flex cursor-default items-center gap-2.5 rounded-sm px-2.5 py-2 pointer-coarse:py-2.5", i === active && "bg-ink/8")}
             >
               {tab === ALL && group.icon ? <span aria-hidden className="flex shrink-0 [&_svg]:size-4">{group.icon}</span> : null}
               <span className="typ-code min-w-0 flex-1 truncate leading-5" title={model.label ?? model.id}>{model.label ?? model.id}</span>

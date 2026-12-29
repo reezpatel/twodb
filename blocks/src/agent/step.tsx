@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Bot, Brain, ChevronRight, FilePen, FileText, FolderInput, Globe, Loader2, Search, SquareTerminal, Trash2, Wrench, X } from "lucide-react";
+import { Bot, Brain, Check, ChevronRight, Circle, CircleDot, FilePen, FileText, FolderInput, Globe, Loader2, Search, SquareTerminal, Trash2, Wrench, X } from "lucide-react";
 import { cn } from "../utils";
 
 const SIGNS = { read: FileText, edit: FilePen, delete: Trash2, move: FolderInput, search: Search, execute: SquareTerminal, think: Brain, fetch: Globe, agent: Bot, other: Wrench };
@@ -120,6 +120,26 @@ export function LineCount({ added, removed }: { added: number; removed: number }
     <span data-slot="line-count" className="typ-code  tabular-nums">
       <span className="typ-success">+{added}</span> <span className="typ-danger">−{removed}</span>
     </span>
+  );
+}
+
+export interface PlanStepsProps {
+  steps: readonly { text: string; state: string }[];
+}
+/** What an agent wants to do, and how far it is. */
+export function PlanSteps({ steps }: PlanStepsProps) {
+  return (
+    <ol data-slot="plan-steps" className="typ-body flex flex-col gap-1 leading-5">
+      {steps.map((s, i) => {
+        const [Sign, word] = s.state === "completed" ? [Check, "Done"] : s.state === "in_progress" ? [CircleDot, "In progress"] : [Circle, "Not started"];
+        return (
+          <li key={i} className={cn("flex items-start gap-2", s.state === "in_progress" ? "typ-body-bold  " : "typ-hint")}>
+            <Sign aria-label={word} role="img" className="mt-[3px] size-3.5 shrink-0" />
+            <span className={cn("min-w-0 [overflow-wrap:anywhere]", s.state === "completed" && "line-through")}>{s.text}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

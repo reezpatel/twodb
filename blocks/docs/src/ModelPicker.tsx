@@ -20,6 +20,7 @@ export function ModelPickerExample() {
   <AtomShowcase title="Model picker" description="Chooses one of many models of several providers, and how much it thinks." category="compound">
    <AtomSection id="picker-default" title="With thinking"><div className="max-w-md px-4 py-5"><ModelPicker groups={groups} value={model} onChange={(id) => { setModel(id); setEffort(""); }} effort={effort} onEffortChange={setEffort} /></div></AtomSection>
    <AtomSection id="picker-auto" title="As wide as the name"><div className="px-4 py-5"><ModelPicker span="auto" size="sm" groups={groups} value={model} onChange={setModel} /></div></AtomSection>
+   <AtomSection id="picker-ghost" title="Ghost" description="Borderless, with the ghost Button hover treatment and no provider icon in the trigger. AI composer uses this variant."><div className="px-4 py-5"><ModelPicker variant="ghost" span="auto" size="sm" groups={groups} value={model} onChange={setModel} /></div></AtomSection>
    <AtomSection id="picker-states" title="Nothing chosen, and disabled"><div className="flex max-w-md flex-col gap-3 px-4 py-5"><ModelPicker groups={groups} value="" onChange={setModel} /><ModelPicker disabled groups={groups} value={model} onChange={setModel} /></div></AtomSection>
    <AtomSection id="picker-trigger" title="Own trigger" count={4} description="Any element that takes the props of a button. A function gets what is chosen.">
     <div className="flex flex-wrap items-center gap-3 px-4 py-5">

@@ -25,7 +25,7 @@ export interface Session {
   queue?: string[];
   model: string;
   effort?: string;
-  context?: { used: number; size: number; cost: number };
+  context?: { used: number; size: number; cost: number; input: number; output: number };
 }
 export interface Agent {
   id: string;

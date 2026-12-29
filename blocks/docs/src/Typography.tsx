@@ -15,6 +15,7 @@ const bodyRoles = [
   ["label", "Uppercase labels", "12px", "ink-muted", "normal"],
   ["caption", "Captions and metadata", "12px", "ink-muted", "normal"],
   ["caption-strong", "Emphasized caption", "12px", "ink-muted", "medium"],
+  ["micro", "Dense metadata and compact chips", "10px", "ink-muted", "normal"],
 ] as const;
 
 const codeRoles = [

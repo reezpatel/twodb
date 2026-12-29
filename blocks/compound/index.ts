@@ -41,6 +41,8 @@ export * from "./daily-agenda";
 export * from "./device-frame";
 export * from "./pins-list";
 export * from "./pr-list";
+export * from "./task-card";
+export * from "./task-board";
 export * from "./ribbon-shell";
 export * from "./sidebar-shell";
 export * from "./model-picker";

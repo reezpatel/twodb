@@ -330,7 +330,7 @@
   h1, .typ-heading-1 { @apply font-sans text-3xl font-semibold tracking-tight text-ink; }
   h2, .typ-heading-2 { @apply font-sans text-2xl font-semibold tracking-tight text-ink; }
   h3, .typ-heading-3 { @apply font-sans text-xl font-medium text-ink; }
-  h4, .typ-heading-4 { @apply font-sans text-lg font-medium text-ink; }
+  h4, .typ-heading-4 { @apply font-sans text-lg font-normal text-ink; }
   h5, .typ-heading-5 { @apply font-sans text-base font-medium text-ink; }
   h6, .typ-heading-6 { @apply font-sans text-sm font-medium text-ink; }
   .typ-base { @apply font-sans text-[15px] font-light text-ink; }
@@ -346,6 +346,7 @@
   .typ-label { @apply font-sans text-xs font-normal uppercase tracking-wide text-ink-muted; }
   .typ-caption { @apply font-sans text-xs font-normal text-ink-muted; }
   .typ-caption-strong { @apply font-sans text-xs font-medium text-ink-muted; }
+  .typ-micro { @apply font-sans text-[10px] font-normal leading-none text-ink-muted; }
   .typ-code { @apply font-mono text-xs font-normal text-ink; }
   .typ-code-strong { @apply font-mono text-xs font-semibold text-ink; }
   .typ-inverse { @apply font-sans text-[15px] font-light text-paper; }

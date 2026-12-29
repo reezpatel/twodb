@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ExternalLink, FileText, Globe, GripVertical } from 
 import * as React from "react";
 import { Badge } from "../badge";
 import { Button } from "../button";
+import { Checkbox, type CheckboxProps } from "../checkbox";
 import { Text } from "../text";
 import { cn } from "../utils";
 
@@ -15,6 +16,8 @@ export interface KeeperLinkRowProps {
   badges?: React.ReactNode;
   faviconUrl?: string;
   selected?: boolean;
+  /** Optional bulk selection, inside this row rather than an invalid wrapper list item. */
+  selection?: { label: string; checked: CheckboxProps["checked"]; onCheckedChange: CheckboxProps["onCheckedChange"] };
   busy?: boolean;
   position?: number;
   count?: number;
@@ -28,7 +31,7 @@ export interface KeeperLinkRowProps {
 }
 
 /** Ordered bookmark/pin row with equivalent pointer and keyboard ordering controls. */
-export function KeeperLinkRow({ title, url, note, kind = "link", tags = [], badges, faviconUrl, selected, busy, position, count, onOpen, onExternal, onMove, draggable, onDragStart, onDragOver, onDrop }: KeeperLinkRowProps) {
+export function KeeperLinkRow({ title, url, note, kind = "link", tags = [], badges, faviconUrl, selected, selection, busy, position, count, onOpen, onExternal, onMove, draggable, onDragStart, onDragOver, onDrop }: KeeperLinkRowProps) {
   const [imageFailed, setImageFailed] = React.useState(false);
   React.useEffect(() => setImageFailed(false), [faviconUrl]);
   return (
@@ -46,6 +49,7 @@ export function KeeperLinkRow({ title, url, note, kind = "link", tags = [], badg
         busy && "opacity-60",
       )}
     >
+      {selection ? <label className="typ-body mt-1 flex size-9 shrink-0 items-center justify-center"><Checkbox aria-label={selection.label} checked={selection.checked} onCheckedChange={selection.onCheckedChange} /></label> : null}
       {onMove ? (
         <span aria-hidden className="mt-1 hidden typ-hint opacity-50 sm:block [&_svg]:size-4"><GripVertical /></span>
       ) : null}

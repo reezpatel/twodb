@@ -19,6 +19,8 @@ export * from "../src/calendar-grid";
 export * from "../src/date-picker";
 export * from "./confirm-dialog";
 export * from "./context-meter";
+export * from "./drag-number";
+export * from "./slosh-gauge";
 export * from "../src/disclosure";
 export * from "../src/emoji-picker";
 export * from "./interactions";

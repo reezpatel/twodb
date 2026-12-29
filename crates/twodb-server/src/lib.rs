@@ -176,6 +176,7 @@ impl Server {
                 };
                 let certs = tls::SiteCertificates::new(self.0.kernel.domains().clone(), chain.as_deref(), key.as_deref()).map_err(std::io::Error::other)?;
                 let listener = TcpListener::bind(address).await?;
+                // `TlsListener` is a normal Axum listener, so connection lifecycle and graceful shutdown stay in Axum.
                 let listener = tls::TlsListener { listener, certificates: certs }.tap_io(|_| {});
                 Some(axum::serve(listener, app).with_graceful_shutdown(stopped(self.0.stop.clone())).into_future())
             }

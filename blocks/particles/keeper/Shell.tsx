@@ -1,0 +1,35 @@
+import { Archive, BookOpenCheck, Bookmark, Globe2, Plus, Settings } from "lucide-react";
+import type { ReactNode } from "react";
+import { Chip, Page, SidebarShell } from "../../src";
+import type { Fixture } from "./types";
+import { open } from "../particle";
+import { Toasts } from "../parts/toasts";
+
+const below = [
+  { id: "/keeper/profiles", label: "Chrome sync", icon: <Globe2 />, badge: "1" },
+  { id: "/keeper/deleted", label: "Deleted", icon: <Archive /> },
+  { id: "/keeper/settings", label: "Settings", icon: <Settings /> },
+];
+
+/** Keeper owns its app menu; the hub and workspace picker stay outside the particle. */
+export function Shell({ page, fixture, children }: { page: string; fixture: Fixture; children: ReactNode }) {
+  const boardItems = fixture.boards.map((board) => ({
+    id: `/keeper/boards/${board.id}`, label: board.name, icon: <span aria-hidden className="typ-body">{board.icon}</span>, badge: fixture.pins.filter((pin) => pin.board === board.id && !pin.archived).length,
+  }));
+  const boardPath = page.match(/^\/keeper\/boards\/([^/]+)/)?.[1];
+  const active = boardPath ? `/keeper/boards/${boardPath}` : below.find((item) => page.startsWith(item.id))?.id ?? "/keeper/bookmarks";
+  const title = page === "/keeper" || page === "/keeper/boards" ? "Boards" : page.split("/")[2]?.replace(/(^|[-_])\w/g, (s) => s.toUpperCase()).replaceAll("-", " ") ?? "Keeper";
+  return <Toasts><SidebarShell
+    sidebar={{
+      title: "Keeper", logo: <BookOpenCheck />, resizable: false, defaultWidth: 224,
+      actions: [{ label: "Quick add", icon: <Plus />, onClick: () => open(`${page}${page.includes("?") ? "&" : "?"}dialog=quick-add`) }],
+      items: [{ id: "/keeper/bookmarks", label: "Bookmarks", icon: <Bookmark /> }],
+      sections: [{ id: "boards", label: "Boards", href: "#/keeper", items: boardItems }],
+      footerItems: below,
+      activeId: active, onSelect: (item) => open(item.id),
+    }}
+    way={[{ label: "Keeper", href: "#/keeper" }, { label: title }]}
+    actions={<Chip readOnly dot size="sm" tone="success">Online</Chip>}
+  ><Page as="div" width="wide">{children}</Page></SidebarShell></Toasts>;
+}
+

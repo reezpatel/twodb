@@ -1,6 +1,12 @@
 import * as React from "react";
 import { cn } from "../utils";
 
+export interface ComposerToken {
+  start: number;
+  end: number;
+  tone: "info" | "success";
+}
+
 export interface ComposerOffer {
   id: string;
   /** Which letters of it to mark, counted in characters from 0. */
@@ -17,7 +23,7 @@ export interface ComposerProps {
   value: string;
   onChange: (text: string, cursor: number) => void;
   /** The cursor was moved. */
-  onCursor?: (cursor: number) => void;
+  onCursor?: (cursor: number | null) => void;
   /** Enter. On a phone it begins a line, and there is only the button. */
   onSend: () => void;
   /** Escape, unless it closes the suggestions. */
@@ -29,7 +35,13 @@ export interface ComposerProps {
   /** Below the suggestions, or instead of them. */
   suggestionsNote?: React.ReactNode;
   onPick?: (s: ComposerOffer) => void;
+  /** Delete/Backspace can remove an entire @ token instead of one character. */
+  onDeleteToken?: (cursor: number, key: "Backspace" | "Delete") => boolean;
+  /** Up in an empty composer recalls the previous message. */
+  onRecall?: () => void;
   onCloseSuggestions?: () => void;
+  /** Optional colored ranges, drawn behind the native text input. */
+  tokens?: readonly ComposerToken[];
   /** Grey, behind the text. */
   hint?: string;
   /** Files and messages that wait. */
@@ -43,6 +55,20 @@ export interface ComposerProps {
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }
 
+function TokenText({ value, tokens }: { value: string; tokens: readonly ComposerToken[] }) {
+  const parts: React.ReactNode[] = [];
+  let start = 0;
+  const ranges = tokens.filter((token) => token.start >= start && token.end > token.start && token.end <= value.length).sort((a, b) => a.start - b.start);
+  for (const token of ranges) {
+    if (token.start < start) continue;
+    if (token.start > start) parts.push(value.slice(start, token.start));
+    parts.push(<span key={`${token.start}-${token.end}`} data-slot="composer-token" data-tone={token.tone} className={cn("rounded-[3px] box-decoration-clone [-webkit-box-decoration-break:clone]", token.tone === "info" ? "typ-info-body bg-info/12" : "typ-success-body bg-success/12")}>{value.slice(token.start, token.end)}</span>);
+    start = token.end;
+  }
+  if (start < value.length) parts.push(value.slice(start));
+  return parts;
+}
+
 /** There is no other key for a new line. */
 const noKeyboard = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse) and (hover: none)").matches;
 
@@ -53,13 +79,14 @@ function Marked({ text, at }: { text: string; at?: readonly number[] }) {
 }
 
 /** Where one writes to an agent: a text that grows, suggestions while typing, and a line with choices and buttons. */
-export function Composer({ label, placeholder, value, onChange, onCursor, onSend, onEscape, onFiles, suggestions = [], suggestionsLabel = "Suggestions", suggestionsNote, onPick, onCloseSuggestions, hint, above, start, end, layout = "box", autoFocus, inputRef }: ComposerProps) {
+export function Composer({ label, placeholder, value, onChange, onCursor, onSend, onEscape, onFiles, suggestions = [], suggestionsLabel = "Suggestions", suggestionsNote, onPick, onDeleteToken, onRecall, onCloseSuggestions, tokens = [], hint, above, start, end, layout = "box", autoFocus, inputRef }: ComposerProps) {
   const line = layout === "line";
   const adaptive = layout === "adaptive";
   const [multiline, setMultiline] = React.useState(false);
   const id = React.useId();
   const own = React.useRef<HTMLTextAreaElement>(null);
   const field = inputRef ?? own;
+  const highlight = React.useRef<HTMLDivElement>(null);
   const list = React.useRef<HTMLUListElement>(null);
   const [at, setAt] = React.useState(0);
   const first = suggestions[0]?.id;
@@ -71,6 +98,7 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
     const size = () => {
       f.style.height = "auto";
       f.style.height = `${f.scrollHeight}px`;
+      if (highlight.current) highlight.current.scrollTop = f.scrollTop;
       if (adaptive) {
         const styles = getComputedStyle(f);
         const lineHeight = parseFloat(styles.lineHeight) || 20;
@@ -87,7 +115,7 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
   const chosen = suggestions[Math.min(at, suggestions.length - 1)];
   const open = suggestions.length > 0 || !!suggestionsNote;
   return (
-    <div data-slot="composer" data-layout={layout} data-multiline={adaptive && multiline ? "" : undefined} className="typ-body relative rounded-[14px] border border-outline bg-elevation-4 focus-within:border-ion-deep">
+    <div data-slot="composer" data-layout={layout} data-multiline={adaptive && multiline ? "" : undefined} className="typ-body relative rounded-[14px] border border-outline bg-elevation-2 shadow-none transition-[background-color,border-color] focus-within:outline-1 focus-within:outline-[color-mix(in_srgb,var(--ion-deep)_50%,transparent)] focus-within:outline-offset-1">
       {open ? (
         <div className="absolute inset-x-0 bottom-full z-40 mb-2 overflow-hidden rounded-lg border border-outline bg-popover shadow-xl">
           <ul ref={list} id={id} role="listbox" aria-label={suggestionsLabel} className="max-h-72 overflow-y-auto p-1">
@@ -123,8 +151,13 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
       <div className={line ? "flex items-end gap-1 p-1" : adaptive ? multiline ? "flex flex-col" : "flex items-center gap-1 p-1 pr-1.5" : undefined}>
         {(line || (adaptive && !multiline)) && start ? <div className="flex shrink-0 items-center">{start}</div> : null}
         <div className="relative min-w-0 flex-1">
+        {tokens.length ? (
+          <div ref={highlight} aria-hidden="true" className={cn("typ-body pointer-events-none absolute inset-0 z-0 overflow-hidden whitespace-pre-wrap break-words px-3.5 py-2.5 leading-5 pointer-coarse:leading-5", adaptive && !multiline && "pl-2")}>
+            <TokenText value={value} tokens={tokens} />{"\n"}
+          </div>
+        ) : null}
         {hint ? (
-          <div aria-hidden className="typ-base-muted pointer-events-none absolute inset-0 overflow-hidden px-3.5 py-2.5 leading-5 whitespace-pre-wrap ">
+          <div aria-hidden className="typ-base-muted pointer-events-none absolute inset-0 z-20 overflow-hidden px-3.5 py-2.5 leading-5 whitespace-pre-wrap ">
             <span role="presentation" className="invisible">{value}</span>
             {hint}
           </div>
@@ -142,7 +175,8 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
           value={value}
           enterKeyHint={noKeyboard() ? "enter" : "send"}
           onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
-          onSelect={(e) => onCursor?.(e.currentTarget.selectionStart)}
+          onScroll={(e) => { if (highlight.current) highlight.current.scrollTop = e.currentTarget.scrollTop; }}
+          onSelect={(e) => onCursor?.(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : null)}
           onBlur={() => onCloseSuggestions?.()}
           onPaste={(e) => {
             const files = [...e.clipboardData.files];
@@ -156,6 +190,8 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
             if (e.key === "ArrowDown" && n) setAt((at + 1) % n);
             else if (e.key === "ArrowUp" && n) setAt((at + n - 1) % n);
             else if ((e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.altKey)) && chosen) onPick?.(chosen);
+            else if ((e.key === "Backspace" || e.key === "Delete") && onDeleteToken?.(e.currentTarget.selectionStart, e.key)) { /* The whole token was removed. */ }
+            else if (e.key === "ArrowUp" && !e.currentTarget.value && onRecall) onRecall();
             else if (e.key === "Enter" && !e.shiftKey && !e.altKey && (!noKeyboard() || e.ctrlKey || e.metaKey)) onSend();
             else if (e.key === "Escape" && open) onCloseSuggestions?.();
             else if (e.key === "Escape" && onEscape) onEscape();
@@ -163,7 +199,7 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
             e.preventDefault();
             e.stopPropagation();
           }}
-          className={cn("typ-base-muted relative block max-h-[33dvh] min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2.5 leading-5 outline-none pointer-coarse:leading-5", adaptive && !multiline && "pl-2")}
+          className={cn("typ-body relative z-10 block max-h-[33dvh] min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2.5 leading-5 outline-none placeholder:typ-body-muted pointer-coarse:leading-5", adaptive && !multiline && "pl-2", tokens.length > 0 && "text-transparent caret-ink selection:bg-ion/30 selection:text-transparent")}
         />
         </div>
         {(line || (adaptive && !multiline)) && end ? <div className="flex shrink-0 items-center gap-1">{end}</div> : null}

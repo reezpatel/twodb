@@ -6,7 +6,7 @@ import { cn } from "./utils";
 export const TEXT_ROLES = [
   "display", "title", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6",
   "base", "base-strong", "base-muted", "body", "body-bold", "body-bold-inverse", "body-muted", "hint", "hint-strong", "hint-inverse",
-  "label", "caption", "caption-strong", "tag", "code", "code-strong", "inverse",
+  "label", "caption", "caption-strong", "micro", "tag", "code", "code-strong", "inverse",
   "success", "danger", "warning", "info", "success-body", "danger-body", "warning-body", "info-body",
 ] as const;
 export type TextRole = (typeof TEXT_ROLES)[number];

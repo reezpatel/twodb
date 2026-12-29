@@ -1,9 +1,9 @@
 import { ArrowUp, Folder as FolderSign, FolderSearch, House, Laptop } from "lucide-react";
 import { useRef, useState } from "react";
-import { Alert, Button, Composer, EmptyState, Field, FormDialog, Grid, Input, ItemCard, LineCount, ModelPicker, OpenRow, OpenRows, Page, PageHeader, Section, Select, Skeleton, Stack, Text, Tile } from "../../src";
+import { Alert, AIComposer, Button, EmptyState, Field, FormDialog, Grid, Input, ItemCard, LineCount, OpenRow, OpenRows, Page, PageHeader, Section, Select, Skeleton, Stack, Text, Tile } from "../../src";
 import { useMockCall } from "../parts/loaded";
 import { open } from "../particle";
-import { useOffers } from "./Chat";
+import { composerCommands, composerSources } from "./composer";
 import type { ScreenProps } from "./index";
 import { disks, folders, sessions, workers } from "./mock";
 import { AgentIcon, StatusChip, modelGroups, agentOf, ago } from "./show";
@@ -40,7 +40,6 @@ export function NewPage({ state, dialog, item, go }: ScreenProps) {
 function Start({ state, dialog, item, go }: Pick<ScreenProps, "state" | "dialog" | "item" | "go">) {
   /** The one whose plus was pressed in the menu. */
   const asked = folders.find((f) => f.id === item);
-  const [text, setText] = useState("");
   const [at, setAt] = useState(asked?.worker ?? (state === "no-commands" ? "hub" : "divine"));
   const worker = workers.find((w) => w.id === at)!;
   /** Those that were used before. A new one is added when it is chosen. */
@@ -50,11 +49,8 @@ function Start({ state, dialog, item, go }: Pick<ScreenProps, "state" | "dialog"
   const folder = here.find((f) => f.path === picked) ?? here[0];
   const [chosen, setAgent] = useState(state === "not-ready" ? "antigravity" : "decode");
   const agent = worker.agents.find((a) => a.id === chosen) ?? worker.agents[0]!;
-  const [model, setModel] = useState(modelGroups[0]!.models[0]!.id);
-  const [effort, setEffort] = useState("");
-  const { list, pick } = useOffers(text, setText);
   const start = useMockCall(() => open("/decode/s/sign-in"));
-  const ready = !agent.problem && !!folder && !!text.trim();
+  const ready = !agent.problem && !!folder;
   return (
     <Stack gap="md">
       <Stack direction="row" gap="sm" wrap>
@@ -65,27 +61,17 @@ function Start({ state, dialog, item, go }: Pick<ScreenProps, "state" | "dialog"
         </Button>
         <Select aria-label="Agent" size="sm" span="auto" contentWidth="auto" value={agent.id} onValueChange={setAgent} options={worker.agents.map((a) => ({ value: a.id, label: a.name, text: a.name, icon: <AgentIcon id={a.id} />, description: a.problem ? "Not ready" : a.version }))} />
       </Stack>
-      <Composer
+      <AIComposer
         label="Message"
-        placeholder="What should the agent do? / for commands, @ for files"
-        value={text}
-        onChange={setText}
-        onSend={() => ready && start.run()}
-        suggestions={list}
-        onPick={pick}
         autoFocus
-        start={
-          agent.id === "decode" ? (
-            <ModelPicker size="sm" span="auto" groups={modelGroups} value={model} onChange={setModel} effort={effort} onEffortChange={setEffort} open={dialog === "model"} onOpenChange={(on) => go({ dialog: on ? "model" : null })} />
-          ) : (
-            <Text as="span" variant="caption">The agent chooses its model</Text>
-          )
-        }
-        end={
-          <Button aria-label="Start" size="iconMd" disabled={!ready} loading={start.busy} onClick={start.run}>
-            <ArrowUp />
-          </Button>
-        }
+        placeholder="What should the agent do? / for commands, @ for files"
+        sources={composerSources}
+        commands={composerCommands}
+        modelGroups={agent.id === "decode" ? modelGroups : []}
+        modelOpen={dialog === "model"}
+        onModelOpenChange={(on) => go({ dialog: on ? "model" : null })}
+        canSend={ready}
+        onSubmit={start.run}
       />
       {agent.problem ? <Alert tone="warning" icon title={`${agent.name} is not ready on ${worker.name}`} action={{ label: "Check again", onClick: () => {} }}>{agent.problem.replaceAll("`", "")}</Alert> : null}
       {worker.commands ? null : <Alert tone="info" icon>Commands are switched off on this worker. Agents can read and change files here, but not build, test or use git.</Alert>}

@@ -11,7 +11,7 @@ const lint = new URL("../scripts/lint-typography.mjs", import.meta.url).pathname
 const cwd = new URL("../..", import.meta.url).pathname;
 
 test("semantic typography scale and Text types stay in sync", () => {
-  const required = ["display", "title", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6", "base", "base-strong", "base-muted", "body", "body-bold", "body-bold-inverse", "body-muted", "hint", "hint-strong", "hint-inverse", "label", "caption", "caption-strong", "code", "code-strong", "inverse", "success", "danger", "warning", "info", "success-body", "danger-body", "warning-body", "info-body"];
+  const required = ["display", "title", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6", "base", "base-strong", "base-muted", "body", "body-bold", "body-bold-inverse", "body-muted", "hint", "hint-strong", "hint-inverse", "label", "caption", "caption-strong", "micro", "code", "code-strong", "inverse", "success", "danger", "warning", "info", "success-body", "danger-body", "warning-body", "info-body"];
   for (const role of required) {
     assert.match(css, new RegExp(`\\.typ-${role} \\{ @apply `), `missing CSS role ${role}`);
     assert.match(component, new RegExp(`"${role}"`), `missing Text type ${role}`);
@@ -27,11 +27,12 @@ test("semantic typography scale and Text types stay in sync", () => {
   assert.match(css, /\.typ-label \{ @apply [^}]*font-normal[^}]*\}/);
   assert.match(css, /\.typ-base-muted \{ @apply [^}]*text-\[15px\][^}]*font-light[^}]*\}/);
   assert.match(css, /\.typ-hint \{ @apply [^}]*font-light[^}]*\}/);
+  assert.match(css, /\.typ-micro \{ @apply [^}]*text-\[10px\][^}]*font-normal[^}]*text-ink-muted[^}]*\}/);
   assert.match(css, /\.typ-hint-inverse \{ @apply [^}]*text-xs[^}]*font-light[^}]*text-paper[^}]*\}/);
   assert.match(css, /\.typ-title \{ @apply [^}]*font-normal[^}]*\}/);
   assert.match(css, /\.typ-body-muted \{ @apply [^}]*font-light[^}]*\}/);
   for (let level = 1; level <= 6; level++) assert.match(css, new RegExp(`h${level}, \\.typ-heading-${level} \\{ @apply `), `h${level} must use its semantic class`);
-  for (let level = 3; level <= 6; level++) assert.match(css, new RegExp(`h${level}, \\.typ-heading-${level} \\{ @apply [^}]*font-medium`), `h${level} must be medium`);
+  for (let level = 3; level <= 6; level++) assert.match(css, new RegExp(`h${level}, \\.typ-heading-${level} \\{ @apply [^}]*font-${level === 4 ? "normal" : "medium"}`), `h${level} must use its intended weight`);
   assert.doesNotMatch(css, /typ-body-strong/);
   assert.doesNotMatch(component, /\bweight\s*[?:]/, "Text must not expose font weight customization");
   for (const role of ["info", "success", "warning", "danger", "info-body", "success-body", "warning-body", "danger-body"]) {
