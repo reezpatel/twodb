@@ -18,6 +18,9 @@ tauri-build = { version = "2", features = [] }
 fincal-client = { path = "../../../plugins/fincal/client" }
 serde_json = "1"
 tauri = { version = "2", features = [] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
 twodb-app = { path = "../../../crates/twodb-app" }
 twodb-client = { path = "../../../crates/twodb-client" }
 twodb-contract = { path = "../../../crates/twodb-contract" }

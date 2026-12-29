@@ -90,18 +90,18 @@ try {
       if (await evaluate(`Boolean(${expression})`)) return;
       await pause();
     }
-    throw new Error(`Timed out: ${label}. Body: ${await evaluate("document.body.innerText.slice(0,2500)")} Inputs: ${JSON.stringify(await evaluate("[...document.querySelectorAll('[data-slot=dialog-content] input')].map(e=>({value:e.value,label:e.getAttribute('aria-label')}))"))} Events: ${JSON.stringify(events.filter(e => ["Runtime.exceptionThrown", "Log.entryAdded"].includes(e.method)).slice(-12))}`);
+    throw new Error(`Timed out: ${label}. Body: ${await evaluate("document.body?.innerText.slice(0,2500)")} Inputs: ${JSON.stringify(await evaluate("[...document.querySelectorAll('[data-slot=dialog-content] input')].map(e=>({value:e.value,label:e.getAttribute('aria-label')}))"))} Events: ${JSON.stringify(events.filter(e => ["Runtime.exceptionThrown", "Log.entryAdded"].includes(e.method)).slice(-12))}`);
   };
   const open = async (path, width = 1440, height = 1000) => {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 }, sessionId);
     await call("Page.navigate", { url: `${origin}/w/${info.workspace}/fincal${path}` }, sessionId);
-    await waitFor("document.body.innerText.includes('This month') && !document.body.innerText.includes('Reading your finances')", `${path} renders`);
+    await waitFor("document.body?.innerText.includes('This month') && !document.body.innerText.includes('Reading your finances')", `${path} renders`);
     await pause(250);
-    assert.equal(await evaluate("document.body.innerText.includes('This page could not be shown')"), false, `${path}: React error`);
+    assert.equal(await evaluate("document.body?.innerText.includes('This page could not be shown')"), false, `${path}: React error`);
   };
   const click = async (label, exact = true) => {
     const clicked = await evaluate(`(() => { const items = [...document.querySelectorAll('button,a')].filter(e => { const name = e.getAttribute('aria-label') || e.textContent.trim(); return (${exact} ? name === ${JSON.stringify(label)} : name.includes(${JSON.stringify(label)})) && e.getClientRects().length && !e.disabled; }); const item = items.at(-1); if (!item) return false; item.click(); return true; })()`);
-    assert.equal(clicked, true, `Click ${label}. Body: ${await evaluate("document.body.innerText.slice(0,3000)")}`);
+    assert.equal(clicked, true, `Click ${label}. Body: ${await evaluate("document.body?.innerText.slice(0,3000)")}`);
     await pause(160);
   };
   const pointer = async (selector) => {
@@ -113,7 +113,7 @@ try {
   };
   const fill = async (label, value) => {
     const changed = await evaluate(`(() => { const label = [...document.querySelectorAll('label')].find(l => l.textContent.trim().startsWith(${JSON.stringify(label)})); const input = label?.control || [...document.querySelectorAll('input,textarea')].find(e => e.getAttribute('aria-label') === ${JSON.stringify(label)} || e.labels?.[0]?.textContent.trim().startsWith(${JSON.stringify(label)})); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set; setter.call(input, ${JSON.stringify(value)}); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-    assert.equal(changed, true, `Fill ${label}. Body: ${await evaluate("document.body.innerText.slice(0,3000)")}`);
+    assert.equal(changed, true, `Fill ${label}. Body: ${await evaluate("document.body?.innerText.slice(0,3000)")}`);
     await waitFor(`(() => { const label = [...document.querySelectorAll('label')].find(l => l.textContent.trim().startsWith(${JSON.stringify(label)})); const input = label?.control || [...document.querySelectorAll('input,textarea')].find(e => e.getAttribute('aria-label') === ${JSON.stringify(label)} || e.labels?.[0]?.textContent.trim().startsWith(${JSON.stringify(label)})); return input?.value === ${JSON.stringify(value)}; })()`, `${label} accepted its value`);
     await pause(80);
   };
