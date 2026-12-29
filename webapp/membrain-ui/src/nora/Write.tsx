@@ -91,7 +91,7 @@ export function Write({ field, question, onSent }: { field: RefObject<HTMLTextAr
         setCursor(at);
         setClosed(undefined);
       }}
-      onCursor={setCursor}
+      onCursor={(at) => { if (at !== null) setCursor(at); }}
       onSend={() => void send()}
       onEscape={editing ? () => nora.leaveEdit() : quote ? () => nora.write({ quote: undefined }) : undefined}
       onFiles={add}
