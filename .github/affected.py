@@ -36,8 +36,12 @@ class Everything(Exception):
 
 META = [p for p in json.loads(run("cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"))["packages"]]
 FOLDER = {p["name"]: os.path.relpath(os.path.dirname(p["manifest_path"]), ROOT) + "/" for p in META}
-NORMAL = {p["name"]: {d["name"] for d in p["dependencies"] if d.get("path") and d["kind"] != "dev"} for p in META}
-DEV = {p["name"]: {d["name"] for d in p["dependencies"] if d.get("path") and d["kind"] == "dev"} for p in META}
+NORMAL = {p["name"]: {d["name"] for d in p["dependencies"] if d.get("path") and d.get("source") is None and d["kind"] != "dev" and d["name"] in FOLDER} for p in META}
+DEV = {p["name"]: {d["name"] for d in p["dependencies"] if d.get("path") and d.get("source") is None and d["kind"] == "dev" and d["name"] in FOLDER} for p in META}
+# twodb-app and the Tauri apps have their own workspaces: their tests and GUI system libraries do
+# not belong to a server test selection. Root crates may still borrow their headless APIs in tests.
+EXCLUDED_DEV = {"twodb-app"}
+DEV = {n: deps - EXCLUDED_DEV for n, deps in DEV.items()}
 PLUGINS = {n for n, f in FOLDER.items() if re.fullmatch(r"plugins/[^/]+/server/", f)}
 
 WEB = {}
