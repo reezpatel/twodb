@@ -26,11 +26,14 @@ Open Keeper at <http://localhost:5174/#keeper>, or a route such as <http://local
 
 A particle shows the whole plugin with its own menu. **The hub is not part of it**, nor the thin bar with the icons of all apps that it will show beside each plugin (the `hub` particle is the one that shows that bar). The workspace is chosen in the hub too, so a particle has no picker for it. `parts` has what particles share, such as messages and loading.
 
+Open Kinetic at <http://localhost:5174/#kinetic>, or a state directly, such as <http://localhost:5174/#kinetic/w/support-mail?item=draft>. The canvas really works, but nothing is kept.
+
 Open Layers at <http://localhost:5174/#layers>, or one state directly, such as <http://localhost:5174/#layers/b/shop?state=question&panel=on>.
 
 Open the hub at <http://localhost:5174/#hub>, or one screen directly, such as <http://localhost:5174/#hub/w/w-unpatch/members?dialog=invite>. Its 69 screens cover sign-in in every situation, the Workspaces dialog, the Settings dialog (account and server), each page of a workspace as owner and as member, machines and a job.
 
 | `unpack` | `webapp/unpack-ui` and `apps/unpack`: dashboard, rich items, nested places, labels and print layouts, scanner workflows, activity, archive and CSV import/export |
+| `kinetic` | `webapp/kinetic-ui`: projects that are each linked to a space, with folders and workflows in one list, the editor with every kind of trigger and step, runs, approvals and credentials |
 
 Open Unpack at <http://localhost:5174/#unpack>, or a state directly, such as <http://localhost:5174/#unpack/items/resistors?dialog=quantity>. Its screens cover onboarding, editors, nested trees, scanning modes, printing, import errors, and loading, empty, failed, not-found and offline states.
 

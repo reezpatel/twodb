@@ -49,7 +49,7 @@ export function PublishDialog({ info, content, revision, problems, onShow, onDon
       </Alert>
       <Field label="What changes" role="group" aria-label="What changes">
         {!ready ? (
-          <Text variant="muted">Loading…</Text>
+          <Text type="body-muted">Loading…</Text>
         ) : changes.length ? (
           <Stack gap="xs">
             {changes.map((c, i) => (
@@ -58,12 +58,12 @@ export function PublishDialog({ info, content, revision, problems, onShow, onDon
                   {WORDS[c.what]}
                 </Badge>
                 <Text as="span">{c.name}</Text>
-                {c.about ? <Text as="span" variant="hint">{c.about}</Text> : null}
+                {c.about ? <Text as="span" type="caption">{c.about}</Text> : null}
               </Stack>
             ))}
           </Stack>
         ) : (
-          <Text variant="muted">Nothing but places on the canvas.</Text>
+          <Text type="body-muted">Nothing but places on the canvas.</Text>
         )}
       </Field>
       <Field label="Note" hint="Optional. It is shown in the list of versions.">
@@ -91,7 +91,7 @@ export function VersionsDialog({ info, readOnly, onRestore, onClose }: { info: W
               ))}
             </OpenRows>
           ) : (
-            <Text variant="muted">It was never published.</Text>
+            <Text type="body-muted">It was never published.</Text>
           )
         }
       </Loaded>

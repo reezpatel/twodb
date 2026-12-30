@@ -213,7 +213,8 @@ pub async fn choices(cx: Cx, q: Choices) -> Result<Vec<Choice>> {
     };
     let search = q.search.trim().to_lowercase();
     all.retain(|c| search.is_empty() || c.name.to_lowercase().contains(&search));
-    all.truncate(500);
+    // The website groups the models itself, so it needs all of them.
+    all.truncate(if q.action == "kinetic.models" { 10_000 } else { 500 });
     Ok(all)
 }
 fn choice(value: impl Serialize, name: impl Into<String>) -> Choice {

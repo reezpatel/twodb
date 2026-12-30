@@ -38,6 +38,7 @@ decode.workspace = true
 dispatch.workspace = true
 engage.workspace = true
 tacktick.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt-multi-thread", "time"] }
 twodb-kernel.workspace = true
 twodb-sdk-test.workspace = true

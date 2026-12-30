@@ -87,6 +87,10 @@ export class Draft {
     this.#future = [];
     this.#set({ ...content, revision, problems, state: "saved", why: undefined, turn: this.#now.turn + 1 });
   }
+  /** What is wrong with it can change without the draft, e.g. after a credential was made. */
+  check(revision: number, problems: Problem[]) {
+    if (this.#now.state === "saved" && this.#now.revision === revision) this.#set({ problems });
+  }
   /** Goes on from this revision, so what is here replaces what somebody else saved. */
   keepMine(revision: number) {
     this.#set({ revision, state: "waiting" });

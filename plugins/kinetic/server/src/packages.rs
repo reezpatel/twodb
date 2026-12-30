@@ -87,7 +87,6 @@ async fn export(cx: Cx, q: Export) -> Result<Package> {
 }
 async fn import(cx: Cx, q: Import) -> Result<Vec<WorkflowInfo>> {
     let user = cx.user()?;
-    let space = cx.scope().spaces.first().copied().ok_or_else(missing)?;
     if q.package.kinetic != FORMAT {
         return Err(error("kinetic.wrong", "This file was made by another version of Kinetic."));
     }
@@ -107,7 +106,7 @@ async fn import(cx: Cx, q: Import) -> Result<Vec<WorkflowInfo>> {
                         *workflow = *new;
                     }
                 }
-                let w = workflows::add(tx, user, space, NewWorkflow { id: ids[&p.id], name: p.name, description: p.description, folder: q.folder, graph: p.graph, rules: p.rules })?;
+                let w = workflows::add(tx, user, NewWorkflow { project: q.project, id: ids[&p.id], name: p.name, description: p.description, folder: q.folder, graph: p.graph, rules: p.rules })?;
                 all.push(workflows::info(tx, &w)?);
             }
             Ok(all)

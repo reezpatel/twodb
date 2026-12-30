@@ -1,4 +1,4 @@
-//! Folders, workflows, drafts and versions.
+//! Projects, folders, workflows, drafts and versions.
 use crate::{Cx, Kinetic, Tx, engine::{self, run_info}, error, list::Here, missing, tables::*, triggers, world};
 use kinetic_api::*;
 use kinetic_core::{check, step, words};
@@ -9,6 +9,8 @@ const LARGEST: usize = 1 << 20;
 
 pub fn register(r: &mut Registrar<Kinetic>) {
     r.method(start);
+    r.method(save_project);
+    r.method(delete_project);
     r.method(save_folder);
     r.method(delete_folder);
     r.method(create);
@@ -77,7 +79,7 @@ pub fn info(tx: &Tx, w: &WorkflowRow) -> Result<WorkflowInfo> {
     let last = tx.first(engine::runs_of(w.id).filter(RunRow::ONLY_FOR.eq(None)).order(RunRow::CREATED_AT.desc()))?;
     let next = tx.all(TriggerRow::query().all_spaces().filter(TriggerRow::WORKFLOW_ID.eq(w.id)))?.into_iter().filter_map(|t| t.next_at).min();
     Ok(WorkflowInfo {
-        id: w.id, space: space_of(tx, tx.spaces_of::<WorkflowRow>(&w.id))?, folder: w.folder_id, name: w.name.clone(), description: w.description.clone(), active: w.active, version,
+        id: w.id, project: w.project_id, space: space_of(tx, tx.spaces_of::<WorkflowRow>(&w.id))?, folder: w.folder_id, name: w.name.clone(), description: w.description.clone(), active: w.active, version,
         changed: version.is_some() && w.revision != w.version_revision, runs_as: w.run_as, paused: w.paused.clone(), edited_by: w.edited_by, edited_at: w.edited_at,
         last_run: last.as_ref().map(run_info).transpose()?, next_at: next,
     })
@@ -156,37 +158,83 @@ async fn start(cx: Cx, _: Start) -> Result<Overview> {
     let user = cx.user()?;
     cx.db()
         .tx(move |tx| {
-            let mut folders = vec![];
-            for f in tx.all(FolderRow::query().order(FolderRow::NAME.asc()))? {
-                folders.push(folder_info(tx, f)?);
-            }
+            let projects = tx.all(ProjectRow::query().order(ProjectRow::NAME.asc()))?.into_iter().map(|p| project_info(tx, p)).collect::<Result<_>>()?;
+            let folders = tx.all(FolderRow::query().order(FolderRow::NAME.asc()))?.into_iter().map(folder_info).collect();
             let workflows = tx.all(WorkflowRow::query().filter(WorkflowRow::DELETED.eq(false)).order(WorkflowRow::NAME.asc()))?.iter().map(|w| info(tx, w)).collect::<Result<_>>()?;
             let mine = ApprovalRow::ONLY_FOR.eq(None).or(ApprovalRow::ONLY_FOR.eq(user));
             let approvals = tx.count(ApprovalRow::query().filter(ApprovalRow::ANSWERED_AT.eq(None)).filter(mine))? as u32;
-            Ok(Overview { folders, workflows, approvals })
+            Ok(Overview { projects, folders, workflows, approvals })
         })
         .await
 }
-fn folder_info(tx: &Tx, f: FolderRow) -> Result<FolderInfo> {
-    Ok(FolderInfo { id: f.id, space: space_of(tx, tx.spaces_of::<FolderRow>(&f.id))?, parent: f.parent_id, name: f.name })
+fn project_info(tx: &Tx, p: ProjectRow) -> Result<ProjectInfo> {
+    Ok(ProjectInfo { id: p.id, space: space_of(tx, tx.spaces_of::<ProjectRow>(&p.id))?, name: p.name })
 }
-/// It has to be in this space.
-fn check_folder(tx: &Tx, folder: Option<Id<Folder>>, space: SpaceId) -> Result<()> {
+fn folder_info(f: FolderRow) -> FolderInfo {
+    FolderInfo { id: f.id, project: f.project_id, parent: f.parent_id, name: f.name }
+}
+/// The space of a project, which is also that of all in it.
+fn space_in(tx: &Tx, project: Id<Project>) -> Result<SpaceId> {
+    tx.get::<ProjectRow>(&project)?.ok_or_else(|| error("kinetic.wrong", "This project does not exist any more."))?;
+    space_of(tx, tx.spaces_of::<ProjectRow>(&project))
+}
+fn check_folder(tx: &Tx, folder: Option<Id<Folder>>, project: Id<Project>) -> Result<()> {
     match folder {
-        Some(f) if !tx.spaces_of::<FolderRow>(&f)?.contains(&space) => Err(error("kinetic.wrong", "This folder is not in this space.")),
+        Some(f) if tx.get::<FolderRow>(&f)?.is_none_or(|f| f.project_id != project) => Err(error("kinetic.wrong", "This folder is not in this project.")),
         _ => Ok(()),
     }
 }
-fn one_space(cx: &Cx) -> Result<SpaceId> {
-    cx.scope().spaces.first().copied().ok_or_else(|| error("scope.space_required", "Select a space first."))
-}
-async fn save_folder(cx: Cx, q: SaveFolder) -> Result<FolderInfo> {
-    let (name, space) = (named(&q.name)?, one_space(&cx)?);
+async fn save_project(cx: Cx, q: SaveProject) -> Result<ProjectInfo> {
+    let name = named(&q.name)?;
     cx.db()
         .tx(move |tx| {
+            let row = ProjectRow { id: q.id, name };
+            if tx.get::<ProjectRow>(&q.id)?.is_none() {
+                tx.insert_in(&row, &[q.space])?;
+                return project_info(tx, row);
+            }
+            tx.edit(&q.id, |p: &mut ProjectRow| *p = row.clone())?;
+            if tx.spaces_of::<ProjectRow>(&q.id)? != [q.space] {
+                tx.set_spaces::<ProjectRow>(&q.id, &[q.space])?;
+                for f in tx.all(FolderRow::query().all_spaces().filter(FolderRow::PROJECT_ID.eq(q.id)))? {
+                    tx.set_spaces::<FolderRow>(&f.id, &[q.space])?;
+                }
+                for w in tx.all(WorkflowRow::query().all_spaces().filter(WorkflowRow::PROJECT_ID.eq(q.id)))? {
+                    tx.set_spaces::<WorkflowRow>(&w.id, &[q.space])?;
+                    if !w.deleted {
+                        news(tx, &w)?;
+                    }
+                }
+            }
+            project_info(tx, row)
+        })
+        .await
+}
+async fn delete_project(cx: Cx, q: DeleteProject) -> Result<()> {
+    crate::db(&cx)
+        .tx(move |tx| {
+            tx.get::<ProjectRow>(&q.id)?.ok_or_else(missing)?;
+            for w in tx.all(WorkflowRow::query().all_spaces().filter(WorkflowRow::PROJECT_ID.eq(q.id)).filter(WorkflowRow::DELETED.eq(false)))? {
+                begin_delete(tx, w.id)?;
+            }
+            for f in tx.all(FolderRow::query().all_spaces().filter(FolderRow::PROJECT_ID.eq(q.id)))? {
+                tx.delete::<FolderRow>(&f.id)?;
+            }
+            tx.delete::<ProjectRow>(&q.id)?;
+            tx.enqueue(TellDecode {}).map(drop)
+        })
+        .await
+}
+async fn save_folder(cx: Cx, q: SaveFolder) -> Result<FolderInfo> {
+    let name = named(&q.name)?;
+    cx.db()
+        .tx(move |tx| {
+            let space = space_in(tx, q.project)?;
             let old = tx.get::<FolderRow>(&q.id)?;
-            let space = if old.is_some() { space_of(tx, tx.spaces_of::<FolderRow>(&q.id))? } else { space };
-            check_folder(tx, q.parent, space)?;
+            if old.as_ref().is_some_and(|f| f.project_id != q.project) {
+                return Err(error("kinetic.wrong", "A folder stays in its project."));
+            }
+            check_folder(tx, q.parent, q.project)?;
             let mut above = q.parent;
             for _ in 0..20 {
                 match above {
@@ -198,12 +246,12 @@ async fn save_folder(cx: Cx, q: SaveFolder) -> Result<FolderInfo> {
             if above.is_some() {
                 return Err(error("kinetic.wrong", "Folders can be 20 levels deep."));
             }
-            let row = FolderRow { id: q.id, parent_id: q.parent, name };
+            let row = FolderRow { id: q.id, project_id: q.project, parent_id: q.parent, name };
             match old {
                 Some(_) => drop(tx.edit(&q.id, |f: &mut FolderRow| *f = row.clone())?),
                 None => tx.insert_in(&row, &[space])?,
             }
-            folder_info(tx, row)
+            Ok(folder_info(row))
         })
         .await
 }
@@ -226,17 +274,19 @@ pub struct NewWorkflow {
     pub id: Id<Workflow>,
     pub name: String,
     pub description: String,
+    pub project: Id<Project>,
     pub folder: Option<Id<Folder>>,
     pub graph: Graph,
     pub rules: Rules,
 }
-pub fn add(tx: &Tx, user: UserId, space: SpaceId, n: NewWorkflow) -> Result<WorkflowRow> {
+pub fn add(tx: &Tx, user: UserId, n: NewWorkflow) -> Result<WorkflowRow> {
     if let Some(old) = tx.get::<WorkflowRow>(&n.id)? {
         return if old.deleted { Err(missing()) } else { Ok(old) };
     }
-    check_folder(tx, n.folder, space)?;
+    let space = space_in(tx, n.project)?;
+    check_folder(tx, n.folder, n.project)?;
     let row = WorkflowRow {
-        id: n.id, folder_id: n.folder, name: named(&n.name)?, description: n.description, graph: Json(good(n.graph)?), rules: Json(tidy(n.rules)), revision: 1, edited_by: user, edited_at: tx.now(),
+        id: n.id, project_id: n.project, folder_id: n.folder, name: named(&n.name)?, description: n.description, graph: Json(good(n.graph)?), rules: Json(tidy(n.rules)), revision: 1, edited_by: user, edited_at: tx.now(),
         version_id: None, version_revision: 0, run_as: None, active: false, paused: None, failures: 0, told_at: None, deleted: false,
     };
     tx.insert_in(&row, &[space])?;
@@ -257,7 +307,7 @@ fn tidy(r: Rules) -> Rules {
     Rules { machine_wait: r.machine_wait.min(7 * 24 * 3600), at_once: r.at_once.clamp(1, 20), time_limit: r.time_limit.clamp(1, 90 * 24 * 3600), keep: r.keep.clamp(1, 365), ..r }
 }
 async fn create(cx: Cx, q: CreateWorkflow) -> Result<WorkflowDetails> {
-    let (user, space, here) = (cx.user()?, one_space(&cx)?, Here::new(&cx));
+    let (user, here) = (cx.user()?, Here::new(&cx));
     cx.db()
         .tx(move |tx| {
             let (graph, rules, description) = match q.template {
@@ -267,7 +317,7 @@ async fn create(cx: Cx, q: CreateWorkflow) -> Result<WorkflowDetails> {
                 }
                 None => Default::default(),
             };
-            let w = add(tx, user, space, NewWorkflow { id: q.id, name: q.name, description, folder: q.folder, graph, rules })?;
+            let w = add(tx, user, NewWorkflow { id: q.id, name: q.name, description, project: q.project, folder: q.folder, graph, rules })?;
             details(tx, &here, &w)
         })
         .await
@@ -320,24 +370,24 @@ async fn change(cx: Cx, q: ChangeWorkflow) -> Result<WorkflowInfo> {
     cx.db()
         .tx(move |tx| {
             get(tx, q.id)?;
-            if tx.spaces_of::<WorkflowRow>(&q.id)? != [q.space] {
-                tx.set_spaces::<WorkflowRow>(&q.id, &[q.space])?;
+            let space = space_in(tx, q.project)?;
+            check_folder(tx, q.folder, q.project)?;
+            if tx.spaces_of::<WorkflowRow>(&q.id)? != [space] {
+                tx.set_spaces::<WorkflowRow>(&q.id, &[space])?;
             }
-            check_folder(tx, q.folder, q.space)?;
             tx.enqueue(TellDecode {})?;
-            let w = tx.edit(&q.id, |w: &mut WorkflowRow| (w.name, w.description, w.folder_id) = (name, q.description, q.folder))?;
+            let w = tx.edit(&q.id, |w: &mut WorkflowRow| (w.name, w.description, w.project_id, w.folder_id) = (name, q.description, q.project, q.folder))?;
             news(tx, &w)
         })
         .await
 }
 async fn copy(cx: Cx, q: CopyWorkflow) -> Result<WorkflowDetails> {
-    let (user, space, here) = (cx.user()?, one_space(&cx)?, Here::new(&cx));
+    let (user, here) = (cx.user()?, Here::new(&cx));
     cx.db()
         .tx(move |tx| {
             let w = get(tx, q.id)?;
-            let folder = w.folder_id.filter(|f| check_folder(tx, Some(*f), space).is_ok());
             let name = format!("{} (copy)", crate::short(&w.name, 190));
-            let new = add(tx, user, space, NewWorkflow { id: q.to, name, description: w.description, folder, graph: w.graph.0, rules: w.rules.0 })?;
+            let new = add(tx, user, NewWorkflow { id: q.to, name, description: w.description, project: w.project_id, folder: w.folder_id, graph: w.graph.0, rules: w.rules.0 })?;
             details(tx, &here, &new)
         })
         .await
@@ -346,14 +396,18 @@ async fn delete(cx: Cx, q: DeleteWorkflow) -> Result<()> {
     crate::db(&cx)
         .tx(move |tx| {
             get(tx, q.id)?;
-            let w = tx.edit(&q.id, |w: &mut WorkflowRow| (w.deleted, w.active) = (true, false))?;
-            triggers::rebuild(tx, &w)?;
-            triggers::forget_addresses(tx, q.id)?;
-            tx.enqueue(Clear { workflow: q.id })?;
-            tx.enqueue(TellDecode {})?;
-            news(tx, &w).map(drop)
+            begin_delete(tx, q.id)?;
+            tx.enqueue(TellDecode {}).map(drop)
         })
         .await
+}
+/// `Clear` does the rest.
+fn begin_delete(tx: &Tx, id: Id<Workflow>) -> Result<()> {
+    let w = tx.edit(&id, |w: &mut WorkflowRow| (w.deleted, w.active) = (true, false))?;
+    triggers::rebuild(tx, &w)?;
+    triggers::forget_addresses(tx, id)?;
+    tx.enqueue(Clear { workflow: id })?;
+    news(tx, &w).map(drop)
 }
 
 async fn publish(cx: Cx, q: Publish) -> Result<WorkflowInfo> {

@@ -4,11 +4,24 @@ A workflow does work by itself: something starts it, then its steps run one afte
 
 ## The first one
 
-1. **New workflow**, then **Choose what starts it**: by hand, a schedule, an event such as "Mail received", or a webhook.
-2. Press the **+** behind it and choose a step.
-3. Fill in its settings on the right. The draft is saved by itself.
-4. **Run** tries the draft. It really does everything, with your access. Only you see this run.
-5. **Publish**. From now on it runs by itself, **with your access**, and all members can see what it did.
+1. Press **+** beside **Projects**, and give the project a name and a space.
+2. **New workflow**, then **Choose a trigger**: by hand, a schedule, an event such as "Mail received", or a webhook.
+3. Press the **+** behind it and choose a step.
+4. Fill in its settings on the right. The draft is saved by itself.
+5. **Run** tries the draft. It really does everything, with your access. Only you see this run.
+6. **Publish**. From now on it runs by itself, **with your access**, and all members can see what it did.
+
+## Projects and folders
+
+- A project holds workflows that belong together. It is linked to **one space**, and all its workflows and runs are there.
+- With another space, everything in the project moves along. Its workflows then only hear of what happens in that space.
+- In a project, folders can hold workflows and other folders. The search looks in all of them.
+- Runs, approvals and credentials are shared by all projects.
+- Workflows from before there were projects are in one project for each space, with the name of the space.
+
+## What it did
+
+Each workflow has two sides: **Editor** and **Runs**. Under Runs, choose a run, then a step to see what it got and gave.
 
 ## Values from earlier steps
 

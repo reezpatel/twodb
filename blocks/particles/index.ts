@@ -12,6 +12,7 @@ import { fincal } from "./fincal";
 import { layers } from "./layers";
 import { tacktick } from "./tacktick";
 import { hub } from "./hub";
+import { kinetic } from "./kinetic";
 
 export type { Particle, ParticleScreen } from "./particle";
-export const particles: Particle[] = [twoRouter, decode, publish, keeper, unpack, fincal, layers, tacktick, hub];
+export const particles: Particle[] = [twoRouter, decode, publish, keeper, unpack, fincal, layers, tacktick, hub, kinetic];

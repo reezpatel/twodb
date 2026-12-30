@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./ProviderIcon": "./src/ProviderIcon.tsx",
     "./lib": "./src/lib/index.ts",
     "./api": "./src/api/worker.ts"
   },

@@ -5,7 +5,7 @@ import type { Does, Step } from "../api/kinetic.ts";
 import { chosen, NO_ID } from "../lib/ids.ts";
 import { useKinetic } from "../parts/context.tsx";
 import { useHost, useRead } from "../parts/data.ts";
-import { AddOne, Check, Count, CredentialSelect, FieldsEditor, JsonValue, One, PairList, Seconds, SecretList, Several, useAround, useWrong, Words } from "./fields.tsx";
+import { AddOne, Check, Count, CredentialSelect, FieldsEditor, JsonValue, Model, One, PairList, Seconds, SecretList, Several, useAround, useWrong, Words } from "./fields.tsx";
 import { PLUGINS } from "./looks.tsx";
 
 type Of<K extends Does["kind"]> = Extract<Does, { kind: K }>;
@@ -71,7 +71,7 @@ function Action({ does: d, onChange }: Props<"action">) {
   const { suggestions, problems, previews, readOnly } = useAround();
   const action = catalog.actions.find((a) => a.name === d.action);
   const errors = useMemo(() => problems.filter((p) => p.field?.startsWith("input")).map((p) => ({ path: p.field!, text: p.text, hint: !p.stops })), [problems]);
-  const groups = [...new Set(catalog.actions.map((a) => a.plugin))].map((p) => ({ label: PLUGINS[p]?.label ?? p, options: catalog.actions.filter((a) => a.plugin === p && (a.enabled || a.name === d.action)).map((a) => ({ value: a.name, label: a.title, text: `${a.title} ${PLUGINS[p]?.label ?? p}`, description: a.about })) }));
+  const groups = [...new Set(catalog.actions.map((a) => a.plugin))].map((p) => ({ label: PLUGINS[p]?.label ?? p, options: catalog.actions.filter((a) => a.plugin === p && (a.enabled || a.name === d.action)).map((a) => ({ value: a.name, label: a.title, text: `${a.title} ${PLUGINS[p]?.label ?? p}`, icon: PLUGINS[p]?.icon })) }));
   return (
     <>
       <Field label="Action" error={useWrong("action").error} hint={action?.about}>
@@ -93,7 +93,7 @@ function Action({ does: d, onChange }: Props<"action">) {
           choices={{ fields: action.choices, load: (field, search) => host.call("kinetic.choices", { action: action.name, field, input: d.input, search }) as Promise<{ value: unknown; name: string }[]> }}
         />
       ) : null}
-      {action && !action.safe ? <Text variant="hint">If the server stops in the middle of this step, it is done again. So it can happen twice.</Text> : null}
+      {action && !action.safe ? <Text type="caption">If the server stops in the middle of this step, it is done again. So it can happen twice.</Text> : null}
     </>
   );
 }
@@ -103,10 +103,14 @@ function Http({ does: d, onChange }: Props<"http">) {
   const [raw, setRaw] = useState(typeof d.body === "string");
   return (
     <>
-      <Field label="Method" error={useWrong("method").error}>
-        <Select value={d.method} disabled={readOnly} onValueChange={(method) => onChange({ ...d, method })} options={["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].map((m) => ({ value: m, label: m }))} />
-      </Field>
-      <Words label="Address" field="url" required font="mono" value={d.url} placeholder="https://api.example.com/things" onChange={(url) => onChange({ ...d, url })} />
+      <Stack direction="row" gap="sm" align="start">
+        <Field label="Method" error={useWrong("method").error}>
+          <Select span="xs" value={d.method} disabled={readOnly} onValueChange={(method) => onChange({ ...d, method })} options={["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].map((m) => ({ value: m, label: m }))} />
+        </Field>
+        <Stack grow>
+          <Words label="Address" field="url" required font="mono" value={d.url} placeholder="https://api.example.com/things" onChange={(url) => onChange({ ...d, url })} />
+        </Stack>
+      </Stack>
       <CredentialSelect label="Credential" value={d.credential} onChange={(credential) => onChange({ ...d, credential: credential as never })} hint="It is only sent to the servers that it is for." />
       <PairList label="In the address" field="query" add="Add a parameter" value={d.query} onChange={(query) => onChange({ ...d, query })} />
       <PairList label="Headers" field="headers" add="Add a header" value={d.headers} onChange={(headers) => onChange({ ...d, headers })} />
@@ -159,7 +163,7 @@ function ForEach({ does: d, onChange }: Props<"for_each">) {
       <Words label="List" field="list" required value={d.list} placeholder="{{ steps.find.items }}" onChange={(list) => onChange({ ...d, list })} hint="The steps inside are done for each entry. They read it as {{ entry }}, and its number as {{ round }}." />
       <Count label="At the same time" field="at_once" value={d.at_once} least={1} most={10} onChange={(at_once) => onChange({ ...d, at_once })} hint="So many rounds can run at once." />
       <Words label="Result of each round" field="result" value={d.result ?? ""} onChange={(r) => onChange({ ...d, result: r || null })} hint="The loop gives a list of these. If it is empty, it is what the last steps in it give." />
-      {around.readOnly ? null : <Text variant="hint">Drag a step without lines into the frame, or drop a new one there.</Text>}
+      {around.readOnly ? null : <Text type="caption">Drag a step without lines into the frame, or drop a new one there.</Text>}
     </>
   );
 }
@@ -182,7 +186,7 @@ function Wait({ does: d, onChange }: Props<"wait">) {
       {u.kind === "event" ? (
         <>
           <Field label="Event" error={useEventWrong()} hint={catalog.events.find((e) => e.name === u.event)?.about}>
-            <Select searchable value={u.event} placeholder="Choose an event" disabled={readOnly} onValueChange={(event) => onChange({ ...d, until: { ...u, event } })} options={catalog.events.filter((e) => e.enabled || e.name === u.event).map((e) => ({ value: e.name, label: e.title, description: PLUGINS[e.plugin]?.label ?? e.plugin }))} />
+            <Select searchable value={u.event} placeholder="Choose an event" disabled={readOnly} onValueChange={(event) => onChange({ ...d, until: { ...u, event } })} options={catalog.events.filter((e) => e.enabled || e.name === u.event).map((e) => ({ value: e.name, label: e.title, text: `${e.title} ${PLUGINS[e.plugin]?.label ?? e.plugin}`, icon: PLUGINS[e.plugin]?.icon }))} />
           </Field>
           <Words label="Only if" field="when" font="mono" value={u.when ?? ""} placeholder="{{ event.ticket.id == steps.create.id }}" onChange={(w) => onChange({ ...d, until: { ...u, when: w || null } })} hint="Without it, any such event counts. What happened is called event here." />
           <Seconds label="At most" field="seconds" value={Number(u.seconds)} onChange={(s) => s && onChange({ ...d, until: { ...u, seconds: s as never } })} units={["min", "h", "d"]} hint="Then it goes on with the way “no answer”." />
@@ -256,7 +260,7 @@ const ANSWER = "With fields, later steps can use each of them. Without, the resu
 function Ask({ does: d, onChange }: Props<"ask">) {
   return (
     <>
-      <One label="Model" field="model" what="kinetic.models" value={d.model || null} onChange={(m) => onChange({ ...d, model: m ?? "" })} />
+      <Model value={d.model} onChange={(model) => onChange({ ...d, model })} />
       <Words label="Question" field="prompt" required lines="several" value={d.prompt} onChange={(prompt) => onChange({ ...d, prompt })} />
       <FieldsEditor label="Answer" hint={ANSWER} value={d.answer} onChange={(answer) => onChange({ ...d, answer: answer as never })} />
     </>
@@ -269,30 +273,32 @@ function Agent({ does: d, onChange }: Props<"agent">) {
   const tools = (c: Partial<typeof t>) => onChange({ ...d, tools: { ...t, ...c } });
   return (
     <>
-      <One label="Model" field="model" what="kinetic.models" value={d.model || null} onChange={(m) => onChange({ ...d, model: m ?? "" })} />
+      <Model value={d.model} onChange={(model) => onChange({ ...d, model })} />
       <Words label="Task" field="prompt" required lines="several" value={d.prompt} onChange={(prompt) => onChange({ ...d, prompt })} />
       <Words label="Instructions" field="instructions" lines="several" value={d.instructions} onChange={(instructions) => onChange({ ...d, instructions })} hint="How it should work. Nobody can answer questions while it does." />
-      <Field label="Actions it may use" role="group" aria-label="Actions it may use" error={useWrong("tools.actions").error} hint="They have the access of whoever publishes the workflow.">
-        <Stack gap="xs">
-          {catalog.actions
-            .filter((a) => a.enabled || t.actions.includes(a.name))
-            .map((a) => (
-              <Check key={a.name} label={`${PLUGINS[a.plugin]?.label ?? a.plugin}: ${a.title}`} on={t.actions.includes(a.name)} onChange={(on) => tools({ actions: on ? [...t.actions, a.name] : t.actions.filter((x) => x !== a.name) })} />
-            ))}
+      <Disclosure label="Tools" defaultOpen>
+        <Field label="Actions it may use" role="group" aria-label="Actions it may use" error={useWrong("tools.actions").error} hint="They have the access of whoever publishes the workflow.">
+          <Stack gap="xs">
+            {catalog.actions
+              .filter((a) => a.enabled || t.actions.includes(a.name))
+              .map((a) => (
+                <Check key={a.name} label={`${PLUGINS[a.plugin]?.label ?? a.plugin}: ${a.title}`} on={t.actions.includes(a.name)} onChange={(on) => tools({ actions: on ? [...t.actions, a.name] : t.actions.filter((x) => x !== a.name) })} />
+              ))}
+          </Stack>
+        </Field>
+        <Several label="MCP servers" field="tools.mcp_servers" what="kinetic.mcp_servers" values={t.mcp_servers} onChange={(v) => tools({ mcp_servers: v as never })} hint="From the list in Decode. Only those with an address." />
+        <Several label="Skills" field="tools.skills" what="kinetic.skills" values={t.skills} onChange={(v) => tools({ skills: v as never })} hint="From the list in Decode." />
+        <Stack direction="row" gap="sm" align="center">
+          <Switch aria-label="Commands on a machine" checked={t.commands} disabled={readOnly} onCheckedChange={(commands) => tools({ commands })} />
+          <Text>Commands on a machine, which also reach its files</Text>
         </Stack>
-      </Field>
-      <Several label="MCP servers" field="tools.mcp_servers" what="kinetic.mcp_servers" values={t.mcp_servers} onChange={(v) => tools({ mcp_servers: v as never })} hint="From the list in Decode. Only those with an address." />
-      <Several label="Skills" field="tools.skills" what="kinetic.skills" values={t.skills} onChange={(v) => tools({ skills: v as never })} hint="From the list in Decode." />
-      <Stack direction="row" gap="sm" align="center">
-        <Switch aria-label="Commands on a machine" checked={t.commands} disabled={readOnly} onCheckedChange={(commands) => tools({ commands })} />
-        <Text>Commands on a machine, which also reach its files</Text>
-      </Stack>
-      {t.commands ? (
-        <>
-          <Machine value={t.machine} onChange={(machine) => tools({ machine: machine as never })} field="tools.machine" />
-          <Words label="Folder" field="tools.folder" font="mono" value={t.folder} placeholder="~" onChange={(folder) => tools({ folder })} />
-        </>
-      ) : null}
+        {t.commands ? (
+          <>
+            <Machine value={t.machine} onChange={(machine) => tools({ machine: machine as never })} field="tools.machine" />
+            <Words label="Folder" field="tools.folder" font="mono" value={t.folder} placeholder="~" onChange={(folder) => tools({ folder })} />
+          </>
+        ) : null}
+      </Disclosure>
       <FieldsEditor label="Result" hint={ANSWER} value={d.answer} onChange={(answer) => onChange({ ...d, answer: answer as never })} />
       <Count label="Most rounds" field="rounds" value={d.rounds} least={1} most={100} onChange={(rounds) => onChange({ ...d, rounds })} hint="Each round is a question to the model, and costs." />
     </>

@@ -46,13 +46,16 @@ async fn problems_stop_publishing() {
 async fn folders() {
     let t = T::new().await;
     let (a, b) = (Id::new(), Id::new());
-    let save = |id, parent, name: &str| SaveFolder { id, parent, name: name.into() };
+    let save = |id, parent, name: &str| SaveFolder { id, project: t.project, parent, name: name.into() };
     t.asha().call(save(a, None, "A")).await.unwrap();
     t.asha().call(save(b, Some(a), "B")).await.unwrap();
     refused(t.asha().call(save(a, Some(b), "A")).await, "kinetic.wrong");
-    refused(t.k.as_user("asha").in_space("Home").call(save(Id::new(), Some(a), "C")).await, "kinetic.wrong");
+    let other = Id::new();
+    t.asha().call(SaveProject { id: other, name: "Other".into(), space: t.k.space("Home").await }).await.unwrap();
+    refused(t.asha().call(SaveFolder { id: Id::new(), project: other, parent: Some(a), name: "C".into() }).await, "kinetic.wrong");
+    refused(t.asha().call(SaveFolder { id: a, project: other, parent: None, name: "A".into() }).await, "kinetic.wrong");
     let id = Id::new();
-    t.asha().call(CreateWorkflow { id, name: "W".into(), folder: Some(b), template: None }).await.unwrap();
+    t.asha().call(CreateWorkflow { id, name: "W".into(), project: t.project, folder: Some(b), template: None }).await.unwrap();
     t.asha().call(DeleteFolder { id: b }).await.unwrap();
     let o = t.asha().call(Start {}).await.unwrap();
     assert_eq!((o.folders.len(), o.workflows[0].folder), (1, Some(a)));
@@ -127,11 +130,11 @@ async fn copies_files_and_templates() {
     let text = json!(p).to_string();
     assert!(!text.contains("s3cret") && !text.contains("private") && !text.contains(url.rsplit('/').next().unwrap()));
     assert_eq!(p.workflows[0].needs.iter().map(|n| (&*n.what, &*n.name)).collect::<Vec<_>>(), [("credential", "Key"), ("workflow", "Test")]);
-    let new = t.k.as_user("ben").in_space("Home").call(Import { package: p.clone(), folder: None }).await.unwrap();
+    let new = t.who("ben").call(Import { package: p.clone(), project: t.project, folder: None }).await.unwrap();
     assert!(new.len() == 2 && new.iter().all(|w| !w.active));
     let d = t.asha().call(GetWorkflow { id: new[0].id }).await.unwrap();
     assert!(matches!(&d.graph.steps[1].does, Does::Workflow { workflow, .. } if *workflow == new[1].id));
-    refused(t.asha().call(Import { package: Package { kinetic: 99, ..p }, folder: None }).await, "kinetic.wrong");
+    refused(t.asha().call(Import { package: Package { kinetic: 99, ..p }, project: t.project, folder: None }).await, "kinetic.wrong");
     let tp = Id::new();
     t.asha().call(SaveTemplate { id: tp, from: id, name: "Mine".into(), description: String::new() }).await.unwrap();
     let all = t.who("ben").call(ListTemplates {}).await.unwrap();
@@ -145,7 +148,7 @@ async fn templates_of_ours() {
     let all = t.asha().call(ListTemplates {}).await.unwrap();
     assert!(all.len() >= 5);
     for tpl in &all {
-        let w = t.asha().call(CreateWorkflow { id: Id::new(), name: tpl.name.clone(), folder: None, template: Some(tpl.id) }).await.unwrap();
+        let w = t.asha().call(CreateWorkflow { id: Id::new(), name: tpl.name.clone(), project: t.project, folder: None, template: Some(tpl.id) }).await.unwrap();
         assert!(!w.graph.steps.is_empty());
         let chosen = ["model", "input.board", "input.chat"];
         let wrong: Vec<_> = w.problems.iter().filter(|p| !p.field.as_deref().is_some_and(|f| chosen.contains(&f))).collect();

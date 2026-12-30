@@ -1,4 +1,4 @@
-import type { RunInfo, RunState } from "../api/kinetic.ts";
+import type { RunInfo, RunState, StepState } from "../api/kinetic.ts";
 
 type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export const STATES: Record<RunState, { label: string; tone: Tone }> = {
@@ -9,6 +9,7 @@ export const STATES: Record<RunState, { label: string; tone: Tone }> = {
   failed: { label: "Failed", tone: "danger" },
   stopped: { label: "Stopped", tone: "neutral" },
 };
+export const STEP_STATES: Record<StepState, string> = { ready: "Not started", running: "Running", waiting: "Waiting", done: "Done", failed: "Failed", skipped: "Left out", stopped: "Stopped" };
 export const isOver = (s: RunState) => s === "done" || s === "failed" || s === "stopped";
 
 const BY: Record<string, string> = { call: "By hand", schedule: "By schedule", event: "By an event", webhook: "By a webhook", workflow: "By another workflow", test: "Test" };

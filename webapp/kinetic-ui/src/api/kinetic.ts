@@ -3,13 +3,17 @@ import type { Id } from "./client.ts";
 
 /** Can be called from outside. */
 export interface Methods {
-  /** The folders and workflows (automations) of the selected spaces, with their last run and the next time by schedule, and how many approvals are open. */
+  /** The projects of the selected spaces with their folders and workflows (automations), with their last run and the next time by schedule, and how many approvals are open. */
   "kinetic.start": { params: Start; result: Overview; error: never };
   /** What workflows can use: all events that can start one, and all actions of the plugins, with JSON Schemas of what they take and give. It is long. */
   "kinetic.catalog": { params: Catalog; result: CatalogInfo; error: never };
   /** The values a field of an action can have, with their names, e.g. boards or mail accounts. As `action` also `kinetic.models`, `kinetic.machines`, `kinetic.mcp_servers`, `kinetic.skills`, `kinetic.chats` and `kinetic.workflows`: then `field` does not matter. */
   "kinetic.choices": { params: Choices; result: Choice[]; error: never };
-  /** Creates a folder for workflows, or changes its name and place. The caller chooses the id of a new one. */
+  /** Creates a project for workflows, or changes its name and space. The caller chooses the id of a new one. In another space, all its workflows are there too, with their runs. */
+  "kinetic.project.save": { params: SaveProject; result: ProjectInfo; error: never };
+  /** Deletes a project with all its folders and workflows, and stops those that are running. Cannot be undone. Not with an API key. */
+  "kinetic.project.delete": { params: DeleteProject; result: null; error: never };
+  /** Creates a folder for workflows, or changes its name and place. It stays in its project. The caller chooses the id of a new one. */
   "kinetic.folder.save": { params: SaveFolder; result: FolderInfo; error: never };
   /** Deletes a folder. The folders and workflows in it go one level up. */
   "kinetic.folder.delete": { params: DeleteFolder; result: null; error: never };
@@ -19,9 +23,9 @@ export interface Methods {
   "kinetic.workflow.get": { params: GetWorkflow; result: WorkflowDetails; error: never };
   /** Replaces the draft of a workflow and tells what is wrong with it. What is published stays as it is until a person publishes the draft. `kinetic.changed_meanwhile` if somebody else changed it since. */
   "kinetic.workflow.save": { params: SaveDraft; result: Saved; error: never };
-  /** Changes name, description, folder and space of a workflow, at once. Send all of them; without a folder it goes to the top. */
+  /** Changes name, description, project and folder of a workflow, at once. Send all of them; without a folder it goes to the top of the project. It is in the space of its project. */
   "kinetic.workflow.change": { params: ChangeWorkflow; result: WorkflowInfo; error: never };
-  /** Copies the draft of a workflow into a new one, which is not published. */
+  /** Copies the draft of a workflow into a new one beside it, which is not published. */
   "kinetic.workflow.copy": { params: CopyWorkflow; result: WorkflowDetails; error: never };
   /** Deletes a workflow with its versions and runs, and stops those that are running. Cannot be undone. Not with an API key. */
   "kinetic.workflow.delete": { params: DeleteWorkflow; result: null; error: never };
@@ -51,6 +55,8 @@ export interface Methods {
   "kinetic.run.start": { params: StartRun; result: RunInfo; error: never };
   /** Lists runs of one workflow, or of all in the selected spaces, the newest first. */
   "kinetic.run.list": { params: ListRuns; result: RunInfo[]; error: never };
+  /** The same as `kinetic.run.list` by the number of the page, with how many runs there are in all. */
+  "kinetic.run.page": { params: PageOfRuns; result: RunPage; error: never };
   /** One run with the state of each step, and what failed. What a step got and gave comes from `kinetic.run.value`. */
   "kinetic.run.get": { params: GetRun; result: RunDetails; error: never };
   /** What one step of a run got, gave, or what its agent did. */
@@ -154,13 +160,13 @@ export type CatalogInfo = {
   events: EventInfo[];
 };
 
-/** Changes name, description, folder and space of a workflow, at once. Send all of them; without a folder it goes to the top. */
+/** Changes name, description, project and folder of a workflow, at once. Send all of them; without a folder it goes to the top of the project. It is in the space of its project. */
 export type ChangeWorkflow = {
   description: string;
   folder?: Id<"Folder"> | null;
   id: Id<"Workflow">;
   name: string;
-  space: Id<"Space">;
+  project: Id<"Project">;
 };
 
 /** What is wrong with the draft of a workflow. Those with `stops` have to be corrected before it can be published. */
@@ -185,7 +191,7 @@ export type Choices = {
   search: string;
 };
 
-/** Copies the draft of a workflow into a new one, which is not published. */
+/** Copies the draft of a workflow into a new one beside it, which is not published. */
 export type CopyWorkflow = {
   id: Id<"Workflow">;
   /** The id of the new one. The caller chooses it. */
@@ -194,10 +200,13 @@ export type CopyWorkflow = {
 
 /** Creates a workflow, empty or from a template. It does nothing yet: change its draft with `kinetic.workflow.save`, then a person has to publish it. */
 export type CreateWorkflow = {
+  /** One of the project. */
   folder?: Id<"Folder"> | null;
   /** The caller chooses it, so sending it again is safe. */
   id: Id<"Workflow">;
   name: string;
+  /** From `kinetic.start`. */
+  project: Id<"Project">;
   /** From `kinetic.template.list`. */
   template?: Id<"Template"> | null;
 };
@@ -221,6 +230,11 @@ export type DeleteCredential = {
 /** Deletes a folder. The folders and workflows in it go one level up. */
 export type DeleteFolder = {
   id: Id<"Folder">;
+};
+
+/** Deletes a project with all its folders and workflows, and stops those that are running. Cannot be undone. */
+export type DeleteProject = {
+  id: Id<"Project">;
 };
 
 /** Deletes a template of the workspace. Workflows made from it stay. Cannot be undone. */
@@ -406,7 +420,7 @@ export type FolderInfo = {
   id: Id<"Folder">;
   name: string;
   parent: Id<"Folder"> | null;
-  space: Id<"Space">;
+  project: Id<"Project">;
 };
 
 /** One run with the state of each step, and what failed. What a step got and gave comes from `kinetic.run.value`. */
@@ -475,6 +489,7 @@ export type IfRunFailsInput = {
 export type Import = {
   folder?: Id<"Folder"> | null;
   package: PackageInput;
+  project: Id<"Project">;
 };
 
 /** What happens if the server was off at that time. */
@@ -620,6 +635,7 @@ export type OnInput = ({
 export type Overview = {
   approvals: number;
   folders: FolderInfo[];
+  projects: ProjectInfo[];
   workflows: WorkflowInfo[];
 };
 
@@ -655,6 +671,17 @@ export type PackedInput = {
   rules: RulesInput;
 };
 
+/** The same as `kinetic.run.list` by the number of the page, with how many runs there are in all. */
+export type PageOfRuns = {
+  /** On each page, 1 to 100. */
+  count: number;
+  /** The first one is 1. */
+  page: number;
+  /** Empty: all. */
+  states: RunState[];
+  workflow?: Id<"Workflow"> | null;
+};
+
 export type Pin = {
   at: number;
   by: Id<"User">;
@@ -668,6 +695,13 @@ export type Problem = {
   /** Otherwise only a hint */
   stops: boolean;
   text: string;
+};
+
+/** Its workflows are in this space. */
+export type ProjectInfo = {
+  id: Id<"Project">;
+  name: string;
+  space: Id<"Space">;
 };
 
 /** From now on it runs with the access of the caller. */
@@ -746,6 +780,11 @@ export type RunInfo = {
   workflow: Id<"Workflow">;
 };
 
+export type RunPage = {
+  runs: RunInfo[];
+  total: number;
+};
+
 export type RunState = "queued" | "running" | "waiting" | "done" | "failed" | "stopped";
 
 /** `secret` is needed for a new one, and if `hosts` or `how` change. */
@@ -767,11 +806,12 @@ export type SaveDraft = {
   rules: RulesInput;
 };
 
-/** Creates a folder for workflows, or changes its name and place. The caller chooses the id of a new one. */
+/** Creates a folder for workflows, or changes its name and place. It stays in its project. The caller chooses the id of a new one. */
 export type SaveFolder = {
   id: Id<"Folder">;
   name: string;
   parent?: Id<"Folder"> | null;
+  project: Id<"Project">;
 };
 
 /** Keeps an example of what a step or trigger gives, for tests of the draft. Without a value, it is removed. Published workflows do not use it. */
@@ -780,6 +820,13 @@ export type SavePin = {
   step: string;
   value?: unknown;
   workflow: Id<"Workflow">;
+};
+
+/** Creates a project for workflows, or changes its name and space. The caller chooses the id of a new one. In another space, all its workflows are there too, with their runs. */
+export type SaveProject = {
+  id: Id<"Project">;
+  name: string;
+  space: Id<"Space">;
 };
 
 /** Saves the draft of a workflow as a template for the whole workspace, or replaces a template. */
@@ -809,7 +856,7 @@ export type Signed = {
   prefix: string;
 };
 
-/** The folders and workflows (automations) of the selected spaces, with their last run and the next time by schedule, and how many approvals are open. */
+/** The projects of the selected spaces with their folders and workflows (automations), with their last run and the next time by schedule, and how many approvals are open. */
 export type Start = Record<string, never>;
 
 /** Starts a workflow and gives back at once; ask with `kinetic.run.get` how it goes. What is published runs with the access of whoever published it, a draft with that of the user. */
@@ -1007,8 +1054,10 @@ export type WorkflowInfo = {
   next_at: number | null;
   /** Why it was switched off by itself. */
   paused: string | null;
+  project: Id<"Project">;
   /** Whose access it uses: whoever published it. */
   runs_as: Id<"User"> | null;
+  /** That of the project. */
   space: Id<"Space">;
   /** None: never published. */
   version: number | null;

@@ -38,6 +38,9 @@ async fn whoever_publishes() {
     refused(t.asha().call(RunAgain { id: mine, new: Id::new(), from_failed: false }).await, "kinetic.missing");
     let step = t.who("ben").call(GetRun { id: mine }).await.unwrap().steps.pop().unwrap();
     refused(t.asha().call(GetValue { step: step.id, which: Which::Output }).await, "kinetic.missing");
+    let page = async |who: &str, workflow, states, page| t.who(who).call(PageOfRuns { workflow, states, page, count: 2 }).await.map(|p| (p.runs.len(), p.total)).unwrap();
+    assert_eq!((page("asha", Some(w), vec![], 1).await, page("ben", None, vec![], 1).await, page("ben", None, vec![], 2).await, page("ben", None, vec![], 3).await), ((2, 2), (2, 3), (1, 3), (0, 3)));
+    assert_eq!(page("asha", None, vec![RunState::Failed], 1).await, (0, 0));
     assert_eq!((t.runs(w).await.len(), t.who("ben").call(ListRuns { workflow: Some(w), states: vec![], before: None, count: 9 }).await.unwrap().len()), (2, 3));
     // Only publishing changes whose access it uses, and Asha is told.
     let d = t.who("ben").call(GetWorkflow { id: w }).await.unwrap();
@@ -116,6 +119,10 @@ async fn spaces() {
     let list = || ListRuns { workflow: None, states: vec![], before: None, count: 9 };
     assert_eq!((home.call(list()).await.unwrap().len(), t.asha().call(list()).await.unwrap().len(), t.asha().in_space("Home").call(list()).await.unwrap().len()), (0, 1, 1));
     let space = t.k.space("Home").await;
-    t.asha().call(ChangeWorkflow { id: w, name: "Moved".into(), description: String::new(), folder: None, space }).await.unwrap();
+    // Into a project of another space, with its runs.
+    let other = Id::new();
+    t.asha().call(SaveProject { id: other, name: "Other".into(), space }).await.unwrap();
+    let moved = t.asha().call(ChangeWorkflow { id: w, name: "Moved".into(), description: String::new(), project: other, folder: None }).await.unwrap();
+    assert_eq!((moved.project, moved.space), (other, space));
     assert_eq!((home.call(list()).await.unwrap().len(), home.call(Start {}).await.unwrap().workflows[0].name.clone()), (1, "Moved".into()));
 }

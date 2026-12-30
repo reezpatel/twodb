@@ -1,82 +1,121 @@
-import { Loaded, messageOf } from "@twodb/app-kit";
-import { Alert, Badge, Button, EmptyState, OpenRow, OpenRows, Page, PageHeader, Select, Stack } from "@twodb/blocks";
-import { useInfiniteQuery, type UseQueryResult } from "@tanstack/react-query";
-import { History } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router";
-import type { Overview, RunInfo, RunState } from "../api/kinetic.ts";
+import { messageOf } from "@twodb/app-kit";
+import { Card, EmptyState, Button, Page, PageHeader, Pagination, Select, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, useLargeViewport } from "@twodb/blocks";
+import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { History, SearchX } from "lucide-react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import type { Overview, RunState } from "../api/kinetic.ts";
+import { byProject, runPath } from "../lib/projects.ts";
 import { duration, startedBy, STATES } from "../lib/words.ts";
 import { useKinetic } from "../parts/context.tsx";
-import { useHost } from "../parts/data.ts";
+import { useHost, useRead } from "../parts/data.ts";
+import { Ready, RunChip } from "../parts/show.tsx";
 
-const COUNT = 50;
-/** Newest first. Reads more on demand. */
-export function useRuns(workflow: string | null, states: RunState[]) {
-  const host = useHost();
-  return useInfiniteQuery({
-    queryKey: ["runs", workflow, states],
-    queryFn: ({ pageParam }) => host.call("kinetic.run.list", { workflow: workflow as never, states, before: pageParam as never, count: COUNT }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last: RunInfo[]) => (last.length === COUNT ? last[last.length - 1]!.id : undefined),
-  });
-}
+const COUNT = 25;
+export const ANY_STATE = [{ value: "all", label: "Any state" }, ...Object.entries(STATES).map(([value, s]) => ({ value, label: s.label }))];
+
+/** Everything that the workflows of all projects did. */
 export function RunsPage({ start }: { start: UseQueryResult<Overview> }) {
+  const host = useHost();
+  const large = useLargeViewport();
+  const navigate = useNavigate();
+  const { nameOf, shows } = useKinetic();
   const [search, setSearch] = useSearchParams();
   const [workflow, state] = [search.get("workflow"), search.get("state") as RunState | null];
-  const change = (name: string, v: string) =>
+  const page = Math.max(1, Math.round(Number(search.get("page"))) || 1);
+  const runs = useQuery({
+    queryKey: ["runs", "page", workflow, state, page],
+    queryFn: () => host.call("kinetic.run.page", { workflow: workflow as never, states: state && state in STATES ? [state] : [], page, count: COUNT }),
+    placeholderData: keepPreviousData,
+  });
+  const change = (name: string, v: string | null) =>
     setSearch((s) => {
-      if (v === "all") s.delete(name);
+      if (name !== "page") s.delete("page");
+      if (v === null || v === "all") s.delete(name);
       else s.set(name, v);
       return s;
     });
+  const name = (id: string) => start.data?.workflows.find((w) => w.id === id)?.name ?? "A workflow";
   return (
-    <Page width="wide">
-      <Stack gap="lg">
-        <PageHeader title="Runs" description="Everything that workflows did. Tests are only seen by whoever started them." />
+    <Page as="div" width="wide">
+      <PageHeader title="Runs" description="What the workflows of all projects did. Tests are only seen by whoever started them." />
+      <Stack gap="md">
         <Stack direction="row" gap="sm" wrap>
-          <Select aria-label="Workflow" span="lg" searchable value={workflow ?? "all"} onValueChange={(v) => change("workflow", v)} options={[{ value: "all", label: "All workflows" }, ...(start.data?.workflows ?? []).map((w) => ({ value: w.id as string, label: w.name }))]} />
-          <Select aria-label="State" span="md" value={state ?? "all"} onValueChange={(v) => change("state", v)} options={[{ value: "all", label: "Any state" }, ...Object.entries(STATES).map(([value, s]) => ({ value, label: s.label }))]} />
+          <Select aria-label="Workflow" span="lg" searchable value={workflow ?? "all"} onValueChange={(v) => change("workflow", v)} options={[{ value: "all", label: "All workflows" }, ...(start.data ? byProject(start.data) : [])]} />
+          <Select aria-label="State" span="sm" value={state ?? "all"} onValueChange={(v) => change("state", v)} options={ANY_STATE} />
         </Stack>
-        <Loaded of={start}>{(s) => <RunRows workflow={workflow} states={state ? [state] : []} nameOfWorkflow={(id) => s.workflows.find((w) => w.id === id)?.name ?? "A workflow"} />}</Loaded>
+        <Ready of={runs}>
+          {({ runs: all, total }) =>
+            total ? (
+              <>
+                <Card>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Workflow</TableHead>
+                        <TableHead>State</TableHead>
+                        {large ? (
+                          <>
+                            <TableHead align="end">Took</TableHead>
+                            <TableHead>Started</TableHead>
+                          </>
+                        ) : null}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {all.map((r) => (
+                        <TableRow key={r.id} onClick={() => void navigate(runPath(r))}>
+                          <TableCell wrap>
+                            <Link to={runPath(r)} onClick={(e) => e.stopPropagation()}>
+                              <Text as="span" type="body">
+                                {name(r.workflow)}
+                              </Text>
+                            </Link>
+                            <Text type="caption">{[startedBy(r, nameOf), large ? null : shows.short(r.created), r.about].filter(Boolean).join(" \u00b7 ")}</Text>
+                          </TableCell>
+                          <TableCell>
+                            <RunChip state={r.state} />
+                          </TableCell>
+                          {large ? (
+                            <>
+                              <TableCell align="end">
+                                <Text as="span" type="caption">
+                                  {r.started && r.ended ? duration(r.ended - r.started) : "\u2013"}
+                                </Text>
+                              </TableCell>
+                              <TableCell>
+                                <Text as="span" type="caption">
+                                  {shows.short(r.created)}
+                                </Text>
+                              </TableCell>
+                            </>
+                          ) : null}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </Card>
+                <Pagination page={page} pageSize={COUNT} total={total} onPageChange={(n) => change("page", n === 1 ? null : String(n))} label="Pages of runs" />
+              </>
+            ) : (
+              <EmptyState icon={<History />} title="No runs" description={workflow || state ? "None of these. Look at all workflows, or at any state." : "Start a workflow, or wait for its trigger."} />
+            )
+          }
+        </Ready>
       </Stack>
     </Page>
   );
 }
-export function RunRows({ workflow, states, nameOfWorkflow, onOpen, active }: { workflow: string | null; states: RunState[]; nameOfWorkflow?: (id: string) => string; onOpen?: (run: RunInfo) => void; active?: string }) {
-  const { nameOf, shows } = useKinetic();
+
+/** Goes to a run whose workflow is not known. */
+export function FindRun({ id }: { id: string }) {
   const navigate = useNavigate();
-  const runs = useRuns(workflow, states);
-  if (runs.error && !runs.data)
-    return (
-      <Alert tone="danger" icon action={{ label: "Try again", onClick: () => void runs.refetch() }}>
-        {messageOf(runs.error)}
-      </Alert>
-    );
-  const all = runs.data?.pages.flat() ?? [];
-  if (runs.data && !all.length) return <EmptyState icon={<History />} title="No runs" description="Start a workflow, or wait for its trigger." />;
+  const run = useRead("run", "kinetic.run.get", { id: id as never });
+  if (run.data) return <Navigate to={runPath(run.data.info)} replace />;
+  if (run.error) return <NoRun why={messageOf(run.error)} action={<Button onClick={() => void navigate("/runs")}>All runs</Button>} />;
   return (
-    <Stack gap="md">
-      <OpenRows label="Runs">
-        {all.map((r) => (
-          <OpenRow
-            key={r.id}
-            active={r.id === active}
-            title={nameOfWorkflow ? nameOfWorkflow(r.workflow) : startedBy(r, nameOf)}
-            description={[nameOfWorkflow && startedBy(r, nameOf), r.started && r.ended ? duration(r.ended - r.started) : null, r.about].filter(Boolean).join(" \u00b7 ")}
-            time={shows.short(r.created)}
-            actions={
-              <Badge size="sm" tone={STATES[r.state].tone}>
-                {STATES[r.state].label}
-              </Badge>
-            }
-            onOpen={() => (onOpen ? onOpen(r) : void navigate(`/runs/${r.id}`))}
-          />
-        ))}
-      </OpenRows>
-      {runs.hasNextPage ? (
-        <Button variant="secondary" disabled={runs.isFetchingNextPage} onClick={() => void runs.fetchNextPage()}>
-          Show more
-        </Button>
-      ) : null}
+    <Stack grow padding="md" role="status" aria-label="Loading">
+      <Skeleton className="h-full" />
     </Stack>
   );
 }
+export const NoRun = ({ why, action }: { why: string; action: React.ReactNode }) => <EmptyState size="fill" icon={<SearchX />} title="This run cannot be shown" description={`${why} Runs are deleted after some time, which each workflow decides for itself.`} action={action} />;

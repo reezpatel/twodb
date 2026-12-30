@@ -70,7 +70,7 @@ export function subtitleOf(s: Step, c: CatalogInfo): string {
       return short(d.list) ? `For each of ${short(d.list)}` : "For each";
     case "ask":
     case "agent":
-      return d.model ? `${KINDS[d.kind].label}, ${d.model}` : KINDS[d.kind].label;
+      return d.model ? `${KINDS[d.kind].label}, ${d.model.split("/").pop()}` : KINDS[d.kind].label;
     case "command":
       return short(d.command) || "Command";
     default:
@@ -86,6 +86,9 @@ function namedWays(s: Step): StepWay[] {
   return own.map((id) => (id === null ? { id, label: own.length > 1 ? usual : undefined } : { id, label: s.does.kind === "switch" && s.does.cases.some((c) => c.name === id) ? id : (WAYS[id] ?? id) }));
 }
 
+/** Of the app where it happens. */
+export const iconOfTrigger = (t: Trigger) => (t.on.kind === "event" && PLUGINS[t.on.event.split(".")[0]!]?.icon) || TRIGGERS[t.on.kind].icon;
+
 export interface StepLook {
   state?: StepCardState;
   rounds?: number;
@@ -99,7 +102,7 @@ export function nodesOf(g: Graph, c: CatalogInfo, more: { problems?: Problem[]; 
   };
   const shared = (id: string) => ({ problem: problem(id), pinned: more.pins?.has(id) || undefined, ...more.states?.get(id) });
   return [
-    ...g.triggers.map((t): FlowNode => ({ id: t.id, kind: "trigger", x: t.x, y: t.y, card: { title: nameOfTrigger(t, c), subtitle: subtitleOfTrigger(t), icon: TRIGGERS[t.on.kind].icon, ...shared(t.id) } })),
+    ...g.triggers.map((t): FlowNode => ({ id: t.id, kind: "trigger", x: t.x, y: t.y, card: { title: nameOfTrigger(t, c), subtitle: subtitleOfTrigger(t), icon: iconOfTrigger(t), ...shared(t.id) } })),
     ...g.steps.map((s): FlowNode => ({ id: s.id, kind: s.does.kind === "for_each" ? "loop" : "step", x: s.x, y: s.y, inside: s.inside ?? undefined, card: { title: s.name, subtitle: subtitleOf(s, c), icon: iconOf(s), ways: namedWays(s), ...shared(s.id) } })),
     ...g.notes.map((n): FlowNode => ({ id: n.id, kind: "note", x: n.x, y: n.y, width: n.w, height: n.h, text: n.text })),
   ];
