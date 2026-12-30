@@ -70,7 +70,8 @@ export function tools(b) {
     await type("Your name", "Root");
     await type("Setup code", SETUP);
     await press("Create account with a passkey");
-    await see("General");
+    // The first page is the Workspaces dialog of the first workspace, so the account is known.
+    await until("the first page", `document.querySelector('[role=dialog] nav[aria-label$="workspace"]') !== null`);
   };
   return { ...b, pick, js, wait, same, state, keys, click, clickAt, row, listed, unlisted, frame, mail, inMail, openMail, editor, field, draft, write, say, closed, signUp, URL_START };
 }
