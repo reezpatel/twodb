@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import {
  Breadcrumb, Card, CardContent, CardDescription, CardFooter,
  CardHeader, CardTitle, Sidebar,
@@ -33,7 +33,7 @@ function categoryOf(id: ExampleId): CategoryId {
  return catalog.find((category) => category.items.some((item) => item.id === id))?.id ?? "photons";
 }
 
-const fullWidthExamples = new Set<ExampleId>(["typography", "colors", "theme-preview", "accordion", "avatars", "badges", "breadcrumb", "buttons", "card", "checkbox", "chips", "dialog", "input", "popover", "menu", "select", "switch", "textarea", "alert-dialog", "multi-select", "calendar", "confirm-dialog", "date-picker", "date-range-picker", "date-time-picker", "time-picker", "collapsible", "drawer", "kbd", "progress", "radio-group", "tabs", "separator", "skeleton", "slider", "scrubber", "spinner", "toggle-group", "interactions", "command-palette", "ai-composer", "plan", "context-meter", "drag-number", "slosh-gauge", "activity-heatmap", "daily-agenda", "calendar-agenda", "pr-list", "task-board", "toast", "empty-state", "feedback", "file-tree", "chat-thread", "chat-surface", "gauge", "tile", "sidebar-shell", "ribbon-shell", "brand-icon", "model-picker"]);
+const fullWidthExamples = new Set<ExampleId>(["typography", "colors", "theme-preview", "accordion", "avatars", "badges", "breadcrumb", "buttons", "fab", "floating-toolbar", "attachments", "cell-column-trend", "card", "checkbox", "chips", "dialog", "input", "popover", "menu", "select", "switch", "textarea", "alert-dialog", "multi-select", "calendar", "confirm-dialog", "date-picker", "date-range-picker", "date-time-picker", "time-picker", "collapsible", "drawer", "kbd", "progress", "radio-group", "tabs", "separator", "skeleton", "slider", "scrubber", "spinner", "toggle-group", "fab", "floating-toolbar", "attachments", "cell-column-trend", "pagination", "comment-thread", "activity-list", "num-pad", "receipt-printer", "time-zone-planner", "build-pipeline", "storage-overview", "allocation-slider", "markdown-editor", "interactions", "command-palette", "ai-composer", "plan", "context-meter", "drag-number", "slosh-gauge", "activity-heatmap", "daily-agenda", "calendar-agenda", "pr-list", "task-board", "toast", "empty-state", "feedback", "file-tree", "chat-thread", "chat-surface", "gauge", "tile", "sidebar-shell", "ribbon-shell", "brand-icon", "model-picker", "pagination", "comment-thread", "activity-list"]);
 
 const categoryIcons = { photons: Sparkles, atoms: Atom, elements: Component, compound: Layers3, particles: Orbit };
 
@@ -199,7 +199,7 @@ function ExampleView({ item, category, themeId, themeName, onThemeChange }: { it
  if (item.id === "typography") return <TypographyExample />;
  if (item.id === "theme-preview") return <ThemePreviewExample themeId={themeId} onThemeChange={onThemeChange} />;
  if (category === "particles") return null;
- const Example = examples[item.id as keyof typeof examples];
+ const Example: ComponentType = examples[item.id as keyof typeof examples];
  if (fullWidthExamples.has(item.id)) return <Example />;
  const [copied, setCopied] = useState(false);
  async function copyCode() {
@@ -235,4 +235,3 @@ function ExampleView({ item, category, themeId, themeName, onThemeChange }: { it
   </Stack>
  );
 }
-

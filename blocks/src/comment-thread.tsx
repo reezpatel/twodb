@@ -1,4 +1,4 @@
-import { ArrowUp, Bot, Check, RotateCcw } from "lucide-react";
+import { ArrowUp, Bot, Check, ChevronDown, RotateCcw } from "lucide-react";
 import * as React from "react";
 import { Avatar } from "./avatar";
 import { Button } from "./button";
@@ -24,23 +24,23 @@ const Face = ({ name, agent }: { name: string; agent?: boolean }) =>
     <Avatar size="xs" name={name} />
   );
 
-function Message({ name, time, text, agent, about, actions }: Omit<CommentMessage, "id"> & { about?: React.ReactNode; actions?: React.ReactNode }) {
+/** Who wrote it, and below that what was written. */
+function Message({ name, time, agent, text, children }: Omit<CommentMessage, "id"> & { children?: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 px-3.5 py-3">
-      <div className="flex min-h-7 items-center gap-2">
+    <div className="typ-body flex flex-col gap-1.5 px-3 py-2.5">
+      <div className="typ-caption flex min-h-7 items-center gap-2">
         <Face name={name} agent={agent} />
         <span className="typ-body-bold min-w-0 truncate">{name}</span>
         <span className="typ-caption shrink-0">{time}</span>
-        {actions ? <span className="typ-caption ml-auto flex shrink-0 items-center gap-0.5">{actions}</span> : null}
+        {children}
       </div>
-      {about}
       <p className="typ-body whitespace-pre-wrap leading-[22px] [overflow-wrap:anywhere]">{text}</p>
     </div>
   );
 }
 
-/** One line to write in, with the button that sends it. Enter sends, Shift and Enter makes a new line. */
-function Write({ label, placeholder, onSubmit, start, framed }: { label: string; placeholder: string; onSubmit: (text: string) => void; start?: React.ReactNode; framed?: boolean }) {
+/** A field without a frame, with the button that sends it. Enter sends, Shift and Enter makes a new line. */
+function Write({ label, placeholder, onSubmit, before, start, tall }: { label: string; placeholder: string; onSubmit: (text: string) => void; before?: React.ReactNode; start?: React.ReactNode; tall?: boolean }) {
   const [text, setText] = React.useState("");
   const send = () => {
     if (!text.trim()) return;
@@ -48,7 +48,8 @@ function Write({ label, placeholder, onSubmit, start, framed }: { label: string;
     setText("");
   };
   return (
-    <div className={cn("flex", framed ? "flex-col gap-1 rounded-[10px] border border-outline bg-card p-2 shadow-sm focus-within:border-ink/30" : "items-end gap-2 px-2 py-1.5")}>
+    <div className={cn("typ-body flex", tall ? "flex-col gap-1" : "items-end gap-2")}>
+      {before ? <span className="typ-caption flex h-9 shrink-0 items-center">{before}</span> : null}
       <Textarea
         aria-label={label}
         placeholder={placeholder}
@@ -56,7 +57,7 @@ function Write({ label, placeholder, onSubmit, start, framed }: { label: string;
         height="content"
         resize="none"
         rows={1}
-        minLines={framed ? 2 : 1}
+        minLines={tall ? 2 : 1}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -65,8 +66,8 @@ function Write({ label, placeholder, onSubmit, start, framed }: { label: string;
           send();
         }}
       />
-      <div className={cn("flex shrink-0 items-center gap-2", framed && "justify-between")}>
-        {framed ? <div className="min-w-0">{start}</div> : null}
+      <div className={cn("typ-caption flex shrink-0 items-center gap-2", tall ? "justify-between" : "h-9")}>
+        {tall ? <div className="typ-caption min-w-0">{start}</div> : null}
         <Button size="iconSm" variant={text.trim() ? "primary" : "soft"} shape="pill" aria-label="Send" disabled={!text.trim()} onClick={send}>
           <ArrowUp />
         </Button>
@@ -84,55 +85,97 @@ export interface CommentComposerProps {
 }
 /** Where a new thread is begun. */
 export function CommentComposer({ label = "Comment", placeholder = "Leave a comment…", onSubmit, start }: CommentComposerProps) {
-  return <Write framed label={label} placeholder={placeholder} onSubmit={onSubmit} start={start} />;
+  return (
+    <div data-slot="comment-composer" className="typ-body rounded-[10px] border border-outline bg-card p-2 shadow-sm">
+      <Write tall label={label} placeholder={placeholder} onSubmit={onSubmit} start={start} />
+    </div>
+  );
 }
 
 export interface CommentThreadProps {
   comment: CommentMessage;
   replies?: CommentMessage[];
-  /** What it is about, shown above its text. */
+  /** What it is about, shown above the card's first line. */
   about?: { label: string; onOpen?: () => void };
+  /** It is folded to one line, which a click unfolds. */
   resolved?: boolean;
   /** Left out, it cannot be resolved or opened again. */
   onResolve?: () => void;
   /** Left out, nothing can be answered. */
   onReply?: (text: string) => void;
+  /** Who reads, for the face beside the field for a reply. */
+  me?: string;
   /** More to do with it, at the end of its first line. */
   actions?: React.ReactNode;
 }
 
-/** A comment and what was answered, in one card. */
-export function CommentThread({ comment, replies = [], about, resolved, onResolve, onReply, actions }: CommentThreadProps) {
+/** A comment and what was answered, in one card. A resolved one is a single line until it is asked for. */
+export function CommentThread({ comment, replies = [], about, resolved, onResolve, onReply, me, actions }: CommentThreadProps) {
+  const [open, setOpen] = React.useState(false);
+  // Resolving folds it again.
+  const [was, setWas] = React.useState(resolved);
+  if (was !== resolved) {
+    setWas(resolved);
+    setOpen(false);
+  }
+  const common = { "data-slot": "comment-thread", "data-resolved": resolved || undefined, "aria-label": `Comment by ${comment.name}` };
+  if (resolved && !open)
+    return (
+      <article {...common} className="typ-body">
+        <button type="button" aria-expanded={false} onClick={() => setOpen(true)} className="typ-caption flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left outline-none hover:bg-ink/[0.04] focus-visible:outline-2 focus-visible:outline-ion-deep">
+          <Check aria-hidden className="size-4 shrink-0 typ-success" />
+          <span className="typ-caption min-w-0 flex-1 truncate">{comment.text}</span>
+          <span className="typ-success shrink-0">Resolved</span>
+          <ChevronDown aria-hidden className="size-3.5 shrink-0" />
+        </button>
+      </article>
+    );
   return (
-    <article data-slot="comment-thread" data-resolved={resolved || undefined} aria-label={`Comment by ${comment.name}`} className="flex flex-col divide-y divide-outline rounded-[10px] border border-outline bg-card shadow-sm">
-      <Message
-        {...comment}
-        about={
-          about ? (
-            about.onOpen ? (
-              <button type="button" onClick={about.onOpen} className="typ-caption max-w-full self-start truncate border-l-2 border-ink/25 pl-2 text-left outline-none hover:border-ion-deep focus-visible:outline-2 focus-visible:outline-ion-deep">
-                {about.label}
-              </button>
-            ) : (
-              <span className="typ-caption truncate border-l-2 border-ink/25 pl-2">{about.label}</span>
-            )
-          ) : null
-        }
-        actions={
-          <>
-            {onResolve ? (
-              <IconButton label={resolved ? "Open it again" : "Resolve"} onClick={onResolve}>
-                {resolved ? <RotateCcw /> : <Check />}
-              </IconButton>
-            ) : null}
-            {actions}
-          </>
-        }
-      />
+    <article {...common} className="typ-body flex flex-col divide-y divide-outline rounded-[10px] border border-outline bg-card shadow-sm">
+      {about ? (
+        <div className="typ-caption flex min-w-0 px-3 py-1.5">
+          {about.onOpen ? (
+            <button type="button" onClick={about.onOpen} className="typ-caption min-w-0 truncate rounded-sm text-left outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep">
+              {about.label}
+            </button>
+          ) : (
+            <span className="typ-caption truncate">{about.label}</span>
+          )}
+        </div>
+      ) : null}
+      <Message {...comment}>
+        {resolved ? <span className="typ-success shrink-0">Resolved</span> : null}
+        <span className="typ-caption ml-auto flex shrink-0 items-center gap-0.5">
+          {onResolve ? (
+            <IconButton label={resolved ? "Open it again" : "Resolve"} onClick={onResolve}>
+              {resolved ? <RotateCcw /> : <Check />}
+            </IconButton>
+          ) : null}
+          {actions}
+          {resolved ? (
+            <IconButton label="Fold" aria-expanded onClick={() => setOpen(false)}>
+              <ChevronDown className="rotate-180" />
+            </IconButton>
+          ) : null}
+        </span>
+      </Message>
       {replies.map(({ id, ...reply }) => (
         <Message key={id} {...reply} />
       ))}
-      {onReply && !resolved ? <Write label={`Reply to ${comment.name}`} placeholder="Leave a reply…" onSubmit={onReply} /> : null}
+      {onReply && !resolved ? (
+        <div className="typ-body px-3 py-1">
+          <Write label={`Reply to ${comment.name}`} placeholder="Leave a reply…" onSubmit={onReply} before={me ? <Face name={me} /> : null} />
+        </div>
+      ) : null}
     </article>
+  );
+}
+
+/** Threads one below the other. */
+export function CommentList({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label} data-slot="comment-list" className="typ-body flex flex-col gap-3">
+      {children}
+    </div>
   );
 }

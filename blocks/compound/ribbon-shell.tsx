@@ -26,7 +26,7 @@ export interface RibbonShellProps {
 }
 
 const button =
-  "relative flex size-10 shrink-0 cursor-default items-center justify-center rounded-md outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep pointer-coarse:size-11 [&_svg]:size-5";
+  "relative flex size-10 shrink-0 cursor-default items-center justify-center rounded-md outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep pointer-coarse:size-11 [&_svg]:size-4 [&_svg]:stroke-[1.5]";
 
 function Hint({ label, side, children }: { label: string; side: "right" | "top"; children: React.ReactNode }) {
   return (

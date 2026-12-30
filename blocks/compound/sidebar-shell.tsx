@@ -15,11 +15,13 @@ export interface SidebarShellProps {
   actions?: React.ReactNode;
   /** On a large screen. On a small one the menu is closed at first. */
   defaultOpen?: boolean;
+  /** At the right of the page and its header, from the very top to the bottom, such as a `Drawer` with `mode="push"`. */
+  aside?: React.ReactNode;
   children: React.ReactNode;
 }
 
 /** An app with a menu at the left and a header, whose first button shows and hides the menu. On a small screen the menu is above the page. */
-export function SidebarShell({ sidebar, way, actions, defaultOpen = true, children }: SidebarShellProps) {
+export function SidebarShell({ sidebar, way, actions, defaultOpen = true, aside, children }: SidebarShellProps) {
   const large = useLargeViewport();
   // Two of them, so that a narrow window does not forget what was chosen in a wide one.
   const [docked, setDocked] = React.useState(defaultOpen);
@@ -51,6 +53,7 @@ export function SidebarShell({ sidebar, way, actions, defaultOpen = true, childr
           </AppShellHeader>
           <AppShellContent>{children}</AppShellContent>
         </AppShellMain>
+        {aside}
       </AppShellBody>
     </AppShell>
   );

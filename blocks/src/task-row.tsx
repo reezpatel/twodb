@@ -84,7 +84,7 @@ export function TaskRow({ title, name, icon, done, onDone, onSelect, selected, s
   );
 }
 
-/** A round box for whether something is done. */
+/** A round box for whether something is done. `sm` matches the 16px ContextMeter ring. */
 export function DoneButton({ name, done, onDone, size = "md" }: { name: string; done: boolean; onDone?: (done: boolean) => void; size?: "sm" | "md" }) {
   return (
     <button
@@ -95,8 +95,8 @@ export function DoneButton({ name, done, onDone, size = "md" }: { name: string; 
       disabled={!onDone}
       onClick={() => onDone?.(!done)}
       className={cn(
-        "relative z-10 flex shrink-0 items-center justify-center rounded-full border border-ink-muted text-transparent outline-none after:absolute after:-inset-2 hover:typ-body-muted focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none aria-checked:border-success aria-checked:bg-success aria-checked:typ-inverse",
-        size === "sm" ? "size-4" : "size-5",
+        "relative z-10 flex shrink-0 items-center justify-center rounded-full text-transparent outline-none after:absolute after:-inset-2 hover:typ-body-muted focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none aria-checked:border-success aria-checked:bg-success aria-checked:typ-inverse",
+        size === "sm" ? "size-4 border-[1.5px] border-ink-muted" : "size-5 border border-ink-muted",
       )}
     >
       <Check aria-hidden className={size === "sm" ? "size-2.5" : "size-3.5"} strokeWidth={3} />

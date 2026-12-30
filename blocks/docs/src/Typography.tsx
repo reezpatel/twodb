@@ -13,9 +13,9 @@ const bodyRoles = [
   ["hint", "Field hints and small supporting text", "12px", "ink-muted", "light"],
   ["hint-strong", "Emphasized supporting text", "14px", "ink-muted", "medium"],
   ["label", "Uppercase labels", "12px", "ink-muted", "normal"],
-  ["caption", "Captions and metadata", "12px", "ink-muted", "normal"],
+  ["caption", "Captions and metadata", "12px", "ink-muted", "300"],
   ["caption-strong", "Emphasized caption", "12px", "ink-muted", "medium"],
-  ["chip", "Compact Chip label", "11px", "current tone", "normal"],
+  ["chip", "Compact Chip label", "12px", "current tone", "light"],
   ["micro", "Dense metadata", "10px", "ink-muted", "normal"],
 ] as const;
 
@@ -82,7 +82,7 @@ export function TypographyExample() {
         </section>
 
         <section aria-labelledby="headings" className="overflow-hidden rounded-lg border border-outline bg-card">
-          <SectionTitle id="headings" title="Heading hierarchy" count={6} />
+          <SectionTitle id="headings" title="Heading hierarchy" count={7} />
           <p className="typ-hint border-b border-outline px-3 py-2">Native <code>h1</code>–<code>h6</code> automatically use the matching <code>typ-heading-*</code> class.</p>
           <div>
             {Array.from({ length: 6 }, (_, index) => index + 1).map((level) => {
@@ -92,6 +92,7 @@ export function TypographyExample() {
                 <Tag className={`typ-heading-${level} mt-3`}>{level === 1 ? "Build a shared language" : level === 2 ? "Structure every surface" : level === 3 ? "Components and patterns" : level === 4 ? "Section title" : level === 5 ? "Subsection title" : "Compact heading"}</Tag>
               </div>;
             })}
+            <div className="border-t border-outline px-4 py-4"><span className="typ-code">typ-heading-2-muted</span><p className="typ-heading-2-muted mt-3">Quiet secondary emphasis</p></div>
           </div>
         </section>
 
@@ -120,7 +121,7 @@ export function TypographyExample() {
 
         <section aria-labelledby="special-text" className="overflow-hidden rounded-lg border border-outline bg-card">
           <SectionTitle id="special-text" title="Display, title, inverse & tag" count={5} />
-          <div className="border-b border-outline px-4 py-5"><span className="typ-code">typ-display</span><p className="typ-display mt-3">A distinctive opening.</p></div>
+          <div className="border-b border-outline px-4 py-5"><span className="typ-code">typ-display</span><span className="typ-hint float-right">ink · medium · normal spacing</span><p className="typ-display mt-3">A distinctive opening.</p></div>
           <div className="border-b border-outline px-4 py-4"><span className="typ-code">typ-title</span><span className="typ-hint float-right">24px / 30px · ink · normal</span><p className="typ-title mt-2">A feature or documentation title.</p></div>
           <div className="bg-ink px-4 py-4"><span className="typ-code typ-inverse">typ-inverse</span><span className="typ-hint-inverse float-right">15px · paper · light</span><p className="typ-inverse mt-2">Readable text on a solid ink surface.</p></div>
           <div className="bg-ink border-t border-paper/20 px-4 py-4"><span className="typ-code typ-inverse">typ-hint-inverse</span><span className="typ-hint-inverse float-right">12px · paper · light</span><p className="typ-hint-inverse mt-2">Compact supporting text on a solid ink surface.</p></div>
@@ -153,4 +154,3 @@ export function TypographyExample() {
 function SectionTitle({ id, title, count }: { id: string; title: string; count?: number }) {
   return <header className="flex min-h-10 items-center justify-between gap-3 border-b border-outline px-3 py-2"><p id={id} className="typ-caption-strong uppercase tracking-wider">{title}</p>{count !== undefined ? <Badge size="sm">{count}</Badge> : null}</header>;
 }
-

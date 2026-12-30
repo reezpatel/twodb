@@ -18,7 +18,7 @@ export function AttachedDrawerExample() {
  const [open, setOpen] = useState(true);
  const [side, setSide] = useState<Side>("right");
  const horizontal = side === "left" || side === "right";
- const drawer = <Drawer mode="push" open={open} onOpenChange={setOpen} title="Project details" side={side} size={horizontal ? 280 : 160}><p className="typ-body-muted">The workspace gives this {side} drawer its space without being covered or locked.</p></Drawer>;
+ const drawer = <Drawer mode="push" open={open} onOpenChange={setOpen} title="Project details" side={side} size={horizontal ? 280 : 160} minSize={220} maxSize={420} resizable><p className="typ-body-muted">The workspace gives this {side} drawer its space without being covered or locked.</p></Drawer>;
 
  return (
   <AtomSection id="drawer-push" title="Attached / push" description="Joins the AppShell flex layout and shrinks its sibling content. No backdrop or scroll lock.">
@@ -48,4 +48,3 @@ export function AttachedDrawerExample() {
   </AtomSection>
  );
 }
-

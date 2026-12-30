@@ -11,14 +11,14 @@ const lint = new URL("../scripts/lint-typography.mjs", import.meta.url).pathname
 const cwd = new URL("../..", import.meta.url).pathname;
 
 test("semantic typography scale and Text types stay in sync", () => {
-  const required = ["display", "title", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6", "base", "base-strong", "base-muted", "body", "body-bold", "body-bold-inverse", "body-muted", "hint", "hint-strong", "hint-inverse", "label", "caption", "caption-strong", "chip", "micro", "code", "code-strong", "inverse", "success", "danger", "warning", "info", "success-body", "danger-body", "warning-body", "info-body"];
+  const required = ["display", "title", "heading-1", "heading-2", "heading-2-muted", "heading-3", "heading-4", "heading-5", "heading-6", "base", "base-strong", "base-muted", "body", "body-bold", "body-bold-inverse", "body-muted", "hint", "hint-strong", "hint-inverse", "label", "caption", "caption-strong", "chip", "micro", "planner-hour", "code", "code-strong", "inverse", "success", "danger", "warning", "info", "success-body", "danger-body", "warning-body", "info-body"];
   for (const role of required) {
-    assert.match(css, new RegExp(`\\.typ-${role} \\{ @apply `), `missing CSS role ${role}`);
+    assert.match(css, new RegExp(`\\.typ-${role}(?:, [^{]+)? \\{ @apply `), `missing CSS role ${role}`);
     assert.match(component, new RegExp(`"${role}"`), `missing Text type ${role}`);
   }
   const roles = [...css.matchAll(/^  \.typ-([a-z0-9-]+) \{ @apply /gm)].map((match) => match[1]);
   assert.equal(new Set(roles).size, roles.length, "typography roles must be unique");
-  assert.match(css, /\.typ-body \{ @apply [^}]*text-\[13px\][^}]*font-light[^}]*\}/);
+  assert.match(css, /\.typ-body, \.simple-markdown-writing p \{ @apply [^}]*text-\[13px\][^}]*font-light[^}]*\}/);
   assert.match(css, /\.typ-body-bold \{ @apply [^}]*font-normal[^}]*\}/);
   assert.match(css, /\.typ-body-bold-inverse \{ @apply [^}]*font-normal[^}]*\}/);
   assert.match(css, /\.typ-base \{ @apply [^}]*text-\[15px\][^}]*font-light[^}]*\}/);
@@ -26,17 +26,21 @@ test("semantic typography scale and Text types stay in sync", () => {
   assert.match(css, /\.typ-base-strong \{ @apply [^}]*font-normal[^}]*\}/);
   assert.match(css, /\.typ-label \{ @apply [^}]*font-normal[^}]*\}/);
   assert.match(css, /\.typ-base-muted \{ @apply [^}]*text-\[15px\][^}]*font-light[^}]*\}/);
-  assert.match(css, /\.typ-hint \{ @apply [^}]*font-light[^}]*\}/);
+  assert.match(css, /\.typ-hint, \.simple-markdown-writing p\.is-editor-empty:first-child::before \{ @apply [^}]*font-light[^}]*\}/);
   assert.match(css, /\.typ-micro \{ @apply [^}]*text-\[10px\][^}]*font-normal[^}]*text-ink-muted[^}]*\}/);
   assert.match(css, /\.typ-hint-inverse \{ @apply [^}]*text-xs[^}]*font-light[^}]*text-paper[^}]*\}/);
   assert.match(css, /\.typ-title \{ @apply [^}]*font-normal[^}]*\}/);
-  assert.match(css, /\.typ-body-muted \{ @apply [^}]*font-light[^}]*\}/);
-  for (let level = 1; level <= 6; level++) assert.match(css, new RegExp(`h${level}, \\.typ-heading-${level} \\{ @apply `), `h${level} must use its semantic class`);
-  for (let level = 3; level <= 6; level++) assert.match(css, new RegExp(`h${level}, \\.typ-heading-${level} \\{ @apply [^}]*font-${level === 4 ? "normal" : "medium"}`), `h${level} must use its intended weight`);
+  assert.match(css, /\.typ-body-muted, \.simple-markdown-writing blockquote \{ @apply [^}]*font-light[^}]*\}/);
+  for (let level = 1; level <= 6; level++) assert.match(css, new RegExp(`h${level}, \\.typ-heading-${level}(?:, [^{]+)? \\{ @apply `), `h${level} must use its semantic class`);
+  for (let level = 3; level <= 6; level++) assert.match(css, new RegExp(`h${level}, \\.typ-heading-${level}(?:, [^{]+)? \\{ @apply [^}]*font-${level === 4 ? "normal" : "medium"}`), `h${level} must use its intended weight`);
+  assert.match(css, /\.typ-body, \.simple-markdown-writing p \{ @apply /, "editor paragraphs must share the body role");
+  assert.match(css, /\.typ-heading-4, \.simple-markdown-writing h2 \{ @apply /, "editor h2 must share heading-4");
+  assert.match(css, /\.typ-code, \.simple-markdown-writing pre, \.simple-markdown-writing code \{ @apply /, "editor code must share the code role");
+  assert.match(css, /\.typ-info-body, \.simple-markdown-writing a \{ @apply /, "editor links must share the informational body role");
   assert.doesNotMatch(css, /typ-body-strong/);
   assert.doesNotMatch(component, /\bweight\s*[?:]/, "Text must not expose font weight customization");
   for (const role of ["info", "success", "warning", "danger", "info-body", "success-body", "warning-body", "danger-body"]) {
-    const rule = css.match(new RegExp(`\.typ-${role} \\{ @apply ([^}]+)\\}`));
+    const rule = css.match(new RegExp(`\.typ-${role}(?:, [^{]+)? \\{ @apply ([^}]+)\\}`));
     assert.ok(rule, `missing ${role}`);
     assert.doesNotMatch(rule[1], /font-(?:sans|mono)/, `${role} must inherit the surrounding font family`);
   }
@@ -72,4 +76,3 @@ test("invalid font size, weight, color, and Text weight fail by default", () => 
   assert.equal(allowed.status, 0);
   assert.match(allowed.stdout, /Warning override/);
 });
-

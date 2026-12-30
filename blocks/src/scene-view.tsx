@@ -1,4 +1,4 @@
-import { Maximize, Minus, Plus, Scan } from "lucide-react";
+import { FileText, Maximize, Minus, Plus, Scan, X } from "lucide-react";
 import * as React from "react";
 import { IconButton } from "./icon-button";
 import { cn } from "./utils";
@@ -13,6 +13,8 @@ export interface Scene {
   height: number;
   /** Trusted: made by the server, with all texts escaped. Parts that can be chosen have `data-part`. */
   svg: string;
+  /** Something is written about it. Its title then has a button for that. */
+  hasText?: boolean;
 }
 /** A number at a part, or at the whole drawing without `part`. */
 export interface SceneMark {
@@ -45,6 +47,14 @@ export interface SceneViewProps {
   onMark?: (mark: SceneMark) => void;
   /** The title can be dragged, or moved with the arrow keys. */
   onMove?: (id: string, x: number, y: number) => void;
+  /** The drawing whose text is being read, and the button that asks for one. Showing it is the caller's part. */
+  textOf?: string;
+  onText?: (id: string) => void;
+  /**
+   * A small window beside the chosen part, of one size whatever the zoom. In a narrow view it lies at the bottom.
+   * It is closed by choosing nothing.
+   */
+  popup?: { title: string; body: React.ReactNode };
   ref?: React.Ref<SceneViewHandle>;
 }
 
@@ -66,6 +76,8 @@ const TITLE = 40;
 const EDGE = 24;
 /** So far a finger or mouse may move and it is still a click. */
 const STILL = 4;
+/** The window beside a chosen part. */
+const POPUP = 320;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 function around(all: Box[]): Box | undefined {
@@ -84,7 +96,7 @@ const Drawing = React.memo(function Drawing({ svg }: { svg: string }) {
  * Several drawings on a ground without edges: move it by dragging, two fingers or the wheel; zoom with Ctrl and the wheel, two
  * fingers, or the buttons. It knows nothing of what the drawings mean.
  */
-export function SceneView({ label, scenes, colors, ground, ink, chosen, onChoose, marks = [], onMark, onMove, ref }: SceneViewProps) {
+export function SceneView({ label, scenes, colors, ground, ink, chosen, onChoose, marks = [], onMark, onMove, textOf, onText, popup, ref }: SceneViewProps) {
   const root = React.useRef<HTMLDivElement>(null);
   const world = React.useRef<HTMLDivElement>(null);
   const [view, setView] = React.useState<View>({ x: 0, y: 0, zoom: 1 });
@@ -210,6 +222,10 @@ export function SceneView({ label, scenes, colors, ground, ink, chosen, onChoose
     return <span aria-hidden className="pointer-events-none absolute rounded-[8px] border-ion-deep" style={{ left: b.x - gap, top: b.y - gap, width: b.width + 2 * gap, height: b.height + 2 * gap, borderWidth: 2 * scale }} />;
   };
 
+  const at = chosen?.part ? placed.find((s) => s.id === chosen.scene) : undefined;
+  const box = at ? boxes[`${at.id} ${chosen!.part}`] : undefined;
+  const anchor = at && box ? { x: view.x + (at.x + box.x) * view.zoom, y: view.y + (at.y + box.y) * view.zoom, width: box.width * view.zoom, height: box.height * view.zoom } : undefined;
+
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1" data-slot="scene-view">
       <div
@@ -263,10 +279,15 @@ export function SceneView({ label, scenes, colors, ground, ink, chosen, onChoose
             </div>
           ))}
           {placed.map((s) => (
-            <Title key={s.id} scene={s} zoom={view.zoom} scale={scale} ink={ink} on={chosen?.scene === s.id} onChoose={() => onChoose({ scene: s.id })} onSeen={() => show(s.id)} onDrag={onMove && ((x, y) => setMoved({ id: s.id, x, y }))} onMove={onMove && ((x, y) => (setMoved({ id: s.id, x, y }), onMove(s.id, x, y)))} />
+            <Title key={s.id} scene={s} zoom={view.zoom} scale={scale} ink={ink} on={chosen?.scene === s.id} onChoose={() => onChoose({ scene: s.id })} onSeen={() => show(s.id)} reading={textOf === s.id} onText={s.hasText && onText ? () => onText(s.id) : undefined} onDrag={onMove && ((x, y) => setMoved({ id: s.id, x, y }))} onMove={onMove && ((x, y) => (setMoved({ id: s.id, x, y }), onMove(s.id, x, y)))} />
           ))}
         </div>
       </div>
+      {popup && anchor ? (
+        <Popup key={`${chosen!.scene} ${chosen!.part}`} anchor={anchor} title={popup.title} onClose={() => onChoose(undefined)}>
+          {popup.body}
+        </Popup>
+      ) : null}
       <div role="toolbar" aria-label="View" className="absolute bottom-3 left-3 flex items-center gap-0.5 rounded-[8px] border border-outline bg-elevation-4 p-1 shadow-md">
         <IconButton label="Smaller" onClick={() => zoomAt(0.8)}>
           <Minus />
@@ -288,6 +309,52 @@ export function SceneView({ label, scenes, colors, ground, ink, chosen, onChoose
   );
 }
 
+function Popup({ anchor, title, onClose, children }: { anchor: Box; title: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [place, setPlace] = React.useState<React.CSSProperties>({ visibility: "hidden" });
+  // After each drawing, as the part moves with the view and the text in here may grow.
+  const [, again] = React.useReducer((n: number) => n + 1, 0);
+  React.useLayoutEffect(() => {
+    const seen = new ResizeObserver(again);
+    seen.observe(ref.current!);
+    seen.observe(ref.current!.parentElement!);
+    return () => seen.disconnect();
+  }, []);
+  React.useLayoutEffect(() => {
+    const room = ref.current!.parentElement!.getBoundingClientRect();
+    const height = ref.current!.offsetHeight;
+    let next: React.CSSProperties;
+    if (room.width < 2 * POPUP) next = { left: 8, right: 8, bottom: 8, maxHeight: "65%" };
+    else {
+      const right = anchor.x + anchor.width + 12;
+      const left = right + POPUP <= room.width - 8 ? right : anchor.x - 12 - POPUP;
+      next = { width: POPUP, maxHeight: room.height - 16, left: clamp(left, 8, room.width - POPUP - 8), top: clamp(anchor.y, 8, Math.max(8, room.height - height - 8)) };
+    }
+    setPlace((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+  });
+  const close = React.useRef(onClose);
+  close.current = onClose;
+  React.useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      // A menu in here has taken it already.
+      if (e.key === "Escape" && !e.defaultPrevented) close.current();
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  return (
+    <div ref={ref} role="dialog" aria-label={title} data-slot="scene-popup" className="typ-body absolute z-20 flex flex-col overflow-hidden rounded-[12px] border border-outline bg-paper shadow-xl" style={place}>
+      <header className="flex shrink-0 items-center gap-2 border-b border-outline py-1.5 pr-1.5 pl-3">
+        <h3 className="typ-body-bold min-w-0 flex-1 truncate">{title}</h3>
+        <IconButton label="Close" onClick={onClose}>
+          <X />
+        </IconButton>
+      </header>
+      <div className="min-h-0 overflow-y-auto overscroll-contain p-2.5">{children}</div>
+    </div>
+  );
+}
+
 interface TitleProps {
   scene: Scene;
   zoom: number;
@@ -297,13 +364,16 @@ interface TitleProps {
   onChoose: () => void;
   /** It got the keyboard, so it must be seen. */
   onSeen: () => void;
+  reading: boolean;
+  onText?: () => void;
   onDrag?: (x: number, y: number) => void;
   onMove?: (x: number, y: number) => void;
 }
-function Title({ scene: s, zoom, scale, ink, on, onChoose, onSeen, onDrag, onMove }: TitleProps) {
+function Title({ scene: s, zoom, scale, ink, on, onChoose, onSeen, reading, onText, onDrag, onMove }: TitleProps) {
   const from = React.useRef<{ x: number; y: number; left: number; top: number; far: boolean }>(undefined);
   const to = (e: React.PointerEvent) => [Math.round(from.current!.left + (e.clientX - from.current!.x) / zoom), Math.round(from.current!.top + (e.clientY - from.current!.y) / zoom)] as const;
   return (
+    <div className="absolute flex origin-bottom-left items-center gap-1" style={{ left: s.x, top: s.y, maxWidth: s.width / scale, color: ink, transform: `translateY(-100%) scale(${scale})` }}>
     <button
       type="button"
       aria-pressed={on}
@@ -341,11 +411,25 @@ function Title({ scene: s, zoom, scale, ink, on, onChoose, onSeen, onDrag, onMov
         e.preventDefault();
         e.stopPropagation();
       }}
-      className={cn("typ-body-bold absolute origin-bottom-left rounded-[4px] px-1 py-0.5 text-left leading-5 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", onMove && "cursor-move touch-none")}
-      style={{ left: s.x, top: s.y, maxWidth: s.width / scale, color: ink, transform: `translateY(-100%) scale(${scale})` }}
+      className={cn("typ-body-bold min-w-0 rounded-[4px] px-1 py-0.5 text-left leading-5 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", onMove && "cursor-move touch-none")}
+      style={{ color: ink }}
     >
       <span role="presentation" className="block truncate">{s.title}</span>
     </button>
+      {onText ? (
+        <button
+          type="button"
+          aria-label={`Read the text of ${s.title}`}
+          title="Read the text"
+          aria-haspopup="dialog"
+          aria-expanded={reading}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={onText}
+          className={cn("flex size-6 shrink-0 items-center justify-center rounded-[6px] border border-current/25 outline-none hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3.5", reading && "bg-current/10")}
+        >
+          <FileText />
+        </button>
+      ) : null}
+    </div>
   );
 }
-

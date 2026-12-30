@@ -7,6 +7,10 @@ import { decode } from "./decode";
 import { twoRouter } from "./tworouter";
 import { publish } from "./publish";
 import { keeper } from "./keeper";
+import { unpack } from "./unpack";
+import { fincal } from "./fincal";
+import { layers } from "./layers";
+import { tacktick } from "./tacktick";
 
 export type { Particle, ParticleScreen } from "./particle";
-export const particles: Particle[] = [twoRouter, decode, publish, keeper];
+export const particles: Particle[] = [twoRouter, decode, publish, keeper, unpack, fincal, layers, tacktick];

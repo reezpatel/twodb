@@ -21,9 +21,9 @@ export function SloshGaugeExample() {
     </div>
     <Stack gap="md" className="min-w-0 lg:max-w-md">
      <Stack direction="row" gap="xs" wrap>{[0, 25, 50, 75, 100].map((value) => <Button key={value} variant={level === value ? "selected" : "outline"} size="sm" onClick={() => update(value)}>{value}%</Button>)}<Button variant="ghost" size="sm" onClick={reset}><RotateCcw />Reset</Button></Stack>
-     <Slider label="Viscosity" min={0} max={1} step={0.05} value={viscosity} onValueChange={setViscosity} />
-     <Slider label="Surface tilt" min={0} max={1} step={0.05} value={tilt} onValueChange={setTilt} />
-     <Slider label="Splash" min={0} max={1} step={0.05} value={splash} onValueChange={setSplash} />
+     <Slider label="Viscosity" min={0} max={1} step={0.05} value={[viscosity]} onValueChange={([next = 0]) => setViscosity(next)} />
+     <Slider label="Surface tilt" min={0} max={1} step={0.05} value={[tilt]} onValueChange={([next = 0]) => setTilt(next)} />
+     <Slider label="Splash" min={0} max={1} step={0.05} value={[splash]} onValueChange={([next = 0]) => setSplash(next)} />
     </Stack>
    </div>
   </AtomSection>
@@ -40,4 +40,3 @@ export function SloshGaugeExample() {
   <AtomUsage label="SloshGauge" code={`import { SloshGauge } from "@twodb/blocks/elements";\n\nconst [level, setLevel] = useState(60);\n\n<SloshGauge\n  value={level}\n  onValueChange={setLevel}\n  interactive\n  showValue\n  liquidColor="#566d89"\n  glassColor="#1d1d20"\n  width={112}\n  height={220}\n  radius={24}\n  ticks={5}\n  viscosity={0.35}\n  tilt={0.3}\n  splash={0.2}\n  unit="%"\n  ariaLabel="Volume"\n/>`} />
  </AtomShowcase>;
 }
-

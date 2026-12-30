@@ -50,5 +50,6 @@ export * from "./task-card";
 export * from "./task-board";
 export * from "./ribbon-shell";
 export * from "./sidebar-shell";
+export * from "./simple-markdown-editor";
 export * from "./model-picker";
 export * from "./chat-thread";

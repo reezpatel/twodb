@@ -15,6 +15,7 @@ const alertVariants = cva("typ-body flex items-start gap-2.5 rounded-sm border b
     },
     /** Neutral hairline border around the alert (on by default; the left accent keeps the tone color). Set false to remove it. */
     bordered: { true: "", false: "" },
+    iconSize: { md: "", sm: "" },
     /** `banner`: full-bleed bar (flush edges, no accent). */
     layout: { box: "", banner: "items-center rounded-none border-x-0 border-t-0 px-4" },
   },
@@ -25,7 +26,7 @@ const alertVariants = cva("typ-body flex items-start gap-2.5 rounded-sm border b
     { bordered: true, tone: "warning", className: "border-outline border-l-warning" },
     { bordered: true, tone: "danger", className: "border-outline border-l-destructive" },
   ],
-  defaultVariants: { tone: "neutral", layout: "box", bordered: true },
+  defaultVariants: { tone: "neutral", layout: "box", bordered: true, iconSize: "md" },
 });
 
 type AlertTone = NonNullable<VariantProps<typeof alertVariants>["tone"]>;
@@ -63,7 +64,7 @@ export interface AlertProps extends Omit<React.ComponentProps<"div">, "title">, 
 }
 
 /** Inline status message. `danger` announces as an alert, others as status. */
-function Alert({ className, tone, layout, bordered = true, role, icon, action, title, children, ...props }: AlertProps) {
+function Alert({ className, tone, layout, bordered = true, iconSize, role, icon, action, title, children, ...props }: AlertProps) {
   const resolved: AlertTone = tone ?? "neutral";
   const Default = TONE_ICON[resolved];
   const iconNode = icon === true ? <Default /> : icon || null;
@@ -75,7 +76,7 @@ function Alert({ className, tone, layout, bordered = true, role, icon, action, t
       {...props}
     >
       {iconNode ? (
-        <span aria-hidden className="mt-0.5 flex size-4 shrink-0 items-center justify-center [&_svg]:size-4">
+        <span aria-hidden className={cn("mt-0.5 flex shrink-0 items-center justify-center", iconSize === "sm" ? "size-3 [&_svg]:size-3" : "size-4 [&_svg]:size-4")}>
           {iconNode}
         </span>
       ) : null}

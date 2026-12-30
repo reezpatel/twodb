@@ -6,7 +6,9 @@
  */
 export * from "../src/accordion";
 export * from "../src/alert";
+export * from "../src/activity-list";
 export * from "../src/avatar";
+export * from "../src/comment-thread";
 export * from "../src/bar-chart";
 export * from "../src/badge";
 export * from "../src/breadcrumb";
@@ -24,6 +26,7 @@ export * from "../src/icon-button";
 export * from "../src/input";
 export * from "../src/label";
 export * from "../src/layout";
+export * from "../src/pagination";
 export * from "../src/popover";
 export * from "../src/print-pages";
 export * from "../src/prose";

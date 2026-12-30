@@ -53,8 +53,5 @@ export function ToggleGroup({ value, onValueChange, options, label, multiple = f
  })}</div>;
 }
 
-export function Slider({ value = 0, onValueChange, label, min = 0, max = 100, step = 1 }: { value?: number; onValueChange?: (value: number) => void; label: string; min?: number; max?: number; step?: number }) {
- const percent = max === min ? 0 : ((value - min) / (max - min)) * 100;
- return <input type="range" role="slider" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} min={min} max={max} step={step} value={value} onChange={(event) => onValueChange?.(Number(event.target.value))} className="block h-6 w-full cursor-pointer appearance-none bg-transparent outline-none slider-pill" style={{ "--slider-value": `${percent}%` } as React.CSSProperties} />;
-}
-
+export { Slider } from "./slider";
+export type { SliderProps, SliderSize } from "./slider";

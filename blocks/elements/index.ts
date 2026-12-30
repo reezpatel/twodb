@@ -53,4 +53,5 @@ export * from "../src/token-input";
 export * from "./facts";
 export * from "./item-card";
 export * from "./kv-field";
+export * from "./receipt-printer";
 export * from "./plan";

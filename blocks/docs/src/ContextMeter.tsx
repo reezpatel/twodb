@@ -42,7 +42,12 @@ export function ContextMeterExample() {
     <ContextMeter used={110000} limit={100000} />
    </div>
   </AtomSection>
-  <AtomUsage label="ContextMeter" code={`<ContextMeter\n  used={39800}\n  limit={100000}\n  breakdown={[\n    { label: "System instructions", tokens: 4200 },\n    { label: "Conversation history", tokens: 11600 },\n    { label: "Tool definitions", tokens: 6700 },\n    { label: "Files and memories", tokens: 17300 },\n  ]}\n  warningAt={0.8}\n  dangerAt={0.95}\n/>`} />
+  <AtomSection id="context-meter-done" title="Completion ring" description="The same ring geometry as a compact completion control. No separate checkbox or percentage is shown.">
+   <div className="flex flex-wrap items-center gap-5 px-4 py-5">
+    <ContextMeter variant="done" used={used >= limit ? 1 : 0} limit={1} label="Done: Review the design" unitLabel="complete" onDoneChange={(done) => setUsed(done ? limit : 0)} />
+    <span className="typ-body">{used >= limit ? "Completed" : "Open"}</span>
+   </div>
+  </AtomSection>
+  <AtomUsage label="ContextMeter" code={`<ContextMeter\n  used={39800}\n  limit={100000}\n  breakdown={[\n    { label: "System instructions", tokens: 4200 },\n    { label: "Conversation history", tokens: 11600 },\n    { label: "Tool definitions", tokens: 6700 },\n    { label: "Files and memories", tokens: 17300 },\n  ]}\n  warningAt={0.8}\n  dangerAt={0.95}\n/>\n\n<ContextMeter variant="done" used={done ? 1 : 0} limit={1} onDoneChange={setDone} label="Done: Review the design" />`} />
  </AtomShowcase>;
 }
-

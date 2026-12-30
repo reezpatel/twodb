@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import * as React from "react";
 import { Button } from "../src/button";
 import { Popover, PopoverContent, PopoverTrigger, type PopoverPlacement } from "../src/popover";
@@ -9,6 +10,10 @@ export interface ContextBreakdownItem {
 }
 
 export interface ContextMeterProps extends Omit<React.ComponentProps<"div">, "children"> {
+  /** `done` turns the ring itself into a completion control. */
+  variant?: "meter" | "done";
+  /** Called when a completion ring is toggled. Required for an interactive done ring. */
+  onDoneChange?: (done: boolean) => void;
   /** Total capacity of the window, budget, or other resource. */
   limit: number;
   /** Amount currently used. */
@@ -30,6 +35,8 @@ export interface ContextMeterProps extends Omit<React.ComponentProps<"div">, "ch
   /** Formats values in the ring, description and breakdown. Defaults to compact token counts. */
   formatValue?: (value: number) => string;
   /** Show the percentage instead of the used/limit pair inside the ring label. */
+  unitLabel?: string;
+  /** Accessible description of a full ring. Defaults to "% used" for context windows. */
   display?: "values" | "percent" | "total";
 }
 
@@ -42,8 +49,8 @@ export function formatContextTokens(tokens: number): string {
   return String(Math.round(value));
 }
 
-/** Context-window consumption, with an optional breakdown on hover, click, or keyboard activation. */
-export function ContextMeter({ limit, used, breakdown, warningAt = 0.8, dangerAt = 0.95, placement = "top-start", open, defaultOpen, onOpenChange, label = "Context window", breakdownLabel = "Context used", formatValue = formatContextTokens, display = "values", className, ...props }: ContextMeterProps) {
+/** Context-window consumption, or a compact completion ring with the same geometry. */
+export function ContextMeter({ variant = "meter", onDoneChange, limit, used, breakdown, warningAt = 0.8, dangerAt = 0.95, placement = "top-start", open, defaultOpen, onOpenChange, label = "Context window", breakdownLabel = "Context used", formatValue = formatContextTokens, display = "values", unitLabel = "used", className, ...props }: ContextMeterProps) {
   const [hovered, setHovered] = React.useState(false);
   const [internalOpen, setInternalOpen] = React.useState(defaultOpen ?? false);
   const fraction = limit > 0 && Number.isFinite(limit) ? Math.min(1, Math.max(0, (Number.isFinite(used) ? used : 0) / limit)) : 0;
@@ -54,8 +61,26 @@ export function ContextMeter({ limit, used, breakdown, warningAt = 0.8, dangerAt
     setInternalOpen(next);
     onOpenChange?.(next);
   };
-  const description = `${label} ${percent}% used, ${formatValue(used)} of ${formatValue(limit)}`;
-  const value = <ContextMeterValue state={state} fraction={fraction} used={used} limit={limit} formatValue={formatValue} display={display} />;
+  const description = `${label} ${percent}% ${unitLabel}, ${formatValue(used)} of ${formatValue(limit)}`;
+  const done = variant === "done" && fraction >= 1;
+  const value = variant === "done" ? <svg aria-hidden="true" className="size-4 shrink-0 -rotate-90" viewBox="0 0 32 32">
+    <circle className={done ? "fill-success stroke-success" : "fill-none stroke-ink/15"} cx={16} cy={16} r={13} strokeWidth={3} />
+    {fraction > 0 ? <circle className={done ? "stroke-success" : "stroke-ink-muted"} cx={16} cy={16} fill="none" pathLength={1} r={13} strokeDasharray={`${fraction} ${1 - fraction}`} strokeLinecap="round" strokeWidth={3} /> : null}
+    {done ? <Check className="rotate-90 text-paper" x={9} y={9} width={14} height={14} strokeWidth={3} /> : null}
+  </svg> : <ContextMeterValue state={state} fraction={fraction} used={used} limit={limit} formatValue={formatValue} display={display} />;
+
+  if (variant === "done") return <button
+    type="button"
+    data-slot="context-meter"
+    data-variant="done"
+    role="checkbox"
+    aria-checked={done}
+    aria-label={label}
+    disabled={!onDoneChange}
+    onClick={() => onDoneChange?.(!done)}
+    className={cn("relative inline-flex size-4 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-2 focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none", className)}
+    {...(props as React.ComponentProps<"button">)}
+  >{value}<span className="sr-only">{description}</span></button>;
 
   return (
     <div data-slot="context-meter" data-state={state} className={cn("relative inline-flex", className)} {...props}>
@@ -116,4 +141,3 @@ function ContextMeterValue({ state, fraction, used, limit, formatValue, display 
     <span className="typ-body-bold whitespace-nowrap tabular-nums">{display === "percent" ? `${Math.round(fraction * 100)}%` : display === "total" ? formatValue(limit) : `${formatValue(used)}/${formatValue(limit)}`}</span>
   </>;
 }
-

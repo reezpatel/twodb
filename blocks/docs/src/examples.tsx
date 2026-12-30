@@ -11,6 +11,10 @@ import { FileText, Globe, Inbox, Settings, Sparkles } from "lucide-react";
 import { TypographyExample } from "./Typography";
 import { ColorsExample } from "./Colors";
 import { ButtonsExample } from "./Buttons";
+import { FabExample } from "./Fab";
+import { FloatingToolbarExample } from "./FloatingToolbar";
+import { AttachmentsExample } from "./Attachments";
+import { CellColumnTrendExample } from "./CellColumnTrend";
 import { AccordionExample, ChipsExample, BreadcrumbExample, InputExample, TextareaExample, CheckboxExample, SwitchExample, SelectExample } from "./AtomControls";
 import { BadgesExample } from "./Badges";
 import { CollapsibleExample, DrawerExample } from "./AdditionalAtoms";
@@ -19,17 +23,26 @@ import { InteractionsExample } from "./Interactions";
 import { CommandPaletteExample } from "./CommandPalette";
 import { AiComposerExample } from "./AiComposer";
 import { PlanExample } from "./Plan";
+import { SimpleMarkdownEditorExample } from "./SimpleMarkdownEditor";
 import { ContextMeterExample } from "./ContextMeter";
 import { DragNumberExample } from "./DragNumber";
+import { NumPadExample } from "./NumPad";
+import { ReceiptPrinterExample } from "./ReceiptPrinter";
 import { SloshGaugeExample } from "./SloshGauge";
 import { ActivityHeatmapExample } from "./ActivityHeatmap";
 import { DailyAgendaExample } from "./DailyAgenda";
+import { TimeZonePlannerExample } from "./TimeZonePlanner";
+import { BuildPipelineExample } from "./BuildPipeline";
+import { StorageOverviewExample } from "./StorageOverview";
+import { AllocationSliderExample } from "./AllocationSlider";
 import { CalendarAgendaExample } from "./CalendarAgenda";
 import { PRListExample } from "./PRList";
 import { TaskBoardExample } from "./TaskBoard";
 import { ToastExample } from "./Toast";
 import { EmptyStateExample, FeedbackExample } from "./Feedback";
 import { FileTreeExample } from "./FileTree";
+import { PaginationExample } from "./Pagination";
+import { ActivityListExample, CommentThreadExample } from "./Activity";
 import { ChatSurfaceExample, ChatThreadExample } from "./ChatSurface";
 import { AvatarsExample } from "./Avatars";
 import { DialogExample } from "./Dialogs";
@@ -92,7 +105,7 @@ export const examples: Record<Exclude<ExampleId, "theme-preview" | ParticleId>, 
  "ribbon-shell": RibbonShellExample,
  gauge: GaugeExample, tile: TileExample, "item-card": ItemCardExample, facts: FactsExample,
  accordion: AccordionExample, avatars: AvatarsExample, badges: BadgesExample, breadcrumb: BreadcrumbExample,
- buttons: ButtonsExample, card: CardsExample, checkbox: CheckboxExample, chips: ChipsExample,
+ buttons: ButtonsExample, fab: FabExample, "floating-toolbar": FloatingToolbarExample, attachments: AttachmentsExample, "cell-column-trend": CellColumnTrendExample, card: CardsExample, checkbox: CheckboxExample, chips: ChipsExample,
  collapsible: CollapsibleExample, drawer: DrawerExample,
  kbd: KbdExample, progress: ProgressExample, "radio-group": RadioGroupExample, tabs: TabsExample,
  separator: SeparatorExample, skeleton: SkeletonExample, slider: SliderExample, spinner: SpinnerExample, scrubber: ScrubberExample, "toggle-group": ToggleGroupExample,
@@ -102,9 +115,8 @@ export const examples: Record<Exclude<ExampleId, "theme-preview" | ParticleId>, 
  "date-picker": DatePickerExample, "date-range-picker": DateRangePickerExample,
  "date-time-picker": DateTimePickerExample, "time-picker": TimePickerExample,
  interactions: InteractionsExample, "command-palette": CommandPaletteExample,
- fields: FieldsExample, sidebar: SidebarExample, sidenav: SidebarExample, table: TableExample, feedback: FeedbackExample,
+ fields: FieldsExample, sidebar: SidebarExample, sidenav: SidebarExample, table: TableExample, pagination: PaginationExample, "comment-thread": CommentThreadExample, "activity-list": ActivityListExample, feedback: FeedbackExample,
  "pins-list": PinsListExample, dashboard: DashboardExample, figures: FiguresExample, "data-grid": DataGridExample,
- "data-table": DataGridExample, plan: PlanExample, "empty-state": EmptyStateExample, "toast": ToastExample, "file-tree": FileTreeExample, "activity-heatmap": ActivityHeatmapExample, "daily-agenda": DailyAgendaExample, "calendar-agenda": CalendarAgendaExample, "pr-list": PRListExample, "task-board": TaskBoardExample, "drag-number": DragNumberExample, "slosh-gauge": SloshGaugeExample, "context-meter": ContextMeterExample, "ai-composer": AiComposerExample, "chat-surface": ChatSurfaceExample, "chat-thread": ChatThreadExample,
+ "data-table": DataGridExample, "markdown-editor": SimpleMarkdownEditorExample, plan: PlanExample, "empty-state": EmptyStateExample, "toast": ToastExample, "file-tree": FileTreeExample, "activity-heatmap": ActivityHeatmapExample, "daily-agenda": DailyAgendaExample, "time-zone-planner": TimeZonePlannerExample, "build-pipeline": BuildPipelineExample, "storage-overview": StorageOverviewExample, "allocation-slider": AllocationSliderExample, "calendar-agenda": CalendarAgendaExample, "pr-list": PRListExample, "task-board": TaskBoardExample, "drag-number": DragNumberExample, "num-pad": NumPadExample, "receipt-printer": ReceiptPrinterExample, "slosh-gauge": SloshGaugeExample, "context-meter": ContextMeterExample, "ai-composer": AiComposerExample, "chat-surface": ChatSurfaceExample, "chat-thread": ChatThreadExample,
 };
 export const previewIcons = { FileText, Globe };
-

@@ -231,6 +231,11 @@ function TaskAssignees({ task }: { task: TaskBoardTask }) {
   return <div className="ml-auto flex shrink-0 -space-x-1.5" data-slot="task-card-assignees">{task.assignees.slice(0, 3).map((person) => <Avatar key={person.name} name={person.name} src={person.src} size="xs" className="ring-2 ring-elevation-2" />)}{task.assignees.length > 3 ? <span aria-label={`${task.assignees.length - 3} more assignees`} className="typ-hint relative grid size-5 place-items-center rounded-full bg-elevation-3 ring-2 ring-elevation-2">+{task.assignees.length - 3}</span> : null}</div>;
 }
 
+function TaskCardLabels({ task }: { task: TaskBoardTask }) {
+  if (!task.labels?.length) return null;
+  return <div data-slot="task-card-labels" className="flex min-w-0 flex-wrap gap-1">{task.labels.map((label, index) => { const item = typeof label === "string" ? { name: label } : label; return <Badge key={item.id ?? `${item.name}-${index}`} size="xs" tone={item.tone}>{item.name}</Badge>; })}</div>;
+}
+
 function DefaultTaskCard({ task, column, columns, onOpen, onMove, onMenuMove, onPointerDown, dragging }: { task: TaskBoardTask; column: TaskBoardColumn; columns: TaskBoardColumn[]; onOpen?: TaskBoardProps["onTaskOpen"]; onMove?: (to: string, index: number) => void; onMenuMove?: (to: string, index: number) => void; onPointerDown?: (event: React.PointerEvent) => void; dragging?: boolean }) {
   const done = task.done ?? column.done;
   return <TaskCard data-state={done ? "done" : "open"} data-dragging={dragging || undefined} onPointerDown={onPointerDown} className={cn(onOpen && "cursor-pointer", onMove && "touch-pan-y cursor-grab")} onClick={onOpen ? () => onOpen(task, column) : undefined}>
@@ -238,7 +243,7 @@ function DefaultTaskCard({ task, column, columns, onOpen, onMove, onMenuMove, on
       {done ? <CircleCheck aria-label="Done" className="size-4 shrink-0 text-success" /> : null}
       <TaskAssignees task={task} />
     </TaskCardHeader>
-    <TaskCardContent><TaskCardTitle>{task.title}</TaskCardTitle>{task.description ? <TaskCardDescription>{task.description}</TaskCardDescription> : null}</TaskCardContent>
+    <TaskCardContent><TaskCardTitle>{task.title}</TaskCardTitle>{task.description ? <TaskCardDescription>{task.description}</TaskCardDescription> : null}<TaskCardLabels task={task} /></TaskCardContent>
     <TaskCardFooter>
       {task.dueDate ? <TaskCardMeta><CalendarDays />{task.dueDate}</TaskCardMeta> : null}
       {task.size !== undefined ? <Chip readOnly tone="neutral" size="xs" title={`Ticket size: ${task.size}`} aria-label={`Ticket size: ${task.size}`} className="mt-px self-center tabular-nums">{task.size}</Chip> : null}
@@ -248,5 +253,3 @@ function DefaultTaskCard({ task, column, columns, onOpen, onMove, onMenuMove, on
 }
 
 export { DefaultTaskCard as TaskBoardCard };
-
-

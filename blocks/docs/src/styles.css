@@ -1,4 +1,5 @@
 @import "@twodb/blocks/styles.css";
+@import "@twodb/blocks/scene.css";
 @source ".";
 @source "../../particles";
 
@@ -9,4 +10,3 @@
   .docs-specimen-sample { @apply text-xl leading-7; }
   .docs-specimen-characters { @apply text-sm leading-5; }
 }
-
