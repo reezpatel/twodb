@@ -45,6 +45,8 @@ export interface FlowCanvasProps {
   onSelect?: (ids: string[]) => void;
   /** It can be looked at and selected, but not changed. */
   readOnly?: boolean;
+  /** The color of the steps: `raised` stands out from the ground, `flat` is close to it, as cards are. */
+  surface?: "raised" | "flat";
   /** Once at the end of dragging, or for each press of an arrow. What is in a loop is listed too. Set the new places at once. */
   onMove?: (moves: FlowMove[]) => void;
   /** Already checked: no circles, not into loops or out of them. */
@@ -78,6 +80,7 @@ const LOOK = {
   "--xy-selection-background-color": "color-mix(in oklab, var(--ion-deep) 10%, transparent)",
   "--xy-selection-border": "1px solid var(--ion-deep)",
 } as React.CSSProperties;
+const FLAT = { ...LOOK, "--flow-node": "var(--elevation-3)" } as React.CSSProperties;
 const HELP = "Enter opens it. The arrow keys move it, with Shift farther. Plus adds a step after it. Delete deletes it.";
 const NO: readonly string[] = [];
 
@@ -91,7 +94,7 @@ export function FlowCanvas(props: FlowCanvasProps) {
 }
 
 function Canvas(props: FlowCanvasProps) {
-  const { label, nodes, lines, selected = NO, readOnly = false, dropType, map = true, onOpen, onAdd, onDropNew, onNote, ref } = props;
+  const { label, nodes, lines, selected = NO, readOnly = false, surface = "raised", dropType, map = true, onOpen, onAdd, onDropNew, onNote, ref } = props;
   const root = React.useRef<HTMLDivElement>(null);
   const flow = useReactFlow<AnyNode, LineEdge>();
   const [drag, setDrag] = React.useState<ReadonlyMap<string, { x: number; y: number }>>();
@@ -304,7 +307,7 @@ function Canvas(props: FlowCanvasProps) {
       tabIndex={-1}
       data-slot="flow-canvas"
       className="@container relative min-h-0 min-w-0 flex-1 overflow-hidden bg-paper outline-none"
-      style={LOOK}
+      style={surface === "flat" ? FLAT : LOOK}
       onKeyDownCapture={onKeyDown}
       onDragOver={(e) => {
         if (readOnly || !dropType || !onDropNew || !e.dataTransfer.types.includes(dropType)) return;

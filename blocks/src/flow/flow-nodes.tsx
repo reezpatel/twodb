@@ -44,7 +44,7 @@ function Ways({ id, edit, free, children }: { id: string; edit: boolean; free: s
   return children(
     (way) => (
       <>
-        <Handle id={handleOf(way)} type="source" position={Position.Right} isConnectable={edit} className={cn(spot, "after:-inset-1 after:rounded-full after:border-2 after:border-elevation-5", edit && "hover:after:bg-ion-deep")} />
+        <Handle id={handleOf(way)} type="source" position={Position.Right} isConnectable={edit} className={cn(spot, "after:-inset-1 after:rounded-full after:border-2 after:border-[var(--flow-node,var(--elevation-5))]", edit && "hover:after:bg-ion-deep")} />
         {open.includes(way) ? (
           <>
             <span aria-hidden className="pointer-events-none absolute top-1/2 left-full h-px w-3 bg-ink/30" />
@@ -89,7 +89,7 @@ export const LoopOnCanvas = React.memo(function LoopOnCanvas({ id, data, selecte
     <Ways id={id} edit={data.edit} free={data.free}>
       {(atWay, atStart) => (
         <div data-slot="loop-frame" className={cn("pointer-events-none size-full rounded-[12px] border bg-ink/[0.035]", EDGES[card.state ?? "none"], selected && "ring-2 ring-ion-deep", data.target && "bg-ion-deep/10 ring-2 ring-ion-deep")}>
-          <div className="flow-drag pointer-events-auto rounded-t-[11px] border-b border-ink/10 bg-elevation-5" style={{ height }}>
+          <div className="flow-drag pointer-events-auto rounded-t-[11px] border-b border-ink/10 bg-[var(--flow-node,var(--elevation-5))]" style={{ height }}>
             <StepCard {...card} look="head" atWay={atWay} atStart={atStart} />
           </div>
           {lost}

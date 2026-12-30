@@ -6,7 +6,7 @@ import { CARD_WIDTH, cardHeight, HEAD, named, waysOf } from "./layout";
 import { STATES, StepStateIcon } from "./state";
 import type { StepCardContent } from "./types";
 
-const cardVariants = cva("typ-body relative box-border rounded-[10px] border bg-elevation-5 transition-[border-color,box-shadow]", {
+const cardVariants = cva("typ-body relative box-border rounded-[10px] border bg-[var(--flow-node,var(--elevation-5))] transition-[border-color,box-shadow]", {
   variants: {
     state: {
       none: "border-ink/20",
@@ -15,7 +15,7 @@ const cardVariants = cva("typ-body relative box-border rounded-[10px] border bg-
       waiting: "border-warning",
       done: "border-success",
       failed: "border-destructive",
-      skipped: "border-dashed border-ink/20 bg-elevation-3 typ-hint",
+      skipped: "border-dashed border-ink/20 bg-[var(--flow-node,var(--elevation-3))] typ-hint",
       stopped: "border-ink/40",
     },
     /** `head` is the top of a frame: the frame has the line around it. */
