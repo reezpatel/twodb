@@ -6,17 +6,18 @@ use twodb_contract::prelude::*;
 
 contract!("kinetic", methods = [
     Start, Catalog, Choices,
-    SaveFolder, DeleteFolder,
+    SaveProject, DeleteProject, SaveFolder, DeleteFolder,
     CreateWorkflow, GetWorkflow, SaveDraft, ChangeWorkflow, CopyWorkflow, DeleteWorkflow, CheckDraft, Publish, SetActive,
     ListVersions, GetVersion, RestoreVersion,
     NewWebhook, NextTimes, TryExpression, SavePin, TestStep,
-    StartRun, ListRuns, GetRun, GetValue, StopRun, RunAgain, WatchRuns,
+    StartRun, ListRuns, PageOfRuns, GetRun, GetValue, StopRun, RunAgain, WatchRuns,
     ListApprovals, AnswerApproval,
     ListCredentials, SaveCredential, DeleteCredential,
     Export, Import, ListTemplates, SaveTemplate, DeleteTemplate,
 ], jobs = [DoStep, DoAgentStep, Wake, TooLate, StopWork, Ended, Due, Tell, Clear, TellDecode], events = [RunEnded]);
 
 // Only names for the ids.
+#[data] pub struct Project {}
 #[data] pub struct Folder {}
 #[data] pub struct Workflow {}
 #[data] pub struct Version {}
@@ -156,18 +157,21 @@ impl Default for Rules {
 
 // ---- lists ----
 
-/// The folders and workflows (automations) of the selected spaces, with their last run and the next time by schedule, and how
+/// The projects of the selected spaces with their folders and workflows (automations), with their last run and the next time by schedule, and how
 /// many approvals are open.
 #[method("kinetic.start", public, tool = "read")]
 pub struct Start {}
 impl Returns for Start { type Output = Overview; type Error = Error; }
 #[data]
-pub struct Overview { pub folders: Vec<FolderInfo>, pub workflows: Vec<WorkflowInfo>, pub approvals: u32 }
+pub struct Overview { pub projects: Vec<ProjectInfo>, pub folders: Vec<FolderInfo>, pub workflows: Vec<WorkflowInfo>, pub approvals: u32 }
+/// Its workflows are in this space.
 #[data]
-pub struct FolderInfo { pub id: Id<Folder>, pub space: SpaceId, pub parent: Option<Id<Folder>>, pub name: String }
+pub struct ProjectInfo { pub id: Id<Project>, pub space: SpaceId, pub name: String }
+#[data]
+pub struct FolderInfo { pub id: Id<Folder>, pub project: Id<Project>, pub parent: Option<Id<Folder>>, pub name: String }
 #[data]
 pub struct WorkflowInfo {
-    pub id: Id<Workflow>, pub space: SpaceId, pub folder: Option<Id<Folder>>, pub name: String, pub description: String,
+    pub id: Id<Workflow>, pub project: Id<Project>, /** That of the project. */ pub space: SpaceId, pub folder: Option<Id<Folder>>, pub name: String, pub description: String,
     pub active: bool,
     /// None: never published.
     pub version: Option<u32>,
@@ -206,11 +210,21 @@ pub struct Choices { /** A name from `kinetic.catalog`. */ pub action: String, /
 impl Returns for Choices { type Output = Vec<Choice>; type Error = Error; }
 #[data] pub struct Choice { pub value: Json<Value>, pub name: String }
 
-// ---- folders and workflows ----
+// ---- projects, folders and workflows ----
 
-/// Creates a folder for workflows, or changes its name and place. The caller chooses the id of a new one.
-#[method("kinetic.folder.save", public, spaces = "single")]
-pub struct SaveFolder { pub id: Id<Folder>, pub parent: Option<Id<Folder>>, pub name: String }
+/// Creates a project for workflows, or changes its name and space. The caller chooses the id of a new one. In another space, all
+/// its workflows are there too, with their runs.
+#[method("kinetic.project.save", public, spaces = "none")]
+pub struct SaveProject { pub id: Id<Project>, pub name: String, pub space: SpaceId }
+impl Returns for SaveProject { type Output = ProjectInfo; type Error = Error; }
+/// Deletes a project with all its folders and workflows, and stops those that are running. Cannot be undone.
+#[method("kinetic.project.delete", public, interactive_only, spaces = "none")]
+pub struct DeleteProject { pub id: Id<Project> }
+impl Returns for DeleteProject { type Output = (); type Error = Error; }
+
+/// Creates a folder for workflows, or changes its name and place. It stays in its project. The caller chooses the id of a new one.
+#[method("kinetic.folder.save", public, spaces = "none")]
+pub struct SaveFolder { pub id: Id<Folder>, pub project: Id<Project>, pub parent: Option<Id<Folder>>, pub name: String }
 impl Returns for SaveFolder { type Output = FolderInfo; type Error = Error; }
 /// Deletes a folder. The folders and workflows in it go one level up.
 #[method("kinetic.folder.delete", public, spaces = "none")]
@@ -219,8 +233,8 @@ impl Returns for DeleteFolder { type Output = (); type Error = Error; }
 
 /// Creates a workflow, empty or from a template. It does nothing yet: change its draft with `kinetic.workflow.save`, then a
 /// person has to publish it.
-#[method("kinetic.workflow.create", public, spaces = "single")]
-pub struct CreateWorkflow { /** The caller chooses it, so sending it again is safe. */ pub id: Id<Workflow>, pub name: String, pub folder: Option<Id<Folder>>, /** From `kinetic.template.list`. */ pub template: Option<Id<Template>> }
+#[method("kinetic.workflow.create", public, spaces = "none")]
+pub struct CreateWorkflow { /** The caller chooses it, so sending it again is safe. */ pub id: Id<Workflow>, pub name: String, /** From `kinetic.start`. */ pub project: Id<Project>, /** One of the project. */ pub folder: Option<Id<Folder>>, /** From `kinetic.template.list`. */ pub template: Option<Id<Template>> }
 impl Returns for CreateWorkflow { type Output = WorkflowDetails; type Error = Error; }
 /// One workflow with its draft (triggers, steps, lines and rules), what is wrong with it, and the addresses of its webhooks.
 /// Needed before changing it.
@@ -242,12 +256,13 @@ pub struct WorkflowDetails {
 pub struct SaveDraft { pub id: Id<Workflow>, /** The one that `kinetic.workflow.get` gave. */ pub revision: u32, /** All of it, also what stays. */ pub graph: Graph, pub rules: Rules }
 impl Returns for SaveDraft { type Output = Saved; type Error = Error; }
 #[data] pub struct Saved { pub revision: u32, pub problems: Vec<Problem> }
-/// Changes name, description, folder and space of a workflow, at once. Send all of them; without a folder it goes to the top.
+/// Changes name, description, project and folder of a workflow, at once. Send all of them; without a folder it goes to the top of
+/// the project. It is in the space of its project.
 #[method("kinetic.workflow.change", public, spaces = "none")]
-pub struct ChangeWorkflow { pub id: Id<Workflow>, pub name: String, pub description: String, pub folder: Option<Id<Folder>>, pub space: SpaceId }
+pub struct ChangeWorkflow { pub id: Id<Workflow>, pub name: String, pub description: String, pub project: Id<Project>, pub folder: Option<Id<Folder>> }
 impl Returns for ChangeWorkflow { type Output = WorkflowInfo; type Error = Error; }
-/// Copies the draft of a workflow into a new one, which is not published.
-#[method("kinetic.workflow.copy", public, spaces = "single")]
+/// Copies the draft of a workflow into a new one beside it, which is not published.
+#[method("kinetic.workflow.copy", public, spaces = "none")]
 pub struct CopyWorkflow { pub id: Id<Workflow>, /** The id of the new one. The caller chooses it. */ pub to: Id<Workflow> }
 impl Returns for CopyWorkflow { type Output = WorkflowDetails; type Error = Error; }
 /// Deletes a workflow with its versions and runs, and stops those that are running. Cannot be undone.
@@ -343,6 +358,11 @@ pub struct RunInfo {
 #[method("kinetic.run.list", public, tool = "read")]
 pub struct ListRuns { pub workflow: Option<Id<Workflow>>, /** Empty: all. */ pub states: Vec<RunState>, /** The last run of the page before. */ pub before: Option<Id<Run>>, /** 1 to 100. */ pub count: u32 }
 impl Returns for ListRuns { type Output = Vec<RunInfo>; type Error = Error; }
+/// The same as `kinetic.run.list` by the number of the page, with how many runs there are in all.
+#[method("kinetic.run.page", public, tool = "read")]
+pub struct PageOfRuns { pub workflow: Option<Id<Workflow>>, /** Empty: all. */ pub states: Vec<RunState>, /** The first one is 1. */ pub page: u32, /** On each page, 1 to 100. */ pub count: u32 }
+impl Returns for PageOfRuns { type Output = RunPage; type Error = Error; }
+#[data] pub struct RunPage { pub runs: Vec<RunInfo>, pub total: u32 }
 /// One run with the state of each step, and what failed. What a step got and gave comes from `kinetic.run.value`.
 #[method("kinetic.run.get", public, spaces = "none", tool = "read")]
 pub struct GetRun { pub id: Id<Run> }
@@ -444,8 +464,8 @@ pub struct Package { pub kinetic: u32, pub workflows: Vec<Packed> }
 pub struct Packed { pub id: String, pub name: String, pub description: String, pub graph: Graph, pub rules: Rules, /** Names of what has to be chosen again */ pub needs: Vec<Need> }
 #[data] pub struct Need { pub step: Option<String>, pub what: String, pub name: String }
 /// Creates workflows from what `kinetic.export` gave, as drafts. Nothing runs before a person publishes them.
-#[method("kinetic.import", public, spaces = "single")]
-pub struct Import { pub package: Package, pub folder: Option<Id<Folder>> }
+#[method("kinetic.import", public, spaces = "none")]
+pub struct Import { pub package: Package, pub project: Id<Project>, pub folder: Option<Id<Folder>> }
 impl Returns for Import { type Output = Vec<WorkflowInfo>; type Error = Error; }
 /// Lists templates for new workflows: those of the workspace and those that come with Kinetic.
 #[method("kinetic.template.list", public, spaces = "none", tool = "read")]

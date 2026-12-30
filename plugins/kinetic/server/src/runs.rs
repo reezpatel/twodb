@@ -8,6 +8,7 @@ use twodb_sdk::{Heard, prelude::*};
 pub fn register(r: &mut Registrar<Kinetic>) {
     r.method(start);
     r.method(list);
+    r.method(page);
     r.method(async |cx: Cx, q: GetRun| {
         let user = cx.user()?;
         cx.db()
@@ -82,19 +83,34 @@ async fn start(cx: Cx, q: StartRun) -> Result<RunInfo> {
         })
         .await
 }
-async fn list(cx: Cx, q: ListRuns) -> Result<Vec<RunInfo>> {
-    let user = cx.user()?;
-    let mine = RunRow::ONLY_FOR.eq(None).or(RunRow::ONLY_FOR.eq(user));
-    let mut all = RunRow::query().filter(mine).order(RunRow::CREATED_AT.desc()).order(RunRow::ID.desc()).limit(q.count.clamp(1, 100));
-    if !q.states.is_empty() {
-        all = all.filter(RunRow::STATE.is_in(q.states.iter().map(text_of)));
+/// What this user may see of one workflow, or of all in the selected spaces.
+fn some(tx: &Tx, user: UserId, workflow: Option<Id<Workflow>>, states: &[RunState]) -> Result<twodb_contract::Query<RunRow>> {
+    let mut all = RunRow::query().filter(RunRow::ONLY_FOR.eq(None).or(RunRow::ONLY_FOR.eq(user)));
+    if !states.is_empty() {
+        all = all.filter(RunRow::STATE.is_in(states.iter().map(text_of)));
     }
+    if let Some(w) = workflow {
+        workflows::get(tx, w)?;
+        all = all.all_spaces().filter(RunRow::WORKFLOW_ID.eq(w));
+    }
+    Ok(all.order(RunRow::CREATED_AT.desc()).order(RunRow::ID.desc()))
+}
+async fn page(cx: Cx, q: PageOfRuns) -> Result<RunPage> {
+    let user = cx.user()?;
+    let count = q.count.clamp(1, 100);
     cx.db()
         .tx(move |tx| {
-            if let Some(w) = q.workflow {
-                workflows::get(tx, w)?;
-                all = all.all_spaces().filter(RunRow::WORKFLOW_ID.eq(w));
-            }
+            let all = || some(tx, user, q.workflow, &q.states);
+            let runs = tx.all(all()?.limit(count).skip(q.page.saturating_sub(1).saturating_mul(count)))?.iter().map(run_info).collect::<Result<_>>()?;
+            Ok(RunPage { runs, total: tx.count(all()?)? as u32 })
+        })
+        .await
+}
+async fn list(cx: Cx, q: ListRuns) -> Result<Vec<RunInfo>> {
+    let user = cx.user()?;
+    cx.db()
+        .tx(move |tx| {
+            let mut all = some(tx, user, q.workflow, &q.states)?.limit(q.count.clamp(1, 100));
             if let Some(b) = q.before {
                 let b = visible_run(tx, b, user)?;
                 all = all.filter(RunRow::CREATED_AT.lt(b.created_at).or(RunRow::CREATED_AT.eq(b.created_at).and(RunRow::ID.lt(b.id))));

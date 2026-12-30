@@ -4324,6 +4324,7 @@ dependencies = [
  "sha2 0.10.9",
  "tacktick",
  "tacktick-api",
+ "tempfile",
  "tokio",
  "twodb-agent",
  "twodb-contract",

@@ -4,6 +4,7 @@ mod ai;
 mod editing;
 mod events;
 mod machines;
+mod projects;
 mod requests;
 mod restarts;
 mod runs;
@@ -20,6 +21,8 @@ use world::World;
 
 pub struct T {
     k: TestKernel,
+    /// In the space "Work".
+    project: Id<Project>,
     world: World,
 }
 impl T {
@@ -43,7 +46,11 @@ impl T {
         for name in ["asha", "ben"] {
             k.as_user(name).in_space("Work").call(Start {}).await.unwrap();
         }
-        T { k, world }
+        let project = Id::new();
+        let t = T { k, project, world };
+        let space = t.k.space("Work").await;
+        t.asha().call(SaveProject { id: project, name: "Project".into(), space }).await.unwrap();
+        t
     }
     pub fn who(&self, name: &str) -> Caller<'_> {
         self.k.as_user(name).in_space("Work")
@@ -68,7 +75,7 @@ impl T {
     }
     pub async fn create_with(&self, graph: Graph, rules: Rules) -> Id<Workflow> {
         let id = Id::new();
-        let w = self.asha().call(CreateWorkflow { id, name: "Test".into(), folder: None, template: None }).await.unwrap();
+        let w = self.asha().call(CreateWorkflow { id, name: "Test".into(), project: self.project, folder: None, template: None }).await.unwrap();
         self.asha().call(SaveDraft { id, revision: w.revision, graph, rules }).await.unwrap();
         id
     }

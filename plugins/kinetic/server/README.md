@@ -15,6 +15,11 @@ Runs the workflows of a workspace. [What it offers](../../../contracts/kinetic-a
 | `upkeep` | Notices, cleaning up, finding what was lost |
 | `templates.json` | Templates that come with Kinetic. A test opens each of them |
 
+## Projects
+
+- Folders and workflows have the id of their project, and are in the same space. `workflows::save_project` moves all of them, as lists and runs only look at the space of the workflow.
+- `tables::FIRST_PROJECTS` gives each space that had workflows before a project with the id and the name of the space.
+
 ## How a run goes on
 
 - The result of a step and **what follows from it are saved together**, with the jobs of the next steps. So nothing is lost and nothing is started twice.

@@ -31,6 +31,8 @@ const DAY: i64 = 24 * HOUR;
 impl Plugin for Kinetic {
     fn register(r: &mut Registrar<Self>) {
         use tables::*;
+        r.migration(FIRST_PROJECTS);
+        r.table::<ProjectRow>();
         r.table::<FolderRow>();
         r.table::<WorkflowRow>();
         r.table::<VersionRow>();

@@ -3,16 +3,39 @@ use kinetic_api::*;
 use serde_json::Value;
 use twodb_contract::prelude::*;
 
+/// In exactly one space. So are its folders and workflows: `workflows::save_project` keeps them together.
+#[table(spaces, visible = "workspace")]
+pub struct ProjectRow {
+    pub id: Id<Project>,
+    pub name: String,
+}
+/// Before there were projects, folders and workflows were directly in a space. Each such space gets a project with its name and,
+/// as SQL cannot make one, its id. Everything stays where it was.
+pub const FIRST_PROJECTS: &str = "
+    CREATE TABLE kinetic__project(id TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', PRIMARY KEY(id)) STRICT;
+    CREATE TABLE kinetic__project__space(item TEXT, space TEXT, PRIMARY KEY(item, space)) STRICT, WITHOUT ROWID;
+    INSERT INTO kinetic__project(id, name) SELECT s.id, s.name FROM kernel__space s
+      WHERE s.id IN (SELECT space FROM kinetic__workflow__space UNION SELECT space FROM kinetic__folder__space);
+    INSERT INTO kinetic__project__space(item, space) SELECT id, id FROM kinetic__project;
+    ALTER TABLE kinetic__folder ADD COLUMN project_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE kinetic__workflow ADD COLUMN project_id TEXT NOT NULL DEFAULT '';
+    UPDATE kinetic__folder SET project_id = coalesce((SELECT min(s.space) FROM kinetic__folder__space s WHERE s.item = kinetic__folder.id), '00000000000000000000000000');
+    UPDATE kinetic__workflow SET project_id = coalesce((SELECT min(s.space) FROM kinetic__workflow__space s WHERE s.item = kinetic__workflow.id), '00000000000000000000000000');";
+
 #[table(spaces, visible = "workspace")]
 pub struct FolderRow {
     pub id: Id<Folder>,
+    #[index]
+    pub project_id: Id<Project>,
     pub parent_id: Option<Id<Folder>>,
     pub name: String,
 }
-/// In exactly one space.
+/// In the space of its project.
 #[table(spaces, visible = "workspace")]
 pub struct WorkflowRow {
     pub id: Id<Workflow>,
+    #[index]
+    pub project_id: Id<Project>,
     #[index]
     pub folder_id: Option<Id<Folder>>,
     pub name: String,
