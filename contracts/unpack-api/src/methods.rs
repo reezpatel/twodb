@@ -29,6 +29,7 @@ impl Returns for SaveItem {
     type Error = Error;
 }
 
+/// Adds signed thousandths to an item's stock and records the supplied reason.
 #[method("unpack.item.quantity", public)]
 pub struct ChangeQuantity {
     pub item: Id<ItemRow>,
@@ -40,6 +41,7 @@ impl Returns for ChangeQuantity {
     type Error = Error;
 }
 
+/// Permanently removes an item with its photos and label claim.
 #[method("unpack.item.delete", public)]
 pub struct DeleteItem {
     pub item: Id<ItemRow>,
@@ -49,6 +51,7 @@ impl Returns for DeleteItem {
     type Error = Error;
 }
 
+/// Moves the listed items to an active place, or leaves them unplaced.
 #[method("unpack.item.move", public)]
 pub struct MoveItems {
     pub items: Vec<Id<ItemRow>>,
@@ -59,6 +62,7 @@ impl Returns for MoveItems {
     type Error = Error;
 }
 
+/// Creates or edits a nested place without introducing a parent cycle.
 #[method("unpack.location.save", public)]
 pub struct SaveLocation {
     pub location: LocationRow,
@@ -79,6 +83,7 @@ impl Returns for DeleteLocation {
     type Error = Error;
 }
 
+/// Archives or restores an item or an empty place.
 #[method("unpack.archive", public)]
 pub struct SetArchived {
     pub kind: String,
@@ -90,6 +95,7 @@ impl Returns for SetArchived {
     type Error = Error;
 }
 
+/// Adds an item photo and its file-storage metadata.
 #[method("unpack.photo.attach", public)]
 pub struct AttachPhoto {
     pub photo: ItemPhotoRow,
@@ -99,6 +105,7 @@ impl Returns for AttachPhoto {
     type Error = Error;
 }
 
+/// Removes an item photo from its gallery.
 #[method("unpack.photo.remove", public)]
 pub struct RemovePhoto {
     pub item: Id<ItemRow>,
@@ -109,6 +116,7 @@ impl Returns for RemovePhoto {
     type Error = Error;
 }
 
+/// Reorders an item's photos; the first is its cover.
 #[method("unpack.photo.order", public)]
 pub struct OrderPhotos {
     pub item: Id<ItemRow>,
@@ -146,6 +154,7 @@ impl Returns for LabelHistory {
     type Error = Error;
 }
 
+/// Returns the next available generated label code without assigning it.
 #[method("unpack.label.next", public, tool = "read")]
 pub struct NextLabel {}
 impl Returns for NextLabel {
@@ -153,6 +162,7 @@ impl Returns for NextLabel {
     type Error = Error;
 }
 
+/// Finds items and places matching a typed or scanned code.
 #[method("unpack.code.find", public, tool = "read")]
 pub struct FindCode {
     pub code: String,
@@ -170,6 +180,7 @@ pub struct CodeMatches {
     pub generated: Option<LabelClaimRow>,
 }
 
+/// Reads the newest inventory activity before an optional cursor.
 #[method("unpack.activity", public, tool = "read")]
 pub struct ReadActivity {
     pub target_kind: Option<String>,

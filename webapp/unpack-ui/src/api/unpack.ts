@@ -1,25 +1,346 @@
-// UI mirror of contracts/unpack-api. Fields intentionally remain snake_case.
+// Written by `twodb types`. Do not edit.
 import type { Id } from "./client.ts";
-import type { ActivityQuery, ActivityRow, CodeMatches, ImportResult, InventoryRows, ItemPhotoRow, ItemRow, LabelBatch, LabelBatchRow, LabelClaimRow, LabelHistoryRow, LocationRow } from "../types.ts";
 
+/** Can be called from outside. */
 export interface Methods {
-  "unpack.inventory": { params: Record<string, never>; result: InventoryRows };
-  "unpack.item.save": { params: { item: ItemRow }; result: ItemRow };
-  "unpack.item.quantity": { params: { item: Id<"ItemRow">; delta_milli: number; reason: string }; result: ItemRow };
-  "unpack.item.delete": { params: { item: Id<"ItemRow"> }; result: null };
-  "unpack.item.move": { params: { items: Id<"ItemRow">[]; location: Id<"LocationRow"> | null }; result: ItemRow[] };
-  "unpack.location.save": { params: { location: LocationRow }; result: LocationRow };
-  "unpack.location.delete": { params: { location: Id<"LocationRow">; rehome: boolean }; result: null };
-  "unpack.archive": { params: { kind: "item" | "location"; id: string; archived: boolean }; result: null };
-  "unpack.photo.attach": { params: { photo: ItemPhotoRow }; result: ItemPhotoRow };
-  "unpack.photo.remove": { params: { item: Id<"ItemRow">; photo: Id<"ItemPhotoRow"> }; result: null };
-  "unpack.photo.order": { params: { item: Id<"ItemRow">; photos: Id<"ItemPhotoRow">[] }; result: null };
-  "unpack.label.generate": { params: { id: Id<"LabelBatchRow">; codes: string[]; count: number; note: string }; result: LabelBatch };
-  "unpack.label.next": { params: Record<string, never>; result: string };
-  "unpack.label.history": { params: Record<string, never>; result: LabelHistoryRow[] };
-  "unpack.code.find": { params: { code: string }; result: CodeMatches };
-  "unpack.activity": { params: ActivityQuery; result: ActivityRow[] };
-  "unpack.csv.import": { params: { csv: string; dry_run: boolean }; result: ImportResult };
-  "unpack.csv.export": { params: Record<string, never>; result: string };
+  /** A complete local/server-independent snapshot used by the dashboard, scanner, import and export. */
+  "unpack.inventory": { params: Inventory; result: InventoryRows; error: never };
+  "unpack.location.save": { params: SaveLocation; result: LocationRow; error: never };
+  /** Fields accepted for both creating and updating an item. The id identifies an update; ids and creation attribution are supplied by the trusted caller, never inferred from names or labels. */
+  "unpack.item.save": { params: SaveItem; result: ItemRow; error: never };
+  "unpack.item.quantity": { params: ChangeQuantity; result: ItemRow; error: never };
+  "unpack.item.delete": { params: DeleteItem; result: null; error: never };
+  "unpack.item.move": { params: MoveItems; result: ItemRow[]; error: never };
+  /** Deleting a non-empty place requires `rehome = true`: direct children and items move to its parent. */
+  "unpack.location.delete": { params: DeleteLocation; result: null; error: never };
+  "unpack.archive": { params: SetArchived; result: null; error: never };
+  "unpack.photo.attach": { params: AttachPhoto; result: ItemPhotoRow; error: never };
+  "unpack.photo.remove": { params: RemovePhoto; result: null; error: never };
+  "unpack.photo.order": { params: OrderPhotos; result: null; error: never };
+  /** Generates a batch with a caller-chosen id and random, unbiased six-character codes. Repeating the same request is idempotent; another offline device can never silently claim the same primary key. */
+  "unpack.label.generate": { params: GenerateLabels; result: LabelBatch; error: never };
+  /** Gives a stable batch history even after a code was used, released and generated again later. */
+  "unpack.label.history": { params: LabelHistory; result: LabelHistoryRow[]; error: never };
+  "unpack.label.next": { params: NextLabel; result: string; error: never };
+  "unpack.code.find": { params: FindCode; result: CodeMatches; error: never };
+  "unpack.activity": { params: ReadActivity; result: ActivityRow[]; error: never };
+  /** Validates a complete CSV and, unless dry_run, imports it in one local/server transaction. */
+  "unpack.csv.import": { params: ImportCsv; result: ImportResult; error: never };
+  /** RFC 4180 CSV generated from the same snapshot online and offline. */
+  "unpack.csv.export": { params: ExportCsv; result: string; error: never };
 }
-export type { ActivityQuery, ActivityRow, CodeMatches, ImportResult, InventoryRows, ItemPhotoRow, ItemRow, LabelBatch, LabelBatchRow, LabelClaimRow, LabelHistoryRow, LocationRow };
+
+/** Available offline. */
+export interface Tables {
+  "unpack.location": LocationRow;
+  "unpack.item": ItemRow;
+  "unpack.item_photo": ItemPhotoRow;
+  "unpack.label_claim": LabelClaimRow;
+  "unpack.label_batch": LabelBatchRow;
+  "unpack.label_history": LabelHistoryRow;
+  "unpack.activity": ActivityRow;
+}
+
+/** An append-only, user-visible event. `target_kind` is item/location/workspace and target is its id. */
+export type ActivityRow = {
+  /** created, updated, quantity, moved, labeled, deleted, imported. */
+  action: string;
+  created_at: number;
+  /** Stable JSON string with a small, non-secret event description. */
+  detail: string;
+  id: Id<"ActivityRow">;
+  target: string;
+  target_kind: string;
+  target_name: string;
+  user_id: Id<"User"> | null;
+};
+
+export type AttachPhoto = {
+  photo: ItemPhotoRowInput;
+};
+
+export type ChangeQuantity = {
+  delta_milli: number;
+  item: Id<"ItemRow">;
+  reason: string;
+};
+
+export type CodeMatches = {
+  code: string | null;
+  generated: (LabelClaimRow | null);
+  items: ItemRow[];
+  locations: LocationRow[];
+  raw: string;
+};
+
+export type DeleteItem = {
+  item: Id<"ItemRow">;
+};
+
+/** Deleting a non-empty place requires `rehome = true`: direct children and items move to its parent. */
+export type DeleteLocation = {
+  location: Id<"LocationRow">;
+  rehome: boolean;
+};
+
+/** RFC 4180 CSV generated from the same snapshot online and offline. */
+export type ExportCsv = Record<string, never>;
+
+export type FindCode = {
+  code: string;
+};
+
+/** Generates a batch with a caller-chosen id and random, unbiased six-character codes. Repeating the same request is idempotent; another offline device can never silently claim the same primary key. */
+export type GenerateLabels = {
+  codes: string[];
+  count: number;
+  id: Id<"LabelBatchRow">;
+  note: string;
+};
+
+/** Validates a complete CSV and, unless dry_run, imports it in one local/server transaction. */
+export type ImportCsv = {
+  csv: string;
+  dry_run: boolean;
+};
+
+export type ImportError = {
+  error: string;
+  row: number;
+};
+
+export type ImportResult = {
+  columns: (string | null)[];
+  created: number;
+  dry_run: boolean;
+  errors: ImportError[];
+};
+
+/** A complete local/server-independent snapshot used by the dashboard, scanner, import and export. */
+export type Inventory = Record<string, never>;
+
+export type InventoryRows = {
+  activity: ActivityRow[];
+  batches: LabelBatchRow[];
+  items: ItemRow[];
+  labels: LabelClaimRow[];
+  locations: LocationRow[];
+  photos: ItemPhotoRow[];
+};
+
+/** Arbitrary metadata stored in one checked column. JSON columns use last-write-wins, like text. */
+export type ItemDetails = {
+  barcodes: string[];
+  category: string;
+  datasheet_url: string;
+  favorite: boolean;
+  /** Unpack's own printed label, distinct from manufacturer barcodes. */
+  label: string | null;
+  manufacturer: string;
+  min_quantity_milli: number | null;
+  mpn: string;
+  purchase_url: string;
+  specs: Record<string, string>;
+  supplier: string;
+  tags: string[];
+  /** Decimal units are represented as integer thousandths, never floating point money. */
+  unit_cost_milli: number | null;
+};
+
+/** Arbitrary metadata stored in one checked column. JSON columns use last-write-wins, like text. */
+export type ItemDetailsInput = {
+  barcodes: string[];
+  category: string;
+  datasheet_url: string;
+  favorite: boolean;
+  /** Unpack's own printed label, distinct from manufacturer barcodes. */
+  label?: string | null;
+  manufacturer: string;
+  min_quantity_milli?: number | null;
+  mpn: string;
+  purchase_url: string;
+  specs: Record<string, string>;
+  supplier: string;
+  tags: string[];
+  /** Decimal units are represented as integer thousandths, never floating point money. */
+  unit_cost_milli?: number | null;
+};
+
+/** An image of an item. Bytes live in file storage, not in SQLite. */
+export type ItemPhotoRow = {
+  file: Id<"File"> | null;
+  id: Id<"ItemPhotoRow">;
+  item_id: Id<"ItemRow">;
+  /** image/jpeg, image/png or image/webp. */
+  kind: string;
+  name: string;
+  position: number;
+  size: number;
+};
+
+/** An image of an item. Bytes live in file storage, not in SQLite. */
+export type ItemPhotoRowInput = {
+  file?: Id<"File"> | null;
+  id: Id<"ItemPhotoRow">;
+  item_id: Id<"ItemRow">;
+  /** image/jpeg, image/png or image/webp. */
+  kind: string;
+  name: string;
+  position: number;
+  size: number;
+};
+
+/** A kind of thing in the inventory. Multiple physical copies can share this row. */
+export type ItemRow = {
+  archived: boolean;
+  /** Original barcode/QR contents. New manufacturer barcodes also live in details.barcodes. */
+  code: string | null;
+  created_at: number;
+  created_by: Id<"User">;
+  description: string;
+  details: ItemDetails;
+  edited_at: number;
+  id: Id<"ItemRow">;
+  location_id: Id<"LocationRow"> | null;
+  name: string;
+  note: string;
+  /** The original whole-unit delta. Do not change its type: old apps and sync depend on it. */
+  quantity: number;
+  /** Additional thousandths of a unit. quantity + quantity_milli / 1000 is the displayed stock. */
+  quantity_milli: number;
+  unit: string;
+};
+
+/** A kind of thing in the inventory. Multiple physical copies can share this row. */
+export type ItemRowInput = {
+  archived: boolean;
+  /** Original barcode/QR contents. New manufacturer barcodes also live in details.barcodes. */
+  code?: string | null;
+  created_at: number;
+  created_by: Id<"User">;
+  description: string;
+  details?: ItemDetailsInput;
+  edited_at: number;
+  id: Id<"ItemRow">;
+  location_id?: Id<"LocationRow"> | null;
+  name: string;
+  note: string;
+  /** The original whole-unit delta. Do not change its type: old apps and sync depend on it. */
+  quantity: number;
+  /** Additional thousandths of a unit. quantity + quantity_milli / 1000 is the displayed stock. */
+  quantity_milli?: number;
+  unit: string;
+};
+
+export type LabelBatch = {
+  batch: LabelBatchRow;
+  codes: string[];
+};
+
+/** A generated set of printable labels. Individual claims are in LabelClaimRow with target = "". */
+export type LabelBatchRow = {
+  count: number;
+  created_at: number;
+  created_by: Id<"User">;
+  id: Id<"LabelBatchRow">;
+  note: string;
+};
+
+/** An item or place owns a code. The code itself is part of the primary key: two devices cannot silently take the same label while offline. `kind` is `item` or `location` and `target` is its id. */
+export type LabelClaimRow = {
+  batch: Id<"LabelBatchRow"> | null;
+  code: string;
+  created_at: number;
+  id: Id<"LabelClaimRow">;
+  kind: string;
+  target: string;
+};
+
+/** Gives a stable batch history even after a code was used, released and generated again later. */
+export type LabelHistory = Record<string, never>;
+
+export type LabelHistoryRow = {
+  batch: Id<"LabelBatchRow">;
+  code: string;
+  created_at: number;
+  id: Id<"LabelHistoryRow">;
+};
+
+export type LocationDetails = {
+  code: string | null;
+  color: string | null;
+  description: string;
+};
+
+export type LocationDetailsInput = {
+  code?: string | null;
+  color?: string | null;
+  description: string;
+};
+
+/** A room, shelf, rack, box, bag or other place. Locations contain locations and items. */
+export type LocationRow = {
+  archived: boolean;
+  details: LocationDetails;
+  id: Id<"LocationRow">;
+  kind: string;
+  name: string;
+  /** Retained for compatibility with the first Unpack release. New description lives in details. */
+  note: string;
+  parent_id: Id<"LocationRow"> | null;
+  /** Optional cover photo. A typed file column also works with the encrypted native upload queue. */
+  photo: Id<"File"> | null;
+};
+
+/** A room, shelf, rack, box, bag or other place. Locations contain locations and items. */
+export type LocationRowInput = {
+  archived: boolean;
+  details?: LocationDetailsInput;
+  id: Id<"LocationRow">;
+  kind: string;
+  name: string;
+  /** Retained for compatibility with the first Unpack release. New description lives in details. */
+  note: string;
+  parent_id?: Id<"LocationRow"> | null;
+  /** Optional cover photo. A typed file column also works with the encrypted native upload queue. */
+  photo?: Id<"File"> | null;
+};
+
+export type MoveItems = {
+  items: Id<"ItemRow">[];
+  location?: Id<"LocationRow"> | null;
+};
+
+export type NextLabel = Record<string, never>;
+
+export type OrderPhotos = {
+  item: Id<"ItemRow">;
+  photos: Id<"ItemPhotoRow">[];
+};
+
+export type ReadActivity = {
+  before?: Id<"ActivityRow"> | null;
+  count: number;
+  target?: string | null;
+  target_kind?: string | null;
+};
+
+export type RemovePhoto = {
+  item: Id<"ItemRow">;
+  photo: Id<"ItemPhotoRow">;
+};
+
+/** Fields accepted for both creating and updating an item. The id identifies an update; ids and creation attribution are supplied by the trusted caller, never inferred from names or labels. */
+export type SaveItem = {
+  item: ItemRowInput;
+};
+
+export type SaveLocation = {
+  location: LocationRowInput;
+};
+
+export type SetArchived = {
+  archived: boolean;
+  id: string;
+  kind: string;
+};

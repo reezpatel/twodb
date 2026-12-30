@@ -1,5 +1,10 @@
 import type { Host as AnyHost, Id, Me, Shared, UploadLink } from "@twodb/app-kit/lib";
-import type { Methods as ContractMethods } from "./api/unpack.ts";
+import type {
+  Methods as ContractMethods, ItemDetails as GeneratedItemDetails, LocationDetails as GeneratedLocationDetails,
+  ItemRow as GeneratedItemRow, LocationRow as GeneratedLocationRow, ItemPhotoRow, LabelClaimRow,
+  LabelBatchRow, LabelHistoryRow, ActivityRow, InventoryRows as GeneratedInventoryRows, LabelBatch, CodeMatches, ImportError,
+  ImportResult,
+} from "./api/unpack.ts";
 
 export type LocationId = Id<"LocationRow">;
 export type ItemId = Id<"ItemRow">;
@@ -14,59 +19,13 @@ export type PhotoState = "waiting" | "uploading" | "ready" | "failed";
 export type ImageVersion = "small" | "large" | null;
 export type ArchiveKind = "item" | "location";
 
-export interface ItemDetails {
-  category: string;
-  label: string | null;
-  min_quantity_milli: number | null;
-  tags: string[];
-  barcodes: string[];
-  specs: Record<string, string>;
-  mpn: string;
-  manufacturer: string;
-  supplier: string;
-  unit_cost_milli: number | null;
-  purchase_url: string;
-  datasheet_url: string;
-  favorite: boolean;
-}
-export interface LocationDetails { description: string; color: string | null; code: string | null; /** Older Unpack builds stored the cover here; new rows use LocationRow.photo. */ photo?: FileId | null }
-
-export interface LocationRow {
-  id: LocationId;
-  name: string;
-  parent_id: LocationId | null;
-  kind: string;
-  note: string;
-  archived: boolean;
-  photo: FileId | null;
-  details: LocationDetails;
-}
-export interface ItemRow {
-  id: ItemId;
-  name: string;
-  description: string;
-  quantity: number;
-  quantity_milli: number;
-  unit: string;
-  location_id: LocationId | null;
-  code: string | null;
-  note: string;
-  created_by: UserId;
-  created_at: number;
-  edited_at: number;
-  archived: boolean;
-  details: ItemDetails;
-}
-export interface ItemPhotoRow { item_id: ItemId; id: PhotoId; name: string; kind: string; size: number; file: FileId | null; position: number }
-export interface LabelClaimRow { id: string; code: string; kind: "item" | "location" | ""; target: string; batch: BatchId | null; created_at: number }
-export interface LabelBatchRow { id: BatchId; count: number; note: string; created_by: UserId; created_at: number }
-export interface LabelHistoryRow { id: string; code: string; batch: BatchId; created_at: number }
-export interface ActivityRow { id: ActivityId; target_kind: string; target: string; target_name: string; action: string; detail: string; user_id: UserId | null; created_at: number }
-export interface InventoryRows { locations: LocationRow[]; items: ItemRow[]; photos: ItemPhotoRow[]; labels: LabelClaimRow[]; batches: LabelBatchRow[]; activity: ActivityRow[] }
-export interface LabelBatch { batch: LabelBatchRow; codes: string[] }
-export interface CodeMatches { raw: string; code: string | null; items: ItemRow[]; locations: LocationRow[]; generated: LabelClaimRow | null }
-export interface ImportError { row: number; error: string }
-export interface ImportResult { created: number; errors: ImportError[]; dry_run: boolean; columns: (string | null)[] }
+export type ItemDetails = GeneratedItemDetails;
+/** Older Unpack builds stored the cover here; new rows use LocationRow.photo. */
+export interface LocationDetails extends GeneratedLocationDetails { photo?: FileId | null }
+export interface LocationRow extends Omit<GeneratedLocationRow, "details"> { details: LocationDetails }
+export interface ItemRow extends Omit<GeneratedItemRow, "details"> { details: ItemDetails }
+export type { ItemPhotoRow, LabelClaimRow, LabelBatchRow, LabelHistoryRow, ActivityRow, LabelBatch, CodeMatches, ImportError, ImportResult };
+export interface InventoryRows extends Omit<GeneratedInventoryRows, "locations"> { locations: LocationRow[] }
 export interface ActivityQuery { target_kind?: string; target?: string; before?: ActivityId; count: number }
 
 export const TABLE = { location: "unpack__location", item: "unpack__item", photo: "unpack__item_photo" } as const;
