@@ -137,6 +137,10 @@ try {
   await fill("Opening balance", "1000");
   await click("Save account");
   await waitFor("document.body.innerText.includes('Everyday account')", "account saved through the real plugin");
+  // Focusing a message must not keep it forever; the timer pauses only for a mouse or active touch.
+  await evaluate("document.querySelector('[data-slot=toast]')?.setAttribute('tabindex','0'); document.querySelector('[data-slot=toast]')?.focus()");
+  await pause(4300);
+  assert.equal(await evaluate("document.querySelectorAll('[data-slot=toast]').length"), 0, "a focused success toast dismisses automatically");
   await open("/transactions");
   console.log("Browser: account created");
   await click("Add transaction");
