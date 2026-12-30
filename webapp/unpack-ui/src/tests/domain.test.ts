@@ -1,115 +1,166 @@
 import test from "node:test";
-import { checkItemFields, inventoryData, normalizeCode, validateQuantity } from "../data.ts";
-import { archivedCodeMatches, buildLocationTree, canArchiveLocation, canMoveLocation, codeMatches, descendantsOf, filterItems, locationPath, movePhoto, nextPhotoPosition, searchRank } from "../domain.ts";
-import type { Host, ItemFields, ItemPhotoRow, ItemRow, LocationRow } from "../types.ts";
+import assert from "node:assert/strict";
+import { inventoryData } from "../data.ts";
+import { blankItem, blankLocation } from "../data.ts";
+import { buildLocationTree, canArchiveLocation, canMoveLocation, codeMatches, descendantsOf, filterItems, filtersFrom, filterTree, flattenTree, groupActivity, itemPrintUrl, locationPath, lowStock, millstock, movePhoto, nextPhotoPosition, nextScanUndo, normalizeCode, parseDecimalMilli, scanReducer, searchRank, stockUnits, wedgeKey, type ScanEntry } from "../domain.ts";
+import { layoutById, perPage, printPageCount, printPages, DEFAULT_PRINT } from "../print.ts";
+import type { ActivityRow, Host, ItemPhotoRow, ItemRow, LocationRow } from "../types.ts";
 
-const at = (id: string, name: string, parent_id: string | null = null, archived = false): LocationRow => ({ id: id as LocationRow["id"], name, parent_id: parent_id as LocationRow["parent_id"], kind: "box", note: "", archived });
-const item = (id: string, name: string, extra: Partial<ItemRow> = {}): ItemRow => ({ id: id as ItemRow["id"], name, description: "", quantity: 1, unit: "piece", location_id: null, code: null, note: "", created_by: "u" as ItemRow["created_by"], created_at: 1, edited_at: 1, archived: false, ...extra });
+const at = (id: string, name: string, parent_id: string | null = null, archived = false): LocationRow => ({ ...blankLocation(parent_id), id: id as LocationRow["id"], name, kind: "box", archived });
+const item = (id: string, name: string, extra: Partial<ItemRow> = {}): ItemRow => ({ ...blankItem(), id: id as ItemRow["id"], name, quantity: 1, ...extra, details: { ...blankItem().details, ...extra.details } });
+const inventory = { items: [], locations: [], photos: [], labels: [], batches: [], activity: [] };
 
-test("code normalization preserves meaningful zeroes and URL payloads as text", () => {
-  if (normalizeCode("  0012300  ") !== "0012300") throw new Error("leading zeroes changed");
-  if (normalizeCode(" https://example.test/?a=1 ") !== "https://example.test/?a=1") throw new Error("URL changed");
-  if (normalizeCode("   ") !== "") throw new Error("blank code not empty");
-  let refused = false;
-  try { normalizeCode("bad\0code"); } catch { refused = true; }
-  if (!refused) throw new Error("NUL accepted");
+test("legacy filter/sort parameters and unplaced transitions stay unambiguous", () => {
+  assert.equal(filtersFrom(new URLSearchParams("locationId=root&sort=updated")).location, "root");
+  assert.equal(filtersFrom(new URLSearchParams("sort=updated")).sort, "edited");
+  assert.equal(filtersFrom(new URLSearchParams("sort=created")).sort, "created");
+  assert.equal(filtersFrom(new URLSearchParams("sort=unknown")).sort, "name");
+  const locations = [at("root", "Room"), at("box", "Box", "root")], rows = [item("1", "Unplaced"), item("2", "Nested", { location_id: "box" as ItemRow["location_id"] })];
+  const filters = filtersFrom(new URLSearchParams("locationId=root&sort=quantity"));
+  assert.deepEqual(filterItems(rows, locations, filters).map((i) => i.id), ["2"]);
 });
 
-test("code matches are exact, active-only and duplicates remain candidates", () => {
-  const rows = [item("b", "Second", { code: "001" }), item("a", "First", { code: "001" }), item("c", "Wrong", { code: "0001" }), item("d", "Archived", { code: "001", archived: true })];
-  const matches = codeMatches(rows, " 001 ");
-  if (matches.map((i) => i.name).join() !== "First,Second") throw new Error("wrong matches");
-  if (archivedCodeMatches(rows, "001").length !== 1) throw new Error("archived-only lookup missing");
+test("printed native links resolve through the public hub compatibility route", () => {
+  assert.equal(itemPrintUrl("https://twodb.example", "http://tauri.localhost", "", true, "K7QM2X"), "https://twodb.example/unpack/c/K7QM2X");
+  assert.equal(itemPrintUrl(undefined, "https://app.example", "/w/one/unpack", false, "A/B"), "https://app.example/w/one/unpack/c/A%2FB");
 });
 
-test("location paths, subtree filters and cycles are bounded", () => {
+test("place photo uses the typed location file column for native and web uploads", async () => {
+  const calls: { method: string; params: Record<string, unknown> }[] = [];
+  const host = {
+    async call(method: string, params: Record<string, unknown>) { calls.push({ method, params }); return method === "kernel.file.upload_link" ? { url: "new:photo", headers: [] } : null },
+    async sendFile() {}, canWorkOffline: true,
+  } as unknown as Host;
+  const data = inventoryData(host), location = blankLocation(), photo = { file: new File(["photo"], "place.jpg", { type: "image/jpeg" }), name: "place.jpg", kind: "image/jpeg", size: 5, fileId: "file-1" as ItemPhotoRow["file"] };
+  await data.uploadPlacePhoto(location, { ...photo, fileId: photo.fileId! });
+  assert.equal(calls[0]?.method, "unpack.location.save");
+  assert.equal(calls[1]?.method, "kernel.file.upload_link");
+  assert.deepEqual(calls[1]?.params, { table: "unpack__location", key: [location.id], file: "file-1", kind: "image/jpeg", size: 5 });
+  assert.equal(calls[2]?.method, "kernel.file.finish");
+});
+
+test("codes preserve meaningful zeroes, URL payloads and duplicates", () => {
+  assert.equal(normalizeCode("  0012300  "), "0012300");
+  assert.equal(normalizeCode(" https://example.test/?a=1 "), "https://example.test/?a=1");
+  assert.throws(() => normalizeCode("bad\0code"));
+  const rows = [item("b", "Second", { code: "001" }), item("a", "First", { details: { ...blankItem().details, barcodes: ["001"] } }), item("c", "Wrong", { code: "0001" }), item("d", "Archived", { code: "001", archived: true })];
+  assert.deepEqual(codeMatches(rows, " 001 ").map((i) => i.id), ["a", "b"]);
+});
+
+test("location paths, tree filtering and cycles stay bounded and repairable", () => {
   const locations = [at("root", "Room"), at("shelf", "Shelf", "root"), at("box", "Box", "shelf"), at("orphan", "Orphan", "missing"), at("cycle", "Cycle", "cycle")];
-  if (locationPath("box" as LocationRow["id"], locations).map((l) => l.name).join() !== "Room,Shelf,Box") throw new Error("wrong path");
-  if (descendantsOf("root" as LocationRow["id"], locations).size !== 3) throw new Error("wrong subtree");
-  const tree = buildLocationTree(locations);
-  if (tree.length !== 3) throw new Error(`invalid/orphaned roots should remain repairable: ${tree.length}`);
-  if (locationPath("cycle" as LocationRow["id"], locations).length !== 1) throw new Error("cycle did not terminate");
+  assert.deepEqual(locationPath("box" as LocationRow["id"], locations).map((l) => l.id), ["root", "shelf", "box"]);
+  assert.equal(descendantsOf("root" as LocationRow["id"], locations).size, 3);
+  assert.equal(buildLocationTree(locations).length, 3);
+  assert.equal(locationPath("cycle" as LocationRow["id"], locations).length, 1);
+  const matches = flattenTree(filterTree(locations, "box"));
+  assert.ok(matches.some((l) => l.location.id === "box"));
+  assert.ok(matches.some((l) => l.location.id === "root"), "matching children retain ancestors");
 });
 
-test("search ranks exact code and name before notes and supports filters/sorts", () => {
+test("rich filters search specs/tags/MPN/barcodes and exact subtree/direct boundaries", () => {
   const locations = [at("root", "Room"), at("box", "Box", "root")];
-  const rows = [item("1", "Battery", { code: "123", note: "AA" }), item("2", "Spare batteries", { description: "AA cells", location_id: "box" as ItemRow["location_id"] }), item("3", "Charger", { note: "for batteries", quantity: 4 }), item("4", "Old battery", { code: "123", archived: true })];
-  const found = filterItems(rows, locations, { text: "batter", location: null, subtree: true, unlocated: false, archived: false, sort: "name" });
-  if (found.map((i) => i.id).join() !== "1,2,3") throw new Error(`bad ranking ${found.map((i) => i.id)}`);
-  if (searchRank(rows[0]!, "123") !== 0) throw new Error("exact code not first");
-  const subtree = filterItems(rows, locations, { text: "", location: "root" as LocationRow["id"], subtree: true, unlocated: false, archived: false, sort: "quantity" });
-  if (subtree.map((i) => i.id).join() !== "2") throw new Error("subtree filter failed");
-  const direct = filterItems(rows, locations, { text: "", location: "root" as LocationRow["id"], subtree: false, unlocated: false, archived: false, sort: "name" });
-  if (direct.length !== 0) throw new Error("direct filter included descendant");
+  const rows = [
+    item("1", "Battery", { code: "123", note: "AA", details: { ...blankItem().details, tags: ["power"], specs: { Voltage: "3.7V" } } }),
+    item("2", "Spare batteries", { description: "AA cells", location_id: "box" as ItemRow["location_id"], quantity: 2, quantity_milli: 500, details: { ...blankItem().details, mpn: "AA-4" } }),
+    item("3", "Charger", { note: "for batteries", quantity: 4 }),
+    item("4", "Old battery", { code: "123", archived: true }),
+  ];
+  assert.deepEqual(filterItems(rows, locations, { text: "batter", location: null, subtree: true, unlocated: false, archived: false, sort: "name" }).map((i) => i.id), ["1", "2", "3"]);
+  assert.equal(searchRank(rows[0]!, "123"), 0);
+  assert.equal(filterItems(rows, locations, { text: "3.7", location: null, subtree: true, unlocated: false, archived: false, sort: "name" }).length, 1);
+  assert.deepEqual(filterItems(rows, locations, { text: "", location: "root" as LocationRow["id"], subtree: true, unlocated: false, archived: false, sort: "quantity" }).map((i) => i.id), ["2"]);
+  assert.equal(filterItems(rows, locations, { text: "", location: "root" as LocationRow["id"], subtree: false, unlocated: false, archived: false, sort: "name" }).length, 0);
+  assert.equal(filterItems(rows, locations, { text: "", location: null, subtree: true, unlocated: false, archived: false, sort: "name", tag: "power" }).length, 1);
 });
 
-test("archive and move guards never allow recursive or cyclic changes", () => {
+test("move/archive guards refuse recursive and cyclic changes", () => {
   const locations = [at("root", "Room"), at("box", "Box", "root"), at("old", "Old", null, true)];
   const rows = [item("1", "Thing", { location_id: "root" as ItemRow["location_id"] })];
-  if (!canArchiveLocation(locations[0]!, locations, rows)?.includes("Move")) throw new Error("nonempty archive allowed");
-  if (canArchiveLocation(locations[1]!, locations, []) !== null) throw new Error("empty archive refused");
-  if (canMoveLocation("root" as LocationRow["id"], "box" as LocationRow["id"], locations)) throw new Error("descendant parent accepted");
-  if (canMoveLocation("box" as LocationRow["id"], "old" as LocationRow["id"], locations)) throw new Error("archived parent accepted");
-  if (!canMoveLocation("box" as LocationRow["id"], null, locations)) throw new Error("root move refused");
+  assert.match(canArchiveLocation(locations[0]!, locations, rows) ?? "", /Move/);
+  assert.equal(canArchiveLocation(locations[1]!, locations, []), null);
+  assert.equal(canMoveLocation("root" as LocationRow["id"], "box" as LocationRow["id"], locations), false);
+  assert.equal(canMoveLocation("box" as LocationRow["id"], "old" as LocationRow["id"], locations), false);
+  assert.equal(canMoveLocation("box" as LocationRow["id"], null, locations), true);
 });
 
-test("quantity validation and photo ordering keep numeric invariants", () => {
-  validateQuantity(0);
-  validateQuantity(-2, true);
-  for (const n of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-    let refused = false;
-    try { validateQuantity(n); } catch { refused = true; }
-    if (!refused) throw new Error(`quantity accepted: ${n}`);
-  }
+test("stock uses quantity*1000 + quantity_milli exactly, including decimal thresholds", () => {
+  const value = item("i", "Wire", { quantity: 12, quantity_milli: 375, details: { ...blankItem().details, min_quantity_milli: 13000 } });
+  assert.equal(millstock(value), 12375);
+  assert.equal(stockUnits(value), 12.375);
+  assert.equal(lowStock(value), true);
+  assert.equal(parseDecimalMilli("12.375"), 12375);
+  assert.equal(parseDecimalMilli("-0.005", true), -5);
+  assert.throws(() => parseDecimalMilli("1.2345"));
+  assert.throws(() => parseDecimalMilli("-1"));
+  assert.throws(() => parseDecimalMilli("1e3"));
+});
+
+test("photo ordering remains deterministic", () => {
   const photo = (id: string, position: number): ItemPhotoRow => ({ id: id as ItemPhotoRow["id"], item_id: "i" as ItemPhotoRow["item_id"], name: id, kind: "image/jpeg", size: 1, file: null, position });
   const photos = [photo("b", 1024), photo("a", 0), photo("c", 2048)];
-  if (nextPhotoPosition(photos) !== 3072) throw new Error("bad next position");
-  if (movePhoto(photos, "b", -1).map((p) => p.id).join() !== "b,a,c") throw new Error("move earlier failed");
-  if (movePhoto(photos, "a", -1).map((p) => p.id).join() !== "a,b,c") throw new Error("first moved out of bounds");
+  assert.equal(nextPhotoPosition(photos), 3072);
+  assert.deepEqual(movePhoto(photos, "b", -1).map((p) => p.id), ["b", "a", "c"]);
+  assert.deepEqual(movePhoto(photos, "a", -1).map((p) => p.id), ["a", "b", "c"]);
 });
 
-test("field checks trim names and keep description/note separate", () => {
-  const fields: ItemFields = { name: "  Batteries ", description: "AA", quantity: 12, unit: " pack ", location_id: null, code: " 001 ", note: "Top drawer" };
-  const checked = checkItemFields(fields);
-  if (checked.name !== "Batteries" || checked.unit !== "pack" || checked.code !== "001" || checked.description !== "AA" || checked.note !== "Top drawer") throw new Error("normalization failed");
+test("print stocks preserve exact geometry, first-sheet offset, copies and roll pages", () => {
+  const sheet = layoutById("a4-5x13"), labels = Array.from({ length: 65 }, (_, i) => ({ code: `C${i}`, display: `C${i}` }));
+  assert.equal(sheet.labelW, 38.1); assert.equal(sheet.marginLeft, 4.75); assert.equal(perPage(sheet), 65);
+  const pages = printPages(labels, sheet, { ...DEFAULT_PRINT, offset: 5 });
+  assert.equal(pages.length, 2); assert.deepEqual(pages[0]!.slice(0, 5), [null, null, null, null, null]); assert.equal(pages[0]!.length, 65);
+  assert.equal(printPages(labels.slice(0, 2), sheet, { ...DEFAULT_PRINT, copies: 2 })[0]!.length, 4);
+  assert.equal(printPageCount(65, sheet, { ...DEFAULT_PRINT, offset: 5 }), 2);
+  const roll = layoutById("roll-50x25"), rollPages = printPages(labels.slice(0, 2), roll, { ...DEFAULT_PRINT, offset: 50, copies: 2 });
+  assert.equal(rollPages.length, 4); assert.equal(rollPages[0]!.length, 1); assert.equal(rollPages[0]![0]!.code, "C0");
 });
 
-test("adapter sends only the requested additive delta even when the total is edited", async () => {
-  const calls: { method: string; params: Record<string, unknown> }[] = [];
-  const current = item("i", "Batteries", { quantity: 4 });
-  const host = {
-    async call(method: string, params: Record<string, unknown>) {
-      calls.push({ method, params });
-      if (method === "unpack.inventory") return { items: [current], locations: [], photos: [] };
-      return current;
-    },
-  } as unknown as Host;
-  const inventory = inventoryData(host);
-  // The editor computes requestedTotal - displayedTotal; the transport only sees that delta.
-  const requestedTotal = 10;
-  await inventory.adjustQuantity(current, requestedTotal - current.quantity);
-  const call = calls.find((c) => c.method === "unpack.item.quantity");
-  if (!call || (call.params as { delta: number }).delta !== 6) throw new Error("wrong editor correction delta");
+test("scan reducer is newest-first/bounded and stock/move undo targets the original state", () => {
+  const entries: ScanEntry[] = [{ id: 1, raw: "old", at: 1, status: "done" }];
+  const added = scanReducer(entries, { type: "add", entry: { id: 2, raw: "new", at: 2, status: "pending" } });
+  assert.deepEqual(added.map((e) => e.id), [2, 1]);
+  assert.equal(scanReducer(added, { type: "patch", id: 2, patch: { text: "done", status: "done" } })[0]!.text, "done");
+  assert.deepEqual(scanReducer(added, { type: "clear" }), []);
+  const value = item("i", "Thing", { location_id: "old" as ItemRow["location_id"], quantity: 2 });
+  assert.deepEqual(nextScanUndo("putaway", value, "new" as LocationRow["id"]), { kind: "move", items: ["i"], location: "old" });
+  assert.deepEqual(nextScanUndo("stockIn", value, null), { kind: "quantity", item: "i", deltaMilli: -1000, reason: "scan undo" });
+  assert.deepEqual(nextScanUndo("stockOut", value, null), { kind: "quantity", item: "i", deltaMilli: 1000, reason: "scan out undo" });
+  assert.deepEqual(nextScanUndo("stockOut", item("e", "Empty", { quantity: 0 }), null), { error: "Not enough stock to take one." });
 });
-test("online adapter submits additive quantities and keeps immutable fields", async () => {
-  const calls: { method: string; params: Record<string, unknown> }[] = [];
-  const current = item("i", "Batteries", { quantity: 4 });
-  const snapshot = { items: [current], locations: [], photos: [] };
-  const host = {
-    async call(method: string, params: Record<string, unknown>) {
-      calls.push({ method, params });
-      if (method === "unpack.inventory") return snapshot;
-      return current;
-    },
-  } as unknown as Host;
-  const inventory = inventoryData(host);
-  await inventory.adjustQuantity(current, -1);
-  const quantity = calls.at(-1);
-  if (quantity?.method !== "unpack.item.quantity" || (quantity.params as { delta?: number }).delta !== -1) throw new Error("quantity was not additive");
-  const inserted = await inventory.activeItems({ archived: false, skip: 0, count: 100 });
-  if (inserted.next !== null || inserted.items.length !== 1) throw new Error("pagination failed");
-  await inventory.updateItem(current, { name: "AA batteries", description: "", unit: "piece", location_id: null, code: null, note: "" });
-  const update = calls.at(-1);
-  const saved = (update?.params as { item: ItemRow }).item;
-  if (update?.method !== "unpack.item.save" || saved.created_at !== current.created_at || saved.created_by !== current.created_by) throw new Error("ordinary update rewrote immutable fields");
+
+test("wedge parsing requires fast input, minimum length and Enter", () => {
+  assert.deepEqual(wedgeKey("", "A", 100), { buffer: "A" });
+  assert.deepEqual(wedgeKey("AB", "C", 10), { buffer: "ABC" });
+  assert.deepEqual(wedgeKey("ABC", "Enter", 10), { buffer: "" });
+  assert.deepEqual(wedgeKey("ABCD", "Enter", 10), { buffer: "", scan: "ABCD" });
+});
+
+test("activity grouping keeps newest entries in local-day groups", () => {
+  const now = new Date(2026, 5, 10, 12), row = (id: string, date: Date): ActivityRow => ({ id: id as ActivityRow["id"], target_kind: "item", target: "i", target_name: "Item", action: "updated", detail: "{}", user_id: null, created_at: date.getTime() });
+  assert.deepEqual(groupActivity([row("1", now), row("2", new Date(2026, 5, 10, 1)), row("3", new Date(2026, 5, 9, 23))], now).map((g) => [g.label, g.entries.length]), [["Today", 2], ["Yesterday", 1]]);
+});
+
+test("typed adapter sends snake_case milli quantity and complete contract payloads", async () => {
+  const calls: { method: string; params: Record<string, unknown> }[] = [], current = item("i", "Batteries", { quantity: 4 });
+  const host = { async call(method: string, params: Record<string, unknown>) { calls.push({ method, params }); if (method === "unpack.inventory") return { ...inventory, items: [current] }; if (method === "unpack.item.quantity") return current; if (method === "unpack.item.save") return current; if (method === "unpack.item.move") return [current]; return null } } as unknown as Host;
+  const data = inventoryData(host);
+  await data.changeQuantity(current.id, 6375, "editor");
+  const quantity = calls.at(-1)!;
+  assert.equal(quantity.method, "unpack.item.quantity"); assert.deepEqual(quantity.params, { item: "i", delta_milli: 6375, reason: "editor" });
+  await data.archive("item", current.id, true); assert.deepEqual(calls.at(-1)!.params, { kind: "item", id: "i", archived: true });
+  await data.moveItems([current.id], null); assert.deepEqual(calls.at(-1)!.params, { items: ["i"], location: null });
+  await data.activity({ target_kind: "item", target: "i", count: 60 }); assert.deepEqual(calls.at(-1)!.params, { target_kind: "item", target: "i", count: 60 });
+  await data.importCsv("Name\nA", true); assert.deepEqual(calls.at(-1)!.params, { csv: "Name\nA", dry_run: true });
+});
+
+
+test("QR labels and arbitrary deep links use the standard qrcode matrix", async () => {
+  const { qrMatrix, qrPath } = await import("../qr.ts");
+  const { default: QRCode } = await import("qrcode");
+  for (const text of ["K7QM2X", "https://app.twodb.io/w/test/unpack/c/K7QM2X?long=1&x=2", "é☃", "x".repeat(500)]) {
+    const actual = qrMatrix(text), expected = QRCode.create(text, { errorCorrectionLevel: "M" }).modules;
+    assert.deepEqual(actual, Array.from({ length: expected.size }, (_, y) => Array.from({ length: expected.size }, (_, x) => !!expected.data[y * expected.size + x])));
+    assert.ok(qrPath(text).d.startsWith("M"));
+  }
+  assert.notDeepEqual(qrPath("K7QM2X").d, qrPath("K7QM2Y").d);
 });

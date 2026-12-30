@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="scan" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/scan">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="io.twodb.unpack" android:targetClass="io.twodb.unpack.MainActivity">
+      <data android:scheme="unpack" android:host="scan" />
+    </intent>
+  </shortcut>
+</shortcuts>

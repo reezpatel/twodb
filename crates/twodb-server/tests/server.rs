@@ -691,6 +691,8 @@ async fn the_files_of_the_hub() {
     let policy = start.headers()["content-security-policy"].to_str().unwrap().to_string();
     assert!(policy.contains("default-src 'none'") && policy.contains("frame-ancestors 'none'") && policy.contains("script-src 'self';"));
     assert_eq!(start.headers()["cache-control"], "no-cache");
+    assert_eq!(start.headers()["permissions-policy"], "camera=(self), microphone=(), display-capture=()");
+    assert!(policy.contains("worker-src 'self' blob:"), "the packaged scanner's WASM worker is allowed");
     let html = start.text().await.unwrap();
     for path in ["/sign-in", "/w/x/members", "/..%2f..%2fCargo.toml", "/api.txt"] {
         assert_eq!(get(path).await.unwrap().text().await.unwrap(), html, "{path}");

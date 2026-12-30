@@ -1,95 +1,68 @@
-//! Online web calls. The same row checks also run again through the transaction.
-use crate::{Cx, now};
+//! Online calls and local calls share `unpack-core`; these functions only provide the SDK transaction.
+use crate::{Cx, store::Store};
+use twodb_contract::Returns;
 use twodb_sdk::prelude::*;
 use unpack_api::*;
-use unpack_core::{code, error, gone};
+use unpack_core::store::Rows;
+use unpack_core::{
+    activity, attach_photo, change_quantity, delete_item, delete_location, export_csv, find_code, generate_labels, import_csv, inventory,
+    move_items, next_label, order_photos, remove_photo, save_item, save_location, set_archived,
+};
 
 pub fn register(r: &mut Registrar<crate::Unpack>) {
-    r.method(inventory);
-    r.method(save_location);
-    r.method(save_item);
+    r.method(read_inventory);
+    r.method(write_item);
     r.method(quantity);
-    r.method(archive_item);
-    r.method(archive_location);
-    r.method(attach_photo);
-    r.method(remove_photo);
-    r.method(order_photos);
-    r.method(find_code);
+    r.method(remove_item);
+    r.method(move_stock);
+    r.method(write_location);
+    r.method(remove_location);
+    r.method(archive);
+    r.method(add_photo);
+    r.method(remove_image);
+    r.method(order_images);
+    r.method(labels);
+    r.method(label_history);
+    r.method(next);
+    r.method(resolve);
+    r.method(read_activity);
+    r.method(csv_import);
+    r.method(csv_export);
 }
-async fn inventory(cx: Cx, _: Inventory) -> Result<InventoryRows> {
-    cx.db().tx(|tx| Ok(InventoryRows { locations: tx.all(LocationRow::query())?, items: tx.all(ItemRow::query())?, photos: tx.all(ItemPhotoRow::query())? })).await
-}
-async fn save_location(cx: Cx, r: SaveLocation) -> Result<LocationRow> {
-    cx.db().tx(move |tx| {
-        let row = LocationRow { name: r.location.name.trim().into(), note: r.location.note.trim().into(), ..r.location };
-        if tx.get::<LocationRow>(&row.id)?.is_some() { tx.edit(&row.id, |old: &mut LocationRow| *old = row.clone()) } else { tx.insert(&row).map(|_| row) }
-    }).await
-}
-async fn save_item(cx: Cx, r: SaveItem) -> Result<ItemRow> {
-    let user = cx.user()?;
-    let old = cx.db().get::<ItemRow>(r.item.id).await?;
-    if let Some(old) = &old && (old.created_by != r.item.created_by || old.created_at != r.item.created_at) {
-        return Err(unpack_core::invalid("Who created an item and when cannot be changed."));
-    }
-    cx.db().tx(move |tx| {
-        let old = old;
-        let mut row = ItemRow {
-            name: r.item.name.trim().into(), unit: r.item.unit.trim().into(), code: r.item.code.as_deref().map(code).filter(|c| !c.is_empty()),
-            edited_at: now(), ..r.item
-        };
-        match old {
-            Some(old) => {
-                row.created_by = old.created_by;
-                row.created_at = old.created_at;
-                // Quantity has its own additive method. A whole-row web save must not overwrite concurrent +/-.
-                let edited = row.clone();
-                tx.edit(&row.id, |current: &mut ItemRow| {
-                    let quantity = current.quantity;
-                    *current = edited.clone();
-                    current.quantity = quantity;
-                })
-            }
-            None => {
-                row.created_by = user;
-                row.created_at = now();
-                tx.insert(&row).map(|_| row)
-            }
+
+macro_rules! reads {
+    ($($name:ident: $request:ty => $f:expr;)*) => {$(
+        async fn $name(cx: Cx, request: $request) -> Result<<$request as Returns>::Output> {
+            cx.db().tx(move |tx| $f(&Store(tx), request)).await
         }
-    }).await
+    )*};
 }
-async fn quantity(cx: Cx, r: ChangeQuantity) -> Result<ItemRow> {
-    unpack_core::delta(r.delta)?;
-    cx.db().tx(move |tx| {
-        let old = tx.get::<ItemRow>(&r.item)?.ok_or_else(gone)?;
-        let total = old.quantity.checked_add(r.delta).ok_or_else(|| error("unpack.quantity", "This quantity is too large."))?;
-        if total < 0 { return Err(error("unpack.quantity", "Quantity cannot be below zero.")); }
-        tx.edit(&r.item, |i: &mut ItemRow| (i.quantity, i.edited_at) = (total, now()))
-    }).await
+macro_rules! writes {
+    ($($name:ident: $request:ty => $f:expr;)*) => {$(
+        async fn $name(cx: Cx, request: $request) -> Result<<$request as Returns>::Output> {
+            cx.db().tx(move |tx| $f(&Store(tx), request)).await
+        }
+    )*};
 }
-async fn archive_item(cx: Cx, r: ArchiveItem) -> Result<ItemRow> {
-    cx.db().tx(move |tx| tx.edit(&r.item, |i: &mut ItemRow| (i.archived, i.edited_at) = (r.archived, now()))).await
+reads! {
+    read_inventory: Inventory => inventory;
+    label_history: LabelHistory => |s: &Store, _: LabelHistory| s.all(LabelHistoryRow::query());
+    next: NextLabel => |s: &Store, _: NextLabel| next_label(s);
+    resolve: FindCode => find_code;
+    read_activity: ReadActivity => activity;
+    csv_export: ExportCsv => export_csv;
 }
-async fn archive_location(cx: Cx, r: ArchiveLocation) -> Result<LocationRow> {
-    cx.db().tx(move |tx| tx.edit(&r.location, |l: &mut LocationRow| l.archived = r.archived)).await
-}
-async fn attach_photo(cx: Cx, r: AttachPhoto) -> Result<ItemPhotoRow> {
-    cx.db().tx(move |tx| {
-        if tx.get::<ItemPhotoRow>(&(r.photo.item_id, r.photo.id))?.is_some() { return Err(error("unpack.invalid", "This photo was attached already.")); }
-        tx.insert(&r.photo).map(|_| r.photo)
-    }).await
-}
-async fn remove_photo(cx: Cx, r: RemovePhoto) -> Result<()> {
-    cx.db().delete::<ItemPhotoRow>((r.item, r.photo)).await.map(drop)
-}
-async fn order_photos(cx: Cx, r: OrderPhotos) -> Result<()> {
-    cx.db().tx(move |tx| {
-        let existing = tx.all(ItemPhotoRow::query().filter(ItemPhotoRow::ITEM_ID.eq(r.item)))?;
-        if existing.len() != r.photos.len() || existing.iter().any(|p| !r.photos.contains(&p.id)) { return Err(error("unpack.invalid", "The photos changed. Refresh before ordering them.")); }
-        for (position, id) in r.photos.into_iter().enumerate() { tx.edit::<ItemPhotoRow>(&(r.item, id), |p| p.position = position as i64)?; }
-        Ok(())
-    }).await
-}
-async fn find_code(cx: Cx, r: FindCode) -> Result<Vec<ItemRow>> {
-    let code = code(&r.code);
-    cx.db().tx(move |tx| Ok(tx.all(ItemRow::query().filter(ItemRow::CODE.eq(Some(code))).filter(ItemRow::ARCHIVED.eq(r.archived)))?)).await
+writes! {
+    write_item: SaveItem => save_item;
+    quantity: ChangeQuantity => change_quantity;
+    remove_item: DeleteItem => delete_item;
+    move_stock: MoveItems => move_items;
+    write_location: SaveLocation => save_location;
+    remove_location: DeleteLocation => delete_location;
+    archive: SetArchived => set_archived;
+    add_photo: AttachPhoto => attach_photo;
+    remove_image: RemovePhoto => remove_photo;
+    order_images: OrderPhotos => order_photos;
+    labels: GenerateLabels => generate_labels;
+    csv_import: ImportCsv => import_csv;
 }

@@ -1,90 +1,45 @@
-import { AskDialog, messageOf, useToasts } from "@twodb/app-kit";
-import { Alert, Badge, Breadcrumb, Button, CopyField, Page, Stack, Text } from "@twodb/blocks";
-import { Archive, ArrowLeft, MapPin, Pencil, RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
-import { locationPath, pathLabel, restoreItemProblem } from "../domain.ts";
-import { useItem, useLocations, useRefresh } from "../hooks.ts";
+import { useQuery } from "@tanstack/react-query";
+import { messageOf, useToasts } from "@twodb/app-kit";
+import { Badge, Button, Card, Field, Grid, IconButton, Input, Markdown, Progress, Section, Text } from "@twodb/blocks";
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Barcode, Copy, ExternalLink, FileText,  MapPin, MoveRight, Pencil, Printer, QrCode, ScanLine, Star, Tag, Trash2 } from "lucide-react";
 import { useUnpack } from "../context.tsx";
-import { PhotoManager } from "../parts/Photos.tsx";
-import { Quantity } from "../parts/Quantity.tsx";
-import { Problem } from "../parts/Status.tsx";
-import type { ItemId } from "../types.ts";
+import { displayCode, formatMoney, formatQty, lowStock, millstock, parseDecimalMilli, pathLabel, sortedPhotos, stockUnits } from "../domain.ts";
+import {} from "../catalog.ts";
+import { Activity, CategoryBadge, Confirm, Header, Link, NotFound, QrSvg, StockButton, Thumb, usePhoto, useRun } from "../common.tsx";
+import { PlacePicker } from "../Places.tsx";
+import type { ItemPhotoRow } from "../types.ts";
 
-export function ItemPage({ id: given, editing = false }: { id?: ItemId; editing?: boolean }) {
-  const params = useParams();
-  const id = given ?? params.id as ItemId | undefined;
-  const item = useItem(id);
-  const locations = useLocations();
-  const { data } = useUnpack();
-  const refresh = useRefresh();
-  const navigate = useNavigate();
-  const { toast } = useToasts();
-  const [archive, setArchive] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  if (item.isPending || locations.isPending) return <Page><Text variant="muted">Opening item…</Text></Page>;
-  if (item.error) return <Problem error={item.error} retry={() => void item.refetch()} />;
-  if (!item.data) return <Page><Alert tone="warning" title="Item not found" action={{ label: "Back to items", onClick: () => navigate("/") }}>It may have been removed, or you may no longer have access to it.</Alert></Page>;
-  const current = item.data;
-  const allLocations = locations.data ?? [];
-  const path = locationPath(current.location_id, allLocations);
-  const locationSummary = pathLabel(current.location_id, allLocations);
-  void path;
-  const restoreProblem = current.archived ? restoreItemProblem(current, allLocations) : null;
-
-  const quantity = async (delta: number) => {
-    setBusy(true);
-    try {
-      await data.adjustQuantity(current, delta);
-      await refresh();
-    } catch (error) {
-      toast(messageOf(error), { tone: "error" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Page width="wide" padding="lg" className="mx-auto max-w-5xl">
-      <Stack gap="lg">
-        <Breadcrumb items={[{ label: "Items", href: "/unpack/", onOpen: () => navigate("/") }, { label: current.name }]} />
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-sans text-2xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{current.name}</h1>
-              {current.archived ? <Badge icon={<Archive />}>Archived</Badge> : null}
-            </div>
-            <button type="button" onClick={() => current.location_id && navigate(`/locations/${current.location_id}`)} className="mt-1 flex items-center gap-1.5 rounded-sm text-left text-sm text-ink-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep"><MapPin className="size-4 shrink-0" />{locationSummary}</button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => navigate(editing ? `/items/${current.id}` : `/items/${current.id}/edit`)}>{editing ? <ArrowLeft /> : <Pencil />}{editing ? "Back to details" : "Edit item"}</Button>
-            <Button variant={current.archived ? "secondary" : "outline"} disabled={!!restoreProblem} title={restoreProblem ?? undefined} onClick={() => setArchive(true)}>{current.archived ? <RotateCcw /> : <Archive />}{current.archived ? "Restore" : "Archive"}</Button>
-          </div>
-        </div>
-        {restoreProblem ? <Alert tone="warning">{restoreProblem} Open the editor to move it first.</Alert> : null}
-        {current.quantity < 0 ? <Alert tone="warning" title="This total needs correction">A concurrent offline adjustment produced {current.quantity}. Open the editor and enter the correct total.</Alert> : null}
-        <div className="grid gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(260px,1fr)] md:items-start">
-          <PhotoManager item={current} compact={editing} />
-          <aside className="grid gap-5 rounded-xl border border-outline bg-elevation-2 p-4 md:sticky md:top-0">
-            <div>
-              <Text variant="label">Quantity</Text>
-              <div className="mt-2 flex flex-wrap items-center gap-2"><Quantity item={current} busy={busy} large onChange={(delta) => void quantity(delta)} /></div>
-              <p className="mt-2 text-xs text-ink-muted">Each change is additive, so updates from other devices still count.</p>
-            </div>
-            <Property label="Unit" value={current.unit} />
-            {current.description ? <Property label="Description" value={current.description} /> : null}
-            {current.note ? <Property label="Notes" value={current.note} /> : null}
-            {current.code ? <div className="grid gap-1.5"><Text variant="label">Barcode / QR contents</Text><CopyField value={current.code} label={`Code for ${current.name}`} /><p className="text-xs text-ink-muted">Inert text — never opened as a link.</p></div> : null}
-            <div className="border-t border-outline pt-3 text-xs text-ink-muted">Added {new Date(current.created_at).toLocaleDateString()} · Edited {new Date(current.edited_at).toLocaleString()}</div>
-          </aside>
-        </div>
-      </Stack>
-      {archive ? <AskDialog title={current.archived ? "Restore this item?" : "Archive this item?"} submit={current.archived ? "Restore item" : "Archive item"} danger={!current.archived} areas={["items", "photos"]} run={() => data.archiveItem(current, !current.archived)} done={current.archived ? "Item restored" : "Item archived"} leave={current.archived ? undefined : () => navigate("/")} onClose={() => setArchive(false)}>{current.archived ? "It will appear in your active inventory and code matches again." : "Its photos and details stay here. You can restore it from Archived at any time."}</AskDialog> : null}
-    </Page>
-  );
+export function ItemPage({ id }: { id: string }) {
+  const { rows, data, refresh, saveItem, go, scan, pick, adjust, newLabel } = useUnpack(), item = rows?.items.find((i) => i.id === id), { toast } = useToasts(), run = useRun();
+  const [move, setMove] = useState(false), [remove, setRemove] = useState(false), [archive, setArchive] = useState(false), [photo, setPhoto] = useState(0), [adjustment, setAdjustment] = useState("1"), [exact, setExact] = useState(false), [exactValue, setExactValue] = useState("0");
+  const activity = useQuery({ queryKey: ["unpack", "activity", "item", id], queryFn: () => data.activity({ target_kind: "item", target: id, count: 60 }) });
+  if (rows && !item) return <NotFound kind="Item" back="/items" />;
+  if (!item) return null;
+  const d = item.details, photos = sortedPhotos((rows?.photos ?? []).filter((p) => p.item_id === item.id)), selected = photos[Math.min(photo, Math.max(0, photos.length - 1))];
+  const delta = async (value: number, reason: string) => { try { await adjust(item, value, reason); toast("Stock updated", { action: { label: "Undo", run: () => { void adjust(item, -value, "undo").catch((e) => toast(messageOf(e), { tone: "error" })) } } }) } catch (e) { toast(messageOf(e), { tone: "error" }) } };
+  const putAway = async () => { const code = await pick("Scan destination place", "The item will move into this place."); if (!code) return; try { const found = await data.findCode(code), place = found.locations.find((l) => !l.archived); if (!place) throw new Error("That code is not an active place."); const before = item.location_id; await data.moveItems([item.id], place.id); await refresh(); toast(`Moved to ${place.name}`, { action: { label: "Undo", run: () => { void data.moveItems([item.id], before).then(refresh).catch((e) => toast(messageOf(e), { tone: "error" })) } } }) } catch (e) { toast(messageOf(e), { tone: "error" }) } };
+  const replaceLabel = async () => { const code = await pick("Scan or enter the replacement label"); if (!code) return; try { const found = await data.findCode(code); if (found.items.some((i) => i.id !== item.id) || found.locations.length) throw new Error("That label already belongs to another item or place."); await saveItem({ ...item, code, details: { ...d, label: found.code ?? code } }); toast("Label replaced") } catch (e) { toast(messageOf(e), { tone: "error" }) } };
+  return <div className="mx-auto w-full max-w-7xl overflow-y-auto p-4 md:p-6">
+    <Header back="/items" eyebrow={<Link to={`/items?category=${d.category}`}><CategoryBadge id={d.category} /></Link>} title={<span className="inline-flex items-center gap-2">{item.name}{item.archived ? <Badge tone="warning">Archived</Badge> : null}</span>} description={d.manufacturer || d.mpn ? [d.manufacturer, d.mpn].filter(Boolean).join(" · ") : undefined} actions={<><IconButton label={d.favorite ? "Remove star" : "Star"} onClick={() => void run(() => saveItem({ ...item, details: { ...d, favorite: !d.favorite } }).then(() => undefined), "Star updated")}><Star className={d.favorite ? "fill-warning typ-warning" : ""} /></IconButton><Button variant="control" onClick={() => go(`/items/new?similar=${item.id}`)}><Copy /> Similar</Button><Button onClick={() => go(`/items/${id}/edit`)}><Pencil /> Edit</Button></>} />
+    <Grid columns="main-side" gap="lg"><div className="space-y-8 min-w-0">
+      <Card><div className="relative aspect-[16/10] bg-stone">{selected ? <GalleryImage photo={selected} alt={item.name} /> : <button className="size-full" onClick={() => go(`/items/${id}/edit`)}><Thumb item={item} photos={[]} large /></button>}{lowStock(item) ? <Badge tone="warning" className="absolute left-3 top-3">Low stock</Badge> : null}</div>{photos.length > 1 ? <div className="flex gap-2 overflow-x-auto p-2">{photos.map((p, i) => <button className={`size-16 shrink-0 overflow-hidden rounded-sm border-2 ${i === photo ? "border-ink" : "border-transparent opacity-60"}`} key={p.id} onClick={() => setPhoto(i)}><GalleryImage photo={p} alt={`Photo ${i + 1}`} small /></button>)}</div> : null}</Card>
+      {item.description ? <Section title="Description"><Card className="p-4"><Markdown>{item.description}</Markdown></Card></Section> : null}
+      {Object.keys(d.specs).length ? <Section title="Specs"><Card><dl className="grid sm:grid-cols-2">{Object.entries(d.specs).map(([key, value]) => <div key={key} className="flex gap-3 border-b border-outline p-3"><dt className="w-28 shrink-0 typ-caption-strong uppercase">{key}</dt><dd className="min-w-0 typ-body [overflow-wrap:anywhere]">{value}</dd></div>)}</dl></Card></Section> : null}
+      {(d.tags.length || d.barcodes.length) ? <Section title="Tags & barcodes"><div className="flex flex-wrap gap-2">{d.tags.map((tag) => <Link key={tag} to={`/items?tag=${encodeURIComponent(tag)}`}><Badge size="lg" icon={<Tag />}>{tag}</Badge></Link>)}{d.barcodes.map((b) => <Badge key={b} size="lg" font="mono" icon={<Barcode />}>{b}</Badge>)}</div></Section> : null}
+      {(d.manufacturer || d.mpn || d.supplier || d.unit_cost_milli != null || d.purchase_url || d.datasheet_url || item.note) ? <Section title="Sourcing & notes"><Card className="p-4"><dl className="grid gap-4 sm:grid-cols-2">{[["Manufacturer", d.manufacturer], ["Part number", d.mpn], ["Supplier", d.supplier], ["Unit cost", formatMoney(d.unit_cost_milli)], ["Stock value", d.unit_cost_milli == null ? "" : formatMoney(Math.round(d.unit_cost_milli * stockUnits(item)))]].filter(([, value]) => value).map(([key, value]) => <div key={key}><dt className="typ-caption">{key}</dt><dd className="typ-body-bold">{value}</dd></div>)}</dl><div className="mt-4 flex flex-wrap gap-2">{d.purchase_url ? <a href={d.purchase_url} target="_blank" rel="noreferrer"><Button variant="outline"><ExternalLink /> Buy again</Button></a> : null}{d.datasheet_url ? <a href={d.datasheet_url} target="_blank" rel="noreferrer"><Button variant="outline"><FileText /> Datasheet</Button></a> : null}</div>{item.note ? <p className="mt-4 whitespace-pre-wrap rounded-sm bg-stone p-3 typ-body">{item.note}</p> : null}</Card></Section> : null}
+      <Section title="History" actions={<Link to="/activity"><Button variant="ghost" size="compact">All activity</Button></Link>}>{activity.isPending ? <Text variant="muted">Loading history…</Text> : <Activity entries={activity.data ?? []} />}</Section>
+    </div><div className="space-y-8 min-w-0">
+      <Section title="Stock"><Card className="space-y-4 p-4"><div className="text-center"><div className="typ-heading-3 tabular-nums">{stockUnits(item)}</div><div className="typ-caption">{item.unit}{d.min_quantity_milli != null ? ` · alert below ${formatQty(d.min_quantity_milli)}` : ""}</div></div>{d.min_quantity_milli ? <Progress label="Stock level" value={Math.min(100, millstock(item) / (d.min_quantity_milli * 2) * 100)} tone={lowStock(item) ? "warning" : "neutral"} /> : null}<div className="grid grid-cols-2 gap-2"><StockButton item={item} delta={-1000} label="− 1" /><StockButton item={item} delta={1000} label="+ 1" /><StockButton item={item} delta={10000} label="+ 10" /><Button variant="outline" size="compact" onClick={() => { setExactValue(String(stockUnits(item))); setExact(true) }}>Set exact</Button></div><Field label="Custom adjustment"><div className="flex gap-2"><Input numeric inputMode="decimal" value={adjustment} onChange={(e) => setAdjustment(e.target.value)} /><Button variant="outline" onClick={() => { const n = Number(adjustment); if (Number.isFinite(n)) void delta(Math.round(n * 1000), "detail") }}>Apply</Button></div></Field><div className="flex flex-wrap gap-2"><Button variant="control" onClick={() => scan("stockIn")}><ArrowDownToLine /> Scan in</Button><Button variant="control" onClick={() => scan("stockOut")}><ArrowUpFromLine /> Scan out</Button></div></Card></Section>
+      <Section title="Place"><Card className="space-y-3 p-4"><Link to={item.location_id ? `/locations/${item.location_id}` : "/items?unplaced=1"} className="flex items-center gap-2 typ-body-bold hover:underline"><MapPin /> {pathLabel(item.location_id, rows?.locations ?? [])}</Link><div className="flex gap-2"><Button variant="outline" size="compact" onClick={() => setMove(true)}><MoveRight /> Move</Button><Button variant="outline" size="compact" onClick={() => void putAway()}><ScanLine /> Put away</Button></div></Card></Section>
+      <Section title="Label"><Card className="space-y-3 p-4">{d.label ?? item.code ? <><QrSvg text={d.label ?? item.code!} className="mx-auto size-36" /><div className="text-center font-mono typ-body-bold">{displayCode(d.label ?? item.code!)}</div><Link to={`/labels/print?items=${id}`}><Button width="full" variant="outline"><Printer /> Print label</Button></Link><Button width="full" variant="outline" onClick={() => void replaceLabel()}><ScanLine /> Replace / scan label</Button></> : <><Text variant="muted">No Unpack label yet.</Text><Button width="full" onClick={async () => { try { const code = await newLabel("Item label"); await saveItem({ ...item, code, details: { ...d, label: code } }); toast("Label generated") } catch (e) { toast(messageOf(e), { tone: "error" }) } }}><QrCode /> Generate label</Button></>}</Card></Section>
+      <Section title="Manage"><div className="grid gap-2"><Button variant="outline" onClick={() => go(`/items/${id}/edit`)}><CameraIcon /> Manage photos ({photos.length})</Button><Button variant={item.archived ? "outline" : "outlineWarning"} onClick={() => setArchive(true)}><Archive /> {item.archived ? "Restore item" : "Archive item"}</Button><Button variant="outlineDanger" onClick={() => setRemove(true)}><Trash2 /> Delete permanently</Button></div></Section>
+    </div></Grid>
+    {exact ? <Confirm title={`Set exact stock for ${item.name}`} text={<Field label={`Quantity in ${item.unit}`}><Input autoFocus numeric inputMode="decimal" value={exactValue} onChange={(e) => setExactValue(e.target.value)} /></Field>} submit="Set stock" onConfirm={() => { try { const total = parseDecimalMilli(exactValue); setExact(false); void delta(total - millstock(item), "exact stock") } catch (e) { toast(messageOf(e), { tone: "error" }) } }} close={() => setExact(false)} /> : null}
+    {move ? <PlacePicker allowNone selected={item.location_id} onPick={async (location) => { try { const before = item.location_id; await data.moveItems([id], location); await refresh(); setMove(false); toast("Item moved", { action: { label: "Undo", run: () => { void data.moveItems([item.id], before).then(refresh).catch((e) => toast(messageOf(e), { tone: "error" })) } } }) } catch (e) { toast(messageOf(e), { tone: "error" }) } }} close={() => setMove(false)} /> : null}
+    {remove ? <Confirm danger title={`Delete ${item.name}?`} text="This cannot be undone. Its photo metadata and label claim will be removed." submit="Delete permanently" onConfirm={async () => { try { await data.deleteItem(id); await refresh(); go("/items") } catch (e) { toast(messageOf(e), { tone: "error" }) } }} close={() => setRemove(false)} /> : null}
+    {archive ? <Confirm title={item.archived ? "Restore item?" : "Archive item?"} text={item.archived ? "It will return to the active inventory." : "Keep all details, photos and history, but hide it from active stock."} submit={item.archived ? "Restore" : "Archive"} onConfirm={async () => { try { await data.archive("item", id, !item.archived); await refresh(); setArchive(false); toast(item.archived ? "Item restored" : "Item archived") } catch (e) { toast(messageOf(e), { tone: "error" }) } }} close={() => setArchive(false)} /> : null}
+  </div>;
 }
-
-function Property({ label, value }: { label: string; value: string }) {
-  return <div className="grid gap-1"><Text variant="label">{label}</Text><p className="text-sm leading-6 whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{value}</p></div>;
-}
+function GalleryImage({ photo, alt, small = false }: { photo: ItemPhotoRow; alt: string; small?: boolean }) { const image = usePhoto(photo, small ? "small" : "large"); return image.data ? <img src={image.data} alt={alt} className={`size-full ${small ? "object-cover" : "object-contain"}`} /> : <div className="grid size-full place-items-center"><FileText /></div> }
+function CameraIcon() { return <QrCode /> }

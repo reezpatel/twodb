@@ -4,17 +4,22 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./hub": "./src/hub.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",
+    "build": "tsc --noEmit",
     "test": "node --experimental-strip-types --test \"src/**/*.test.ts\" && node test/photos.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
     "@twodb/app-kit": "workspace:*",
     "@twodb/blocks": "workspace:*",
-    "lucide-react": "^1.29.0"
+    "barcode-detector": "3.2.3",
+    "lucide-react": "^1.29.0",
+    "qrcode": "1.5.4",
+    "zxing-wasm": "3.1.6"
   },
   "peerDependencies": {
     "react": "^19.3.1",
@@ -23,9 +28,10 @@
   },
   "devDependencies": {
     "@types/node": "^24",
-    "@vitejs/plugin-react": "^6.4.0",
+    "@types/qrcode": "1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^27.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

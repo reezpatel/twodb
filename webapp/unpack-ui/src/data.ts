@@ -1,124 +1,107 @@
-import { HostError } from "@twodb/app-kit/lib";
-import type { FileId, Host, InventoryData, ItemFields, ItemId, ItemPhotoRow, ItemRow, LocationFields, LocationId, LocationRow, NewPhoto, PhotoId } from "./types.ts";
+import { HostError, newId } from "@twodb/app-kit/lib";
+import { millstock, normalizeCode } from "./domain.ts";
+import type { Host, InventoryData, ItemDetails, ItemRow, LocationRow } from "./types.ts";
 import { TABLE } from "./types.ts";
 
 export const NAME_LIMIT = 200;
-export const UNIT_LIMIT = 30;
-export const CODE_LIMIT = 4096;
 export const DESCRIPTION_LIMIT = 10_000;
 export const NOTE_LIMIT = 20_000;
-export const LOCATION_NOTE_LIMIT = 2_000;
-export const PHOTO_LIMIT = 30;
-export const PHOTO_BYTES = 20 * 1024 * 1024;
+export const PHOTO_LIMIT = 20;
+export const PHOTO_BYTES = 8 * 1024 * 1024;
 export const MAX_DEPTH = 32;
 export const PHOTO_GAP = 1024;
-export const SAFE_QUANTITY = Number.MAX_SAFE_INTEGER;
+export const MAX_SCAN_ENTRIES = 40;
+export const WEDGE_INTERVAL = 40;
+export const WEDGE_MIN_LENGTH = 4;
 
-export function normalizeCode(code: string): string {
-  const value = code.trim();
-  if (!value) return "";
-  if (new TextEncoder().encode(value).length > CODE_LIMIT) throw new HostError("unpack.invalid", "That code is too long (at most 4,096 bytes).");
-  if (/\p{Cc}/u.test(value)) throw new HostError("unpack.invalid", "A code cannot contain control characters.");
-  return value;
+export const emptyDetails = (): ItemDetails => ({ category: "other", label: null, min_quantity_milli: null, tags: [], barcodes: [], specs: {}, mpn: "", manufacturer: "", supplier: "", unit_cost_milli: null, purchase_url: "", datasheet_url: "", favorite: false });
+export function detailsOf(item: ItemRow): ItemDetails { return { ...emptyDetails(), ...(item.details ?? {}), specs: item.details?.specs ?? {}, tags: item.details?.tags ?? [], barcodes: item.details?.barcodes ?? [] } }
+export function blankItem(location: string | null = null): ItemRow {
+  const now = Date.now();
+  return { id: newId<"ItemRow">(), name: "", description: "", quantity: 0, quantity_milli: 0, unit: "pcs", location_id: location as ItemRow["location_id"], code: null, note: "", created_by: newId<"User">(), created_at: now, edited_at: now, archived: false, details: emptyDetails() };
 }
-
+export function blankLocation(parent: string | null = null): LocationRow {
+  return { id: newId<"LocationRow">(), name: "", parent_id: parent as LocationRow["parent_id"], kind: "box", note: "", archived: false, photo: null, details: { description: "", color: null, code: null } };
+}
 export function validateName(name: string, what = "Name"): string {
   const value = name.trim();
   if (!value) throw new HostError("unpack.invalid", `${what} is required.`);
-  if ([...value].length > NAME_LIMIT) throw new HostError("unpack.invalid", `${what} must be at most ${NAME_LIMIT} characters.`);
-  if (/\p{Cc}/u.test(value)) throw new HostError("unpack.invalid", `${what} cannot contain control characters.`);
+  if ([...value].length > NAME_LIMIT || /\p{Cc}/u.test(value)) throw new HostError("unpack.invalid", `${what} must be 1–${NAME_LIMIT} printable characters.`);
   return value;
 }
-
-export function validateUnit(unit: string): string {
-  const value = unit.trim();
-  if (!value) throw new HostError("unpack.invalid", "A unit is required, for example “piece” or “pack”.");
-  if ([...value].length > UNIT_LIMIT || /\p{Cc}/u.test(value)) throw new HostError("unpack.invalid", `Use a unit of 1–${UNIT_LIMIT} characters without control characters.`);
+export function checkedText(value: string, limit = NOTE_LIMIT): string {
+  if (new TextEncoder().encode(value).length > limit || value.includes("\0")) throw new HostError("unpack.invalid", `Text is too long or contains a NUL character (at most ${limit.toLocaleString()} bytes).`);
   return value;
 }
-
-export function validateQuantity(value: number, allowNegative = false): number {
-  if (!Number.isSafeInteger(value) || (!allowNegative && value < 0)) throw new HostError("unpack.quantity", "Quantity must be a whole, non-negative number in the safe editing range.");
-  return value;
+export function validUrl(value: string): string {
+  const text = value.trim();
+  if (!text) return "";
+  let url: URL;
+  try { url = new URL(text); } catch { throw new HostError("unpack.invalid", "Links must be complete http:// or https:// addresses."); }
+  if (!["http:", "https:"].includes(url.protocol)) throw new HostError("unpack.invalid", "Only http:// and https:// links are supported.");
+  return text;
+}
+export function prepareItem(item: ItemRow, me: string): ItemRow {
+  const d = detailsOf(item);
+  const tags = [...new Set(d.tags.map((x) => x.trim()).filter(Boolean))].slice(0, 50);
+  const barcodes = [...new Set(d.barcodes.map(normalizeCode).filter(Boolean))].slice(0, 20);
+  if (tags.some((t) => t.length > 40) || barcodes.some((b) => b.length > 512)) throw new HostError("unpack.invalid", "A tag or barcode is too long.");
+  if (millstock(item) < 0 || (d.min_quantity_milli !== null && d.min_quantity_milli < 0)) throw new HostError("unpack.quantity", "Stock and the low-stock threshold cannot be negative.");
+  if (d.unit_cost_milli !== null && d.unit_cost_milli < 0) throw new HostError("unpack.invalid", "Unit cost cannot be negative.");
+  if (!item.unit.trim()) throw new HostError("unpack.invalid", "A unit is required, for example pcs or m.");
+  return { ...item, name: validateName(item.name, "Item name"), unit: item.unit.trim(), code: item.code ? normalizeCode(item.code) || null : null, description: checkedText(item.description, DESCRIPTION_LIMIT), note: checkedText(item.note), created_by: (item.created_by || me) as ItemRow["created_by"], details: { ...d, label: d.label ? normalizeCode(d.label) : null, tags, barcodes, purchase_url: validUrl(d.purchase_url), datasheet_url: validUrl(d.datasheet_url) } };
+}
+export function prepareLocation(location: LocationRow): LocationRow {
+  return { ...location, name: validateName(location.name, "Place name"), note: checkedText(location.note, 2_000), details: { ...location.details, description: checkedText(location.details.description, 4_000), code: location.details.code ? normalizeCode(location.details.code) : null } };
 }
 
-export function checkedText(value: string, byteLimit: number, label: string): string {
-  if (new TextEncoder().encode(value).length > byteLimit) throw new HostError("unpack.invalid", `${label} is too long (at most ${byteLimit.toLocaleString()} bytes).`);
-  if (/\0/.test(value)) throw new HostError("unpack.invalid", `${label} cannot contain a NUL character.`);
-  return value;
-}
-
-export function checkItemFields(fields: ItemFields): ItemFields {
-  return {
-    ...fields,
-    name: validateName(fields.name, "Item name"),
-    unit: validateUnit(fields.unit),
-    description: checkedText(fields.description, DESCRIPTION_LIMIT, "Description"),
-    note: checkedText(fields.note, NOTE_LIMIT, "Note"),
-    code: fields.code === null ? null : normalizeCode(fields.code) || null,
-    quantity: validateQuantity(fields.quantity),
-  };
-}
-
-export function checkLocationFields(fields: LocationFields): LocationFields {
-  return { ...fields, name: validateName(fields.name, "Location name"), note: checkedText(fields.note, LOCATION_NOTE_LIMIT, "Note") };
-}
-
-export function sameFields(item: ItemRow, fields: Omit<ItemFields, "quantity">): boolean {
-  return (Object.keys(fields) as (keyof typeof fields)[]).every((key) => item[key] === fields[key]);
-}
-
-/** Online data over the current generated Unpack methods. See README for the no-RPC plan delta. */
+/** All inventory actions use typed host calls, never an HTTP endpoint of their own. */
 export function inventoryData(host: Host): InventoryData {
-  const all = () => host.call("unpack.inventory", {});
   return {
-    async activeItems({ archived, skip, count }) {
-      const items = (await all()).items.filter((i) => i.archived === archived).sort((a, b) => a.id.localeCompare(b.id));
-      return { items: items.slice(skip, skip + count), next: items.length > skip + count ? skip + count : null };
-    },
-    activeLocations: async (archived) => (await all()).locations.filter((l) => archived === undefined || l.archived === archived).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
-    item: async (id) => (await all()).items.find((i) => i.id === id) ?? null,
-    location: async (id) => (await all()).locations.find((l) => l.id === id) ?? null,
-    photos: async (itemId) => (await all()).photos.filter((p) => p.item_id === itemId).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)),
-    allPhotos: async () => (await all()).photos,
-    async createItem(id, fields, createdBy) {
-      const now = Date.now();
-      await host.call("unpack.item.save", { item: { ...checkItemFields(fields), id, created_by: createdBy, created_at: now, edited_at: now, archived: false } });
-    },
-    async updateItem(item, fields) {
-      const checked = checkItemFields({ ...fields, quantity: item.quantity });
-      if (sameFields(item, checked)) return;
-      // The server keeps the latest additive quantity and immutable creation fields.
-      await host.call("unpack.item.save", { item: { ...item, ...checked, edited_at: Date.now() } });
-    },
-    async adjustQuantity(item, delta) {
-      validateQuantity(delta, true);
-      if (!delta) return;
-      if (delta < 0 && item.quantity + delta < 0) throw new HostError("unpack.quantity", "That adjustment would make the displayed total negative.");
-      await host.call("unpack.item.quantity", { item: item.id, delta });
-    },
-    archiveItem: async (item, archived) => { await host.call("unpack.item.archive", { item: item.id, archived }); },
-    async createLocation(id, fields) {
-      await host.call("unpack.location.save", { location: { ...checkLocationFields(fields), id, archived: false } });
-    },
-    async updateLocation(location, fields) {
-      const checked = checkLocationFields(fields);
-      if (location.name === checked.name && location.parent_id === checked.parent_id && location.kind === checked.kind && location.note === checked.note) return;
-      await host.call("unpack.location.save", { location: { ...location, ...checked } });
-    },
-    archiveLocation: async (location, archived) => { await host.call("unpack.location.archive", { location: location.id, archived }); },
-    addPhoto: async (itemId, photo, position) => { await host.call("unpack.photo.attach", { photo: { item_id: itemId, id: photo.id, name: photo.name, kind: photo.kind, size: photo.size, file: photo.fileId, position } }); },
-    removePhoto: async (photo) => { await host.call("unpack.photo.remove", { item: photo.item_id, photo: photo.id }); },
-    reorderPhotos: async (itemId, orderedIds) => { await host.call("unpack.photo.order", { item: itemId, photos: orderedIds }); },
+    inventory: () => host.call("unpack.inventory", {}),
+    saveItem: (item) => host.call("unpack.item.save", { item }),
+    changeQuantity: (item, delta_milli, reason) => host.call("unpack.item.quantity", { item, delta_milli, reason }),
+    deleteItem: (item) => host.call("unpack.item.delete", { item }).then(() => undefined),
+    moveItems: (items, location) => host.call("unpack.item.move", { items, location }),
+    saveLocation: (location) => host.call("unpack.location.save", { location }),
+    deleteLocation: (location, rehome) => host.call("unpack.location.delete", { location, rehome }).then(() => undefined),
+    archive: (kind, id, archived) => host.call("unpack.archive", { kind, id, archived }).then(() => undefined),
+    attachPhoto: (photo) => host.call("unpack.photo.attach", { photo }),
+    removePhoto: (item, photo) => host.call("unpack.photo.remove", { item, photo }).then(() => undefined),
+    orderPhotos: (item, photos) => host.call("unpack.photo.order", { item, photos }).then(() => undefined),
+    generateLabels: (id, codes, count, note) => host.call("unpack.label.generate", { id, codes, count, note }),
+    nextLabel: () => host.call("unpack.label.next", {}),
+    labelHistory: () => host.call("unpack.label.history", {}),
+    findCode: (code) => host.call("unpack.code.find", { code }),
+    activity: (query) => host.call("unpack.activity", query),
+    importCsv: (csv, dry_run) => host.call("unpack.csv.import", { csv, dry_run }),
+    exportCsv: () => host.call("unpack.csv.export", {}),
     uploadLink: (itemId, photo) => host.call("kernel.file.upload_link", { table: TABLE.photo, key: [itemId, photo.id], file: photo.fileId, kind: photo.kind, size: photo.size }),
-    finishUpload: async (itemId, photo) => { await host.call("kernel.file.finish", { table: TABLE.photo, key: [itemId, photo.id], file: photo.fileId }); },
+    finishUpload: (itemId, photo) => host.call("kernel.file.finish", { table: TABLE.photo, key: [itemId, photo.id], file: photo.fileId }).then(() => undefined),
     photoLink(photo, image) {
       if (!photo.file) return Promise.reject(new HostError("file.not_found", "This photo has no file id."));
       return host.call("kernel.file.download_link", { table: TABLE.photo, key: [photo.item_id, photo.id], file: photo.file, name: photo.name, image });
     },
+    placePhotoLink(location, image) {
+      if (!location.photo) return Promise.reject(new HostError("file.not_found", "This place has no photo."));
+      return host.call("kernel.file.download_link", { table: TABLE.location, key: [location.id], file: location.photo, name: `${location.name}.jpg`, image });
+    },
+    async uploadPlacePhoto(location, photo) {
+      const next = { ...location, photo: photo.fileId };
+      await host.call("unpack.location.save", { location: next });
+      try {
+        const link = await host.call("kernel.file.upload_link", { table: TABLE.location, key: [location.id], file: photo.fileId, kind: photo.kind, size: photo.size });
+        await host.sendFile(link, photo.file, () => undefined);
+        await host.call("kernel.file.finish", { table: TABLE.location, key: [location.id], file: photo.fileId });
+        return next;
+      } catch (error) {
+        // Do not leave a permanent missing file if an offline/remote upload could not finish.
+        await host.call("unpack.location.save", { location }).catch(() => location);
+        throw error;
+      }
+    },
     sendFile: (link, file, progress) => host.sendFile(link, file, progress),
     openFile: (link) => host.openFile(link),
+    readFile: (link) => host.readFile(link),
   };
 }
-
-export type { FileId, ItemId, ItemPhotoRow, ItemRow, LocationId, LocationRow, NewPhoto, PhotoId };

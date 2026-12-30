@@ -1,29 +1,38 @@
 # @twodb/unpack-ui
 
-Responsive React inventory UI for `/unpack`: item list/details/editor, location tree/details/editor, archived/restore, additive quantities, multi-photo upload/gallery/reorder and manual barcode/QR lookup.
+Complete Blocks-based React inventory UI for Unpack. It restores Repack's dashboard/onboarding, item grid/table/search/filter/bulk move and print, rich item details/editor/photos/specs/tags/sourcing/favourites/stock/labels/history, nested places, label batches/print studio, camera/wedge scanning with undo, cursor-paged activity, CSV import/export, and archive/legacy code compatibility.
 
 ## Host integration
 
-The package uses the existing app-kit `Host` and generated types in `src/api/unpack.ts`. `inventoryData(host)` keeps the screens independent from transport details. Quantity always calls `unpack.item.quantity` with a delta; it never submits a stale replacement total. Ordinary edits call `unpack.item.save` and the current server adapter preserves the latest quantity.
+```tsx
+<Unpack host={host} me={me} base="/w/workspace/unpack" />
+```
 
-Photo integration uses the existing kernel methods directly: `unpack__item_photo` keys are `[item_id, photo_id]`; `kernel.file.upload_link` → direct `PUT` via `Host.sendFile` → `kernel.file.finish`. Downloads request `small` for thumbnails, `large` for the gallery and `null` only for explicit original download.
+The package exports `Unpack`, `Host`, `Methods`, `InventoryData`, `AREAS = ["items", "locations", "photos", "labels", "activity"]`, domain/print helpers, and photo preparation helpers. `inventoryData(host)` implements all inventory actions with typed `host.call` methods. Photo bytes alone use `host.sendFile`/`host.readFile`; no screen uses direct `fetch`.
 
-Temporary `File`s and object URLs are memory-only and revoked on removal/unmount. No inventory or upload queue is persisted in browser storage. Web code entry is manual only; no camera permission or external product lookup is used.
+The surrounding React Router and TanStack `QueryClientProvider` are used when present. At native root, a small popstate/history adapter is used instead of `BrowserRouter`. Both `/w/:id/unpack` and root mounts are tested. Hub registration is supplied separately by the integration owner.
 
-### Contract note
+## Routes
 
-The supplied plan's `04-methods.md` originally specified no custom Unpack RPC methods and a shared checked table interface. During implementation, the concurrent contract/server work added `unpack.inventory`, save/archive/quantity/photo/code methods; these UI types and the adapter follow that current contract so the web host works now. If the server is brought back to the original no-RPC design, replace only this adapter with the shared checked-table connection.
+Canonical: `/`, `/items`, `/items/new`, `/items/:id`, `/items/:id/edit`, `/locations`, `/locations/new`, `/locations/:id`, `/locations/:id/edit`, `/labels`, `/labels/batch/:id`, `/labels/print`, `/activity`, `/archive`, `/settings`, `/c/:code`.
 
-## Development
+Archived Repack aliases `/places`, `/archived`, and `/import-export` remain accepted. Print links accept `items=a,b` and `places=x,y`.
+
+## Labels and scanner
+
+All archived A4, Letter and thermal-roll stock dimensions, offsets, copies, code/deep-link payloads, text visibility, scaled preview and physical `@page` output are retained. QR SVGs use the workspace `qrcode` package and support arbitrary payloads.
+
+Camera scanning uses native `BarcodeDetector` where available and the packaged `barcode-detector`/ZXing WASM fallback otherwise. The overlay also accepts typed and USB/Bluetooth keyboard-wedge input; outside the overlay, a wedge scan resolves through `/c/:code`. Camera access requires a secure browser context. No camera is requested until the scanner opens.
+
+## Photos
+
+Photo upload follows `unpack.photo.attach` → `kernel.file.upload_link` → `host.sendFile` → `kernel.file.finish`. Gallery/download links use `kernel.file.download_link` and `host.readFile`/`host.openFile`. Browser preparation validates JPEG/PNG/WebP, applies orientation, bounds dimensions and strips metadata where re-encoding is possible. Current core limits are 20 photos and 8 MB each. New-item photos are queued in memory and uploaded after item creation.
+
+## Verification
 
 ```sh
 pnpm --filter @twodb/unpack-ui check
 pnpm --filter @twodb/unpack-ui test
 ```
 
-The package needs a React Router and TanStack `QueryClientProvider`, normally supplied by `startWebsite`.
-
-The test command runs nine domain tests and a React/jsdom regression for the first selected photo,
-including metadata creation, upload-link acquisition, byte upload and finish-upload ordering. The
-Vite server has no file watcher and is closed explicitly so the test exits cleanly. Production web
-file APIs require an interactive browser session; an API key cannot substitute for that acceptance.
+Tests cover filter/ranking/tree cycles/stock arithmetic/print pagination/scan and wedge reducers/activity/QR reference parity/typed transport. The browser regression renders root and hub-style `MemoryRouter` routes, navigates to the editor, and verifies first-photo metadata → link → bytes → finish ordering. No inventory, files, object URLs or scan history is persisted; only view/scanner/print preferences use local storage.

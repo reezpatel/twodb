@@ -26,9 +26,16 @@ impl<R: Runtime> Phone<R> {
     fn show_file(&self, path: &std::path::Path) -> Result<()> {
         self.ask::<Value>("showFile", json!({ "path": path })).map(drop)
     }
+    /// Used by Unpack's label print studio. Other Android apps keep the default Kotlin plugin.
+    pub fn print_page(&self) -> Result<()> {
+        self.ask::<Value>("printPage", json!({})).map(drop)
+    }
     pub fn show_saved(handle: &AppHandle, path: &std::path::Path) -> Result<()> {
         let phone = handle.state::<Arc<Phone<tauri::Wry>>>();
         phone.show_file(path)
+    }
+    pub fn print_saved(handle: &AppHandle) -> Result<()> {
+        handle.state::<Arc<Phone<tauri::Wry>>>().print_page()
     }
 }
 

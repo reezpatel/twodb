@@ -1,60 +1,214 @@
 use crate::*;
 use twodb_contract::prelude::*;
 
-/// The whole inventory of the selected spaces: all locations, items with their quantity, and photos, also those in the archive.
+/// A complete local/server-independent snapshot used by the dashboard, scanner, import and export.
 #[method("unpack.inventory", public, tool = "read")]
 pub struct Inventory {}
-impl Returns for Inventory { type Output = InventoryRows; type Error = Error; }
+impl Returns for Inventory {
+    type Output = InventoryRows;
+    type Error = Error;
+}
 #[data]
 pub struct InventoryRows {
     pub locations: Vec<LocationRow>,
     pub items: Vec<ItemRow>,
     pub photos: Vec<ItemPhotoRow>,
+    pub labels: Vec<LabelClaimRow>,
+    pub batches: Vec<LabelBatchRow>,
+    pub activity: Vec<ActivityRow>,
 }
 
-/// Creates a location, such as a room, shelf or box, or replaces the one with this id. The caller chooses the id of a new one.
-#[method("unpack.location.save", public)]
-pub struct SaveLocation { pub location: LocationRow }
-impl Returns for SaveLocation { type Output = LocationRow; type Error = Error; }
-
-/// Creates an item, or replaces the one with this id. The caller chooses the id of a new one. The quantity counts only for a
-/// new one; later use `unpack.item.quantity`.
+/// Fields accepted for both creating and updating an item. The id identifies an update; ids and
+/// creation attribution are supplied by the trusted caller, never inferred from names or labels.
 #[method("unpack.item.save", public)]
-pub struct SaveItem { /** For one that exists, `created_by` and `created_at` must stay as they are. */ pub item: ItemRow }
-impl Returns for SaveItem { type Output = ItemRow; type Error = Error; }
+pub struct SaveItem {
+    pub item: ItemRow,
+}
+impl Returns for SaveItem {
+    type Output = ItemRow;
+    type Error = Error;
+}
 
-/// Adds to the quantity of an item, or takes away from it, and gives the item. It cannot go below 0.
 #[method("unpack.item.quantity", public)]
-pub struct ChangeQuantity { pub item: Id<ItemRow>, /** Such as 3 or -1. */ pub delta: i64 }
-impl Returns for ChangeQuantity { type Output = ItemRow; type Error = Error; }
+pub struct ChangeQuantity {
+    pub item: Id<ItemRow>,
+    pub delta_milli: i64,
+    pub reason: String,
+}
+impl Returns for ChangeQuantity {
+    type Output = ItemRow;
+    type Error = Error;
+}
 
-/// Puts an item into the archive, or brings it back.
-#[method("unpack.item.archive", public)]
-pub struct ArchiveItem { pub item: Id<ItemRow>, pub archived: bool }
-impl Returns for ArchiveItem { type Output = ItemRow; type Error = Error; }
+#[method("unpack.item.delete", public)]
+pub struct DeleteItem {
+    pub item: Id<ItemRow>,
+}
+impl Returns for DeleteItem {
+    type Output = ();
+    type Error = Error;
+}
 
-/// Puts a location into the archive, or brings it back. It has to be empty first: move the items and locations in it.
-#[method("unpack.location.archive", public)]
-pub struct ArchiveLocation { pub location: Id<LocationRow>, pub archived: bool }
-impl Returns for ArchiveLocation { type Output = LocationRow; type Error = Error; }
+#[method("unpack.item.move", public)]
+pub struct MoveItems {
+    pub items: Vec<Id<ItemRow>>,
+    pub location: Option<Id<LocationRow>>,
+}
+impl Returns for MoveItems {
+    type Output = Vec<ItemRow>;
+    type Error = Error;
+}
 
-/// Adds a photo to an item, at most 30. The caller chooses the ids of photo and file. Then send its content with
-/// `kernel.file.upload_link` and `kernel.file.finish`.
+#[method("unpack.location.save", public)]
+pub struct SaveLocation {
+    pub location: LocationRow,
+}
+impl Returns for SaveLocation {
+    type Output = LocationRow;
+    type Error = Error;
+}
+
+/// Deleting a non-empty place requires `rehome = true`: direct children and items move to its parent.
+#[method("unpack.location.delete", public)]
+pub struct DeleteLocation {
+    pub location: Id<LocationRow>,
+    pub rehome: bool,
+}
+impl Returns for DeleteLocation {
+    type Output = ();
+    type Error = Error;
+}
+
+#[method("unpack.archive", public)]
+pub struct SetArchived {
+    pub kind: String,
+    pub id: String,
+    pub archived: bool,
+}
+impl Returns for SetArchived {
+    type Output = ();
+    type Error = Error;
+}
+
 #[method("unpack.photo.attach", public)]
-pub struct AttachPhoto { /** JPEG, PNG or WebP, at most 20 MB. */ pub photo: ItemPhotoRow }
-impl Returns for AttachPhoto { type Output = ItemPhotoRow; type Error = Error; }
+pub struct AttachPhoto {
+    pub photo: ItemPhotoRow,
+}
+impl Returns for AttachPhoto {
+    type Output = ItemPhotoRow;
+    type Error = Error;
+}
 
-/// Deletes a photo of an item. Cannot be undone.
 #[method("unpack.photo.remove", public)]
-pub struct RemovePhoto { pub item: Id<ItemRow>, pub photo: Id<ItemPhotoRow> }
-impl Returns for RemovePhoto { type Output = (); type Error = Error; }
+pub struct RemovePhoto {
+    pub item: Id<ItemRow>,
+    pub photo: Id<ItemPhotoRow>,
+}
+impl Returns for RemovePhoto {
+    type Output = ();
+    type Error = Error;
+}
 
-/// Changes the order of the photos of an item.
 #[method("unpack.photo.order", public)]
-pub struct OrderPhotos { pub item: Id<ItemRow>, /** All of them, in the new order. */ pub photos: Vec<Id<ItemPhotoRow>> }
-impl Returns for OrderPhotos { type Output = (); type Error = Error; }
+pub struct OrderPhotos {
+    pub item: Id<ItemRow>,
+    pub photos: Vec<Id<ItemPhotoRow>>,
+}
+impl Returns for OrderPhotos {
+    type Output = ();
+    type Error = Error;
+}
 
-/// Finds items by the exact content of their barcode or QR code. Several can have the same.
+/// Generates a batch with a caller-chosen id and random, unbiased six-character codes. Repeating the
+/// same request is idempotent; another offline device can never silently claim the same primary key.
+#[method("unpack.label.generate", public)]
+pub struct GenerateLabels {
+    pub id: Id<LabelBatchRow>,
+    pub codes: Vec<String>,
+    pub count: u32,
+    pub note: String,
+}
+impl Returns for GenerateLabels {
+    type Output = LabelBatch;
+    type Error = Error;
+}
+#[data]
+pub struct LabelBatch {
+    pub batch: LabelBatchRow,
+    pub codes: Vec<String>,
+}
+
+/// Gives a stable batch history even after a code was used, released and generated again later.
+#[method("unpack.label.history", public, tool = "read")]
+pub struct LabelHistory {}
+impl Returns for LabelHistory {
+    type Output = Vec<LabelHistoryRow>;
+    type Error = Error;
+}
+
+#[method("unpack.label.next", public, tool = "read")]
+pub struct NextLabel {}
+impl Returns for NextLabel {
+    type Output = String;
+    type Error = Error;
+}
+
 #[method("unpack.code.find", public, tool = "read")]
-pub struct FindCode { pub code: String, /** Only those in the archive. Otherwise only the others. */ pub archived: bool }
-impl Returns for FindCode { type Output = Vec<ItemRow>; type Error = Error; }
+pub struct FindCode {
+    pub code: String,
+}
+impl Returns for FindCode {
+    type Output = CodeMatches;
+    type Error = Error;
+}
+#[data]
+pub struct CodeMatches {
+    pub raw: String,
+    pub code: Option<String>,
+    pub items: Vec<ItemRow>,
+    pub locations: Vec<LocationRow>,
+    pub generated: Option<LabelClaimRow>,
+}
+
+#[method("unpack.activity", public, tool = "read")]
+pub struct ReadActivity {
+    pub target_kind: Option<String>,
+    pub target: Option<String>,
+    pub before: Option<Id<ActivityRow>>,
+    pub count: u32,
+}
+impl Returns for ReadActivity {
+    type Output = Vec<ActivityRow>;
+    type Error = Error;
+}
+
+/// Validates a complete CSV and, unless dry_run, imports it in one local/server transaction.
+#[method("unpack.csv.import", public)]
+pub struct ImportCsv {
+    pub csv: String,
+    pub dry_run: bool,
+}
+impl Returns for ImportCsv {
+    type Output = ImportResult;
+    type Error = Error;
+}
+#[data]
+pub struct ImportResult {
+    pub created: u32,
+    pub errors: Vec<ImportError>,
+    pub dry_run: bool,
+    pub columns: Vec<Option<String>>,
+}
+#[data]
+pub struct ImportError {
+    pub row: u32,
+    pub error: String,
+}
+
+/// RFC 4180 CSV generated from the same snapshot online and offline.
+#[method("unpack.csv.export", public, tool = "read")]
+pub struct ExportCsv {}
+impl Returns for ExportCsv {
+    type Output = String;
+    type Error = Error;
+}

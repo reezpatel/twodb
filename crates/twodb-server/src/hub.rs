@@ -21,7 +21,10 @@ pub(crate) fn is_built() -> bool {
 /// Every address that is no file shows the start page, which then looks at the address.
 pub(crate) async fn file(State(s): State<Server>, method: Method, uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
-    answer(&method, path, Files::get, s.0.hub_policy.clone()).unwrap_or_else(|| (StatusCode::NOT_FOUND, NOT_BUILT).into_response())
+    let mut response =
+        answer(&method, path, Files::get, s.0.hub_policy.clone()).unwrap_or_else(|| (StatusCode::NOT_FOUND, NOT_BUILT).into_response());
+    response.headers_mut().insert("permissions-policy", HeaderValue::from_static(crate::sites::SCANNER_DEVICES));
+    response
 }
 
 /// A file of a website, or its start page. None if the website was not built.

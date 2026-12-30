@@ -1,4 +1,4 @@
-import { Bookmark, Boxes, Building2, CalendarDays, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, LayoutDashboard, Mail, MessagesSquare, PackageOpen, Plug, Repeat, ScrollText, Server, Settings, Sparkles, SquareKanban, Users, Workflow, Zap } from "lucide-react";
+import { Bookmark, Boxes, Building2, CalendarDays, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, LayoutDashboard, Mail, MessagesSquare, Plug, Repeat, ScrollText, Server, Settings, Sparkles, SquareKanban, Users, Workflow, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -108,13 +108,7 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
       { path: "", site: "/tacktick/habits", label: "Habits", about: "What you do again and again", icon: <Repeat /> },
     ],
   },
-  {
-    id: "unpack",
-    label: "Unpack",
-    about: "What you have and where it is",
-    icon: <PackageOpen />,
-    pages: [{ path: "", site: "/unpack", label: "Inventory", about: "Items, locations and quantities", icon: <PackageOpen /> }],
-  },
+  // Unpack is supplied by inHub below; the standalone /unpack site only forwards old links.
   {
     id: "twodrive",
     label: "TwoDrive",

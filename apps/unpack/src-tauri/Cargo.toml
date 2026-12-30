@@ -1,0 +1,28 @@
+[package]
+name = "unpack-app"
+description = "Unpack for Android: inventory, labels and stock, offline and synchronized"
+version = "0.1.0"
+edition = "2024"
+publish = false
+[workspace]
+[lib]
+name = "unpack_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+[dependencies]
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+twodb-app = { path = "../../../crates/twodb-app" }
+twodb-contract = { path = "../../../crates/twodb-contract" }
+unpack-client = { path = "../../../plugins/unpack/client" }
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

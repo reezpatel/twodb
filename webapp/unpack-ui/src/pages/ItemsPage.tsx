@@ -1,135 +1,56 @@
+import { useMemo, useState } from "react";
 import { messageOf, useToasts } from "@twodb/app-kit";
-import { Alert, Button, EmptyState, Page, PageHeader, Stack } from "@twodb/blocks";
-import { ArrowDownUp, PackageOpen, Plus, SearchX, SlidersHorizontal } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
-import { DEFAULT_FILTERS, filterItems } from "../domain.ts";
-import { useAllPhotos, useItemPage, useLocations, useOnline, useRefresh } from "../hooks.ts";
+import { Badge, Button, Card, Checkbox, Grid, IconButton, Input, Page, Pagination, Select, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@twodb/blocks";
+import { Grid2X2, List, Minus, MoveRight, Plus, Printer, Search, Star, X } from "lucide-react";
 import { useUnpack } from "../context.tsx";
-import { FilterBar, SearchBox, type FilterValues } from "../parts/Filters.tsx";
-import { ItemRowCard } from "../parts/ItemCard.tsx";
-import { NewItemDialog } from "../parts/ItemForm.tsx";
-import { Problem } from "../parts/Status.tsx";
-import type { ItemRow, ItemSort } from "../types.ts";
+import { CATEGORIES, categoryOf } from "../catalog.ts";
+import { DEFAULT_FILTERS, buildLocationTree, filtersFrom, filterItems, flattenTree, lowStock, millstock, pathLabel, stockUnits, type ItemFilters} from "../domain.ts";
+import { EmptyItems, Header, Link, Thumb, useRun } from "../common.tsx";
+import { PlacePicker } from "../Places.tsx";
+import type { ItemRow } from "../types.ts";
 
-const PAGE = 60;
-const sorts: ItemSort[] = ["name", "edited", "quantity"];
-
-export function readFilters(params: URLSearchParams) {
-  const sort = params.get("sort");
-  return {
-    text: params.get("q") ?? "",
-    location: params.get("location") ?? "",
-    subtree: params.get("subtree") !== "0",
-    unlocated: params.get("unlocated") === "1",
-    sort: sorts.includes(sort as ItemSort) ? sort as ItemSort : "name" as ItemSort,
+export function ItemsPage() {
+  const { rows, query, go, scan, data, refresh } = useUnpack(), { toast } = useToasts();
+  const [view, setView] = useState<"grid" | "table">(() => localStorage.getItem("unpack.view") === "table" ? "table" : "grid");
+  const [selected, setSelected] = useState<Set<string>>(new Set()), [move, setMove] = useState(false), [page, setPage] = useState(1);
+  const filters = filtersFrom(query);
+  const items = useMemo(() => filterItems(rows?.items ?? [], rows?.locations ?? [], filters), [rows, query.toString()]);
+  const activeFilters = Object.entries(filters).some(([k, v]) => v !== DEFAULT_FILTERS[k as keyof ItemFilters]);
+  const set = (key: string, value?: string | boolean) => {
+    const next = new URLSearchParams(query); const aliases: Record<string, string> = { text: "q", unlocated: "unplaced" }, name = aliases[key] ?? key;
+    if (value === undefined || value === "" || value === false || key === "subtree" && value === true || key === "sort" && value === "name") next.delete(name); else next.set(name, value === true ? "1" : String(value));
+    if (key === "subtree") value ? next.delete("direct") : next.set("direct", "1");
+    go(`/items?${next}`, true); setPage(1);
   };
+  const choosePlace = (value: string) => {
+    const next = new URLSearchParams(query);
+    next.delete("locationId");
+    if (value === "__all" || value === "__none") next.delete("location"); else next.set("location", value);
+    if (value === "__none") next.set("unplaced", "1"); else next.delete("unplaced");
+    go(`/items?${next}`, true); setPage(1);
+  };
+  const visible = items.slice((page - 1) * 60, page * 60);
+  const toggle = (id: string) => setSelected((old) => { const next = new Set(old); if (next.has(id)) next.delete(id); else next.add(id); return next });
+  return <Page width="wide" padding="lg">
+    <Header title={filters.category ? categoryOf(filters.category).label : filters.text ? `“${filters.text}”` : "All items"} description={`${items.length} matching item${items.length === 1 ? "" : "s"}`} actions={<><Button variant="control" onClick={() => scan()}><Search /> Scan</Button><Link to={`/items/new${filters.location ? `?location=${filters.location}` : ""}`}><Button><Plus /> Add item</Button></Link></>} />
+    <Card className="mb-4 p-3"><Stack gap="md">
+      <div className="flex flex-wrap gap-2"><Input value={filters.text} onChange={(e) => set("text", e.target.value)} startIcon={<Search />} placeholder="Search names, specs, tags, MPN or codes…" aria-label="Search items" appearance="soft" className="flex-1" /><Select value={filters.location ?? (filters.unlocated ? "__none" : "__all")} onValueChange={choosePlace} options={[{ value: "__all", label: "All places" }, { value: "__none", label: "Unplaced only" }, ...flattenTree(buildLocationTree((rows?.locations ?? []).filter((l) => !l.archived))).map(({ location, depth }) => ({ value: location.id, label: `${"　".repeat(depth)}${location.name}` }))]} searchable span="auto" aria-label="Filter by place" /><Select value={filters.category ?? ""} onValueChange={(v) => set("category", v)} options={[{ value: "", label: "All categories" }, ...CATEGORIES.map((c) => ({ value: c.id, label: c.label, icon: <c.icon style={{ color: c.color }} /> }))]} span="auto" /><Select value={filters.sort} onValueChange={(v) => set("sort", v)} options={[{ value: "name", label: "Name · A–Z" }, { value: "edited", label: "Recently edited" }, { value: "quantity", label: "Quantity · high first" }, { value: "value", label: "Value · high first" }]} span="auto" aria-label="Sort items" />
+        <Button variant={view === "grid" ? "selected" : "outline"} size="iconMd" aria-label="Grid view" onClick={() => { setView("grid"); localStorage.setItem("unpack.view", "grid") }}><Grid2X2 /></Button><Button variant={view === "table" ? "selected" : "outline"} size="iconMd" aria-label="Table view" onClick={() => { setView("table"); localStorage.setItem("unpack.view", "table") }}><List /></Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{[["favorite", "Starred"], ["low", "Low stock"], ["unlabeled", "No label"]].map(([key, label]) => <Button key={key} size="compact" variant={filters[key as "favorite"] ? "selected" : "control"} onClick={() => set(key ?? "", !Boolean(filters[key as keyof ItemFilters]))}>{label}</Button>)}{filters.tag ? <Badge size="lg" icon={<X className="cursor-pointer" onClick={() => set("tag")} />}>Tag: {filters.tag}</Badge> : null}{filters.location ? <Button size="compact" variant={filters.subtree ? "selected" : "control"} onClick={() => set("subtree", !filters.subtree)}>{filters.subtree ? "Including nested" : "Direct only"}</Button> : null}{activeFilters ? <Button size="compact" variant="ghost" onClick={() => go("/items")}>Clear filters</Button> : null}</div>
+    </Stack></Card>
+    {!items.length ? <EmptyItems filtered={activeFilters} add={() => go("/items/new")} /> : view === "grid" ? <Grid columns="up-to-6" gap="md">{visible.map((item) => <ItemCard key={item.id} item={item} selected={selected.has(item.id)} select={() => toggle(item.id)} />)}</Grid> : <ItemsTable items={visible} selected={selected} select={toggle} all={() => setSelected(new Set(items.map((i) => i.id)))} />}
+    <div className="mt-5"><Pagination page={page} pageSize={60} total={items.length} onPageChange={setPage} /></div>
+    {selected.size ? <div className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-outline bg-popover p-3 shadow-xl"><Badge tone="solid">{selected.size} selected</Badge><Button size="compact" onClick={() => setSelected(new Set(items.map((i) => i.id)))}>Select all {items.length}</Button><div className="ml-auto flex gap-2"><Button variant="outline" onClick={() => setMove(true)}><MoveRight /> Move</Button><Link to={`/labels/print?items=${[...selected].join(",")}`}><Button variant="outline"><Printer /> Print</Button></Link><IconButton label="Clear selection" onClick={() => setSelected(new Set())}><X /></IconButton></div></div> : null}
+    {move ? <PlacePicker title={`Move ${selected.size} item(s) to…`} allowNone onPick={async (place) => { try { await data.moveItems([...selected], place); await refresh(); setSelected(new Set()); setMove(false); toast("Items moved") } catch (e) { toast(messageOf(e), { tone: "error" }) } }} close={() => setMove(false)} /> : null}
+  </Page>;
 }
-
-export function ItemsPage({ locationId, direct = false, onAdd }: { locationId?: string; direct?: boolean; onAdd?: () => void }) {
-  const { data } = useUnpack();
-  const items = useItemPage(false);
-  const locations = useLocations();
-  const photos = useAllPhotos();
-  const [params, setParams] = useSearchParams();
-  const firstPhotos = new Map<string, import("../types.ts").ItemPhotoRow>();
-  for (const photo of [...(photos.data ?? [])].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))) if (!firstPhotos.has(photo.item_id)) firstPhotos.set(photo.item_id, photo);
-  const effectiveLocation = locationId ?? (params.get("location") ?? "");
-  const filters = readFilters(params);
-  const [visible, setVisible] = useState(PAGE);
-  const [busyId, setBusyId] = useState<string>();
-  const [adding, setAdding] = useState(false);
-  const search = useRef<HTMLInputElement>(null);
-  const { toast } = useToasts();
-  const refresh = useRefresh();
-  const navigate = useNavigate();
-  const online = useOnline();
-
-  const update = (next: Partial<FilterValues>) => {
-    const value = { ...filters, ...next };
-    const query = new URLSearchParams(params);
-    const put = (key: string, text: string) => text ? query.set(key, text) : query.delete(key);
-    put("q", value.text);
-    put("location", value.location);
-    put("subtree", value.subtree ? "" : "0");
-    put("unlocated", value.unlocated ? "1" : "");
-    put("sort", value.sort === "name" ? "" : value.sort);
-    setParams(query, { replace: true });
-    setVisible(PAGE);
-  };
-
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const typing = target?.matches("input, textarea, select, [contenteditable=true]");
-      if ((event.key === "/" && !typing) || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k")) {
-        event.preventDefault();
-        search.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
-
-  const all = items.data?.items ?? [];
-  const allLocations = locations.data ?? [];
-  const shown = useMemo(() => filterItems(all, allLocations, { ...DEFAULT_FILTERS, ...filters, location: (effectiveLocation || null) as ItemRow["location_id"], subtree: direct ? false : filters.subtree }), [all, allLocations, filters.text, filters.location, filters.subtree, filters.unlocated, filters.sort, effectiveLocation, direct]);
-  const filtered = !!filters.text || !!effectiveLocation || filters.unlocated;
-
-  const quantity = async (item: ItemRow, delta: number) => {
-    setBusyId(item.id);
-    try {
-      await data.adjustQuantity(item, delta);
-      await refresh();
-    } catch (error) {
-      toast(messageOf(error), { tone: "error" });
-    } finally {
-      setBusyId(undefined);
-    }
-  };
-
-  if (!items.data && items.error) return <Problem error={items.error} retry={() => void items.refetch()} />;
-  if (!locations.data && locations.error) return <Problem error={locations.error} retry={() => void locations.refetch()} />;
-
-  return (
-    <Page width="wide" padding="lg" className="mx-auto">
-      {!locationId ? <PageHeader title="Everything, in its place" description={`${all.length} active ${all.length === 1 ? "item" : "items"} across your workspace`} actions={<Button onClick={() => setAdding(true)}><Plus /> Add item</Button>} /> : null}
-      <Stack gap="md">
-        {!online ? <Alert tone="warning" icon title="You appear to be offline">This web app needs a connection. Your text stays here; no edit is marked as saved until the server accepts it.</Alert> : null}
-        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-          <SearchBox inputRef={search} value={filters.text} onChange={(text) => update({ text })} />
-          <FilterBar value={filters} locations={allLocations} onChange={update} showLocation={!locationId} />
-        </div>
-        {effectiveLocation && !direct ? (
-          <div className="flex items-center gap-2 text-xs text-ink-muted">
-            <SlidersHorizontal className="size-3.5" />
-            <span>{filters.subtree ? "Including items in all nested locations" : "Only items directly in this location"}</span>
-            <Button size="xs" variant="link" onClick={() => update({ subtree: !filters.subtree })}>{filters.subtree ? "Direct only" : "Include subtree"}</Button>
-          </div>
-        ) : null}
-        {shown.length ? (
-          <>
-            <div className="flex items-center justify-between text-xs text-ink-muted"><span>{shown.length} {shown.length === 1 ? "item" : "items"}{filtered ? " found" : ""}</span>{filtered ? <Button size="xs" variant="link" onClick={() => setParams(new URLSearchParams(), { replace: true })}>Clear filters</Button> : <span>Press / to search</span>}</div>
-            <div className="grid gap-1" role="list" aria-label="Inventory items">
-              {shown.slice(0, visible).map((item) => <div role="listitem" key={item.id}><ItemRowCard item={item} photo={firstPhotos.get(item.id)} locations={allLocations} busy={busyId === item.id} onOpen={() => navigate(`/items/${item.id}`)} onQuantity={(delta) => void quantity(item, delta)} /></div>)}
-            </div>
-            {visible < shown.length ? <Button variant="secondary" className="mx-auto" onClick={() => setVisible((n) => n + PAGE)}>Show {Math.min(PAGE, shown.length - visible)} more <ArrowDownUp /></Button> : null}
-          </>
-        ) : items.isPending ? <ListSkeleton /> : (
-          <EmptyState
-            size="fill"
-            icon={filtered ? <SearchX /> : <PackageOpen />}
-            title={!online ? "Reconnect to see your inventory" : filters.text ? "No items match that search" : effectiveLocation ? "This location is empty" : filters.unlocated ? "Everything has a place" : "Start your inventory"}
-            description={filters.text ? "Try another name, description, note or exact barcode/QR value." : effectiveLocation ? "Add an item here or move an existing item into this location." : "Add one thing you own. A name is enough to begin."}
-            action={filtered ? <Button variant="secondary" onClick={() => setParams(new URLSearchParams())}>Clear filters</Button> : <Button onClick={() => onAdd ? onAdd() : setAdding(true)}><Plus /> Add your first item</Button>}
-          />
-        )}
-      </Stack>
-      {adding ? <NewItemDialog onClose={() => setAdding(false)} /> : null}
-    </Page>
-  );
+function ItemCard({ item, selected, select }: { item: ItemRow; selected: boolean; select(): void }) {
+  const { rows, go, adjust, saveItem } = useUnpack(), run = useRun(), photos = rows?.photos ?? [], [busy, setBusy] = useState(false);
+  const delta = async (d: number) => { setBusy(true); try { await run(() => adjust(item, d, "grid").then(() => undefined)) } finally { setBusy(false) } };
+  return <Card className={selected ? "ring-2 ring-ion-deep" : ""}><div className="relative aspect-square overflow-hidden"><button className="size-full" onClick={() => go(`/items/${item.id}`)}><Thumb item={item} photos={photos} /></button><Checkbox className="absolute left-2 top-2 bg-paper" checked={selected} onCheckedChange={select} aria-label={`Select ${item.name}`} /><IconButton label={item.details.favorite ? "Remove star" : "Star item"} className="absolute right-2 top-2 bg-paper/80" onClick={async () => run(() => saveItem({ ...item, details: { ...item.details, favorite: !item.details.favorite } }).then(() => undefined), "Star updated")}><Star className={item.details.favorite ? "fill-warning typ-warning" : ""} /></IconButton></div><div className="p-3"><Link to={`/items/${item.id}`} className="block truncate typ-body-bold hover:underline">{item.name}</Link><div className="mt-1 truncate typ-caption">{pathLabel(item.location_id, rows?.locations ?? [])}</div><div className="mt-3 flex items-center justify-between gap-1"><Button size="iconSm" variant="control" disabled={busy || millstock(item) < 1000} onClick={() => void delta(-1000)}><Minus /></Button><span className="typ-body-bold tabular-nums">{stockUnits(item)} <small className="typ-caption">{item.unit}</small></span><Button size="iconSm" variant="control" disabled={busy} onClick={() => void delta(1000)}><Plus /></Button></div>{lowStock(item) ? <Badge tone="warning" size="sm" className="mt-2">Low stock</Badge> : null}</div></Card>;
 }
-
-function ListSkeleton() {
-  return <div className="grid gap-2" aria-label="Loading items">{[0, 1, 2, 3, 4].map((n) => <div key={n} className="flex h-20 animate-pulse items-center gap-4 px-3"><div className="size-14 rounded-lg bg-elevation-3" /><div className="grid flex-1 gap-2"><div className="h-3 w-1/3 rounded bg-elevation-3" /><div className="h-3 w-1/4 rounded bg-elevation-3" /></div></div>)}</div>;
+export function ItemsTable({ items, selected = new Set<string>(), select, all, showPlace = true }: { items: ItemRow[]; selected?: Set<string>; select?(id: string): void; all?(): void; showPlace?: boolean }) {
+  const { rows, go } = useUnpack();
+  return <Card><Table><TableHeader><TableRow>{select ? <TableHead className="w-8"><Checkbox checked={items.length > 0 && items.every((i) => selected.has(i.id))} onCheckedChange={all} aria-label="Select all" /></TableHead> : null}<TableHead>Item</TableHead><TableHead>Category</TableHead>{showPlace ? <TableHead>Place</TableHead> : null}<TableHead align="end">Stock</TableHead><TableHead>Label</TableHead></TableRow></TableHeader><TableBody>{items.map((item) => <TableRow key={item.id} data-state={selected.has(item.id) ? "selected" : undefined} className="cursor-pointer" onClick={() => go(`/items/${item.id}`)}>{select ? <TableCell onClick={(e) => e.stopPropagation()}><Checkbox checked={selected.has(item.id)} onCheckedChange={() => select(item.id)} aria-label={`Select ${item.name}`} /></TableCell> : null}<TableCell wrap><div className="flex items-center gap-2"><div className="size-10 shrink-0 overflow-hidden rounded-sm"><Thumb item={item} photos={rows?.photos ?? []} /></div><div><div className="typ-body-bold">{item.name}</div><div className="typ-caption">{item.details.mpn || item.description}</div></div></div></TableCell><TableCell>{categoryOf(item.details.category).short}</TableCell>{showPlace ? <TableCell>{pathLabel(item.location_id, rows?.locations ?? [])}</TableCell> : null}<TableCell align="end"><span className={lowStock(item) ? "typ-warning" : ""}>{stockUnits(item)} {item.unit}</span></TableCell><TableCell className="font-mono">{item.details.label ?? item.code ?? "—"}</TableCell></TableRow>)}</TableBody></Table></Card>;
 }

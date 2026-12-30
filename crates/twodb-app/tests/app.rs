@@ -560,6 +560,8 @@ async fn files() {
     assert!(remote.starts_with(&endpoint), "{remote}");
     assert_eq!(app.save_linked_file(home, &remote).await.unwrap(), "Fincal transactions.csv");
     assert_eq!(fs::read_to_string(c.dir.path().join("Downloads/Fincal transactions.csv")).unwrap(), "Day,Paise\n2026-12-29,1250\n");
+    assert_eq!(app.save_data(home, "../Inventory.csv", b"Name\nCable\n".to_vec()).await.unwrap(), "Inventory.csv");
+    assert_eq!(fs::read_to_string(c.dir.path().join("Downloads/Inventory.csv")).unwrap(), "Name\nCable\n");
     for odd in ["file:///etc/passwd", "javascript:alert(1)", "https://user:secret@example.com/export"] {
         assert_eq!(code(app.save_linked_file(home, odd).await), "address.invalid");
     }

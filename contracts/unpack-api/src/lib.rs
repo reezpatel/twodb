@@ -6,6 +6,25 @@ pub use tables::*;
 use twodb_contract::prelude::*;
 contract!(
     "unpack",
-    methods = [Inventory, SaveLocation, SaveItem, ChangeQuantity, ArchiveItem, ArchiveLocation, AttachPhoto, RemovePhoto, OrderPhotos, FindCode],
-    tables = [LocationRow, ItemRow, ItemPhotoRow]
+    methods = [
+        Inventory,
+        SaveLocation,
+        SaveItem,
+        ChangeQuantity,
+        DeleteItem,
+        MoveItems,
+        DeleteLocation,
+        SetArchived,
+        AttachPhoto,
+        RemovePhoto,
+        OrderPhotos,
+        GenerateLabels,
+        LabelHistory,
+        NextLabel,
+        FindCode,
+        ReadActivity,
+        ImportCsv,
+        ExportCsv
+    ],
+    tables = [LocationRow, ItemRow, ItemPhotoRow, LabelClaimRow, LabelBatchRow, LabelHistoryRow, ActivityRow]
 );

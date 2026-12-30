@@ -1,6 +1,83 @@
 use crate::Contract;
 use twodb_contract::prelude::*;
 
+/// Arbitrary metadata stored in one checked column. JSON columns use last-write-wins, like text.
+#[data]
+#[derive(Default)]
+pub struct ItemDetails {
+    pub category: String,
+    /// Unpack's own printed label, distinct from manufacturer barcodes.
+    pub label: Option<String>,
+    pub min_quantity_milli: Option<i64>,
+    pub tags: Vec<String>,
+    pub barcodes: Vec<String>,
+    pub specs: std::collections::BTreeMap<String, String>,
+    pub mpn: String,
+    pub manufacturer: String,
+    pub supplier: String,
+    /// Decimal units are represented as integer thousandths, never floating point money.
+    pub unit_cost_milli: Option<i64>,
+    pub purchase_url: String,
+    pub datasheet_url: String,
+    pub favorite: bool,
+}
+
+#[data]
+#[derive(Default)]
+pub struct LocationDetails {
+    pub description: String,
+    pub color: Option<String>,
+    pub code: Option<String>,
+}
+
+/// An item or place owns a code. The code itself is part of the primary key: two devices cannot
+/// silently take the same label while offline. `kind` is `item` or `location` and `target` is its id.
+#[table(sync, visible = "workspace")]
+pub struct LabelClaimRow {
+    #[id]
+    pub id: Id<LabelClaimRow>,
+    #[index]
+    pub code: String,
+    pub kind: String,
+    pub target: String,
+    pub batch: Option<Id<LabelBatchRow>>,
+    pub created_at: i64,
+}
+
+#[table(sync, visible = "workspace")]
+pub struct LabelHistoryRow {
+    pub id: Id<LabelHistoryRow>,
+    #[index]
+    pub code: String,
+    pub batch: Id<LabelBatchRow>,
+    pub created_at: i64,
+}
+
+/// A generated set of printable labels. Individual claims are in LabelClaimRow with target = "".
+#[table(sync, visible = "workspace")]
+pub struct LabelBatchRow {
+    pub id: Id<LabelBatchRow>,
+    pub count: i64,
+    pub note: String,
+    pub created_by: UserId,
+    pub created_at: i64,
+}
+
+/// An append-only, user-visible event. `target_kind` is item/location/workspace and target is its id.
+#[table(sync, visible = "workspace", index = "target_kind, target, created_at", index = "created_at, id")]
+pub struct ActivityRow {
+    pub id: Id<ActivityRow>,
+    pub target_kind: String,
+    pub target: String,
+    pub target_name: String,
+    /// created, updated, quantity, moved, labeled, deleted, imported.
+    pub action: String,
+    /// Stable JSON string with a small, non-secret event description.
+    pub detail: String,
+    pub user_id: Option<UserId>,
+    pub created_at: i64,
+}
+
 /// A room, shelf, rack, box, bag or other place. Locations contain locations and items.
 #[table(sync, visible = "workspace")]
 pub struct LocationRow {
@@ -8,10 +85,15 @@ pub struct LocationRow {
     pub name: String,
     #[index]
     pub parent_id: Option<Id<LocationRow>>,
-    /// room, shelf, rack, box, bag, other
     pub kind: String,
+    /// Retained for compatibility with the first Unpack release. New description lives in details.
     pub note: String,
     pub archived: bool,
+    /// Optional cover photo. A typed file column also works with the encrypted native upload queue.
+    #[serde(default)]
+    pub photo: Option<FileId>,
+    #[serde(default)]
+    pub details: Json<LocationDetails>,
 }
 
 /// A kind of thing in the inventory. Multiple physical copies can share this row.
@@ -20,14 +102,17 @@ pub struct ItemRow {
     pub id: Id<ItemRow>,
     pub name: String,
     pub description: String,
-    /// Whole units. Local +/- writes deltas, so offline operations on all devices count.
+    /// The original whole-unit delta. Do not change its type: old apps and sync depend on it.
     #[merge(sum)]
     pub quantity: i64,
-    /// piece, pair, roll, pack, or another short display unit.
+    /// Additional thousandths of a unit. quantity + quantity_milli / 1000 is the displayed stock.
+    #[merge(sum)]
+    #[serde(default)]
+    pub quantity_milli: i64,
     pub unit: String,
     #[index]
     pub location_id: Option<Id<LocationRow>>,
-    /// Barcode or QR contents. Not unique and never automatically opened as a link.
+    /// Original barcode/QR contents. New manufacturer barcodes also live in details.barcodes.
     #[index]
     pub code: Option<String>,
     pub note: String,
@@ -35,6 +120,8 @@ pub struct ItemRow {
     pub created_at: i64,
     pub edited_at: i64,
     pub archived: bool,
+    #[serde(default)]
+    pub details: Json<ItemDetails>,
 }
 
 /// An image of an item. Bytes live in file storage, not in SQLite.

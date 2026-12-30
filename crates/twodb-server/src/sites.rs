@@ -28,6 +28,8 @@ enum More {
     /// It can be installed and has a service worker. It plays recordings and videos, uses camera and microphone, and reaches the
     /// server for calls.
     Calls,
+    /// Same-origin camera and the packaged scanner's local WASM worker; no microphone or display capture.
+    Scanner,
     /// Authenticated image previews; no active uploaded content.
     Images,
     /// Same-origin file previews; active uploads remain untrusted.
@@ -55,7 +57,7 @@ sites! {
     KeeperSite: "keeper", "Keeper", "../../webapp/keeper/dist", Images;
     PublishSite: "publish", "Publish", "../../webapp/publish/dist", Nothing;
     Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;
-    Unpack: "unpack", "Unpack", "../../webapp/unpack/dist", Nothing;
+    Unpack: "unpack", "Unpack", "../../webapp/unpack/dist", Scanner;
     TwoDriveSite: "twodrive", "TwoDrive", "../../webapp/twodrive/dist", Files;
 }
 
@@ -72,7 +74,12 @@ pub(crate) fn policy(storage: Option<&str>) -> HeaderValue {
 }
 
 pub(crate) fn policy_with_images(rules: &HeaderValue) -> HeaderValue {
-    rules.to_str().unwrap_or_default().replace("img-src 'self' data: blob:;", "img-src 'self' data: blob: https:;").parse().expect("safe image policy")
+    rules
+        .to_str()
+        .unwrap_or_default()
+        .replace("img-src 'self' data: blob:;", "img-src 'self' data: blob: https:;")
+        .parse()
+        .expect("safe image policy")
 }
 
 pub(crate) fn policy_with_files(rules: &HeaderValue, storage: Option<&str>) -> HeaderValue {
@@ -102,6 +109,13 @@ fn policy_with_calls(rules: &HeaderValue, calls: Option<&str>) -> HeaderValue {
 
 fn policy_with_notices(rules: &HeaderValue) -> HeaderValue {
     format!("{}; worker-src 'self'", rules.to_str().unwrap_or_default()).parse().expect("only letters that are allowed in a header")
+}
+
+/// Unpack's scanner may ask for this origin's camera. Its packaged ZXing decoder may use a local
+/// WebAssembly worker; neither another origin nor the microphone/display can be captured.
+pub(crate) const SCANNER_DEVICES: &str = "camera=(self), microphone=(), display-capture=()";
+pub(crate) fn policy_with_scanner(rules: &HeaderValue) -> HeaderValue {
+    format!("{}; worker-src 'self' blob:", rules.to_str().unwrap_or_default()).parse().expect("only letters that are allowed in a header")
 }
 
 pub(crate) fn policy_with_editor(rules: &HeaderValue, editor: Option<&str>) -> HeaderValue {
@@ -146,6 +160,7 @@ fn file(s: &Server, site: &Site, method: &Method, uri: &Uri) -> Response {
             (policy_with_calls(&s.0.site_policy, cord::calls_address().as_deref()), "camera=(self), microphone=(self), display-capture=()")
         }
         More::Files => (s.0.file_policy.clone(), "camera=(), microphone=(), display-capture=()"),
+        More::Scanner => (policy_with_scanner(&s.0.site_policy), SCANNER_DEVICES),
     };
     let Some(mut r) = hub::answer(method, path, site.file, rules) else {
         return no(format!("This server was built without {name}. Build webapp/{id} first."));
@@ -194,6 +209,13 @@ mod tests {
         assert!(text(None).contains("; frame-src 'none'; "));
         assert!(text(Some("https://e.example.com")).contains("; frame-src https://e.example.com; "));
         assert!(text(Some("https://e.example.com;script-src *")).contains("; frame-src 'none'; "));
+    }
+    #[test]
+    fn scanner_needs_only_its_own_camera_and_a_local_worker() {
+        let policy = policy_with_scanner(&policy(None)).to_str().unwrap().to_string();
+        assert!(policy.contains("worker-src 'self' blob:"));
+        assert_eq!(SCANNER_DEVICES, "camera=(self), microphone=(), display-capture=()");
+        assert!(!policy.contains("https://") && !policy.contains("worker-src *"));
     }
     /// What has to be changed for another website, as nothing else would notice it before the release.
     #[test]

@@ -8438,14 +8438,18 @@ dependencies = [
 name = "unpack-client"
 version = "0.1.0"
 dependencies = [
- "android_log-sys",
- "jni",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "twodb-client",
  "twodb-contract",
+ "twodb-identity",
+ "twodb-kernel",
+ "twodb-server",
+ "twodb-workspace",
+ "unpack",
  "unpack-api",
  "unpack-core",
 ]
@@ -8454,7 +8458,9 @@ dependencies = [
 name = "unpack-core"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.3.4",
  "serde",
+ "serde_json",
  "twodb-contract",
  "unpack-api",
 ]

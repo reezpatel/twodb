@@ -464,6 +464,15 @@ impl App {
 
     // ---- files ----
 
+    /// A plugin method that receives bytes directly, for atomic row-and-file mutations.
+    pub async fn call_file(&self, home: HomeId, method: &str, params: Value, bytes: Vec<u8>) -> Result<Value> {
+        let own = method.strip_prefix(self.0.kind.plugin).is_some_and(|m| m.starts_with('.'));
+        if !own {
+            return Err(Error::new("method.not_here", "Only this app's methods can accept a file."));
+        }
+        self.plugin(home).await?.call_file(method, params, bytes).await.map_err(needs_network)
+    }
+
     fn check_table(&self, table: &str) -> Result<()> {
         let own = table.strip_prefix(self.0.kind.plugin).is_some_and(|t| t.starts_with("__"));
         if own { Ok(()) } else { Err(Error::new("not_found", "There is no such file.")) }
@@ -514,6 +523,10 @@ impl App {
         let w = self.workspace(home).await?;
         let (bytes, _) = w.asset_bytes(link, 200 << 20).await.map_err(needs_network)?;
         self.save_open_file(std::io::Cursor::new(bytes), &name).await
+    }
+    /// Saves bytes produced by a screen; no path or download URL crosses the page boundary.
+    pub async fn save_data(&self, _home: HomeId, name: &str, bytes: Vec<u8>) -> Result<String> {
+        self.save_open_file(std::io::Cursor::new(bytes), name).await
     }
     async fn save_open_file(&self, file: impl std::io::Read + Send + 'static, name: &str) -> Result<String> {
         let folder = self.0.device.downloads.clone();

@@ -1,72 +1,23 @@
-import { AskDialog, messageOf, useToasts } from "@twodb/app-kit";
-import { Badge, Button, EmptyState, Page, PageHeader, Stack } from "@twodb/blocks";
-import { Archive, ArchiveRestore, MapPin, Package, RotateCcw } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
-import { filterItems, fold, pathLabel, restoreItemProblem, restoreLocationProblem } from "../domain.ts";
-import { useItemPage, useLocations } from "../hooks.ts";
+import { useState } from "react";
+import { messageOf, useToasts } from "@twodb/app-kit";
+import { Button, Card, Input, Tabs, Text } from "@twodb/blocks";
+import { Archive, ArchiveRestore, Package, Search } from "lucide-react";
 import { useUnpack } from "../context.tsx";
-import { SearchBox } from "../parts/Filters.tsx";
-import { Problem } from "../parts/Status.tsx";
+import { filterItems, pathLabel, restoreItemProblem, restoreLocationProblem} from "../domain.ts";
+import { Confirm, Header, ItemLine, LocationBadge } from "../common.tsx";
 import type { ItemRow, LocationRow } from "../types.ts";
 
-type ArchiveType = "all" | "items" | "locations";
-
 export function ArchivedPage() {
-  const [params, setParams] = useSearchParams();
-  const type = (["items", "locations"].includes(params.get("type") ?? "") ? params.get("type") : "all") as ArchiveType;
-  const text = params.get("q") ?? "";
-  const items = useItemPage(true);
-  const locations = useLocations();
-  const { data } = useUnpack();
-  const { toast } = useToasts();
-  const navigate = useNavigate();
-  const [restoring, setRestoring] = useState<{ kind: "item" | "location"; value: ItemRow | LocationRow }>();
-  const allLocations = locations.data ?? [];
-  const shownItems = useMemo(() => filterItems(items.data?.items ?? [], allLocations, { text, location: null, subtree: true, unlocated: false, archived: true, sort: "name" }), [items.data, allLocations, text]);
-  const shownLocations = useMemo(() => allLocations.filter((l) => l.archived && (!text.trim() || fold(`${l.name} ${l.note}`).includes(fold(text)))).sort((a, b) => fold(a.name).localeCompare(fold(b.name))), [allLocations, text]);
-  const empty = (type !== "locations" && shownItems.length > 0) || (type !== "items" && shownLocations.length > 0);
-  const update = (next: { q?: string; type?: ArchiveType }) => {
-    const query = new URLSearchParams(params);
-    const merged = { q: text, type, ...next };
-    if (merged.q) query.set("q", merged.q); else query.delete("q");
-    if (merged.type === "all") query.delete("type"); else query.set("type", merged.type);
-    setParams(query, { replace: true });
-  };
-
-  if (!items.data && items.error) return <Problem error={items.error} retry={() => void items.refetch()} />;
-  if (!locations.data && locations.error) return <Problem error={locations.error} retry={() => void locations.refetch()} />;
-
-  return (
-    <Page width="wide" padding="lg" className="mx-auto max-w-4xl">
-      <PageHeader title="Archived" description="Out of the way, not deleted. Restore items and locations when you need them again." />
-      <Stack gap="md">
-        <SearchBox archived value={text} onChange={(q) => update({ q })} />
-        <div role="tablist" aria-label="Archived type" className="flex gap-1 border-b border-outline">
-          {(["all", "items", "locations"] as const).map((value) => <button key={value} type="button" role="tab" aria-selected={type === value} onClick={() => update({ type: value })} className={`border-b-2 px-3 py-2 text-sm capitalize outline-none focus-visible:outline-2 focus-visible:outline-ion-deep ${type === value ? "border-ink font-medium text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}>{value === "all" ? "All" : value}</button>)}
-        </div>
-        {empty ? (
-          <div className="grid gap-6">
-            {type !== "locations" && shownItems.length ? <section><h2 className="mb-2 text-sm font-semibold text-ink">Items <span className="font-normal text-ink-muted">{shownItems.length}</span></h2><div className="grid gap-2">{shownItems.map((item) => {
-              const problem = restoreItemProblem(item, allLocations);
-              return <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-outline p-3"><button type="button" onClick={() => navigate(`/items/${item.id}`)} className="flex min-w-0 flex-1 items-center gap-3 rounded text-left outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"><Package className="size-5 shrink-0 text-ink-muted" /><span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{item.name}</span><span className="block truncate text-xs text-ink-muted">{item.quantity} {item.unit} · {pathLabel(item.location_id, allLocations)}</span></span></button><Button size="sm" variant="secondary" disabled={!!problem} title={problem ?? undefined} onClick={() => setRestoring({ kind: "item", value: item })}><RotateCcw /> Restore</Button>{problem ? <p className="w-full text-xs text-warning">{problem}</p> : null}</div>;
-            })}</div></section> : null}
-            {type !== "items" && shownLocations.length ? <section><h2 className="mb-2 text-sm font-semibold text-ink">Locations <span className="font-normal text-ink-muted">{shownLocations.length}</span></h2><div className="grid gap-2">{shownLocations.map((location) => {
-              const problem = restoreLocationProblem(location, allLocations);
-              return <div key={location.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-outline p-3"><button type="button" onClick={() => navigate(`/locations/${location.id}`)} className="flex min-w-0 flex-1 items-center gap-3 rounded text-left outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"><MapPin className="size-5 shrink-0 text-ink-muted" /><span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{location.name}</span><span className="block truncate text-xs text-ink-muted">{location.kind} · {pathLabel(location.parent_id, allLocations)}</span></span></button><Badge size="sm" icon={<Archive />}>Archived</Badge><Button size="sm" variant="secondary" disabled={!!problem} title={problem ?? undefined} onClick={() => setRestoring({ kind: "location", value: location })}><RotateCcw /> Restore</Button>{problem ? <p className="w-full text-xs text-warning">{problem}</p> : null}</div>;
-            })}</div></section> : null}
-          </div>
-        ) : <EmptyState size="fill" icon={<ArchiveRestore />} title={text ? "No archived results" : "Nothing is archived"} description={text ? "Try another name or note, or switch the type filter." : "Items and locations you archive will stay available here."} action={text ? <Button variant="secondary" onClick={() => update({ q: "" })}>Clear search</Button> : undefined} />}
-      </Stack>
-      {restoring ? <AskDialog title={`Restore ${restoring.kind}?`} submit="Restore" danger={false} areas={["items", "locations"]} run={async () => {
-        try {
-          if (restoring.kind === "item") await data.archiveItem(restoring.value as ItemRow, false);
-          else await data.archiveLocation(restoring.value as LocationRow, false);
-        } catch (error) {
-          toast(messageOf(error), { tone: "error" });
-          throw error;
-        }
-      }} done={`${restoring.kind === "item" ? "Item" : "Location"} restored`} onClose={() => setRestoring(undefined)}>It will return to the active inventory. Photos and notes were kept.</AskDialog> : null}
-    </Page>
-  );
+  const { rows, query, go, data, refresh } = useUnpack(), { toast } = useToasts();
+  const [selected, setSelected] = useState<{ kind: "item"; value: ItemRow } | { kind: "location"; value: LocationRow } | null>(null);
+  const type = ["items", "locations"].includes(query.get("type") ?? "") ? query.get("type")! : "all", text = query.get("q") ?? "";
+  const items = filterItems(rows?.items ?? [], rows?.locations ?? [], { text, location: null, subtree: true, unlocated: false, archived: true, sort: "name" });
+  const locations = (rows?.locations ?? []).filter((l) => l.archived && `${l.name} ${l.note} ${l.details.description}`.toLowerCase().includes(text.toLowerCase()));
+  const setQuery = (values: Record<string, string>) => { const next = new URLSearchParams(query); for (const [key, value] of Object.entries(values)) value ? next.set(key, value) : next.delete(key); go(`/archive?${next}`, true) };
+  const restore = async () => { if (!selected) return; try { await data.archive(selected.kind, selected.value.id, false); await refresh(); toast(`${selected.kind === "item" ? "Item" : "Place"} restored`); setSelected(null) } catch (e) { toast(messageOf(e), { tone: "error" }) } };
+  return <div className="mx-auto w-full max-w-4xl overflow-y-auto p-4 md:p-6"><Header title="Archived" description="Out of the way, not deleted. Restore items and places when you need them again." />
+    <div className="mb-4 flex flex-wrap gap-2"><Input value={text} onChange={(e) => setQuery({ q: e.target.value })} startIcon={<Search />} placeholder="Search archived inventory…" className="flex-1" /><Tabs variant="pills" value={type} onValueChange={(type) => setQuery({ type: type === "all" ? "" : type })} items={[{ value: "all", label: "All" }, { value: "items", label: "Items" }, { value: "locations", label: "Places" }]} /></div>
+    <div className="space-y-6">{type !== "locations" && items.length ? <section><h2 className="mb-2 typ-base-strong">Items ({items.length})</h2><Card>{items.map((item) => { const problem = restoreItemProblem(item, rows?.locations ?? []); return <div key={item.id} className="flex flex-wrap items-center gap-3 border-b border-outline p-3 last:border-0"><Package className="typ-hint" /><ItemLine item={item} locations={rows?.locations ?? []} onOpen={() => go(`/items/${item.id}`)} /><Button size="compact" variant="outline" disabled={!!problem} title={problem ?? undefined} onClick={() => setSelected({ kind: "item", value: item })}><ArchiveRestore /> Restore</Button>{problem ? <p className="w-full typ-warning">{problem}</p> : null}</div>})}</Card></section> : null}{type !== "items" && locations.length ? <section><h2 className="mb-2 typ-base-strong">Places ({locations.length})</h2><Card>{locations.map((location) => { const problem = restoreLocationProblem(location, rows?.locations ?? []); return <div key={location.id} className="flex flex-wrap items-center gap-3 border-b border-outline p-3 last:border-0"><LocationBadge location={location} /><button className="min-w-0 flex-1 text-left" onClick={() => go(`/locations/${location.id}`)}><div className="typ-caption">{pathLabel(location.parent_id, rows?.locations ?? [])}</div></button><Button size="compact" variant="outline" disabled={!!problem} title={problem ?? undefined} onClick={() => setSelected({ kind: "location", value: location })}><ArchiveRestore /> Restore</Button>{problem ? <p className="w-full typ-warning">{problem}</p> : null}</div>})}</Card></section> : null}{!items.length && !locations.length || type === "items" && !items.length || type === "locations" && !locations.length ? <Card><div className="p-10 text-center"><Archive className="mx-auto mb-3 typ-hint" /><Text variant="muted">{text ? "No archived results. Try another search or type." : "Nothing is archived. Items and places you archive stay available here."}</Text></div></Card> : null}</div>
+    {selected ? <Confirm title={`Restore ${selected.kind === "item" ? "item" : "place"}?`} text={`${selected.value.name} will return to the active inventory. Details, photos and history were kept.`} submit="Restore" onConfirm={() => void restore()} close={() => setSelected(null)} /> : null}
+  </div>;
 }

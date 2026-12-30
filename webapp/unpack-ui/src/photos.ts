@@ -21,7 +21,7 @@ async function canvasBlob(canvas: HTMLCanvasElement, kind: "image/jpeg" | "image
 /** Browser decoding applies orientation; encoding to a new canvas drops source metadata. */
 export async function preparePhoto(source: File): Promise<PreparedPhoto> {
   if (!source.size) throw new HostError("unpack.invalid", `${source.name || "That photo"} is empty.`);
-  if (source.size > PHOTO_BYTES) throw new HostError("file.too_large", `${source.name || "That photo"} is over 20 MB. Choose a smaller image.`);
+  if (source.size > PHOTO_BYTES) throw new HostError("file.too_large", `${source.name || "That photo"} is over 8 MB. Choose a smaller image.`);
   if (!(["image/jpeg", "image/png", "image/webp"] as string[]).includes(source.type)) throw new HostError("unpack.invalid", `${source.name || "That file"} is not JPEG, PNG or WebP.`);
   try {
     const bitmap = await decode(source);
@@ -41,7 +41,7 @@ export async function preparePhoto(source: File): Promise<PreparedPhoto> {
       const kind = source.type === "image/webp" ? "image/webp" : "image/jpeg";
       const blob = await canvasBlob(canvas, kind);
       if (!blob || blob.type !== kind) throw new HostError("photo.unsupported", "This browser could not safely encode the photo.");
-      if (!blob.size || blob.size > PHOTO_BYTES) throw new HostError("file.too_large", "The compressed photo is still over 20 MB.");
+      if (!blob.size || blob.size > PHOTO_BYTES) throw new HostError("file.too_large", "The compressed photo is still over 8 MB.");
       const extension = kind === "image/jpeg" ? "jpg" : "webp";
       const name = `${source.name.replace(/\.[^.]+$/, "") || "photo"}.${extension}`;
       return { file: new File([blob], name, { type: kind }), name, kind, size: blob.size };
@@ -75,6 +75,9 @@ export async function preparePhotos(files: File[]): Promise<{ ready: PreparedPho
 
 export function asNewPhoto(photo: PreparedPhoto): NewPhoto {
   return { ...photo, id: newId<"ItemPhotoRow">(), fileId: newId<"File">() };
+}
+export function asPlacePhoto(photo: PreparedPhoto): PreparedPhoto & { fileId: NewPhoto["fileId"] } {
+  return { ...photo, fileId: newId<"File">() };
 }
 
 export function createPhoto(name: string, kind: ItemPhotoRow["kind"], data: Blob): NewPhoto {

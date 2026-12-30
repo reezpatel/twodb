@@ -1,13 +1,41 @@
-//! Android-facing local client service.
-//!
-//! The row boundary is deliberately small: `ScreenQuery` and `ScreenEdit` are validated by
-//! `twodb-client`; no SQL is accepted from Kotlin or Dart. Inventory tables are available only
-//! after the contract owner supplies `unpack-api` and enables `unpack-contract` in the Android
-//! build. Sign-in, workspace, sync and watch operations are real in either configuration.
+#![doc = include_str!("../README.md")]
 
-mod android;
-mod checks;
-mod native;
-mod service;
+mod methods;
+mod store;
 
-pub use service::{NativeService, Response};
+pub use twodb_client::{Settings, Workspace};
+use twodb_contract::Result;
+pub use unpack_api as api;
+use unpack_api::*;
+pub use unpack_core as core;
+
+/// Registers every synced Unpack table with the native encrypted workspace.
+pub fn settings(settings: Settings) -> Settings {
+    settings.contract::<Contract>()
+}
+
+#[derive(Clone)]
+pub struct Unpack {
+    workspace: Workspace,
+}
+impl Unpack {
+    pub fn new(workspace: Workspace) -> Self {
+        Self { workspace }
+    }
+    pub fn workspace(&self) -> &Workspace {
+        &self.workspace
+    }
+    pub async fn call_json_in(
+        &self,
+        method: &str,
+        params: serde_json::Value,
+        spaces: &[twodb_contract::SpaceId],
+    ) -> Result<serde_json::Value> {
+        // One workspace inventory: space selection never changes Unpack's results.
+        let _ = spaces;
+        self.call_json(method, params).await
+    }
+    pub async fn call_json(&self, method: &str, params: serde_json::Value) -> Result<serde_json::Value> {
+        methods::call_json(self, method, params).await
+    }
+}

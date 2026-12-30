@@ -5,6 +5,8 @@ packages:
   - "apps/decode"
   - "apps/engage-mac"
   - "apps/fincal"
+  - "apps/unpack"
+  - "apps/keeper"
 onlyBuiltDependencies:
   - esbuild
 strictDepBuilds: false
