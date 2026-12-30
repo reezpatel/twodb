@@ -13,6 +13,10 @@ Open them in the docs: `pnpm blocks`, then <http://localhost:5174/#tworouter>. E
 | `fincal` | The planned Fincal app: household accounts and transactions, review, budgets, envelopes, goals, investments, loans, reports and plans. Design only; there is no production plugin yet |
 | `tacktick` | `webapp/tacktick-ui`: smart lists, task and todo boards, ticket details, calendar and timeline, habits, notices, search, and settings |
 | `layers` | `webapp/layers-ui`: boards of diagrams, the agent chat beside them, texts, comments, changes, sharing, the agent's settings and the guest page. The drawings are from the real renderer |
+| `hub` | `webapp/twodb-hub`: the website of a server. Sign-in, and two large dialogs with a sidenav at the left: **Workspaces** (the open workspace with its pages: spaces, members, API keys, and its settings; to see another, switch workspace first) and **Settings** (the account, and the server for super admins). The menu has only those two. Inside a workspace: a card for every app, then its pages, machines and jobs. The ribbon with the app icons is shown, but never an app: each has its own particle |
+
+
+
 
 Open Tacktick at <http://localhost:5174/#tacktick>, or one state directly, such as <http://localhost:5174/#tacktick/boards/product/columns?ticket=t-checkout>. Its 81 screens cover smart lists, all board views, ticket and habit details, the main dialogs, and loading, empty, failed, and offline states.
 
@@ -20,9 +24,11 @@ Open Publish at <http://localhost:5174/#publish>, or one state directly, such as
 
 Open Keeper at <http://localhost:5174/#keeper>, or a route such as <http://localhost:5174/#keeper/boards/board-product?dialog=section>. Its 78 screens cover every production route, Quick Add and secondary dialogs, as well as loading, empty, failed, and recovery states.
 
-A particle shows the whole plugin with its own menu. **The hub is not part of it**, nor the thin bar with the icons of all apps that it will show beside each plugin. The workspace is chosen in the hub too, so a particle has no picker for it. `parts` has what particles share, such as messages and loading.
+A particle shows the whole plugin with its own menu. **The hub is not part of it**, nor the thin bar with the icons of all apps that it will show beside each plugin (the `hub` particle is the one that shows that bar). The workspace is chosen in the hub too, so a particle has no picker for it. `parts` has what particles share, such as messages and loading.
 
 Open Layers at <http://localhost:5174/#layers>, or one state directly, such as <http://localhost:5174/#layers/b/shop?state=question&panel=on>.
+
+Open the hub at <http://localhost:5174/#hub>, or one screen directly, such as <http://localhost:5174/#hub/w/w-unpatch/members?dialog=invite>. Its 69 screens cover sign-in in every situation, the Workspaces dialog, the Settings dialog (account and server), each page of a workspace as owner and as member, machines and a job.
 
 | `unpack` | `webapp/unpack-ui` and `apps/unpack`: dashboard, rich items, nested places, labels and print layouts, scanner workflows, activity, archive and CSV import/export |
 
