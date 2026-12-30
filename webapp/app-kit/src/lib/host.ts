@@ -40,6 +40,13 @@ export interface Host<M extends MethodsOf<M>, A extends string> {
   sendFile(to: UploadLink, file: Blob, progress: (part: number) => void, stop?: AbortSignal): Promise<void>;
   /** Opens a page outside of the app. `instead` of this one, if it comes back here, such as the sign-in at Google. */
   openPage(address: string, instead?: boolean): void;
+  /** Saves a generated file locally, without a network; the browser can use a download instead. */
+  save?: (name: string, file: Blob) => Promise<string>;
+  /** Native print service; omitted in browsers, which use window.print. */
+  print?: () => Promise<void>;
+  /** The home's server address, for durable printed links in an isolated native app. */
+  server?: string;
+  /** The hub's server address is its current browser origin. */
   canWorkOffline: boolean;
 }
 

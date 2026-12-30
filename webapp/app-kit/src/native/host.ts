@@ -1,18 +1,20 @@
 import { HostError, type Host, type MethodsOf, type SpaceId } from "../lib/index.ts";
-import { ask, hear, writeFile } from "./bridge.ts";
+import { ask, hear, saveData, writeFile } from "./bridge.ts";
 import { kindOf } from "./kind.ts";
 
 export interface NativeHostOptions {
   /** A file was saved for the user under this name. */
   onSaved: (name: string) => void;
   onProblem: (e: unknown) => void;
+  /** Known by the already loaded home; used by durable printed links. */
+  server?: string;
 }
 
 /**
  * The screens in an app: everything goes through its Rust side, which answers from the copy on this device or asks the server.
  * Links to files only work there, so the page itself reaches no address at all.
  */
-export function nativeHost<M extends MethodsOf<M>, A extends string>(home: string, spaces: SpaceId[], areas: A[], { onSaved, onProblem }: NativeHostOptions): Host<M, A> {
+export function nativeHost<M extends MethodsOf<M>, A extends string>(home: string, spaces: SpaceId[], areas: A[], { onSaved, onProblem, server }: NativeHostOptions): Host<M, A> {
   return {
     canWorkOffline: true,
     call: (method, params, space) => ask("call", { home, method, params, spaces: space ? [space].flat() : spaces }),
@@ -35,5 +37,12 @@ export function nativeHost<M extends MethodsOf<M>, A extends string>(home: strin
       progress(1);
     },
     openPage: (address) => void ask("open_page", { address }).catch(onProblem),
+    save: async (name, file) => {
+      const saved = await saveData(home, name, file);
+      onSaved(saved);
+      return saved;
+    },
+    server,
+    print: () => ask("print_page", { home }),
   };
 }

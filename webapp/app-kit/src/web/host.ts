@@ -36,6 +36,7 @@ export function webHost<M extends MethodsOf<M>, A extends string>(workspace: str
         document.removeEventListener("visibilitychange", back);
       };
     },
+    server: location.origin,
     // Links to S3 always save the file and never show it, so this page stays.
     openFile(link) {
       const a = document.createElement("a");

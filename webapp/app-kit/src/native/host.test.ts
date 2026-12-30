@@ -15,6 +15,13 @@ test("a file has the kind that its bytes say, as nothing else knows it", async (
   assert.deepEqual([file.type, file.size], ["application/pdf", 8]);
   assert.deepEqual(asked.pop()?.slice(0, 2), ["read_file", { home: "home-1", link: "here:x" }]);
 });
+test("a generated export is saved locally and its name comes back", async () => {
+  answer = () => "inventory.csv";
+  const result = await host.save?.("inventory.csv", new Blob(["Name\nCable\n"]));
+  assert.equal(result, "inventory.csv");
+  assert.deepEqual(asked.pop(), ["save_data", new Uint8Array([78, 97, 109, 101, 10, 67, 97, 98, 108, 101, 10]), { headers: { home: "home-1", name: "inventory.csv" } }]);
+  assert.deepEqual(said, ["inventory.csv"]);
+});
 test("a call goes to the selected spaces, or to the one it is for", async () => {
   answer = () => 1;
   await host.call("a.b", { x: 1 });
@@ -37,5 +44,5 @@ test("problems are told in the words of the screens", async () => {
   await assert.rejects(host.call("a.b", {}), { code: "offline", message: "This needs the server." });
   host.openFile("here:x");
   await new Promise((ok) => setTimeout(ok, 0));
-  assert.deepEqual(said, ["offline"]);
+  assert.deepEqual(said, ["inventory.csv", "offline"]);
 });
