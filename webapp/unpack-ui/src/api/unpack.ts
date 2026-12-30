@@ -5,24 +5,35 @@ import type { Id } from "./client.ts";
 export interface Methods {
   /** A complete local/server-independent snapshot used by the dashboard, scanner, import and export. */
   "unpack.inventory": { params: Inventory; result: InventoryRows; error: never };
+  /** Creates or edits a nested place without introducing a parent cycle. */
   "unpack.location.save": { params: SaveLocation; result: LocationRow; error: never };
   /** Fields accepted for both creating and updating an item. The id identifies an update; ids and creation attribution are supplied by the trusted caller, never inferred from names or labels. */
   "unpack.item.save": { params: SaveItem; result: ItemRow; error: never };
+  /** Adds signed thousandths to an item's stock and records the supplied reason. */
   "unpack.item.quantity": { params: ChangeQuantity; result: ItemRow; error: never };
+  /** Permanently removes an item with its photos and label claim. */
   "unpack.item.delete": { params: DeleteItem; result: null; error: never };
+  /** Moves the listed items to an active place, or leaves them unplaced. */
   "unpack.item.move": { params: MoveItems; result: ItemRow[]; error: never };
   /** Deleting a non-empty place requires `rehome = true`: direct children and items move to its parent. */
   "unpack.location.delete": { params: DeleteLocation; result: null; error: never };
+  /** Archives or restores an item or an empty place. */
   "unpack.archive": { params: SetArchived; result: null; error: never };
+  /** Adds an item photo and its file-storage metadata. */
   "unpack.photo.attach": { params: AttachPhoto; result: ItemPhotoRow; error: never };
+  /** Removes an item photo from its gallery. */
   "unpack.photo.remove": { params: RemovePhoto; result: null; error: never };
+  /** Reorders an item's photos; the first is its cover. */
   "unpack.photo.order": { params: OrderPhotos; result: null; error: never };
   /** Generates a batch with a caller-chosen id and random, unbiased six-character codes. Repeating the same request is idempotent; another offline device can never silently claim the same primary key. */
   "unpack.label.generate": { params: GenerateLabels; result: LabelBatch; error: never };
   /** Gives a stable batch history even after a code was used, released and generated again later. */
   "unpack.label.history": { params: LabelHistory; result: LabelHistoryRow[]; error: never };
+  /** Returns the next available generated label code without assigning it. */
   "unpack.label.next": { params: NextLabel; result: string; error: never };
+  /** Finds items and places matching a typed or scanned code. */
   "unpack.code.find": { params: FindCode; result: CodeMatches; error: never };
+  /** Reads the newest inventory activity before an optional cursor. */
   "unpack.activity": { params: ReadActivity; result: ActivityRow[]; error: never };
   /** Validates a complete CSV and, unless dry_run, imports it in one local/server transaction. */
   "unpack.csv.import": { params: ImportCsv; result: ImportResult; error: never };
@@ -55,10 +66,12 @@ export type ActivityRow = {
   user_id: Id<"User"> | null;
 };
 
+/** Adds an item photo and its file-storage metadata. */
 export type AttachPhoto = {
   photo: ItemPhotoRowInput;
 };
 
+/** Adds signed thousandths to an item's stock and records the supplied reason. */
 export type ChangeQuantity = {
   delta_milli: number;
   item: Id<"ItemRow">;
@@ -73,6 +86,7 @@ export type CodeMatches = {
   raw: string;
 };
 
+/** Permanently removes an item with its photos and label claim. */
 export type DeleteItem = {
   item: Id<"ItemRow">;
 };
@@ -86,6 +100,7 @@ export type DeleteLocation = {
 /** RFC 4180 CSV generated from the same snapshot online and offline. */
 export type ExportCsv = Record<string, never>;
 
+/** Finds items and places matching a typed or scanned code. */
 export type FindCode = {
   code: string;
 };
@@ -306,18 +321,22 @@ export type LocationRowInput = {
   photo?: Id<"File"> | null;
 };
 
+/** Moves the listed items to an active place, or leaves them unplaced. */
 export type MoveItems = {
   items: Id<"ItemRow">[];
   location?: Id<"LocationRow"> | null;
 };
 
+/** Returns the next available generated label code without assigning it. */
 export type NextLabel = Record<string, never>;
 
+/** Reorders an item's photos; the first is its cover. */
 export type OrderPhotos = {
   item: Id<"ItemRow">;
   photos: Id<"ItemPhotoRow">[];
 };
 
+/** Reads the newest inventory activity before an optional cursor. */
 export type ReadActivity = {
   before?: Id<"ActivityRow"> | null;
   count: number;
@@ -325,6 +344,7 @@ export type ReadActivity = {
   target_kind?: string | null;
 };
 
+/** Removes an item photo from its gallery. */
 export type RemovePhoto = {
   item: Id<"ItemRow">;
   photo: Id<"ItemPhotoRow">;
@@ -335,10 +355,12 @@ export type SaveItem = {
   item: ItemRowInput;
 };
 
+/** Creates or edits a nested place without introducing a parent cycle. */
 export type SaveLocation = {
   location: LocationRowInput;
 };
 
+/** Archives or restores an item or an empty place. */
 export type SetArchived = {
   archived: boolean;
   id: string;
