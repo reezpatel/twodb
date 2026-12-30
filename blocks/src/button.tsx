@@ -50,6 +50,10 @@ const buttonVariants = cva(
         center: "",
         start: "justify-start text-left",
       },
+      shape: {
+        default: "",
+        pill: "rounded-full",
+      },
       active: {
         true: "bg-elevation-5 typ-body-bold hover:bg-elevation-6",
         false: "",
@@ -61,7 +65,6 @@ const buttonVariants = cva(
         sm: "typ-body-bold h-7 px-4 leading-5 has-[>svg:first-child]:ps-3",
         md: "typ-body-bold h-8 px-4 leading-5 has-[>svg:first-child]:ps-3",
         lg: "typ-body-bold h-10 px-5 leading-6 has-[>svg:first-child]:ps-4",
-        /** Square, icon-only buttons (always pass an aria-label). */
         iconSm: "size-7 p-0",
         iconMd: "size-8 p-0",
         iconLg: "size-10 p-0",
