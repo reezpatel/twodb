@@ -1,19 +1,20 @@
 import { HostProvider, ToastProvider, useAnyHost, useKeys, type Me } from "@twodb/app-kit";
-import { AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, BottomBar, Button, IconButton, Sidebar, Spacer, Stack, Text, useLargeViewport } from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, BottomBar, Button, Fab, IconButton, Sidebar, Spacer, Stack, Text, useLargeViewport } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
 import { Archive, Bookmark, BookOpenCheck, Globe2, Download, FlaskConical, Home, LayoutList, Menu, Plus, Settings, Upload } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import { KeeperProvider, useKeeper } from "./context.tsx";
 import { keeperData } from "./data.ts";
 import { useStart } from "./hooks.ts";
+import { KeeperGlobalSearch } from "./parts/GlobalSearch.tsx";
 import { QuickAddDialog } from "./parts/QuickAdd.tsx";
 import type { Host, KeeperData } from "./types.ts";
 const StartPage = lazy(() => import("./pages/StartPage.tsx").then((m) => ({ default: m.StartPage })));
 const BoardsPage = lazy(() => import("./pages/BoardsPage.tsx").then((m) => ({ default: m.BoardsPage })));
 const BoardPage = lazy(() => import("./pages/BoardPage.tsx").then((m) => ({ default: m.BoardPage })));
 const PinPage = lazy(() => import("./pages/PinPage.tsx").then((m) => ({ default: m.PinPage })));
-const MembersPage = lazy(() => import("./pages/MembersPage.tsx").then((m) => ({ default: m.MembersPage })));
+const MembersDrawer = lazy(() => import("./pages/MembersDrawer.tsx").then((m) => ({ default: m.MembersDrawer })));
 const BookmarksPage = lazy(() => import("./pages/BookmarksPage.tsx").then((m) => ({ default: m.BookmarksPage })));
 const BookmarkPage = lazy(() => import("./pages/BookmarkPage.tsx").then((m) => ({ default: m.BookmarkPage })));
 const DeletedPage = lazy(() => import("./pages/DeletedPage.tsx").then((m) => ({ default: m.DeletedPage })));
@@ -51,6 +52,7 @@ function Frame({ above, links = [] }: Pick<KeeperProps, "above" | "links" | "end
   const host = useAnyHost() as Host;
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState<null | { board?: string; folder?: string | null }>(null);
+  const [members, setMembers] = useState<string | null>(null);
   const start = useStart();
   const go = useCallback((path: string) => { setMenu(false); void navigate(path); }, [navigate]);
   useEffect(() => { document.title = `${titleOf(pathname)} · Keeper`; }, [pathname]);
@@ -69,6 +71,7 @@ function Frame({ above, links = [] }: Pick<KeeperProps, "above" | "links" | "end
             {!large ? <IconButton label="Open navigation" size="lg" onClick={() => setMenu(true)}><Menu /></IconButton> : null}
             <div className="hidden min-w-0 sm:block"><Text as="h1" variant="heading" truncate>{titleOf(pathname)}</Text></div>
             <Spacer />
+            <KeeperGlobalSearch />
             <DemoBadge />
             <IconButton label="Quick add" size="lg" onClick={() => setAdding({})}><Plus /></IconButton>
           </AppShellHeader>
@@ -77,9 +80,8 @@ function Frame({ above, links = [] }: Pick<KeeperProps, "above" | "links" | "end
               <Routes>
                 <Route path="/" element={<StartPage onAdd={() => setAdding({})} />} />
                 <Route path="/boards" element={<BoardsPage />} />
-                <Route path="/boards/:boardId" element={<BoardPage onAdd={(board) => setAdding({ board })} />} />
-                <Route path="/boards/:boardId/pins/:pinId" element={<PinPage />} />
-                <Route path="/boards/:boardId/members" element={<MembersPage />} />
+                <Route path="/boards/:boardId" element={<BoardPage onMembers={setMembers} />} />
+                <Route path="/boards/:boardId/pins/:pinId" element={<PinRoute large={large} onMembers={setMembers} />} />
                 <Route path="/bookmarks" element={<BookmarksPage onAdd={(folder) => setAdding({ folder })} />} />
                 <Route path="/bookmarks/:bookmarkId" element={<BookmarkPage />} />
                 <Route path="/deleted" element={<DeletedPage />} />
@@ -95,16 +97,24 @@ function Frame({ above, links = [] }: Pick<KeeperProps, "above" | "links" | "end
           {!large ? <BottomBar label="Main places" items={[nav[0]!, nav[1]!, nav[2]!, place("/profiles", "Chrome", <Globe2 />)]} /> : null}
         </AppShellMain>
       </AppShellBody>
+      <Fab label="Add to Keeper" icon={<Plus />} onClick={() => setAdding({ board: /^\/boards\/([^/]+)/.exec(pathname)?.[1] })} />
+      {members ? <Suspense fallback={null}><MembersDrawer boardId={members as never} onClose={() => setMembers(null)} /></Suspense> : null}
       {adding ? <QuickAddDialog onClose={() => setAdding(null)} initialMode={adding.board ? "pin" : "bookmark"} initialBoard={adding.board} initialFolder={adding.folder} /> : null}
     </AppShell>
   );
 }
+function PinRoute({ large, onMembers }: { large: boolean; onMembers: (board: string) => void }) {
+  const { boardId, pinId } = useParams();
+  const navigate = useNavigate();
+  if (!large) return <PinPage />;
+  return <BoardPage onMembers={onMembers} aside={<PinPage key={`${boardId}/${pinId}`} boardId={boardId as never} pinId={pinId as never} presentation="drawer" onClose={() => navigate(`/boards/${boardId}`)} />} />;
+}
+
 // Context badge is separate so demo mode never depends on fixture contents or a backend error.
 function DemoBadge() { const { demo } = useKeeper(); return demo ? <Badge size="sm" tone="warning" icon={<FlaskConical />}>Labelled demo</Badge> : null; }
 
 function titleOf(pathname: string): string {
   if (/^\/boards\/[^/]+\/pins\//.test(pathname)) return "Pin details";
-  if (/^\/boards\/[^/]+\/members/.test(pathname)) return "Board members";
   if (/^\/boards\/[^/]+/.test(pathname)) return "Board";
   if (/^\/bookmarks\/[^/]+/.test(pathname)) return "Bookmark details";
   return ({ "/": "Keeper", "/boards": "Boards", "/bookmarks": "Bookmarks", "/deleted": "Deleted & archived", "/profiles": "Chrome profiles", "/import": "Import", "/export": "Export", "/settings": "Settings" } as Record<string, string>)[pathname] ?? (pathname.startsWith("/profiles/") ? "Chrome profile" : "Keeper");

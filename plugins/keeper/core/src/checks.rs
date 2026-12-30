@@ -27,6 +27,7 @@ tables! {
     BoardTagRow: board_tag;
     PinRow: pin;
     PinTagRow: pin_tag;
+    PinAttachmentRow: pin_attachment;
     BookmarkFolderRow: folder;
     BookmarkRow: bookmark;
     BookmarkTagRow: bookmark_tag;
@@ -306,6 +307,54 @@ fn pin_tag(s: &impl Rows, c: Change<PinTagRow>) -> Result<()> {
         return Err(not_found());
     }
     Ok(())
+}
+
+fn pin_attachment<S: Rows>(s: &S, c: Change<PinAttachmentRow>) -> Result<()> {
+    let row = c.new.or(c.old).ok_or_else(not_found)?;
+    writable_board(s, row.board_id)?;
+    let Some(old) = c.old else {
+        let new = c.new.ok_or_else(not_found)?;
+        let pin = s.get::<PinRow>(&(new.board_id, new.pin_id))?.ok_or_else(not_found)?;
+        if pin.archived || new.added_by != s.user()? || new.created_at <= 0 {
+            return Err(invalid("An attachment belongs to an active pin and its uploader."));
+        }
+        line(&new.name, 255, "The attachment name")?;
+        if new.name.trim_start_matches('.').trim().is_empty() || new.name.contains(['/', '\\', ':']) {
+            return Err(invalid("The attachment must have a safe file name."));
+        }
+        line(&new.kind, 200, "The attachment MIME type")?;
+        if !new.kind.is_ascii()
+            || !new.kind.contains('/')
+            || !new.kind.chars().all(|c| c.is_ascii_alphanumeric() || "!#$&^_.+-/; =\"".contains(c))
+        {
+            return Err(invalid("The attachment MIME type must look like image/png."));
+        }
+        if !(1..=25 * 1024 * 1024).contains(&new.size) {
+            return Err(invalid("An attachment must contain 1 byte to 25 MiB."));
+        }
+        if new.place.len() > 128 || new.place.bytes().any(|b| b < 0x20 || b == 0x7f) {
+            return Err(invalid("The attachment order is invalid."));
+        }
+        let count = s.count(
+            PinAttachmentRow::query().filter(PinAttachmentRow::BOARD_ID.eq(new.board_id)).filter(PinAttachmentRow::PIN_ID.eq(new.pin_id)),
+        )?;
+        if count > 20 {
+            return Err(invalid("A pin can have at most 20 attachments."));
+        }
+        return Ok(());
+    };
+    let Some(new) = c.new else { return Ok(()) };
+    if old == new {
+        // Reserving storage is an unchanged-row check, not an attachment edit.
+        return Ok(());
+    }
+    if <S as Rows>::ON_DEVICE
+        && (old.file, old.name.clone(), old.kind.clone(), old.size, old.place.clone(), old.added_by, old.created_at)
+            == (new.file, new.name.clone(), new.kind.clone(), new.size, new.place.clone(), new.added_by, new.created_at)
+    {
+        return writable_board(s, new.board_id).and_then(|_| writable_board(s, old.board_id)).map(drop);
+    }
+    Err(server_only())
 }
 
 fn own_folder(s: &impl Rows, owner: UserId, id: Id<BookmarkFolderRow>) -> Result<BookmarkFolderRow> {

@@ -9,8 +9,12 @@ use twodb_contract::{Error, Id, Result};
 
 const MAX_IMAGE: usize = 8 * 1024 * 1024;
 
-fn key(id: &str, kind: &str) -> String { format!("keeper.asset.{id}.{kind}") }
-fn private(id: &str) -> String { format!("keeper-asset-{id}") }
+fn key(id: &str, kind: &str) -> String {
+    format!("keeper.asset.{id}.{kind}")
+}
+fn private(id: &str) -> String {
+    format!("keeper-asset-{id}")
+}
 fn target(k: &Keeper, target: &str) -> Result<LinkTarget> {
     let data = runtime().block_on(k.data())?;
     if let Some(row) = data.bookmarks.iter().find(|b| b.id.to_string() == target) {
@@ -66,7 +70,8 @@ pub fn fetch(k: &Keeper, target: &str, kind: &str) -> Result<Json> {
         return Err(Error::new("keeper.unsupported_image", "Keeper only caches inert PNG, JPEG, WebP, GIF, and icon images."));
     }
     let hash = format!("{:x}", Sha256::digest(&bytes));
-    let old = w.read(|r| r.note(&key))?.and_then(|v| serde_json::from_str::<Json>(&v).ok()).and_then(|v| v["id"].as_str().map(ToOwned::to_owned));
+    let old =
+        w.read(|r| r.note(&key))?.and_then(|v| serde_json::from_str::<Json>(&v).ok()).and_then(|v| v["id"].as_str().map(ToOwned::to_owned));
     let identity = json!({ "id": id, "hash": link.content_hash, "sha256": hash, "kind": mime });
     w.private_transaction(&private(&id), Some(&bytes), |tx| {
         tx.set_note(&key, Some(&serde_json::to_string(&identity).map_err(Error::internal)?))

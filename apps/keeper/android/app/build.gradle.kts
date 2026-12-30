@@ -63,14 +63,15 @@ android {
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
-        versionCode = flutter.versionCode
+        versionCode = providers.environmentVariable("KEEPER_VERSION_CODE").orNull?.toIntOrNull() ?: flutter.versionCode
         versionName = flutter.versionName
     }
 
     buildTypes {
         release {
-            // Release signing must be supplied by the deployment environment.
-            signingConfig = signingConfigs.getByName("debug")
+            // The release workflow signs the aligned APK with the protected Android key.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

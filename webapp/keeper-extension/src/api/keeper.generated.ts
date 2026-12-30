@@ -64,6 +64,10 @@ export interface KeeperMethods {
   "keeper.data": { params: Data; result: KeeperData; error: never };
   /** One change to a section, pin, folder or bookmark: saves, moves, archives it or brings it back. For saving, send the whole row as `keeper.data` gives it, with the names of all its tags. Only sections, pins and folders can be created here; a bookmark is created with `keeper.bookmark.add`. */
   "keeper.edit": { params: Edit; result: null; error: never };
+  /** Adds a file to a pin. Save the row, then use `kernel.file.upload_link` and `kernel.file.finish` for `keeper__pin_attachment`. */
+  "keeper.pin.attachment.add": { params: AttachPinFile; result: PinAttachmentRow; error: never };
+  /** Removes one attachment row. Its stored file becomes unreferenced and is cleaned by the shared file lifecycle. */
+  "keeper.pin.attachment.remove": { params: RemovePinAttachment; result: null; error: never };
 }
 
 /** Available offline. */
@@ -74,6 +78,7 @@ export interface KeeperTables {
   "keeper.board_tag": BoardTagRow;
   "keeper.pin": PinRow;
   "keeper.pin_tag": PinTagRow;
+  "keeper.pin_attachment": PinAttachmentRow;
   "keeper.bookmark_folder": BookmarkFolderRow;
   "keeper.bookmark": BookmarkRow;
   "keeper.bookmark_tag": BookmarkTagRow;
@@ -126,7 +131,13 @@ export type AssetUrl = {
   target: LinkTarget;
 };
 
+/** Adds a file to a pin. Save the row, then use `kernel.file.upload_link` and `kernel.file.finish` for `keeper__pin_attachment`. */
+export type AttachPinFile = {
+  attachment: PinAttachmentRow;
+};
+
 export type BoardDetails = {
+  attachments: PinAttachmentRow[];
   items: PinRow[];
   pin_tags: PinTagRow[];
   summary: BoardSummary;
@@ -642,6 +653,21 @@ export type Overview = {
   recent_bookmarks: BookmarkRow[];
 };
 
+/** A user-supplied file on a pin. Bookmarks deliberately have no attachment rows. */
+export type PinAttachmentRow = {
+  added_by: KeeperId<"User">;
+  board_id: KeeperId<"Board">;
+  created_at: number;
+  file: KeeperId<"File">;
+  id: KeeperId<"PinAttachment">;
+  /** MIME type, for example application/pdf or image/png. */
+  kind: string;
+  name: string;
+  pin_id: KeeperId<"Pin">;
+  place: string;
+  size: number;
+};
+
 export type PinInfo = {
   board_name: string;
   pin: PinRow;
@@ -735,6 +761,13 @@ export type RegisterProfile = {
   credential_id: string;
   installation_id: string;
   name: string;
+};
+
+/** Removes one attachment row. Its stored file becomes unreferenced and is cleaned by the shared file lifecycle. */
+export type RemovePinAttachment = {
+  attachment: KeeperId<"PinAttachment">;
+  board: KeeperId<"Board">;
+  pin: KeeperId<"Pin">;
 };
 
 /** Decides about a problem between the bookmarks here and in a browser. The open ones are in `issues` of `keeper.data`. */

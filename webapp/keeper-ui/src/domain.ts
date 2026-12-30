@@ -1,5 +1,5 @@
 import { HostError } from "@twodb/app-kit/lib";
-import type { BoardDetails, BoardSectionRow, BookmarkFolderRow, BookmarkQuery, BookmarkRow, BookmarkTagLinkRow, BookmarkTagRow, FolderId, PinRow } from "./types.ts";
+import type { BoardDetails, BoardSectionRow, BookmarkFolderRow, BookmarkQuery, BookmarkRow, FolderId, PinAttachmentRow, PinRow } from "./types.ts";
 
 export const URL_BYTES = 8_192;
 export const TITLE_BYTES = 1_024;
@@ -95,6 +95,10 @@ export function byPlace<T extends { place: string; id: string }>(a: T, b: T): nu
   return (a.place < b.place ? -1 : a.place > b.place ? 1 : 0) || a.id.localeCompare(b.id);
 }
 
+export function firstPinImage(attachments: PinAttachmentRow[], pin: string): PinAttachmentRow | undefined {
+  return attachments.filter((row) => row.pin_id === pin && /^image\/(?:png|jpe?g|gif|webp|avif|svg\+xml)$/i.test(row.kind)).sort(byPlace)[0];
+}
+
 export interface FolderTreeNode { folder: BookmarkFolderRow; children: FolderTreeNode[]; bookmarks: number }
 
 /** Invalid/orphaned rows remain visible as roots so users can repair them. */
@@ -166,18 +170,13 @@ export function folderPath(id: FolderId | null, folders: BookmarkFolderRow[]): B
   return path;
 }
 
-export function tagsFor(bookmark: BookmarkRow, tags: BookmarkTagRow[], links: BookmarkTagLinkRow[]): BookmarkTagRow[] {
-  const ids = new Set(links.filter((link) => link.bookmark_id === bookmark.id).map((link) => link.tag_id));
-  return tags.filter((tag) => ids.has(tag.id)).sort((a, b) => a.name.localeCompare(b.name));
-}
-
 export function pinTags(pin: PinRow, board: BoardDetails): TagView[] {
   const ids = new Set(board.pin_tags.filter((link) => link.pin_id === pin.id).map((link) => link.tag_id));
   return board.tags.filter((tag) => ids.has(tag.id));
 }
 type TagView = { id: string; name: string; color: string };
 
-export function filterBookmarks(bookmarks: BookmarkRow[], folders: BookmarkFolderRow[], tags: BookmarkTagRow[], links: BookmarkTagLinkRow[], query: BookmarkQuery): BookmarkRow[] {
+export function filterBookmarks(bookmarks: BookmarkRow[], folders: BookmarkFolderRow[], query: BookmarkQuery): BookmarkRow[] {
   const text = query.text.trim().toLocaleLowerCase();
   const subtree = query.folder ? descendantsOf(query.folder, folders) : new Set<FolderId>();
   const filtered = bookmarks.filter((bookmark) => {
@@ -185,10 +184,8 @@ export function filterBookmarks(bookmarks: BookmarkRow[], folders: BookmarkFolde
     if (query.folder && !(query.recursive ? bookmark.folder_id === query.folder || subtree.has(bookmark.folder_id as FolderId) : bookmark.folder_id === query.folder)) return false;
     if (!query.folder && query.text === "" && query.recursive === false && bookmark.folder_id !== null) return false;
     if (query.source !== "all" && bookmark.source !== query.source) return false;
-    const ownTags = tagsFor(bookmark, tags, links);
-    if (query.tags.length && !query.tags.every((id) => ownTags.some((tag) => tag.id === id))) return false;
     if (!text) return true;
-    const haystack = [bookmark.title, bookmark.resolved_title, bookmark.url, bookmark.note, ...ownTags.map((tag) => tag.name)].join("\n").toLocaleLowerCase();
+    const haystack = [bookmark.title, bookmark.resolved_title, bookmark.url, bookmark.note].join("\n").toLocaleLowerCase();
     return text.split(/\s+/).every((word) => haystack.includes(word));
   });
   return filtered.sort((a, b) => {
@@ -197,20 +194,6 @@ export function filterBookmarks(bookmarks: BookmarkRow[], folders: BookmarkFolde
     if (query.sort === "place") return byPlace(a, b);
     return b.created_at - a.created_at || a.id.localeCompare(b.id);
   });
-}
-
-export interface PinFilter { text: string; section: string; tag: string; kind: "all" | "link" | "note"; archived: boolean }
-export function filterPins(board: BoardDetails, filter: PinFilter): PinRow[] {
-  const words = filter.text.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return board.items.filter((pin) => {
-    if (pin.archived !== filter.archived) return false;
-    if (filter.section === "unsectioned" && pin.section_id !== null) return false;
-    if (filter.section && !["all", "unsectioned"].includes(filter.section) && pin.section_id !== filter.section) return false;
-    if (filter.kind !== "all" && pin.kind !== filter.kind) return false;
-    if (filter.tag && !pinTags(pin, board).some((tag) => tag.id === filter.tag)) return false;
-    const haystack = [pin.title, pin.resolved_title, pin.url, pin.note, ...pinTags(pin, board).map((tag) => tag.name)].join("\n").toLocaleLowerCase();
-    return words.every((word) => haystack.includes(word));
-  }).sort(byCreatedAt);
 }
 
 export function reorderIds<T extends { id: string }>(rows: T[], id: string, direction: -1 | 1): T[] {

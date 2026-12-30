@@ -7,7 +7,7 @@ import type { Host, KeeperDataSnapshot, Methods, RecoveryItem } from "../types.t
 function recordingHost() {
   const calls: { method: string; params: unknown }[] = [];
   const state = createDemoState();
-  const snapshot = (): KeeperDataSnapshot => ({ boards: state.boards.map((board) => ({ summary: summaryOf(board), items: board.items, tags: board.tags, pin_tags: board.pin_tags })), folders: state.folders, bookmarks: state.bookmarks, tags: state.tags, links: state.links, profiles: state.profiles, roots: state.roots, nodes: [], issues: state.issues, preference: state.preference });
+  const snapshot = (): KeeperDataSnapshot => ({ boards: state.boards.map((board) => ({ summary: summaryOf(board), items: board.items, tags: board.tags, pin_tags: board.pin_tags, attachments: board.attachments })), folders: state.folders, bookmarks: state.bookmarks, tags: state.tags, links: state.links, profiles: state.profiles, roots: state.roots, nodes: [], issues: state.issues, preference: state.preference });
   const host = {
     async call(method: string, params: unknown) {
       calls.push({ method, params });
@@ -31,6 +31,31 @@ test("production adapter reads the checked web snapshot and calls reviewed metho
   await data.workspaceMembers();
   await data.refresh({ Bookmark: { id: "bookmark-storybook" as never } });
   assert.deepEqual(calls.map((c) => c.method), ["keeper.start", "keeper.data", "kernel.members", "keeper.link.refresh"]);
+});
+
+test("pin attachment uploads use the row id, and failed files roll back without touching bookmarks", async () => {
+  const { host, calls } = recordingHost();
+  const files: Blob[] = [];
+  host.sendFile = async (_link, file, progress) => { files.push(file); progress(1); };
+  host.openFile = () => {};
+  const data = keeperData(host);
+  await data.addPinAttachment("board-product" as never, "pin-research" as never, "attachment-one" as never, new Blob(["first"], { type: "text/plain" }), "one.txt", "text/plain");
+  await data.addPinAttachment("board-product" as never, "pin-research" as never, "attachment-two" as never, new Blob(["second"], { type: "application/pdf" }), "two.pdf", "application/pdf");
+  const uploads = calls.filter((call) => call.method === "kernel.file.upload_link");
+  assert.deepEqual(uploads.map((call) => call.params), [
+    { table: "keeper__pin_attachment", key: ["attachment-one"], file: (calls.find((call) => call.method === "keeper.pin.attachment.add")!.params as { attachment: { file: string } }).attachment.file, kind: "text/plain", size: 5 },
+    { table: "keeper__pin_attachment", key: ["attachment-two"], file: (calls.filter((call) => call.method === "keeper.pin.attachment.add")[1]!.params as { attachment: { file: string } }).attachment.file, kind: "application/pdf", size: 6 },
+  ]);
+  assert.equal(files.length, 2);
+  assert.equal(calls.filter((call) => call.method === "kernel.file.finish").length, 2);
+  assert.equal(calls.some((call) => JSON.stringify(call.params).includes("bookmark") && call.method.includes("attachment")), false);
+  await data.openPinAttachment((await data.board("board-product" as never))!.attachments[0]!);
+  assert.equal(calls.at(-1)!.method, "kernel.file.download_link");
+  assert.deepEqual((calls.at(-1)!.params as { key: string[] }).key, ["attachment-cover"]);
+
+  host.sendFile = async () => { throw new Error("upload failed"); };
+  await assert.rejects(() => data.addPinAttachment("board-product" as never, "pin-research" as never, "attachment-failed" as never, new Blob(["bad"]), "bad.txt", "text/plain"), /upload failed/);
+  assert.equal(calls.some((call) => call.method === "keeper.pin.attachment.remove" && JSON.stringify(call.params).includes("attachment-failed")), true);
 });
 
 test("bookmark edits use keeper.edit with current server projection retained", async () => {

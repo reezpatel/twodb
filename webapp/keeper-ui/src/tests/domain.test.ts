@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canMoveFolder, descendantsOf, filterBookmarks, folderPath, folderTree, reorderIds, filterPins } from "../domain.ts";
+import { canMoveFolder, descendantsOf, filterBookmarks, folderPath, folderTree, reorderIds, byCreatedAt } from "../domain.ts";
 import { createDemoState } from "../demo/fixtures.ts";
 import type { BookmarkQuery } from "../types.ts";
 
@@ -29,18 +29,16 @@ test("folder moves refuse self, descendants and archived destinations", () => {
   assert.equal(descendantsOf(id, state.folders).has("folder-design" as never), true);
 });
 
-test("bookmark search covers title, URL, note and private tags; duplicates survive", () => {
+test("bookmark search covers only title, URL and note; duplicates survive", () => {
   const state = createDemoState();
-  const find = (q: Partial<BookmarkQuery>) => filterBookmarks(state.bookmarks, state.folders, state.tags, state.links, query(q));
+  const find = (q: Partial<BookmarkQuery>) => filterBookmarks(state.bookmarks, state.folders, query(q));
   assert.ok(find({ text: "component workshop" }).some((b) => b.id === "bookmark-storybook"));
   assert.ok(find({ text: "radix" }).some((b) => b.id === "bookmark-radix"));
-  assert.ok(find({ text: "read-later" }).some((b) => b.id === "bookmark-long-now"));
   const radix = find({ text: "radix-ui.com/primitives" });
   assert.equal(radix.length, 2, "same URL in different folders remains two identities");
   assert.deepEqual(find({ folder: "folder-work" as never, recursive: false }).map((b) => b.id).includes("bookmark-radix"), false);
   assert.ok(find({ folder: "folder-work" as never, recursive: true }).some((b) => b.id === "bookmark-radix"));
-  const designTag = state.tags.find((tag) => tag.name === "design")!.id;
-  assert.equal(find({ tags: [designTag] }).length, 4);
+  assert.equal(find({ text: "read-later" }).length, 0, "Legacy tag names are not bookmark content");
   assert.equal(find({ archived: true }).length, 1);
 });
 
@@ -72,12 +70,11 @@ test("pins use newest creation time and a stable id tie-breaker, regardless of l
   const board = state.boards.find((b) => b.board.id === "board-product")!;
   const [first, second, third] = board.items;
   board.items = [first!, second!, third!].reverse();
-  const filter = { text: "", section: "all", tag: "", kind: "all" as const, archived: false };
-  assert.deepEqual(filterPins(board, filter).map((p) => p.id), ["pin-note", "pin-research", "pin-accessibility"]);
-  const original = filterPins(board, filter).map((p) => p.id);
+  assert.deepEqual(board.items.toSorted(byCreatedAt).map((p) => p.id), ["pin-note", "pin-research", "pin-accessibility"]);
+  const original = board.items.toSorted(byCreatedAt).map((p) => p.id);
   board.items.find((p) => p.id === "pin-accessibility")!.title = "Edited without moving";
-  assert.deepEqual(filterPins(board, filter).map((p) => p.id), original);
+  assert.deepEqual(board.items.toSorted(byCreatedAt).map((p) => p.id), original);
   first!.created_at = second!.created_at;
   const expected = [first!, second!].sort((a, b) => a.id.localeCompare(b.id)).map((p) => p.id);
-  assert.deepEqual(filterPins(board, filter).slice(1).map((p) => p.id), expected);
+  assert.deepEqual(board.items.toSorted(byCreatedAt).slice(1).map((p) => p.id), expected);
 });

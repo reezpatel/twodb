@@ -2,7 +2,7 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./utils";
 
-type StackTag = "div" | "section" | "header" | "footer" | "nav" | "main" | "aside" | "ul" | "li" | "form" | "fieldset";
+type StackTag = "div" | "section" | "header" | "footer" | "nav" | "main" | "aside" | "ul" | "ol" | "li" | "form" | "fieldset";
 
 const stackVariants = cva("", {
   variants: {
@@ -54,8 +54,10 @@ const gridVariants = cva("grid", {
       "up-to-3": "grid-cols-[repeat(auto-fit,minmax(max(11rem,calc((100%-2rem)/3)),1fr))]",
       "up-to-4": "grid-cols-[repeat(auto-fit,minmax(max(9rem,calc((100%-3rem)/4)),1fr))]",
       "up-to-6": "grid-cols-[repeat(auto-fit,minmax(max(7rem,calc((100%-5rem)/6)),1fr))]",
-      /** For `ItemCard`s: as many as fit. */
-      cards: "grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]",
+      /** One card per row on phones; as many comfortable cards as fit on larger screens. */
+      cards: "grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]",
+      /** One board per row on phones, then a fluid card grid. */
+      "responsive-cards": "grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]",
       /** What matters beside a narrow column with more about it. Below each other if there is no room. */
       "main-side": "grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_20rem]",
       "split": "grid-cols-1 md:grid-cols-[minmax(220px,1fr)_minmax(280px,1.5fr)]",
@@ -66,11 +68,13 @@ const gridVariants = cva("grid", {
   defaultVariants: { columns: 1, gap: "md", align: "stretch" },
 });
 
-export interface GridProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof gridVariants> {}
+export interface GridProps extends Omit<React.HTMLAttributes<HTMLElement>, "color">, VariantProps<typeof gridVariants> {
+  as?: StackTag;
+}
 
 /** CSS grid with named column presets. */
-function Grid({ columns, gap, align, className, ...props }: GridProps) {
-  return <div data-slot="grid" className={cn(gridVariants({ columns, gap, align }), className)} {...props} />;
+function Grid({ columns, gap, align, className, as = "div", ...props }: GridProps) {
+  return React.createElement(as, { "data-slot": "grid", className: cn(gridVariants({ columns, gap, align }), className), ...props });
 }
 
 const pageVariants = cva("min-w-0 flex-1 overflow-y-auto", {

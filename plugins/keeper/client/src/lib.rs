@@ -35,7 +35,7 @@ use keeper_core::{
 use serde_json::{Map, Value as Json};
 use store::{Copy, Edit as WorkspaceEdit, create_board_local, start_local};
 pub use twodb_client::{Settings, Workspace};
-use twodb_contract::{Error, Method, Request, Result};
+use twodb_contract::{Error, Id, Method, Request, Result, Row};
 
 /// Registers every Keeper synced table with the native workspace.
 pub fn settings(settings: Settings) -> Settings {
@@ -63,6 +63,9 @@ impl Keeper {
             <AddPin as Request>::NAME => json(self.add_pin(read(params)?).await?),
             <AddBookmark as Request>::NAME => json(self.add_bookmark(read(params)?).await?),
             <MovePin as Request>::NAME => json(self.move_pin(read(params)?).await?),
+            <AttachPinFile as Request>::NAME | <RemovePinAttachment as Request>::NAME => {
+                return Err(Error::new("keeper.files_required", "Pin file operations require native file bytes."));
+            }
             <SavePreference as Request>::NAME => json(self.save_preference(read(params)?).await?),
             <ListBookmarks as Request>::NAME => json(self.list_bookmarks(read(params)?).await?),
             <Search as Request>::NAME => json(self.search(read(params)?).await?),
@@ -106,7 +109,76 @@ impl Keeper {
     }
     pub fn move_pin(&self, request: MovePin) -> impl Future<Output = Result<PinRow>> + Send + 'static {
         let w = self.workspace.clone();
-        async move { blocking(move || w.edit(|tx| mutations::move_pin(&WorkspaceEdit(tx), request))).await }
+        async move {
+            let attachments = w.read(|rows| {
+                Copy(rows).all(
+                    PinAttachmentRow::query()
+                        .filter(PinAttachmentRow::BOARD_ID.eq(request.source_board))
+                        .filter(PinAttachmentRow::PIN_ID.eq(request.source_pin)),
+                )
+            })?;
+            let mut copies = Vec::new();
+            if !request.r#move {
+                for old in attachments.iter().cloned() {
+                    let mut bytes = w.open_file(&twodb_client::RowAt::of(&old), old.file, twodb_client::FileVersion::Original).await?;
+                    let mut content = Vec::new();
+                    if let Err(error) = std::io::Read::read_to_end(&mut bytes, &mut content) {
+                        for (_, file) in copies {
+                            w.drop_file(file);
+                        }
+                        return Err(Error::new("file.lost", format!("The attachment could not be read: {error}")));
+                    }
+                    let row = PinAttachmentRow {
+                        id: Id::new(),
+                        file: twodb_contract::FileId::new(),
+                        board_id: request.destination_board,
+                        pin_id: request.destination_pin,
+                        added_by: w.home().user,
+                        created_at: keeper_core::now(),
+                        ..old
+                    };
+                    match w.add_file_as(row.file, &content[..], &row.kind) {
+                        Ok(file) => copies.push((row.clone(), file)),
+                        Err(error) => {
+                            for (_, file) in copies {
+                                w.drop_file(file);
+                            }
+                            return Err(error);
+                        }
+                    }
+                }
+            }
+            let (done, mut copies) = blocking({
+                let w = w.clone();
+                move || {
+                    let result = w.edit(|tx| {
+                        let edit = WorkspaceEdit(tx);
+                        let destination = mutations::move_pin(&edit, request.clone())?;
+                        if request.r#move {
+                            for old in attachments {
+                                edit.edit(&old.id, |row: &mut PinAttachmentRow| {
+                                    row.board_id = destination.board_id;
+                                    row.pin_id = destination.id;
+                                })?;
+                            }
+                        }
+                        for (row, file) in &copies {
+                            mutations::attach_pin_file(&edit, AttachPinFile { attachment: row.clone() })?;
+                            tx.send_file(file, row)?;
+                        }
+                        Ok(destination)
+                    });
+                    Ok((result, copies))
+                }
+            })
+            .await?;
+            if done.is_err() {
+                for (_, file) in copies.drain(..) {
+                    w.drop_file(file);
+                }
+            }
+            done
+        }
     }
     pub fn save_preference(&self, request: SavePreference) -> impl Future<Output = Result<()>> + Send + 'static {
         let w = self.workspace.clone();
@@ -135,6 +207,46 @@ impl Keeper {
     pub fn search(&self, request: Search) -> impl Future<Output = Result<SearchPage>> + Send + 'static {
         let w = self.workspace.clone();
         async move { blocking(move || w.read(|r| lists::search(&Copy(r), request))).await }
+    }
+
+    pub fn attach_pin_file(&self, request: AttachPinFile, mut from: impl std::io::Read) -> Result<PinAttachmentRow> {
+        let row = request.attachment.clone();
+        let current = self.workspace.read(|rows| Copy(rows).get::<PinAttachmentRow>(&row.id))?;
+        if current.is_some() {
+            return Err(keeper_core::error("keeper.id_conflict", "This attachment id is already used."));
+        }
+        let new = self.workspace.add_file_as(row.file, &mut from, &row.kind)?;
+        if new.size() != row.size as u64 {
+            self.workspace.drop_file(new);
+            return Err(keeper_core::invalid("The attachment size does not match the file bytes."));
+        }
+        let result = self.workspace.edit(|tx| {
+            mutations::attach_pin_file(&WorkspaceEdit(tx), AttachPinFile { attachment: row.clone() })?;
+            if let Err(error) = tx.send_file(&new, &row) {
+                return Err(error);
+            }
+            Ok(())
+        });
+        if result.is_err() {
+            self.workspace.drop_file(new);
+        }
+        result.map(|_| row)
+    }
+
+    pub fn remove_pin_attachment(&self, request: RemovePinAttachment) -> Result<()> {
+        self.workspace.edit(|tx| mutations::remove_pin_attachment(&WorkspaceEdit(tx), request))
+    }
+
+    pub async fn read_pin_attachment(&self, attachment: PinAttachmentRow) -> Result<Vec<u8>> {
+        let mut file =
+            self.workspace.open_file(&twodb_client::RowAt::of(&attachment), attachment.file, twodb_client::FileVersion::Original).await?;
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut file, &mut bytes).map_err(|_| Error::new("file.lost", "The attachment could not be read."))?;
+        Ok(bytes)
+    }
+
+    pub async fn sync_and_upload(&self) -> Result<bool> {
+        self.workspace.sync_for(std::time::Duration::from_secs(30)).await
     }
 
     pub async fn transfer_board(&self, request: TransferBoard) -> Result<BoardSummary> {

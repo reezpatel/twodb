@@ -127,13 +127,19 @@ impl NativeService {
                 Ok(Json::Null)
             }
             "deviceName" => Ok(json!(std::env::consts::OS)),
-            "homes" => Ok(json!(self.client()?.homes().iter().map(|home| json!({
-                "id": home.id,
-                "server": home.server,
-                "workspace": home.workspace,
-                "user": home.user,
-                "active": self.workspace().ok().is_some_and(|w| w.home().id == home.id),
-            })).collect::<Vec<_>>())),
+            "homes" => Ok(json!(
+                self.client()?
+                    .homes()
+                    .iter()
+                    .map(|home| json!({
+                        "id": home.id,
+                        "server": home.server,
+                        "workspace": home.workspace,
+                        "user": home.user,
+                        "active": self.workspace().ok().is_some_and(|w| w.home().id == home.id),
+                    }))
+                    .collect::<Vec<_>>()
+            )),
             "openWorkspace" => {
                 let id = text(&args, "id")?.parse().map_err(|_| bad("Invalid saved workspace id"))?;
                 self.select(id)
@@ -179,6 +185,8 @@ impl NativeService {
                 let workspace = self.workspace()?;
                 let generation = self.changes.get_or_init(|| Arc::new(std::sync::atomic::AtomicU64::new(0))).clone();
                 let names = keeper_api::Contract::TABLES.iter().map(|table| table().full_name()).collect::<Vec<_>>();
+                // Upload completion is a state change, not a synced-table row change.
+                let mut states = workspace.watch_state();
                 let mut watch = workspace.watch(&names.iter().map(String::as_str).collect::<Vec<_>>())?;
                 let before = generation.load(std::sync::atomic::Ordering::SeqCst);
                 runtime().block_on(async {
@@ -186,15 +194,22 @@ impl NativeService {
                         if generation.load(std::sync::atomic::Ordering::SeqCst) != before {
                             return Ok(json!({ "changed": false, "closed": self.workspace().is_err() }));
                         }
-                        let Some(tables) = watch.next().await else {
-                            return Ok(json!({ "changed": false, "closed": true }));
-                        };
-                        return Ok(json!({ "changed": true, "tables": tables.into_iter().collect::<Vec<_>>() }));
+                        tokio::select! {
+                            _ = states.changed() => {
+                                return Ok(json!({ "changed": true, "tables": [] }));
+                            }
+                            tables = watch.next() => {
+                                let Some(tables) = tables else {
+                                    return Ok(json!({ "changed": false, "closed": true }));
+                                };
+                                return Ok(json!({ "changed": true, "tables": tables.into_iter().collect::<Vec<_>>() }));
+                            }
+                        }
                     }
                 })
-            },
+            }
             "syncNow" => {
-                runtime().block_on(self.workspace()?.sync_now())?;
+                runtime().block_on(Keeper::new(self.workspace()?).sync_and_upload())?;
                 self.summary(&self.workspace()?)
             }
             "signOut" => {
@@ -209,7 +224,9 @@ impl NativeService {
                 let id = workspace.home().id;
                 let told = runtime().block_on(self.client()?.sign_out(id, false))?;
                 self.close();
-                Ok(json!({ "serverTold": told, "message": if told { "Signed out on this device and at the hub." } else { "The local workspace was removed. The hub could not be reached, so revoke this device from account settings when you are online." } }))
+                Ok(
+                    json!({ "serverTold": told, "message": if told { "Signed out on this device and at the hub." } else { "The local workspace was removed. The hub could not be reached, so revoke this device from account settings when you are online." } }),
+                )
             }
             "setInFront" => {
                 self.client()?.set_in_front(args["inFront"].as_bool().unwrap_or(true));
@@ -228,6 +245,9 @@ impl NativeService {
             "savePin" => repository::save_pin(&self.keeper()?, &args),
             "movePinWithinBoard" => repository::move_pin(&self.keeper()?, &args),
             "moveOrCopyPin" => repository::move_or_copy_pin(&self.keeper()?, &args),
+            "addAttachment" => repository::add_attachment(&self.keeper()?, &args),
+            "readAttachment" => repository::read_attachment(&self.keeper()?, &args),
+            "removeAttachment" => repository::remove_attachment(&self.keeper()?, &args),
             "archivePin" => repository::archive_pin(&self.keeper()?, &args),
             "createFolder" => repository::create_folder(&self.keeper()?, &args),
             "moveFolder" => repository::move_folder(&self.keeper()?, &args),
@@ -242,14 +262,18 @@ impl NativeService {
                 if text(&args, "id")? != "workspace-outbox" {
                     return Err(bad("This pending entry cannot be retried as a single row. Sync the whole encrypted outbox instead."));
                 }
-                runtime().block_on(self.workspace()?.sync_now())?;
+                runtime().block_on(Keeper::new(self.workspace()?).sync_and_upload())?;
                 Ok(Json::Null)
             }
             "discardPending" => {
                 if args["confirmed"].as_bool() != Some(true) {
                     return Err(bad("Confirm that the refused edit should be dismissed."));
                 }
-                let id = text(&args, "id")?.strip_prefix("refused-").ok_or_else(|| bad("Only refused edits can be dismissed. Unsent rows remain in the encrypted outbox."))?.parse().map_err(|_| bad("Invalid refused edit id."))?;
+                let id = text(&args, "id")?
+                    .strip_prefix("refused-")
+                    .ok_or_else(|| bad("Only refused edits can be dismissed. Unsent rows remain in the encrypted outbox."))?
+                    .parse()
+                    .map_err(|_| bad("Invalid refused edit id."))?;
                 self.workspace()?.dismiss_refused(id)?;
                 Ok(Json::Null)
             }
@@ -264,9 +288,11 @@ impl NativeService {
                 } else {
                     crate::assets::local(&self.keeper()?, &target, kind)
                 }
-            },
+            }
             "saveIntakeDraft" => Ok(json!(crate::intake::save(&self.workspace()?, &args)?)),
-            "listIntakeDrafts" => Ok(json!(crate::intake::pending(&self.workspace()?)?.iter().map(crate::intake::to_json).collect::<Vec<_>>())),
+            "listIntakeDrafts" => {
+                Ok(json!(crate::intake::pending(&self.workspace()?)?.iter().map(crate::intake::to_json).collect::<Vec<_>>()))
+            }
             "discardIntakeDraft" => {
                 crate::intake::discard(&self.workspace()?, &text(&args, "id")?, args["confirmed"].as_bool() == Some(true))?;
                 Ok(Json::Null)
@@ -311,8 +337,14 @@ impl NativeService {
         let name = workspace.read(|r| r.workspace())?.map(|w| w.0);
         let problem = state.problem.as_ref().map(|e| e.message.as_ref());
         let connection = if state.last_sync.is_some() && state.problem.is_none() { "connected" } else { "offline" };
-        let pending = state.refused + u32::from(state.unsent) + crate::intake::pending(workspace)?.len() as u32;
+        let pending = state.refused
+            + u32::from(state.unsent)
+            + state.files_waiting
+            + state.files_failed
+            + crate::intake::pending(workspace)?.len() as u32;
         let cache_bytes = crate::assets::size(&Keeper::new(workspace.clone()))?;
-        Ok(json!({ "connection": connection, "kind": "native", "server": home.server, "workspace": name.unwrap_or_else(|| home.workspace.to_string()), "lastSync": state.last_sync, "pendingCount": pending, "cacheBytes": cache_bytes, "contractVersion": VERSION, "message": problem }))
+        Ok(
+            json!({ "connection": connection, "kind": "native", "server": home.server, "workspace": name.unwrap_or_else(|| home.workspace.to_string()), "lastSync": state.last_sync, "pendingCount": pending, "cacheBytes": cache_bytes, "contractVersion": VERSION, "message": problem }),
+        )
     }
 }

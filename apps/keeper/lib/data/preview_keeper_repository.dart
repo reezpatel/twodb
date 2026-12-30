@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import '../models.dart';
@@ -26,11 +27,13 @@ class PreviewKeeperRepository implements KeeperRepository {
   late List<Board> _boards = [];
   late List<BoardSection> _sections = [];
   late List<Pin> _pins = [];
+  late List<PinAttachment> _attachments = [];
   late List<BookmarkFolder> _folders = [];
   late List<Bookmark> _bookmarks = [];
   late List<BrowserProfile> _profiles = [];
   late List<PendingChange> _pending = [];
   final List<QuickAddDraft> _drafts = [];
+  final _attachmentBytes = <String, Uint8List>{};
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -312,6 +315,7 @@ class PreviewKeeperRepository implements KeeperRepository {
     boards: _boards,
     sections: _sections,
     pins: _pins,
+    attachments: _attachments,
     folders: _folders,
     bookmarks: _bookmarks,
     profiles: _profiles,
@@ -694,6 +698,50 @@ class PreviewKeeperRepository implements KeeperRepository {
         ),
       ];
     }
+    _notify();
+  }
+
+  @override
+  Future<String> addPinAttachment(
+    String boardId,
+    String pinId, {
+    required String id,
+    required String path,
+    required String name,
+    required String kind,
+  }) async {
+    final bytes = await File(path).readAsBytes();
+    _attachmentBytes[id] = bytes;
+    _attachments = [
+      ..._attachments,
+      PinAttachment(
+        id: id,
+        boardId: boardId,
+        pinId: pinId,
+        name: name,
+        kind: kind,
+        size: bytes.length,
+      ),
+    ];
+    _notify();
+    return id;
+  }
+
+  @override
+  Future<Uint8List> readPinAttachment(
+    String boardId,
+    String pinId,
+    String id,
+  ) async => _attachmentBytes[id] ?? Uint8List(0);
+
+  @override
+  Future<void> removePinAttachment(
+    String boardId,
+    String pinId,
+    String id,
+  ) async {
+    _attachmentBytes.remove(id);
+    _attachments = _attachments.where((row) => row.id != id).toList();
     _notify();
   }
 

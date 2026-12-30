@@ -9,9 +9,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  file_selector: ^1.0.4
   path_provider: ^2.1.5
   provider: ^6.1.5
   url_launcher: ^6.3.2
+  open_file: ^4.0.0
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:

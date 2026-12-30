@@ -1,8 +1,8 @@
-import { HostError } from "@twodb/app-kit/lib";
+import { HostError, newId } from "@twodb/app-kit/lib";
 import { byPlace, placeForIntent } from "./domain.ts";
 import type {
   Area, BoardDetails, BoardId, BoardSummary, BookmarkPatch, BookmarkQuery, BookmarkValues,
-  Host, ImportId, ImportStatus, KeeperData, KeeperEditOperation, KeeperDataSnapshot, PinId, PinRow, RecoveryItem, UserId,
+  Host, ImportId, ImportStatus, KeeperData, KeeperEditOperation, KeeperDataSnapshot, PinAttachmentRow, PinId, PinRow, RecoveryItem, UserId,
 } from "./types.ts";
 
 type Snapshot = KeeperDataSnapshot;
@@ -21,10 +21,11 @@ export function keeperData(host: Host): KeeperData {
   const details = (data: Snapshot, id: BoardId): BoardDetails => {
     const found = data.boards.find((item) => item.summary.board.id === id);
     if (!found) throw new HostError("keeper.not_found", "This board is missing or no longer visible to you.");
-    return { ...found.summary, items: found.items, tags: found.tags, pin_tags: found.pin_tags };
+    return { ...found.summary, items: found.items, tags: found.tags, pin_tags: found.pin_tags, attachments: found.attachments };
   };
   return {
     start,
+    globalSearch: snapshot,
     async boards(archived = false) { return (await start()).boards.filter((item) => item.board.archived === archived); },
     async board(id) { return details(await snapshot(), id); },
     async library() { const data = await snapshot(); return { folders: data.folders, bookmarks: data.bookmarks, tags: data.tags, links: data.links }; },
@@ -43,7 +44,6 @@ export function keeperData(host: Host): KeeperData {
       for (const folder of data.folders.filter((f) => f.archived)) items.push({ key: `folder:${folder.id}`, kind: "folder", title: folder.name, detail: "Folder and its saved contents", original_location: folderName(folder.previous_parent_id), location_valid: !folder.previous_parent_id || data.folders.some((f) => f.id === folder.previous_parent_id && !f.archived), deletion_origin: folder.deletion_origin as "normal" | "chrome", archived_at: folder.created_at, folder });
       for (const board of data.boards) {
         if (board.summary.board.archived) items.push({ key: `board:${board.summary.board.id}`, kind: "board", title: board.summary.board.name, detail: `${board.items.length} pins`, original_location: "Boards", location_valid: true, deletion_origin: "normal", archived_at: board.summary.board.created_at, board: board.summary });
-        for (const pin of board.items.filter((p) => p.archived)) items.push({ key: `pin:${pin.board_id}:${pin.id}`, kind: "pin", title: pin.title || pin.resolved_title || pin.url || "Note pin", detail: board.summary.board.name, original_location: pin.section_id ? board.summary.sections.find((s) => s.id === pin.section_id)?.name ?? "Previous section" : "Top level", location_valid: !pin.section_id || board.summary.sections.some((s) => s.id === pin.section_id && !s.archived), deletion_origin: "normal", archived_at: pin.created_at, pin, board_id: pin.board_id });
       }
       return items.sort((a, b) => (b.archived_at ?? 0) - (a.archived_at ?? 0));
     },
@@ -76,7 +76,30 @@ export function keeperData(host: Host): KeeperData {
 
     async movePin(source_board, source_pin, destination_board, destination_pin, section, move) {
       return host.call("keeper.pin.to_board", { source_board, source_pin, destination_board, destination_pin, section, move }) as Promise<PinRow>; },
-    async archivePin(board, pin, archived) { await edit({ ArchivePin: { board, pin, archived } }); },
+    async addPinAttachment(board, pin, id, file, name, kind, progress = () => {}) {
+      const current = details(await snapshot(), board);
+      const owner = (await host.call("kernel.me", {})).user;
+      const attachment: PinAttachmentRow = { board_id: board, pin_id: pin, id, file: newId<"File">() as PinAttachmentRow["file"], name, kind: kind || "application/octet-stream", size: file.size, added_by: owner, created_at: Date.now(), place: placeForIntent(current.attachments.filter((row) => row.pin_id === pin), {}) };
+      try {
+        await host.call("keeper.pin.attachment.add", { attachment });
+        let link = await host.call("kernel.file.upload_link", { table: "keeper__pin_attachment", key: [id], file: attachment.file, kind: attachment.kind, size: attachment.size });
+        await host.sendFile(link, file, progress);
+        await host.call("kernel.file.finish", { table: "keeper__pin_attachment", key: [id], file: attachment.file });
+        return attachment;
+      } catch (cause) {
+        await host.call("keeper.pin.attachment.remove", { board, pin, attachment: id }).catch(() => {});
+        throw cause;
+      }
+    },
+    async removePinAttachment(board, pin, attachment) { await host.call("keeper.pin.attachment.remove", { board, pin, attachment }); },
+    async openPinAttachment(attachment) {
+      const link = await host.call("kernel.file.download_link", { table: "keeper__pin_attachment", key: [attachment.id], file: attachment.file, name: attachment.name });
+      host.openFile(link);
+      await Promise.resolve();
+    },
+    async pinAttachmentUrl(attachment) {
+      return host.call("kernel.file.download_link", { table: "keeper__pin_attachment", key: [attachment.id], file: attachment.file, name: attachment.name });
+    },
     async changeMembers(board, add, remove) { return host.call("keeper.board.members", { board, add, remove }); },
     async transferBoard(board, expected_owner, to, remove_old_owner) { return host.call("keeper.board.transfer", { board, expected_owner, to, remove_old_owner }); },
     async setBoardPrivate(board, confirm_members) { return host.call("keeper.board.set_private", { board, confirm_members }); },
@@ -119,7 +142,6 @@ export function keeperData(host: Host): KeeperData {
         await edit({ ArchiveFolder: { id: item.folder!.id, archived: false, restore_parent } });
         return;
       }
-      if (item.kind === "pin") { await edit({ ArchivePin: { board: item.board_id!, pin: item.pin!.id, archived: false } }); return; }
       throw new HostError("keeper.invalid", "Choose an item to restore.");
     },
     async preview(url) { return host.call("keeper.link.preview", { url }); },

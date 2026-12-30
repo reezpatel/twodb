@@ -1,7 +1,6 @@
 import { AlertCircle, Inbox, LoaderCircle, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
-import { Alert, Badge, Button, Card, CardContent, EmptyState, KeeperLinkRow, Stack, Text } from "../../src";
-import { pinTags } from "./types";
+import { Alert, Button, Card, CardContent, EmptyState, Grid, KeeperPinCard, Stack, Text } from "../../src";
 
 export function LibraryError({ retry }: { retry?: () => void }) {
   return <EmptyState icon={<AlertCircle />} title="Keeper could not be loaded" description="Your saved links are unchanged. Try loading this screen again." action={<Button onClick={retry}><RotateCcw /> Try again</Button>} />;
@@ -19,5 +18,8 @@ export function StateNotice({ state }: { state: string | null }) {
   return null;
 }
 export function LinkList({ pins, onOpen }: { pins: import("./types").Pin[]; onOpen: (id: string) => void }) {
-  return <Card><CardContent className="p-1"><ul className="divide-y divide-outline">{pins.map((pin) => <KeeperLinkRow key={pin.id} title={pin.title} url={pin.url || undefined} note={pin.note} kind={pin.kind} tags={pinTags(pin)} badges={<Badge size="sm">{pin.created}</Badge>} onOpen={() => onOpen(pin.id)} />)}</ul></CardContent></Card>;
+  return <Grid data-slot="keeper-pin-grid" columns="cards" gap="lg" as="ul" aria-label="Board pins">{pins.map((pin) => {
+    const image = pin.attachments?.find((file) => file.kind.startsWith("image/"));
+    return <KeeperPinCard key={pin.id} title={pin.title} description={pin.note} addedAt={`Added ${pin.created.toLowerCase()}`} previewUrl={pin.previewUrl} previewAlt={image?.name ?? ""} faviconUrl={pin.faviconUrl} note={pin.kind === "note"} onOpen={() => onOpen(pin.id)} />;
+  })}</Grid>;
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createDemoData } from "../demo/data.ts";
 import { createDemoState } from "../demo/fixtures.ts";
-import { filterPins } from "../domain.ts";
+import { byCreatedAt } from "../domain.ts";
 import type { BoardId, BookmarkId, FolderId, PinId, UserId } from "../types.ts";
 
 test("demo adapter is fully testable and keeps bookmarks/pins independent", async () => {
@@ -32,11 +32,10 @@ test("demo board membership enforces owner transfer ordering and stale-owner con
 test("demo new pins are first and editing does not move them", async () => {
   const data = createDemoData();
   const id = "board-reading" as BoardId;
-  const filter = { text: "", section: "all", tag: "", kind: "all" as const, archived: false };
   const newest = await data.createPin(id, "pin-newest" as PinId, { kind: "note", url: "", title: "Newest note", note: "Created now", section: null, tags: [] });
-  assert.equal(filterPins((await data.board(id))!, filter)[0]!.id, newest.id);
+  assert.equal((await data.board(id))!.items.filter(pin => !pin.archived).sort(byCreatedAt)[0]!.id, newest.id);
   await data.savePin(id, newest.id, { title: "Edited newest note" });
-  assert.equal(filterPins((await data.board(id))!, filter)[0]!.id, newest.id);
+  assert.equal((await data.board(id))!.items.filter(pin => !pin.archived).sort(byCreatedAt)[0]!.id, newest.id);
   assert.equal((await data.board(id))!.items.find((p) => p.id === newest.id)!.created_at, newest.created_at);
 });
 
@@ -61,6 +60,14 @@ test("demo recovery validates original destination and restores independent rows
   const board = (await data.deleted()).find((item) => item.kind === "board")!;
   await data.restore(board);
   assert.equal((await data.board(board.board!.board.id))!.board.archived, false);
+  assert.equal((await data.deleted()).every((item) => ["bookmark", "folder", "board"].includes(item.kind)), true);
+});
+
+test("pin recovery is no longer exposed by the application port", async () => {
+  const state = createDemoState();
+  state.boards[0]!.items[0]!.archived = true;
+  const data = createDemoData({ initial: state });
+  assert.equal((await data.deleted()).every((item) => ["bookmark", "folder", "board"].includes(item.kind)), true);
 });
 
 test("demo conflict choices require retained snapshots and dismissal preserves state", async () => {

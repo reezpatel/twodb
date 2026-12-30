@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeper/app_state.dart';
 import 'package:keeper/data/preview_keeper_repository.dart';
 import 'package:keeper/features/browser/browser_sync_screen.dart';
+import 'package:keeper/features/details/item_details_screen.dart';
+import 'package:keeper/features/details/pin_media_preview.dart';
 import 'package:keeper/features/recovery/deleted_screen.dart';
 import 'package:keeper/features/settings/settings_screen.dart';
 import 'package:keeper/main.dart';
@@ -25,6 +27,80 @@ Widget host(KeeperController controller, Widget child) =>
     );
 
 void main() {
+  test('Android pin preview chooses a video first, then an image', () {
+    PinAttachment file(String id, String kind) => PinAttachment(
+      id: id,
+      boardId: 'board',
+      pinId: 'pin',
+      name: id,
+      kind: kind,
+      size: 1,
+    );
+    final files = [
+      file('document', 'application/pdf'),
+      file('image', 'image/png'),
+      file('video', 'video/webm'),
+      file('later-image', 'image/jpeg'),
+    ];
+    expect(keeperPreviewAttachment(files)?.id, 'video');
+    expect(
+      keeperPreviewAttachment(
+        files.where((row) => row.id != 'video').toList(),
+      )?.id,
+      'image',
+    );
+    expect(
+      keeperPreviewAttachment([file('document', 'application/pdf')]),
+      isNull,
+    );
+  });
+
+  testWidgets('Android pin details use the drawer-style layout', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = PreviewKeeperRepository();
+    final controller = await controllerFor(tester);
+    final snapshot = await repository.snapshot();
+    expect(snapshot.bookmarks, isNotEmpty);
+    expect(snapshot.attachments, isEmpty);
+
+    await tester.pumpWidget(
+      host(controller, const BookmarkDetailsScreen(bookmarkId: 'book-1')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bookmark details'), findsOneWidget);
+    expect(find.byType(PinAttachmentsPanel), findsNothing);
+    expect(find.text('Attachments'), findsNothing);
+    expect(find.byTooltip('Add attachments'), findsNothing);
+    expect(find.byTooltip('Edit bookmark'), findsOneWidget);
+
+    await tester.pumpWidget(
+      host(
+        controller,
+        const PinDetailsScreen(boardId: 'research', pinId: 'pin-1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Designing calm software'), findsWidgets);
+    expect(find.byType(PinAttachmentsPanel), findsOneWidget);
+    expect(find.text('Attachments'), findsOneWidget);
+    expect(find.byTooltip('Pin actions'), findsOneWidget);
+    expect(find.text('Type'), findsOneWidget);
+    expect(find.text('Link metadata'), findsOneWidget);
+    expect(find.text('Note'), findsOneWidget);
+    expect(find.text('Saved URL'), findsNothing);
+    expect(find.byTooltip('Edit pin'), findsNothing);
+    await tester.tap(find.byTooltip('Pin actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit pin'), findsOneWidget);
+    expect(find.text('Open original link'), findsOneWidget);
+    expect(find.text('Move pin'), findsOneWidget);
+    expect(find.text('Copy pin'), findsOneWidget);
+  });
+
   testWidgets('Deleted presents previous location and recovers a bookmark', (
     tester,
   ) async {

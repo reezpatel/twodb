@@ -1,4 +1,5 @@
 #![doc = include_str!("../README.md")]
+mod attachments;
 mod browser;
 mod checks;
 mod data;
@@ -38,6 +39,7 @@ impl Plugin for Keeper {
         r.table::<tables::ImportStateRow>();
         checks::register(r);
         data::register(r);
+        attachments::register(r);
         links::register(r);
         methods::register(r);
         browser::register(r);

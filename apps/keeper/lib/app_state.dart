@@ -92,6 +92,7 @@ class KeeperController extends ChangeNotifier with WidgetsBindingObserver {
       needsPairing = summary.connection == ConnectionState.unpaired;
       if (!needsPairing) await refresh();
       if (ready && _bridge != null) {
+        _watchNativeChanges();
         final pending = await _bridge!.consumeIntake();
         for (final intake in pending) {
           if (intake.link?.scheme == 'keeper' &&
@@ -223,6 +224,25 @@ class KeeperController extends ChangeNotifier with WidgetsBindingObserver {
     } on Object catch (value) {
       error = value;
       _notify();
+    }
+  }
+
+  void _watchNativeChanges() {
+    unawaited(_watchNativeChangesOnce());
+  }
+
+  Future<void> _watchNativeChangesOnce() async {
+    final bridge = _bridge;
+    final generation = _generation;
+    if (bridge == null) return;
+    try {
+      await bridge.call('waitForChange');
+      if (_disposed || generation != _generation || _bridge != bridge) return;
+      await refresh();
+      _watchNativeChanges();
+    } on Object {
+      if (_disposed || generation != _generation || _bridge != bridge) return;
+      // A later foreground sync retries the watcher after a closed repository.
     }
   }
 

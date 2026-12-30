@@ -18,6 +18,7 @@ APPS = {
     "decode": ("apps/decode/", ["decode-client", "twodb-client", "twodb-contract"]),
     "fincal": ("apps/fincal/", ["fincal-client", "twodb-client", "twodb-contract"]),
     "unpack": ("apps/unpack/", ["unpack-client"]),
+    "keeper": ("apps/keeper/", ["keeper-client", "twodb-client", "twodb-contract"]),
 }
 # Tests that look at files of others: the start of the file, and the package.
 LOOKS_AT = [(".env.sample", SERVER)]

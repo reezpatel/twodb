@@ -33,9 +33,11 @@ contract!(
         BrowserSync,
         ResolveBrowserIssue,
         Data,
-        Edit
+        Edit,
+        AttachPinFile,
+        RemovePinAttachment,
     ],
-    jobs = [ResolveLink, RunImport, RunExport, RepairMembership],
+    jobs = [ResolveLink, RunImport, RunExport, RepairMembership, CopyPinAttachments],
     events = [PinAdded, BookmarkAdded, LinkDead],
     tables = [
         BoardRow,
@@ -44,6 +46,7 @@ contract!(
         BoardTagRow,
         PinRow,
         PinTagRow,
+        PinAttachmentRow,
         BookmarkFolderRow,
         BookmarkRow,
         BookmarkTagRow,

@@ -20,7 +20,9 @@ pub struct Draft {
     pub created_at: i64,
 }
 
-fn key(id: &str) -> String { format!("keeper.intake.{id}") }
+fn key(id: &str) -> String {
+    format!("keeper.intake.{id}")
+}
 fn private_key(id: &str) -> Result<String> {
     if id.len() > 100 || id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)) {
         return Err(Error::new("keeper.invalid", "The draft id is invalid."));
@@ -47,19 +49,22 @@ fn decode(workspace: &Workspace, value: &Json) -> Result<(Draft, String)> {
         return Err(Error::new("keeper.invalid", "Choose a bookmark or pin destination."));
     }
     let home = workspace.home();
-    Ok((Draft {
-        id: id.clone(),
-        workspace: home.workspace,
-        user: home.user,
-        url: bounded(value, "url", 8192)?,
-        title: bounded(value, "title", 1024)?,
-        note: bounded(value, "note", 20000)?,
-        destination,
-        folder_id: optional(value, "folderId"),
-        board_id: optional(value, "boardId"),
-        section_id: optional(value, "sectionId"),
-        created_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as i64,
-    }, private_key(&id)?))
+    Ok((
+        Draft {
+            id: id.clone(),
+            workspace: home.workspace,
+            user: home.user,
+            url: bounded(value, "url", 8192)?,
+            title: bounded(value, "title", 1024)?,
+            note: bounded(value, "note", 20000)?,
+            destination,
+            folder_id: optional(value, "folderId"),
+            board_id: optional(value, "boardId"),
+            section_id: optional(value, "sectionId"),
+            created_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as i64,
+        },
+        private_key(&id)?,
+    ))
 }
 
 /// Stores one native private row. The idempotency row and payload commit in the same SQLCipher tx.
@@ -72,12 +77,16 @@ pub fn save(workspace: &Workspace, input: &Json) -> Result<String> {
     let existing = workspace.read(|r| r.note(&note_key))?;
     if existing.is_some() {
         let original = workspace.read(|r| r.note(&note_key))?.unwrap_or_default();
-        let original: Draft = serde_json::from_str(&original).map_err(|_| Error::new("keeper.id_conflict", "The original shared draft cannot be verified. It has not been replaced."))?;
+        let original: Draft = serde_json::from_str(&original)
+            .map_err(|_| Error::new("keeper.id_conflict", "The original shared draft cannot be verified. It has not been replaced."))?;
         // Delivery retries do not change the original capture time.
         let mut same = draft.clone();
         same.created_at = original.created_at;
         if original != same {
-            return Err(Error::new("keeper.id_conflict", "This shared draft id was already used for different content. Keep the original and choose a new id for this share."));
+            return Err(Error::new(
+                "keeper.id_conflict",
+                "This shared draft id was already used for different content. Keep the original and choose a new id for this share.",
+            ));
         }
         // Reading the encrypted payload proves the existing pending record is usable.
         pending(workspace)?;
@@ -89,7 +98,6 @@ pub fn save(workspace: &Workspace, input: &Json) -> Result<String> {
     Ok(draft.id)
 }
 
-
 pub fn pending(workspace: &Workspace) -> Result<Vec<Draft>> {
     let notes = workspace.notes("keeper.intake.")?;
     let mut out = Vec::new();
@@ -97,15 +105,24 @@ pub fn pending(workspace: &Workspace) -> Result<Vec<Draft>> {
         if name.ends_with(".payload") {
             continue;
         }
-        let draft: Draft = serde_json::from_str(&value).map_err(|_| Error::internal("A Keeper draft cannot be decoded. It has not been discarded."))?;
+        let draft: Draft =
+            serde_json::from_str(&value).map_err(|_| Error::internal("A Keeper draft cannot be decoded. It has not been discarded."))?;
         if draft.workspace != workspace.home().workspace || draft.user != workspace.home().user {
-            return Err(Error::new("keeper.workspace_changed", "This draft belongs to another account or workspace. It has not been moved or synced."));
+            return Err(Error::new(
+                "keeper.workspace_changed",
+                "This draft belongs to another account or workspace. It has not been moved or synced.",
+            ));
         }
-        let file = workspace.read_private(&private_key(&draft.id)?)?.ok_or_else(|| Error::new("file.lost", "An encrypted shared draft is missing. It has not been discarded."))?;
+        let file = workspace
+            .read_private(&private_key(&draft.id)?)?
+            .ok_or_else(|| Error::new("file.lost", "An encrypted shared draft is missing. It has not been discarded."))?;
         let mut content = String::new();
         let file = file;
-        file.take(64 * 1024 + 1).read_to_string(&mut content).map_err(|_| Error::new("file.lost", "An encrypted shared draft cannot be read."))?;
-        let stored: Draft = serde_json::from_str(&content).map_err(|_| Error::new("file.lost", "An encrypted shared draft is damaged. It has not been discarded."))?;
+        file.take(64 * 1024 + 1)
+            .read_to_string(&mut content)
+            .map_err(|_| Error::new("file.lost", "An encrypted shared draft cannot be read."))?;
+        let stored: Draft = serde_json::from_str(&content)
+            .map_err(|_| Error::new("file.lost", "An encrypted shared draft is damaged. It has not been discarded."))?;
         if stored != draft {
             return Err(Error::new("file.lost", "An encrypted shared draft does not match its durable record. It has not been discarded."));
         }
@@ -126,7 +143,10 @@ pub fn discard(workspace: &Workspace, id: &str, confirmed: bool) -> Result<()> {
 pub fn confirm(workspace: &Workspace, id: Option<&str>) -> Result<()> {
     let Some(id) = id else { return Ok(()) };
     if !pending(workspace)?.iter().any(|draft| draft.id == id) {
-        return Err(Error::new("keeper.intake_missing", "This shared draft is missing or belongs to another workspace. The saved row was retained; no pending record was deleted."));
+        return Err(Error::new(
+            "keeper.intake_missing",
+            "This shared draft is missing or belongs to another workspace. The saved row was retained; no pending record was deleted.",
+        ));
     }
     discard(workspace, id, true)
 }

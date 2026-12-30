@@ -592,6 +592,8 @@ pub struct BoardDetails {
     pub items: Vec<PinRow>,
     pub tags: Vec<BoardTagRow>,
     pub pin_tags: Vec<PinTagRow>,
+    #[serde(default)]
+    pub attachments: Vec<PinAttachmentRow>,
 }
 /// One change to a section, pin, folder or bookmark: saves, moves, archives it or brings it back. For saving, send the whole
 /// row as `keeper.data` gives it, with the names of all its tags. Only sections, pins and folders can be created here; a
@@ -614,4 +616,32 @@ pub enum EditOperation {
     SaveBookmark { bookmark: BookmarkRow, tags: Vec<String> },
     OrderBookmark { id: Id<BookmarkRow>, folder: Option<Id<BookmarkFolderRow>>, place: String },
     ArchiveBookmark { id: Id<BookmarkRow>, archived: bool, restore_folder: Option<Id<BookmarkFolderRow>> },
+}
+
+#[job("keeper.pin.attachments.copy", minutes = 1)]
+pub struct CopyPinAttachments {
+    pub from: PinAttachmentRow,
+    pub to: PinAttachmentRow,
+}
+
+/// Adds a file to a pin. Save the row, then use `kernel.file.upload_link` and `kernel.file.finish` for `keeper__pin_attachment`.
+#[method("keeper.pin.attachment.add", public, spaces = "none")]
+pub struct AttachPinFile {
+    pub attachment: PinAttachmentRow,
+}
+impl Returns for AttachPinFile {
+    type Output = PinAttachmentRow;
+    type Error = Error;
+}
+
+/// Removes one attachment row. Its stored file becomes unreferenced and is cleaned by the shared file lifecycle.
+#[method("keeper.pin.attachment.remove", public, spaces = "none")]
+pub struct RemovePinAttachment {
+    pub board: Id<BoardRow>,
+    pub pin: Id<PinRow>,
+    pub attachment: Id<PinAttachmentRow>,
+}
+impl Returns for RemovePinAttachment {
+    type Output = ();
+    type Error = Error;
 }

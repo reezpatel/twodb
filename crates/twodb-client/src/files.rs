@@ -785,6 +785,7 @@ impl Inner {
         };
         let (key, path, name) = (self.database_key, self.file(&w.file), w.file.clone());
         let file = blocking(move || OpenFile::open(&key, &name, &path, "").map_err(|e| lost(e.detail))).await?;
+        let kind = file.kind.clone();
         let (count, damaged) = (sent.clone(), Arc::new(AtomicBool::new(false)));
         let broken = damaged.clone();
         let pieces = futures_util::stream::try_unfold(file, move |mut f| {
@@ -811,8 +812,10 @@ impl Inner {
                 }
             }
         };
+        // The object store signs Content-Type too, so do not send the generic
+        // streaming default when the reservation used the attachment's MIME type.
         let status = tokio::select! {
-            s = self.shared.http.put(&link.url, &link.headers, reqwest::Body::wrap_stream(pieces)) => match s {
+            s = self.shared.http.put(&link.url, &link.headers, reqwest::Body::wrap_stream(pieces), &kind) => match s {
                 Err(_) if damaged.load(Relaxed) => return Err(lost(None)),
                 s => s?,
             },

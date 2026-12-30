@@ -1,44 +1,30 @@
 import { messageOf, newId, useToasts } from "@twodb/app-kit";
-import { Alert, Badge, Breadcrumb, Button, Card, CardContent, Field, FormDialog, Input, KeeperLinkRow, Page, PageHeader, Select, Stack, Text, VirtualList } from "@twodb/blocks";
-import { Archive, ListFilter, Lock, Plus, Search, StickyNote, UsersRound } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Breadcrumb, Button, Card, CardContent, Chip, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, FormDialog, Grid, IconButton, Input, KeeperPinCard, Page, PageHeader, Stack, Text } from "@twodb/blocks";
+import { MoreHorizontal, Pencil, Plus, StickyNote, UsersRound } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useKeeper } from "../context.tsx";
-import { activeSections, displayTitle, filterPins, pinTags, type PinFilter } from "../domain.ts";
+import { displayTitle, firstPinImage, fullTime, relativeTime } from "../domain.ts";
 import { useBoard, useRefresh } from "../hooks.ts";
-import type { BoardId, SectionId } from "../types.ts";
+import type { BoardDetails, BoardId, SectionId } from "../types.ts";
 import { ProblemPage } from "../parts/Status.tsx";
+import { useAsset } from "../parts/useAsset.ts";
+import { usePinAttachmentPreview } from "../parts/usePinAttachmentPreview.ts";
 
-export function BoardPage({ onAdd }: { onAdd: (board: string) => void }) {
+export function BoardPage({ onMembers, aside }: { onMembers: (board: string) => void; aside?: ReactNode }) {
   const id = useParams().boardId as BoardId | undefined;
   const board = useBoard(id);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [actionError, setActionError] = useState("");
+
   const [sectionDialog, setSectionDialog] = useState(false);
-  const search = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState(false);
   const { data } = useKeeper();
   const refresh = useRefresh();
   const { toast } = useToasts();
-  const filter: PinFilter = { text: params.get("q") ?? "", section: params.get("section") ?? "all", tag: params.get("tag") ?? "", kind: (["link", "note"].includes(params.get("kind") ?? "") ? params.get("kind") : "all") as PinFilter["kind"], archived: params.get("archived") === "1" };
-  const setFilter = (next: Partial<PinFilter>) => {
-    const value = { ...filter, ...next };
-    const query = new URLSearchParams();
-    if (value.text) query.set("q", value.text);
-    if (value.section !== "all") query.set("section", value.section);
-    if (value.tag) query.set("tag", value.tag);
-    if (value.kind !== "all") query.set("kind", value.kind);
-    if (value.archived) query.set("archived", "1");
-    setParams(query, { replace: true });
-  };
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "/" && !(event.target as HTMLElement)?.matches("input,textarea,select,[contenteditable=true]")) { event.preventDefault(); search.current?.focus(); }
-    };
-    window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
-  }, []);
-  const pins = useMemo(() => board.data ? filterPins(board.data, filter) : [], [board.data, filter.text, filter.section, filter.tag, filter.kind, filter.archived]);
-  const filtered = !!(filter.text || filter.tag || filter.section !== "all" || filter.kind !== "all");
+  const section = params.get("section") ?? "all";
+  const pins = useMemo(() => board.data ? board.data.items.filter((pin) => !pin.archived && (section === "all" || pin.section_id === section)).sort((a, b) => b.created_at - a.created_at || a.id.localeCompare(b.id)) : [], [board.data, section]);
   if (board.error && !board.data) return <ProblemPage error={board.error} retry={() => void board.refetch()} />;
   if (!id) return null;
   const current = board.data;
@@ -46,41 +32,47 @@ export function BoardPage({ onAdd }: { onAdd: (board: string) => void }) {
     <Page width="wide" padding="lg" className="mx-auto">
       {current ? <>
         <Breadcrumb items={[{ label: "Boards", href: "/keeper/boards", onOpen: () => navigate("/boards") }, { label: current.board.name }]} />
-        <PageHeader className="mt-3" title={<Stack direction="row" align="center" gap="sm"><span aria-hidden>{current.board.icon || "🔖"}</span>{current.board.name}</Stack>} description={`${current.pins} active pins · newest first · ${current.board.kind === "shared" ? "shared with explicit members" : "private"}`} actions={<><Button variant="outline" onClick={() => navigate(`/boards/${id}/members`)}><UsersRound /> Members <Badge size="sm">{current.members.length}</Badge></Button><Button disabled={current.board.archived} onClick={() => onAdd(id)}><Plus /> Add pin</Button></>} />
+        <PageHeader className="mt-3" title={<Stack direction="row" align="center" gap="sm"><span aria-hidden>{current.board.icon || "🔖"}</span>{current.board.name}</Stack>} actions={<DropdownMenu><DropdownMenuTrigger asChild><IconButton variant="outline" size="lg" label="Board menu"><MoreHorizontal /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem disabled={current.board.archived} onSelect={() => setEditing(true)}><Pencil /> Edit</DropdownMenuItem><DropdownMenuItem onSelect={() => onMembers(id)}><UsersRound /> Members</DropdownMenuItem></DropdownMenuContent></DropdownMenu>} />
         <Stack gap="md">
           {current.board.archived ? <Alert tone="warning" icon title="This board is archived">Content is read-only here until restored. Restore it from the board settings below or the Deleted view.</Alert> : null}
           {actionError ? <Alert tone="danger" title="The board was not changed">{actionError}</Alert> : null}
-          <Card><CardContent className="grid gap-3 p-3 lg:grid-cols-[minmax(200px,1fr)_repeat(3,minmax(130px,auto))]">
-            <Input ref={search} aria-label="Search this board" value={filter.text} onChange={(e) => setFilter({ text: e.target.value })} placeholder="Search titles, links, notes, tags…" startIcon={<Search />} />
-            <Select aria-label="Filter by section" value={filter.section} onValueChange={(section) => setFilter({ section })} options={[{ value: "all", label: "All sections" }, { value: "unsectioned", label: "Top level only" }, ...activeSections(current).map((section) => ({ value: section.id as string, label: section.name }))]} />
-            <Select aria-label="Filter by tag" value={filter.tag} onValueChange={(tag) => setFilter({ tag })} options={[{ value: "", label: "All tags" }, ...current.tags.map((tag) => ({ value: tag.id as string, label: tag.name }))]} />
-            <Select aria-label="Filter by pin kind" value={filter.kind} onValueChange={(kind) => setFilter({ kind: kind as PinFilter["kind"] })} options={[{ value: "all", label: "Links & notes" }, { value: "link", label: "Links only" }, { value: "note", label: "Notes only" }]} />
-          </CardContent></Card>
-          <Stack direction="row" align="center" justify="between" gap="sm" wrap>
-            <Stack direction="row" align="center" gap="sm"><Badge size="sm" icon={current.board.kind === "shared" ? <UsersRound /> : <Lock />}>{current.board.kind}</Badge><Text variant="caption">{pins.length} shown{filtered ? " · filtered" : ""}</Text></Stack>
-            <Stack direction="row" gap="xs" wrap>{filtered ? <Button size="sm" variant="link" onClick={() => setParams({})}><ListFilter /> Clear filters</Button> : null}<Button size="sm" variant={filter.archived ? "selectedHighlight" : "outline"} onClick={() => setFilter({ archived: !filter.archived })}><Archive /> {filter.archived ? "View active" : "Archived pins"}</Button><Button size="sm" variant="outline" disabled={current.board.archived} onClick={() => setSectionDialog(true)}><Plus /> Section</Button></Stack>
-          </Stack>
+          <div role="group" aria-label="Pin sections" className="flex flex-wrap items-center gap-1.5"><Chip shape="square" selected={section === "all"} onClick={() => setParams({}, { replace: true })}>All</Chip>{current.sections.filter((item) => !item.archived).map((item) => <Chip key={item.id} shape="square" selected={section === item.id} onClick={() => setParams({ section: item.id }, { replace: true })}>{item.name}</Chip>)}<Chip shape="square" aria-label="Add section" title="Add section" disabled={current.board.archived} onClick={() => setSectionDialog(true)}><Plus /></Chip></div>
           {board.isPending ? <Text role="status" variant="muted">Loading pins…</Text> : pins.length ? (
-            <Card><CardContent className="p-1">
-              {pins.length > 100 ? <div className="flex h-[min(720px,70dvh)] min-h-80 flex-col"><VirtualList label="Board pins, newest first" count={pins.length} rowHeight={112} keyOf={(index) => pins[index]!.id}>{(index) => <PinRow key={pins[index]!.id} pin={pins[index]!} current={current} onOpen={() => navigate(`/boards/${id}/pins/${pins[index]!.id}`)} />}</VirtualList></div> : <ul aria-label="Board pins, newest first" className="divide-y divide-outline">{pins.map((pin) => <PinRow key={pin.id} pin={pin} current={current} onOpen={() => navigate(`/boards/${id}/pins/${pin.id}`)} />)}</ul>}
-            </CardContent></Card>
-          ) : <Card><CardContent><div className="py-10 text-center"><StickyNote className="mx-auto mb-3 size-8 text-ink-muted" /><Text as="h2" variant="heading">{filtered ? "No pins match this view" : filter.archived ? "No archived pins" : "Begin this list"}</Text><Text variant="caption" className="mx-auto mt-2 max-w-sm">{filtered ? "Clear a filter or try another title, URL, note, or tag." : "Add a link or note. New pins appear first; use sections to give them context."}</Text>{!filtered && !filter.archived ? <Button className="mt-4" onClick={() => onAdd(id)}><Plus /> Add the first pin</Button> : null}</div></CardContent></Card>}
-          <div className="flex flex-wrap items-center justify-between gap-3"><Text variant="tiny">Newest pins first. Edits do not change their position.</Text><Button variant="link" size="sm" onClick={async () => { setActionError(""); try { await data.saveBoard(id, { archived: !current.board.archived }); await refresh(); toast(current.board.archived ? "Board restored." : "Board archived. Find it under Archived boards or Deleted."); } catch (cause) { setActionError(messageOf(cause)); } }}>{current.board.archived ? "Restore board" : "Archive board"}</Button></div>
+            <Grid data-slot="keeper-pin-grid" columns="cards" gap="md" as="ul" aria-label="Board pins">{pins.map((pin) => <PinCard key={pin.id} pin={pin} current={current} onOpen={() => navigate(`/boards/${id}/pins/${pin.id}`)} />)}</Grid>
+          ) : <Card><CardContent><div className="py-10 text-center"><StickyNote className="mx-auto mb-3 size-8 text-ink-muted" /><Text as="h2" variant="heading">Begin this list</Text><Text variant="caption" className="mx-auto mt-2 max-w-sm">Add a link or note. New pins appear first; use sections to give them context.</Text></div></CardContent></Card>}
+          <div className="flex justify-end"><Button variant="link" size="sm" onClick={async () => { setActionError(""); try { await data.saveBoard(id, { archived: !current.board.archived }); await refresh(); toast(current.board.archived ? "Board restored." : "Board archived. Find it under Archived boards or Deleted."); } catch (cause) { setActionError(messageOf(cause)); } }}>{current.board.archived ? "Restore board" : "Archive board"}</Button></div>
         </Stack>
       </> : <Text role="status" variant="muted">Loading board…</Text>}
       {sectionDialog ? <SectionDialog board={id} onClose={() => setSectionDialog(false)} /> : null}
+      {editing && current ? <EditBoardDialog board={current} onClose={() => setEditing(false)} /> : null}
+      {aside}
     </Page>
   );
 }
 
-function PinRow({ pin, current, onOpen }: { pin: import("../types.ts").PinRow; current: NonNullable<ReturnType<typeof useBoard>["data"]>; onOpen: () => void }) {
-  const section = current.sections.find((s) => s.id === pin.section_id);
-  return <KeeperLinkRow title={displayTitle(pin)} kind={pin.kind} url={pin.url || undefined} note={pin.note} tags={pinTags(pin, current).map((tag) => ({ id: tag.id, label: tag.name }))} badges={<>{section ? <Badge size="sm">{section.name}</Badge> : null}{pin.archived ? <Badge size="sm" tone="warning">Archived</Badge> : null}</>} onOpen={onOpen} onExternal={pin.url ? () => window.open(pin.url, "_blank", "noopener,noreferrer") : undefined} />;
+function PinCard({ pin, current, onOpen }: { pin: import("../types.ts").PinRow; current: BoardDetails; onOpen: () => void }) {
+  const preview = usePinAttachmentPreview(firstPinImage(current.attachments, pin.id));
+  const favicon = useAsset(pin.kind === "link" ? { Pin: { board: current.board.id, id: pin.id } } : null, pin.has_favicon === true, "favicon");
+  return <KeeperPinCard title={displayTitle(pin)} description={pin.note || pin.resolved_description || ""} addedAt={`Added ${relativeTime(pin.created_at)}`} addedAtTitle={fullTime(pin.created_at)} previewUrl={preview} previewAlt={firstPinImage(current.attachments, pin.id)?.name ?? ""} faviconUrl={favicon.url} note={pin.kind === "note"} onOpen={onOpen} />;
 }
 
 function SectionDialog({ board, onClose }: { board: BoardId; onClose: () => void }) {
-  const { data } = useKeeper(); const refresh = useRefresh(); const { toast } = useToasts();
-  const [name, setName] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const { data } = useKeeper();
+  const refresh = useRefresh();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false); const { toast } = useToasts();
+  const [error, setError] = useState("");
   const save = async () => { if (!name.trim()) { setError("Section name is required."); return; } setBusy(true); setError(""); try { await data.createSection(board, newId<"BoardSectionRow">() as SectionId, name.trim()); await refresh(); toast("Section added."); onClose(); } catch (cause) { setError(messageOf(cause)); } finally { setBusy(false); } };
-  return <FormDialog open onOpenChange={(open) => !open && onClose()} title="Add a section" description="Sections add context without changing the board’s one-list layout." submitLabel="Add section" busy={busy} error={error} onSubmit={() => void save()}><Field label="Section name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field></FormDialog>;
+  return <FormDialog open onOpenChange={(open) => !open && !busy && onClose()} title="Add a section" description="Sections provide context without changing creation-time pin order." submitLabel="Add section" busy={busy} error={error} onSubmit={() => void save()}><Field label="Section name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field></FormDialog>;
+}
+
+function EditBoardDialog({ board, onClose }: { board: BoardDetails; onClose: () => void }) {
+  const { data } = useKeeper();
+  const refresh = useRefresh();
+  const [name, setName] = useState(board.board.name);
+  const [description, setDescription] = useState(board.board.description);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async () => { setBusy(true); setError(""); try { await data.saveBoard(board.board.id, { name, description }); await refresh(); onClose(); } catch (cause) { setError(messageOf(cause)); } finally { setBusy(false); } };
+  return <FormDialog open onOpenChange={(open) => !open && !busy && onClose()} title="Edit board" submitLabel="Save changes" busy={busy} error={error} onSubmit={() => void save()}><Stack gap="md"><Field label="Board name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field><Field label="Description"><Input value={description} onChange={(e) => setDescription(e.target.value)} /></Field></Stack></FormDialog>;
 }

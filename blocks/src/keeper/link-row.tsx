@@ -49,7 +49,7 @@ export function KeeperLinkRow({ title, url, note, kind = "link", tags = [], badg
         busy && "opacity-60",
       )}
     >
-      {selection ? <label className="typ-body mt-1 flex size-9 shrink-0 items-center justify-center"><Checkbox aria-label={selection.label} checked={selection.checked} onCheckedChange={selection.onCheckedChange} /></label> : null}
+      {selection ? <div className="mt-1 flex size-9 shrink-0 items-center justify-center"><Checkbox aria-label={selection.label} checked={selection.checked} onCheckedChange={selection.onCheckedChange} /></div> : null}
       {onMove ? (
         <span aria-hidden className="mt-1 hidden typ-hint opacity-50 sm:block [&_svg]:size-4"><GripVertical /></span>
       ) : null}

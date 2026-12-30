@@ -5,7 +5,7 @@ import type {
   BrowserIssueRow as ApiBrowserIssueRow, BrowserProfileRow as ApiBrowserProfileRow,
   BrowserRootRow, BrowserSyncReply, FetchView, ImportStatus as ApiImportStatus,
   KeeperData as ApiSnapshot, LinkTarget, MetadataPreview, Methods as ApiKeeperMethods,
-  Overview, PinRow as ApiPinRow, PinTagRow, PreferenceRow, RootChoice, SearchPage,
+  Overview, PinAttachmentRow, PinRow as ApiPinRow, PinTagRow, PreferenceRow, RootChoice, SearchPage,
 } from "./api/keeper.ts";
 
 /** Public wire types come from `twodb types`; only the explicit view models below extend them. */
@@ -13,7 +13,7 @@ export type {
   AssetLink, BoardMemberRow, BoardRow, BoardSectionRow, BoardSummary, BoardTagRow,
   BookmarkFolderRow, BookmarkPage, BookmarkRow, BookmarkTagLinkRow, BookmarkTagRow,
   BrowserRootRow, BrowserSyncReply, FetchView, LinkTarget, MetadataPreview, Overview,
-  PinTagRow, PreferenceRow, RootChoice, SearchPage,
+  PinTagRow, PinAttachmentRow, PreferenceRow, RootChoice, SearchPage,
 };
 export type KeeperMethods = ApiKeeperMethods;
 export type Methods = Shared & KeeperMethods;
@@ -36,15 +36,15 @@ export type KeeperEditOperation = import("./api/keeper.ts").EditOperation;
 export interface PinRow extends ApiPinRow {
   kind: "link" | "note";
   previous_section_id?: SectionId | null;
-  deletion_origin?: "normal" | "chrome";
 }
 export interface BoardDetails extends BoardSummary {
   items: PinRow[];
   tags: BoardTagRow[];
   pin_tags: PinTagRow[];
+  attachments: PinAttachmentRow[];
 }
 export type KeeperDataSnapshot = Omit<ApiSnapshot, "boards"> & {
-  boards: { summary: BoardSummary; items: PinRow[]; tags: BoardTagRow[]; pin_tags: PinTagRow[] }[];
+  boards: { summary: BoardSummary; items: PinRow[]; tags: BoardTagRow[]; pin_tags: PinTagRow[]; attachments: PinAttachmentRow[] }[];
 };
 export interface BrowserProfileRow extends ApiBrowserProfileRow {
   revision?: number;
@@ -81,7 +81,7 @@ export interface OrderedPlace { before?: PinId | BookmarkId; after?: PinId | Boo
 export interface FolderNode { folder: BookmarkFolderRow; children: FolderNode[]; bookmarks: number }
 export interface RecoveryItem {
   key: string;
-  kind: "bookmark" | "folder" | "board" | "pin";
+  kind: "bookmark" | "folder" | "board";
   title: string;
   detail: string;
   original_location: string;
@@ -91,8 +91,6 @@ export interface RecoveryItem {
   bookmark?: BookmarkRow;
   folder?: BookmarkFolderRow;
   board?: BoardSummary;
-  pin?: PinRow;
-  board_id?: BoardId;
 }
 
 export type Area = "boards" | "board" | "bookmarks" | "folders" | "deleted" | "profiles" | "preferences" | "transfers";
@@ -111,6 +109,8 @@ export const TABLES = {
 /** Online application port. Rejected writes are never reported as successful. */
 export interface KeeperData {
   start(): Promise<Overview>;
+  /** Search-ready snapshot used by the global header search. */
+  globalSearch(): Promise<KeeperDataSnapshot>;
   boards(archived?: boolean): Promise<BoardSummary[]>;
   board(id: BoardId): Promise<BoardDetails | null>;
   library(): Promise<{ folders: BookmarkFolderRow[]; bookmarks: BookmarkRow[]; tags: BookmarkTagRow[]; links: BookmarkTagLinkRow[] }>;
@@ -124,7 +124,12 @@ export interface KeeperData {
   createPin(board: BoardId, id: PinId, values: PinValues): Promise<PinRow>;
   savePin(board: BoardId, id: PinId, values: PinPatch): Promise<void>;
   movePin(board: BoardId, id: PinId, destination: BoardId, destinationId: PinId, section: SectionId | null, move: boolean): Promise<PinRow>;
-  archivePin(board: BoardId, id: PinId, archived: boolean): Promise<void>;
+  addPinAttachment(board: BoardId, pin: PinId, id: PinAttachmentRow["id"], file: Blob, name: string, kind: string, progress?: (part: number) => void): Promise<PinAttachmentRow>;
+  removePinAttachment(board: BoardId, pin: PinId, id: PinAttachmentRow["id"]): Promise<void>;
+  /** Resolves once the host has accepted the temporary file for opening. */
+  openPinAttachment(attachment: PinAttachmentRow): Promise<void>;
+  /** Temporary signed storage URL for an authenticated image preview. */
+  pinAttachmentUrl(attachment: PinAttachmentRow): Promise<string>;
   changeMembers(board: BoardId, add: UserId[], remove: UserId[]): Promise<BoardMemberRow[]>;
   transferBoard(board: BoardId, expectedOwner: UserId, to: UserId, removeOldOwner: boolean): Promise<BoardSummary>;
   setBoardPrivate(board: BoardId, members: UserId[]): Promise<BoardSummary>;

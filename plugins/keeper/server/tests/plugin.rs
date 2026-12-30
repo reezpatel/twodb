@@ -622,6 +622,75 @@ async fn web_edit_enforces_sync_rules_and_private_data_isolation() {
 }
 
 #[tokio::test]
+async fn pin_attachments_are_multiple_checked_and_board_private() {
+    let t = T::start().await;
+    let asha = t.asha();
+    t.k.device::<Contract>("bob").await;
+    let board = asha.call(board(Id::new(), vec![user("bob")])).await.unwrap();
+    let pin = asha
+        .call(AddPin {
+            board: board.board.id,
+            id: Id::new(),
+            url: "https://example.com".into(),
+            title: "Pin".into(),
+            note: String::new(),
+            section: None,
+            tags: vec![],
+        })
+        .await
+        .unwrap();
+    let make = |name: &str, place: &str| PinAttachmentRow {
+        board_id: board.board.id,
+        pin_id: pin.id,
+        id: Id::new(),
+        file: twodb_sdk::FileId::new(),
+        name: name.into(),
+        kind: "text/plain".into(),
+        size: 5,
+        added_by: user("asha"),
+        created_at: at(),
+        place: place.into(),
+    };
+    for name in ["one.txt", "two.txt"] {
+        asha.call(AttachPinFile { attachment: make(name, "a0") }).await.unwrap();
+    }
+    assert_eq!(t.bob().call(Data {}).await.unwrap().boards[0].attachments.len(), 2);
+    let carol = t.who("carol");
+    assert!(carol.call(Data {}).await.unwrap().boards.is_empty());
+    let row = make("other.txt", "a1");
+    refused(carol.call(AttachPinFile { attachment: row.clone() }).await, "keeper.not_found");
+    refused(
+        asha.call(AttachPinFile { attachment: PinAttachmentRow { name: "../unsafe".into(), ..make("bad.txt", "a1") } }).await,
+        "keeper.invalid",
+    );
+    refused(asha.call(AttachPinFile { attachment: PinAttachmentRow { size: 0, ..make("empty.txt", "a1") } }).await, "keeper.invalid");
+    refused(
+        asha.call(AttachPinFile { attachment: PinAttachmentRow { kind: "not-a-mime".into(), ..make("mime.txt", "a1") } }).await,
+        "keeper.invalid",
+    );
+    refused(
+        asha.call(AttachPinFile { attachment: PinAttachmentRow { size: 25 * 1024 * 1024 + 1, ..make("large.txt", "a1") } }).await,
+        "keeper.invalid",
+    );
+    refused(
+        asha.call(AttachPinFile { attachment: PinAttachmentRow { added_by: user("bob"), ..make("spoof.txt", "a1") } }).await,
+        "keeper.invalid",
+    );
+    for index in 0..18 {
+        match asha.call(AttachPinFile { attachment: make(&format!("{index}.txt"), "b0") }).await {
+            Ok(_) => {}
+            Err(error) => panic!(
+                "valid attachment {index} after {} existing: {error:?}",
+                asha.call(Data {}).await.unwrap().boards[0].attachments.len()
+            ),
+        }
+    }
+    refused(asha.call(AttachPinFile { attachment: make("twenty-one.txt", "b1") }).await, "keeper.invalid");
+    asha.call(RemovePinAttachment { board: board.board.id, pin: pin.id, attachment: row.id }).await.unwrap();
+    assert_eq!(asha.call(Data {}).await.unwrap().boards[0].attachments.len(), 20);
+}
+
+#[tokio::test]
 async fn web_edit_folder_cycles_cascades_and_restore_destinations() {
     let t = T::start().await;
     let me = t.asha();

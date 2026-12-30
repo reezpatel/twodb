@@ -10,12 +10,23 @@ Open them in the docs: `pnpm blocks`, then <http://localhost:5174/#tworouter>. E
 | `decode` | `webapp/decode-ui` with `webapp/agent-chat`: sessions, the chat, its tools at the right, archive and settings |
 | `publish` | `webapp/publish-ui`: websites, deployment, immutable releases, previews, configuration, domains, usage, and settings |
 | `keeper` | `webapp/keeper-ui`: private bookmarks, boards, pin and bookmark details, members, recovery, Chrome sync, import/export, and settings |
+| `fincal` | The planned Fincal app: household accounts and transactions, review, budgets, envelopes, goals, investments, loans, reports and plans. Design only; there is no production plugin yet |
+| `tacktick` | `webapp/tacktick-ui`: smart lists, task and todo boards, ticket details, calendar and timeline, habits, notices, search, and settings |
+| `layers` | `webapp/layers-ui`: boards of diagrams, the agent chat beside them, texts, comments, changes, sharing, the agent's settings and the guest page. The drawings are from the real renderer |
+
+Open Tacktick at <http://localhost:5174/#tacktick>, or one state directly, such as <http://localhost:5174/#tacktick/boards/product/columns?ticket=t-checkout>. Its 81 screens cover smart lists, all board views, ticket and habit details, the main dialogs, and loading, empty, failed, and offline states.
 
 Open Publish at <http://localhost:5174/#publish>, or one state directly, such as <http://localhost:5174/#publish/sites/acme/deploy?state=review>.
 
 Open Keeper at <http://localhost:5174/#keeper>, or a route such as <http://localhost:5174/#keeper/boards/board-product?dialog=section>. Its 78 screens cover every production route, Quick Add and secondary dialogs, as well as loading, empty, failed, and recovery states.
 
 A particle shows the whole plugin with its own menu. **The hub is not part of it**, nor the thin bar with the icons of all apps that it will show beside each plugin. The workspace is chosen in the hub too, so a particle has no picker for it. `parts` has what particles share, such as messages and loading.
+
+Open Layers at <http://localhost:5174/#layers>, or one state directly, such as <http://localhost:5174/#layers/b/shop?state=question&panel=on>.
+
+| `unpack` | `webapp/unpack-ui` and `apps/unpack`: dashboard, rich items, nested places, labels and print layouts, scanner workflows, activity, archive and CSV import/export |
+
+Open Unpack at <http://localhost:5174/#unpack>, or a state directly, such as <http://localhost:5174/#unpack/items/resistors?dialog=quantity>. Its screens cover onboarding, editors, nested trees, scanning modes, printing, import errors, and loading, empty, failed, not-found and offline states.
 
 ## Change a screen
 

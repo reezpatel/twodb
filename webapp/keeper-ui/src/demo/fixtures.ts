@@ -30,12 +30,19 @@ export function createDemoState(): DemoState {
       sections: [{ board_id: id("board-product"), id: id("section-research"), name: "Research", place: "a0", archived: false }, { board_id: id("board-product"), id: id("section-reference"), name: "Reference", place: "a1", archived: false }],
       pins: 3,
       items: [
-        { board_id: id("board-product"), id: id("pin-research"), kind: "link", url: "https://www.nngroup.com/articles/design-systems-101/", title: "Design systems, from foundations to governance", note: "Useful framing for our component audit. Revisit the governance checklist.", section_id: id("section-research"), pinned_by: user, created_at: DEMO_AT - 86400_000 * 2, archived: false, ...projection("Design Systems 101", "A practical introduction to design systems and the shared language they create.", "Nielsen Norman Group") },
+        { board_id: id("board-product"), id: id("pin-research"), kind: "link", url: "https://www.nngroup.com/articles/design-systems-101/", title: "Design systems, from foundations to governance", note: "Useful framing for our component audit. Revisit the governance checklist.", section_id: id("section-research"), pinned_by: user, created_at: DEMO_AT - 86400_000 * 2, archived: false, ...projection("Design Systems 101", "A practical introduction to design systems and the shared language they create.", "Nielsen Norman Group", { final_url: "https://www.nngroup.com/articles/design-systems-101/" }), },
         { board_id: id("board-product"), id: id("pin-accessibility"), kind: "link", url: "https://www.w3.org/WAI/ARIA/apg/patterns/", title: "ARIA Authoring Practices", note: "Keyboard interaction reference for the pin list.", section_id: id("section-reference"), pinned_by: id("user-maya"), created_at: DEMO_AT - 86400_000 * 4, archived: false, ...projection("ARIA Authoring Practices Guide", "Patterns and examples for accessible web experiences.", "W3C") },
         { board_id: id("board-product"), id: id("pin-note"), kind: "note", url: "", title: "Interview prompts", note: "What was the last thing you saved?\nWhere did you expect to find it again?", section_id: null, pinned_by: user, created_at: DEMO_AT - 86400_000, archived: false, ...emptyProjection },
       ],
       tags: [{ board_id: id("board-product"), id: id("bt-research"), name: "research", color: "#475ba4" }, { board_id: id("board-product"), id: id("bt-a11y"), name: "accessibility", color: "#2f6e48" }],
       pin_tags: [{ board_id: id("board-product"), pin_id: id("pin-research"), tag_id: id("bt-research") }, { board_id: id("board-product"), pin_id: id("pin-accessibility"), tag_id: id("bt-a11y") }],
+      attachments: [
+                { board_id: id("board-product"), pin_id: id("pin-research"), id: id("attachment-cover"), file: id("file-cover"), name: "design-system-preview.svg", kind: "image/svg+xml", size: 2048, added_by: user, created_at: DEMO_AT - 86400_000 * 2, place: "a0" },
+        { board_id: id("board-product"), pin_id: id("pin-accessibility"), id: id("attachment-portrait"), file: id("file-portrait"), name: "portrait-reference.svg", kind: "image/svg+xml", size: 1024, added_by: user, created_at: DEMO_AT - 86400_000 * 4, place: "a0" },
+        { board_id: id("board-product"), pin_id: id("pin-research"), id: id("attachment-video"), file: id("file-video"), name: "portrait-walkthrough.webm", kind: "video/webm", size: 695, added_by: user, created_at: DEMO_AT - 86400_000 * 2, place: "a2" },
+        { board_id: id("board-product"), pin_id: id("pin-research"), id: id("attachment-brief"), file: id("file-brief"), name: "product-brief.pdf", kind: "application/pdf", size: 2048, added_by: user, created_at: DEMO_AT - 86400_000 * 2, place: "a1" },
+        { board_id: id("board-product"), pin_id: id("pin-research"), id: id("attachment-notes"), file: id("file-notes"), name: "research-notes.txt", kind: "text/plain", size: 1024, added_by: user, created_at: DEMO_AT - 86400_000 * 2, place: "a3" },
+      ],
     },
     {
       board: { id: id("board-reading"), owner_id: user, kind: "private", name: "Weekend reading", description: "Places, essays, and ideas worth returning to.", icon: "📚", color: "#80520c", place: "a1", archived: false, created_by: user, created_at: DEMO_AT - 86400_000 * 28 },
@@ -43,11 +50,11 @@ export function createDemoState(): DemoState {
       items: [
         { board_id: id("board-reading"), id: id("pin-local-first"), kind: "link", url: "https://www.inkandswitch.com/local-first/", title: "Local-first software", note: "Read the ownership and longevity sections again.", section_id: null, pinned_by: user, created_at: DEMO_AT - 86400_000 * 5, archived: false, ...projection("Local-first software", "You own your data, in spite of the cloud.", "Ink & Switch") },
         { board_id: id("board-reading"), id: id("pin-offline"), kind: "link", url: "https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API", title: "Service Worker API", note: "Background reference; Keeper web itself stays online-only.", section_id: null, pinned_by: user, created_at: DEMO_AT - 86400_000 * 7, archived: false, ...projection("Service Worker API", "Service worker documentation on MDN.", "MDN Web Docs") },
-      ], tags: [], pin_tags: [],
+      ], tags: [], pin_tags: [], attachments: [],
     },
     {
       board: { id: id("board-archive"), owner_id: user, kind: "private", name: "Old launch ideas", description: "Archived references from the previous launch.", icon: "🗃️", color: "#71717a", place: "a2", archived: true, created_by: user, created_at: DEMO_AT - 86400_000 * 180 },
-      members: [{ board_id: id("board-archive"), user_id: user, added_by: user, added_at: DEMO_AT - 86400_000 * 180 }], sections: [], pins: 0, items: [], tags: [], pin_tags: [],
+      members: [{ board_id: id("board-archive"), user_id: user, added_by: user, added_at: DEMO_AT - 86400_000 * 180 }], sections: [], pins: 0, items: [], tags: [], pin_tags: [], attachments: [],
     },
   ];
   const folders: BookmarkFolderRow[] = [
@@ -120,9 +127,8 @@ export function summaryOf(board: BoardDetails): BoardSummary {
 export function demoDeleted(state: DemoState): RecoveryItem[] {
   const folders = state.folders.filter((f) => f.archived).map((folder) => ({ key: `folder:${folder.id}`, kind: "folder" as const, title: folder.name, detail: "Bookmark folder and subtree", original_location: folder.previous_parent_id ? state.folders.find((f) => f.id === folder.previous_parent_id)?.name ?? "Original parent unavailable" : "Library root", location_valid: !!folder.previous_parent_id && state.folders.some((f) => f.id === folder.previous_parent_id && !f.archived), deletion_origin: folder.deletion_origin as "normal" | "chrome", archived_at: null, folder }));
   const bookmarks = state.bookmarks.filter((b) => b.archived).map((bookmark) => ({ key: `bookmark:${bookmark.id}`, kind: "bookmark" as const, title: bookmark.title || bookmark.url, detail: bookmark.url, original_location: bookmark.previous_folder_id ? state.folders.find((f) => f.id === bookmark.previous_folder_id)?.name ?? "Original folder unavailable" : "Unsorted", location_valid: bookmark.previous_folder_id ? state.folders.some((f) => f.id === bookmark.previous_folder_id && !f.archived) : true, deletion_origin: bookmark.deletion_origin as "normal" | "chrome", archived_at: bookmark.created_at, bookmark }));
-  const pins = state.boards.flatMap((board) => board.items.filter((p) => p.archived).map((pin) => ({ key: `pin:${board.board.id}:${pin.id}`, kind: "pin" as const, title: pin.title || pin.url || pin.note, detail: board.board.name, original_location: board.sections.find((s) => s.id === pin.previous_section_id)?.name ?? "Top level", location_valid: true, deletion_origin: "normal" as const, archived_at: pin.created_at, pin, board_id: board.board.id })));
   const boards = state.boards.filter((b) => b.board.archived).map((board) => ({ key: `board:${board.board.id}`, kind: "board" as const, title: board.board.name, detail: `${board.items.length} pins`, original_location: "Boards", location_valid: true, deletion_origin: "normal" as const, archived_at: board.board.created_at, board: summaryOf(board) }));
-  return [...bookmarks, ...folders, ...pins, ...boards];
+  return [...bookmarks, ...folders, ...boards];
 }
 
 /** Compile-time guard: fixture state must stay compatible with the application port. */

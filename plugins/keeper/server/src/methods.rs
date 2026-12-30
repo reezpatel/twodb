@@ -19,7 +19,9 @@ pub fn register(r: &mut Registrar<Keeper>) {
     r.method(|cx, request| run(cx, |s| members(s, request)));
     r.method(|cx, request| transfer_online(cx, request));
     r.method(|cx, request| set_private_online(cx, request));
-    r.method(|cx, request| run(cx, |s| move_pin(s, request)));
+    r.method(|cx, request| move_pin(cx, request));
+    r.method(|cx, request| run(cx, |s| attach_pin_file(s, request)));
+    r.method(|cx, request| run(cx, |s| remove_pin_attachment(s, request)));
     r.method(|cx, request| run(cx, |s| add_pin(s, request)));
     r.method(|cx, request| run(cx, |s| add_bookmark(s, request)));
     r.method(|cx, request| run(cx, |s| save_preference(s, request)));
@@ -54,8 +56,53 @@ pub fn add_pin(s: &impl Changes, request: AddPin) -> Result<PinRow> {
 pub fn add_bookmark(s: &impl Changes, request: AddBookmark) -> Result<BookmarkRow> {
     mutations::add_bookmark(s, request)
 }
-pub fn move_pin(s: &impl Changes, request: MovePin) -> Result<PinRow> {
-    mutations::move_pin(s, request)
+async fn move_pin(cx: Cx, request: MovePin) -> Result<PinRow> {
+    let me = cx.user()?;
+    cx.db()
+        .tx(move |tx: &Tx| {
+            let attachments = tx.all(
+                PinAttachmentRow::query()
+                    .filter(PinAttachmentRow::BOARD_ID.eq(request.source_board))
+                    .filter(PinAttachmentRow::PIN_ID.eq(request.source_pin)),
+            )?;
+            let destination = mutations::move_pin(&Store(tx), request.clone())?;
+            let mut copies = Vec::new();
+            for old in attachments {
+                if request.r#move {
+                    // A move is one continuous row: pending uploads and downloaded caches keep
+                    // their attachment/file ids and remain available on every device.
+                    tx.edit(&old.id, |row: &mut PinAttachmentRow| {
+                        row.board_id = destination.board_id;
+                        row.pin_id = destination.id;
+                    })?;
+                    continue;
+                }
+                let row = PinAttachmentRow {
+                    id: Id::new(),
+                    file: twodb_sdk::FileId::new(),
+                    board_id: destination.board_id,
+                    pin_id: destination.id,
+                    added_by: me,
+                    created_at: crate::now(),
+                    ..old.clone()
+                };
+                tx.insert(&row)?;
+                copies.push(CopyPinAttachments { from: old, to: row });
+            }
+            for job in copies {
+                let id = format!("pin-attachment-copy:{}:{}", job.to.pin_id, job.to.id);
+                tx.enqueue(job.once(id))?;
+            }
+            Ok(destination)
+        })
+        .await
+}
+
+pub fn attach_pin_file(s: &impl Changes, request: AttachPinFile) -> Result<PinAttachmentRow> {
+    mutations::attach_pin_file(s, request)
+}
+pub fn remove_pin_attachment(s: &impl Changes, request: RemovePinAttachment) -> Result<()> {
+    mutations::remove_pin_attachment(s, request)
 }
 pub fn save_preference(s: &impl Changes, request: SavePreference) -> Result<()> {
     mutations::save_preference(s, request)

@@ -160,6 +160,12 @@ pub fn data(s: &impl Rows, _: Data) -> Result<KeeperData> {
             items: s.all(PinRow::query().filter(PinRow::BOARD_ID.eq(id)).order(PinRow::CREATED_AT.desc()).order(PinRow::ID.asc()))?,
             tags: s.all(BoardTagRow::query().filter(BoardTagRow::BOARD_ID.eq(id)))?,
             pin_tags: s.all(PinTagRow::query().filter(PinTagRow::BOARD_ID.eq(id)))?,
+            attachments: s.all(
+                PinAttachmentRow::query()
+                    .filter(PinAttachmentRow::BOARD_ID.eq(id))
+                    .order(PinAttachmentRow::PLACE.asc())
+                    .order(PinAttachmentRow::ID.asc()),
+            )?,
         });
     }
     Ok(KeeperData {
@@ -393,6 +399,22 @@ pub fn move_pin(s: &impl Changes, r: MovePin) -> Result<PinRow> {
         destination = s.edit(&(source.board_id, source.id), |p: &mut PinRow| p.archived = true).map(|_| destination)?;
     }
     Ok(destination)
+}
+
+pub fn attach_pin_file(s: &impl Changes, r: AttachPinFile) -> Result<PinAttachmentRow> {
+    if s.get::<PinAttachmentRow>(&r.attachment.id)?.is_some() {
+        return Err(crate::error("keeper.id_conflict", "This attachment id is already used."));
+    }
+    s.insert(&r.attachment)?;
+    Ok(r.attachment)
+}
+
+pub fn remove_pin_attachment(s: &impl Changes, r: RemovePinAttachment) -> Result<()> {
+    let key = r.attachment;
+    if s.get::<PinAttachmentRow>(&key)?.is_none() {
+        return Ok(());
+    }
+    s.delete::<PinAttachmentRow>(&key)
 }
 
 pub fn save_preference(s: &impl Changes, r: SavePreference) -> Result<()> {

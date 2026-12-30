@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { EmptyState, Button } from "../../src";
+import { EmptyState, Button, useLargeViewport } from "../../src";
 import { open, type Particle } from "../particle";
 import { useToast } from "../parts/toasts";
 import { makeFixture } from "./mock";
 import { BoardsPage } from "./BoardsPage";
 import { BoardPage, PinPage } from "./Boards";
 import { BookmarksPage, BookmarkPage } from "./Library";
-import { MembersPage, DeletedPage, ProfilesPage } from "./Connected";
+import { MembersDrawer, DeletedPage, ProfilesPage } from "./Connected";
 import { ImportPage, ExportPage, SettingsPage } from "./Settings";
 import { Dialogs } from "./Dialogs";
 import { Shell } from "./Shell";
@@ -18,28 +18,33 @@ function View({ path }: { path: string }) {
   const profile = page.startsWith("/keeper/profiles/") ? page.slice("/keeper/profiles/".length) : null;
   if (profile) query.set("profile", profile);
   const [fixture, setFixture] = useState<Fixture>(makeFixture);
+  const large = useLargeViewport();
   const toast = useToast();
   const state = query.get("state");
   const dialog = query.get("dialog");
   const go = (next: string) => open(next);
-  const openDialog = (next: string | null) => { const q = new URLSearchParams(query); if (next) q.set("dialog", next); else q.delete("dialog"); open(`${page}${q.size ? `?${q}` : ""}`); };
-  const update = (change: (fixture: Fixture) => Fixture) => setFixture((current) => change(current));
+  const openDialog = (next: string | null) => {
+    const q = new URLSearchParams(query); if (next) q.set("dialog", next); else q.delete("dialog"); open(`${page}${q.size ? `?${q}` : ""}`);
+  };
+  const update: ScreenProps["update"] = (change) => setFixture((current) => change(current));
   const props: ScreenProps = { state, dialog, query, fixture, update, go, openDialog, toast };
   let content;
   if (page === "/keeper" || page === "/keeper/") content = <BoardsPage {...props} />;
   else if (page === "/keeper/boards") content = <BoardsPage {...props} />;
   else if (page === "/keeper/boards/board-product") content = <BoardPage {...props} />;
-  else if (page === "/keeper/boards/board-product/pins/pin-research") content = <PinPage {...props} />;
-  else if (page === "/keeper/boards/board-product/members") content = <MembersPage {...props} />;
+  else if (page.startsWith("/keeper/boards/") && page.includes("/pins/")) {
+    const pinId = page.slice(page.lastIndexOf("/") + 1);
+    content = large ? <><BoardPage {...props} /><PinPage {...props} key={pinId} pinId={pinId} presentation="drawer" onClose={() => go("/keeper/boards/board-product")} /></> : <PinPage {...props} pinId={pinId} />;
+  }
   else if (page === "/keeper/bookmarks") content = <BookmarksPage {...props} />;
-  else if (page === "/keeper/bookmarks/bookmark-storybook") content = <BookmarkPage {...props} />;
+  else if (page.startsWith("/keeper/bookmarks/")) content = <BookmarkPage {...props} bookmarkId={page.slice("/keeper/bookmarks/".length)} />;
   else if (page === "/keeper/deleted") content = <DeletedPage {...props} />;
   else if (page === "/keeper/profiles" || profile) content = <ProfilesPage {...props} />;
   else if (page === "/keeper/import") content = <ImportPage {...props} />;
   else if (page === "/keeper/export") content = <ExportPage {...props} />;
   else if (page === "/keeper/settings") content = <SettingsPage {...props} />;
   else content = <EmptyState title="This Keeper screen does not exist" description="Choose a real route from the screen selector." action={<Button onClick={() => go("/keeper")}>All boards</Button>} />;
-  return <Shell page={page} fixture={fixture}><div key={page} className="contents">{content}</div><Dialogs {...props} closeDialog={() => openDialog(null)} /></Shell>;
+  return <Shell page={page} fixture={fixture}><div key={page} className="contents">{content}</div><MembersDrawer {...props} /><Dialogs {...props} closeDialog={() => openDialog(null)} /></Shell>;
 }
 
 const group = (name: string, screens: [path: string, label: string][]) => screens.map(([path, label]) => ({ path: `/keeper${path}`, label, group: name }));
@@ -55,12 +60,11 @@ export const keeperParticle: Particle = {
       ["/boards?dialog=board", "Create a board"],
       ["/boards?state=empty", "No boards yet"],
       ["/boards?state=loading", "Loading boards"],
-      [board(""), "Newest-first pins and sections"],
+      [board(""), "Newest-first pins"],
       [board("?dialog=quick-add"), "Quick Add · board pin"],
       [board("?dialog=section"), "Add a section"],
-      [board("?section=research"), "Filter by section"],
-      [board("?q=accessibility"), "Search within a board"],
-      [board("?archived=1"), "Archived pins"],
+      [board("?dialog=edit-board"), "Edit board"],
+      [board("?section=research"), "Research section selected"],
       [board("?state=empty"), "No pins yet"],
       [board("?state=error"), "An edit could not be saved"],
       [board("?state=permission"), "Access to a private board"],
@@ -76,21 +80,20 @@ export const keeperParticle: Particle = {
       [board("/pins/missing"), "Pin does not exist"],
     ]),
     ...group("People & ownership", [
-      [board("/members"), "Members and atomic ownership"],
-      [board("/members?dialog=transfer"), "Transfer board ownership"],
-      [board("/members?dialog=private"), "Make a shared board private"],
-      [board("/members?state=error"), "Membership could not be loaded"],
+      [board("?dialog=members"), "Members in a side drawer"],
+      [board("?dialog=transfer"), "Transfer board ownership"],
+      [board("?dialog=private"), "Make a shared board private"],
+      [board("?dialog=members&state=error"), "Membership could not be loaded"],
     ]),
     ...group("Private bookmarks", [
-      ["/bookmarks", "Folders, search, tags, and filters"],
+      ["/bookmarks", "Folders, search, and filters"],
       ["/bookmarks?folder=folder-design", "Nested design-systems folder"],
       ["/bookmarks?folder=", "Unsorted bookmarks"],
-      ["/bookmarks?q=Radix&tag=design", "Search and tag filters"],
-      ["/bookmarks?source=chrome&sort=title", "Chrome bookmarks by title"],
+      ["/bookmarks?q=Radix", "Search bookmarks by title"],
+      ["/bookmarks?q=documentation", "Search across bookmark titles"],
       ["/bookmarks?dialog=quick-add", "Quick Add · private bookmark"],
       ["/bookmarks?dialog=folder", "New top-level folder"],
       ["/bookmarks?dialog=folder:folder-work", "New nested folder"],
-      ["/bookmarks?dialog=bulk-move", "Move selected bookmarks"],
       ["/bookmarks?state=empty", "No bookmarks yet"],
       ["/bookmarks?state=loading", "Loading bookmarks"],
       ["/bookmarks?state=error", "Could not load bookmarks"],
@@ -104,7 +107,6 @@ export const keeperParticle: Particle = {
       ["/deleted", "Everything recoverable"],
       ["/deleted?kind=bookmark", "Recover private bookmarks"],
       ["/deleted?kind=folder", "Recover folders"],
-      ["/deleted?kind=pin", "Recover pins"],
       ["/deleted?dialog=restore", "Original folder unavailable"],
       ["/deleted?state=empty", "Nothing to recover"],
       ["/deleted?state=loading", "Loading recovery"],
@@ -112,7 +114,7 @@ export const keeperParticle: Particle = {
     ]),
     ...group("Chrome sync", [
       ["/profiles", "Profile status and retained conflict"],
-      ["/profiles?dialog=roots", "Select roots before reconciliation"],
+      ["/profiles?edit=folders", "Inline folder selection"],
       ["/profiles?dialog=conflict", "Resolve a two-way conflict"],
       ["/profiles?dialog=revoke", "Revoke a Chrome profile"],
       ["/profiles/profile-personal", "A healthy second profile"],

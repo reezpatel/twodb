@@ -1,12 +1,20 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:open_file/open_file.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_state.dart';
 import '../../data/native_keeper_repository.dart';
 import '../../models.dart';
+import '../../native_bridge.dart';
 import '../../widgets.dart';
 import '../../widgets/link_image.dart';
+import '../quick_add/board_editors.dart';
+import 'pin_media_preview.dart';
 
 Future<void> openKeeperUrl(BuildContext context, String value) async {
   try {
@@ -387,6 +395,7 @@ class PinDetailsScreen extends StatelessWidget {
   });
   final String boardId;
   final String pinId;
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<KeeperController>();
@@ -408,22 +417,63 @@ class PinDetailsScreen extends StatelessWidget {
     final section = controller.snapshot.sections
         .where((row) => row.id == pin.sectionId)
         .firstOrNull;
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pin details'),
+        title: Text(pin.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
-          IconButton(
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              showDragHandle: true,
-              builder: (_) => ChangeNotifierProvider.value(
-                value: controller,
-                child: PinEditor(pin: pin),
+          PopupMenuButton<String>(
+            tooltip: 'Pin actions',
+            onSelected: (value) async {
+              if (value == 'edit') {
+                await showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  builder: (_) => ChangeNotifierProvider.value(
+                    value: controller,
+                    child: PinEditor(pin: pin),
+                  ),
+                );
+              } else if (value == 'open' && pin.url != null) {
+                await openKeeperUrl(context, pin.url!);
+              } else if (value == 'move') {
+                await showMovePin(context, pin, copy: false);
+              } else if (value == 'copy') {
+                await showMovePin(context, pin, copy: true);
+              }
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'edit',
+                child: ListTile(
+                  leading: Icon(Icons.edit_outlined),
+                  title: Text('Edit pin'),
+                ),
               ),
-            ),
-            icon: const Icon(Icons.edit_outlined),
-            tooltip: 'Edit pin',
+              if (pin.url != null)
+                const PopupMenuItem(
+                  value: 'open',
+                  child: ListTile(
+                    leading: Icon(Icons.open_in_new),
+                    title: Text('Open original link'),
+                  ),
+                ),
+              const PopupMenuItem(
+                value: 'move',
+                child: ListTile(
+                  leading: Icon(Icons.drive_file_move_outline),
+                  title: Text('Move pin'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'copy',
+                child: ListTile(
+                  leading: Icon(Icons.copy_outlined),
+                  title: Text('Copy pin'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -435,115 +485,74 @@ class PinDetailsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LinkGlyph(note: pin.isNote, size: 52),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SelectableText(
-                            pin.title,
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              StatusPill(
-                                label: board?.isShared == true
-                                    ? 'Shared board'
-                                    : 'Private board',
-                                icon: board?.isShared == true
-                                    ? Icons.group_outlined
-                                    : Icons.lock_outline,
-                              ),
-                              DeliveryPill(pin.delivery),
-                            ],
-                          ),
-                        ],
+                PinMediaPreview(pinId: pin.id),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Column(
+                    children: [
+                      _DetailRow(
+                        icon: pin.isNote
+                            ? Icons.sticky_note_2_outlined
+                            : Icons.link,
+                        label: 'Type',
+                        value: pin.isNote ? 'Note pin' : 'Link pin',
                       ),
-                    ),
-                  ],
+                      _DetailRow(
+                        icon: Icons.dashboard_outlined,
+                        label: 'Board',
+                        value: board?.name ?? 'Unavailable board',
+                      ),
+                      _DetailRow(
+                        icon: Icons.segment,
+                        label: 'Section',
+                        value: section?.name ?? 'Top level',
+                      ),
+                      if (pin.url != null)
+                        _DetailRow(
+                          icon: Icons.link,
+                          label: 'Link',
+                          value: pin.siteName ?? pin.url!,
+                        ),
+                      _DetailRow(
+                        icon: Icons.sell_outlined,
+                        label: 'Tags',
+                        value: pin.tags.isEmpty ? 'None' : pin.tags.join(', '),
+                      ),
+                    ],
+                  ),
+                ),
+                if (pin.url != null) ...[
+                  _FlatLinkMetadata(pin: pin),
+                  const SizedBox(height: 24),
+                ],
+                Text('Note', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                SelectableText(
+                  pin.note.isEmpty ? 'No note' : pin.note,
+                  style: theme.textTheme.bodyLarge,
                 ),
                 const SizedBox(height: 24),
-                SettingsCard(
+                PinAttachmentsPanel(boardId: pin.boardId, pinId: pin.id),
+                const SizedBox(height: 16),
+                Row(
                   children: [
-                    _DetailRow(
-                      icon: Icons.dashboard_outlined,
-                      label: 'Board',
-                      value: board?.name ?? 'Unavailable board',
+                    DeliveryPill(pin.delivery),
+                    const SizedBox(width: 8),
+                    StatusPill(
+                      label: board?.isShared == true
+                          ? 'Shared board'
+                          : 'Private board',
+                      icon: board?.isShared == true
+                          ? Icons.group_outlined
+                          : Icons.lock_outline,
                     ),
-                    _DetailRow(
-                      icon: Icons.segment,
-                      label: 'Section',
-                      value: section?.name ?? 'No section',
-                    ),
-                    if (pin.url != null) ...[
-                      const Divider(height: 28),
-                      Text(
-                        'Saved URL',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      SelectableText(pin.url!),
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        onPressed: () => openKeeperUrl(context, pin.url!),
-                        icon: const Icon(Icons.open_in_new),
-                        label: const Text('Open external link'),
-                      ),
-                    ],
                   ],
                 ),
-                if (pin.note.isNotEmpty || pin.tags.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  SettingsCard(
-                    children: [
-                      if (pin.note.isNotEmpty) ...[
-                        Text(
-                          'Note',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 10),
-                        SelectableText(
-                          pin.note,
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                      ],
-                      if (pin.note.isNotEmpty && pin.tags.isNotEmpty)
-                        const Divider(height: 28),
-                      if (pin.tags.isNotEmpty) ...[
-                        Text(
-                          'Tags',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        TagList(pin.tags, max: 50),
-                      ],
-                    ],
-                  ),
-                ],
-                if (pin.url != null) ...[
-                  const SizedBox(height: 16),
-                  LinkMetadata(
-                    title: pin.fetchedTitle,
-                    description: pin.fetchedDescription,
-                    siteName: pin.siteName,
-                    state: pin.metadata,
-                    targetId: pin.id,
-                    hasFavicon: pin.hasFavicon,
-                    hasImage: pin.hasImage,
-                    onRefresh: () => runKeeperAction(
-                      context,
-                      controller,
-                      (c) => c.action((r) => r.requestOnlineRefresh(pin.id)),
-                      success: 'Metadata refresh requested.',
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Added ${formatRelative(pin.createdAt)}',
+                  style: theme.textTheme.bodySmall,
+                ),
               ],
             ),
           ),
@@ -551,6 +560,257 @@ class PinDetailsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FlatLinkMetadata extends StatelessWidget {
+  const _FlatLinkMetadata({required this.pin});
+  final Pin pin;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Link metadata', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 12),
+      _MetadataField(
+        label: 'Status',
+        value: switch (pin.metadata) {
+          MetadataState.ready => 'Metadata ready',
+          MetadataState.pending => 'Metadata pending',
+          MetadataState.failed => 'Metadata failed',
+          MetadataState.unknown => 'No metadata',
+        },
+      ),
+      if (pin.fetchedTitle != null)
+        _MetadataField(label: 'Fetched title', value: pin.fetchedTitle!),
+      if (pin.fetchedDescription != null)
+        _MetadataField(label: 'Description', value: pin.fetchedDescription!),
+      if (pin.siteName != null)
+        _MetadataField(label: 'Site', value: pin.siteName!),
+      if (pin.url != null) _MetadataField(label: 'Final URL', value: pin.url!),
+    ],
+  );
+}
+
+class _MetadataField extends StatelessWidget {
+  const _MetadataField({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 2),
+        SelectableText(value, style: Theme.of(context).textTheme.bodyMedium),
+      ],
+    ),
+  );
+}
+
+class PinAttachmentsPanel extends StatefulWidget {
+  const PinAttachmentsPanel({
+    super.key,
+    required this.boardId,
+    required this.pinId,
+  });
+  final String boardId;
+  final String pinId;
+
+  @override
+  State<PinAttachmentsPanel> createState() => _PinAttachmentsPanelState();
+}
+
+class _PinAttachmentsPanelState extends State<PinAttachmentsPanel> {
+  bool _busy = false;
+
+  Future<void> _add() async {
+    final controller = context.read<KeeperController>();
+    final files = await openFiles();
+    if (!mounted || files.isEmpty) return;
+    if (controller.snapshot.attachments
+                .where((row) => row.pinId == widget.pinId)
+                .length +
+            files.length >
+        20) {
+      showError(context, 'A pin can have at most 20 attachments.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      for (final file in files) {
+        if (await file.length() > 25 * 1024 * 1024)
+          throw NativeFailure(
+            'keeper.invalid',
+            '${file.name} is larger than 25 MiB.',
+          );
+        await controller.action(
+          (repository) => repository.addPinAttachment(
+            widget.boardId,
+            widget.pinId,
+            id: stableLocalId('attachment'),
+            path: file.path,
+            name: file.name,
+            kind: file.mimeType ?? 'application/octet-stream',
+          ),
+        );
+      }
+      if (mounted)
+        showNotice(
+          context,
+          files.length == 1
+              ? 'Attachment saved.'
+              : '${files.length} attachments saved.',
+        );
+    } on Object catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _open(PinAttachment attachment) async {
+    final controller = context.read<KeeperController>();
+    setState(() => _busy = true);
+    try {
+      final bytes = await controller.action(
+        (repository) => repository.readPinAttachment(
+          widget.boardId,
+          widget.pinId,
+          attachment.id,
+        ),
+      );
+      final folder = await getTemporaryDirectory();
+      final file = File(
+        '${folder.path}/keeper-${attachment.id}-${attachment.name.replaceAll(RegExp(r'[/\\:]'), '_')}',
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      final result = await OpenFile.open(file.path, type: attachment.kind);
+      if (result.type != ResultType.done) {
+        throw NativeFailure('keeper.open_unsupported', result.message);
+      }
+    } on Object catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove(PinAttachment attachment) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove attachment?'),
+        content: Text(
+          '${attachment.name} will be removed from this pin on every synchronized device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await runKeeperAction(
+      context,
+      context.read<KeeperController>(),
+      (controller) => controller.action(
+        (repository) => repository.removePinAttachment(
+          widget.boardId,
+          widget.pinId,
+          attachment.id,
+        ),
+      ),
+      success: 'Attachment removed.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<KeeperController>();
+    final rows = controller.snapshot.attachments
+        .where((row) => row.pinId == widget.pinId)
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Attachments',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              onPressed: _busy || rows.length >= 20 ? null : _add,
+              icon: const Icon(Icons.attach_file),
+              tooltip: 'Add attachments',
+            ),
+          ],
+        ),
+        Text(
+          'Up to 20 files · 25 MiB each. Files are encrypted on this device.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        if (rows.any((row) => row.delivery == DeliveryState.localPending))
+          Text(
+            'Pending files are encrypted on this device and will synchronize when online.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        if (rows.isEmpty)
+          Text(
+            'No attachments yet.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        for (final row in rows)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              row.kind.startsWith('image/')
+                  ? Icons.image_outlined
+                  : row.kind.startsWith('video/')
+                  ? Icons.video_file_outlined
+                  : Icons.insert_drive_file_outlined,
+            ),
+            title: Text(row.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              row.problem ??
+                  (row.delivery == DeliveryState.localPending
+                      ? '${row.kind} · ${_attachmentSize(row.size)} · saved on this device'
+                      : '${row.kind} · ${_attachmentSize(row.size)} · synchronized'),
+            ),
+            onTap: _busy ? null : () => _open(row),
+            trailing: IconButton(
+              onPressed: _busy ? null : () => _remove(row),
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Remove ${row.name}',
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+String _attachmentSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KiB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MiB';
 }
 
 class _DetailRow extends StatelessWidget {

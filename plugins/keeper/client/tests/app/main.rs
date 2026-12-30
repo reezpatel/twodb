@@ -1,4 +1,5 @@
 mod common;
+mod files;
 use common::*;
 use keeper_api::*;
 use serde_json::json;
@@ -71,6 +72,213 @@ async fn native_local_writes_search_and_real_sync() {
     assert!(device.rows::<PinRow>().iter().any(|p| p.id == pin.id && p.title == "Edited on web"));
     assert!(data.bookmarks.iter().any(|b| b.id == bookmark.id));
     drop(device);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn multiple_pin_attachments_survive_restart_and_sync_to_a_board_member() {
+    let Some((_storage, running)) = files::storage().await else { return };
+    let bob = running.member("Bob").await;
+    let phone = Phone::new();
+    let first = Device::on(&phone, &running, &running.asha).await;
+    let second = Device::new(&running, &bob).await;
+    let board = first
+        .create_board(CreateBoard {
+            id: Id::new(),
+            name: "Files".into(),
+            description: String::new(),
+            kind: "shared".into(),
+            members: vec![bob.id],
+        })
+        .await
+        .unwrap();
+    let pin = first
+        .add_pin(AddPin {
+            board: board.board.id,
+            id: Id::new(),
+            url: "https://example.com".into(),
+            title: "Evidence".into(),
+            note: String::new(),
+            section: None,
+            tags: vec![],
+        })
+        .await
+        .unwrap();
+    first.sync().await;
+    second.sync().await;
+    running.net.set(Mode::Off);
+    let mut rows = vec![];
+    for (name, kind, bytes) in [("one.txt", "text/plain", &b"first file"[..]), ("two.pdf", "application/pdf", &b"second file"[..])] {
+        let row = first
+            .attach_pin_file(
+                AttachPinFile {
+                    attachment: PinAttachmentRow {
+                        board_id: board.board.id,
+                        pin_id: pin.id,
+                        id: Id::new(),
+                        file: twodb_contract::FileId::new(),
+                        name: name.into(),
+                        kind: kind.into(),
+                        size: bytes.len() as i64,
+                        added_by: running.asha.id,
+                        created_at: now(),
+                        place: format!("a{}", rows.len()),
+                    },
+                },
+                bytes,
+            )
+            .unwrap();
+        assert_eq!(first.read_pin_attachment(row.clone()).await.unwrap(), bytes);
+        rows.push(row);
+    }
+    assert!(first.workspace().state().files_waiting >= 2);
+    drop(first);
+    let first = phone.reopen().await;
+    for row in &rows {
+        assert_eq!(
+            first.read_pin_attachment(row.clone()).await.unwrap(),
+            if row.name == "one.txt" { &b"first file"[..] } else { &b"second file"[..] }
+        );
+    }
+    running.net.set(Mode::Works);
+    first.t.sync_and_upload().await.unwrap();
+    second.sync().await;
+    let received = second.data().await.unwrap().boards.into_iter().find(|row| row.summary.board.id == board.board.id).unwrap().attachments;
+    assert_eq!(received.len(), 2);
+    for row in received {
+        assert_eq!(
+            second.read_pin_attachment(row.clone()).await.unwrap(),
+            if row.name == "one.txt" { &b"first file"[..] } else { &b"second file"[..] }
+        );
+    }
+    assert!(first.workspace().uploads().unwrap().is_empty());
+    first.remove_pin_attachment(RemovePinAttachment { board: board.board.id, pin: pin.id, attachment: rows[0].id }).unwrap();
+    first.t.sync_and_upload().await.unwrap();
+    second.sync().await;
+    let remaining = second.data().await.unwrap().boards.into_iter().find(|row| row.summary.board.id == board.board.id).unwrap().attachments;
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].name, "two.pdf");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pin_attachments_move_with_the_pin_and_copy_independently() {
+    let Some((_storage, running)) = files::storage().await else { return };
+    let bob = running.member("Bob").await;
+    let phone = Phone::new();
+    let first = Device::on(&phone, &running, &running.asha).await;
+    let second = Device::new(&running, &bob).await;
+    let from = first
+        .create_board(CreateBoard {
+            id: Id::new(),
+            name: "Source".into(),
+            description: String::new(),
+            kind: "shared".into(),
+            members: vec![bob.id],
+        })
+        .await
+        .unwrap();
+    let to = first
+        .create_board(CreateBoard {
+            id: Id::new(),
+            name: "Destination".into(),
+            description: String::new(),
+            kind: "shared".into(),
+            members: vec![bob.id],
+        })
+        .await
+        .unwrap();
+    let pin = first
+        .add_pin(AddPin {
+            board: from.board.id,
+            id: Id::new(),
+            url: "https://example.com".into(),
+            title: "Original".into(),
+            note: String::new(),
+            section: None,
+            tags: vec![],
+        })
+        .await
+        .unwrap();
+    first.sync().await;
+    second.sync().await;
+    running.net.set(Mode::Off);
+    let attached = first
+        .attach_pin_file(
+            AttachPinFile {
+                attachment: PinAttachmentRow {
+                    id: Id::new(),
+                    board_id: from.board.id,
+                    pin_id: pin.id,
+                    file: twodb_contract::FileId::new(),
+                    name: "source.txt".into(),
+                    kind: "text/plain".into(),
+                    size: 6,
+                    added_by: running.asha.id,
+                    created_at: now(),
+                    place: "a0".into(),
+                },
+            },
+            &b"source"[..],
+        )
+        .unwrap();
+    let copied = first
+        .move_pin(MovePin {
+            source_board: from.board.id,
+            source_pin: pin.id,
+            destination_board: to.board.id,
+            destination_pin: Id::new(),
+            section: None,
+            r#move: false,
+        })
+        .await
+        .unwrap();
+    let copies = first.data().await.unwrap().boards.into_iter().find(|row| row.summary.board.id == to.board.id).unwrap().attachments;
+    assert_eq!(copies.len(), 1, "copies: {copies:?}; source: {attached:?}");
+    assert_ne!(copies[0].id, attached.id);
+    assert_ne!(copies[0].file, attached.file);
+    assert_eq!(first.read_pin_attachment(copies[0].clone()).await.unwrap(), b"source");
+    let moved = first
+        .move_pin(MovePin {
+            source_board: from.board.id,
+            source_pin: pin.id,
+            destination_board: to.board.id,
+            destination_pin: Id::new(),
+            section: None,
+            r#move: true,
+        })
+        .await
+        .unwrap();
+    let moved_attachment = first
+        .data()
+        .await
+        .unwrap()
+        .boards
+        .into_iter()
+        .find(|row| row.summary.board.id == to.board.id)
+        .unwrap()
+        .attachments
+        .into_iter()
+        .find(|row| row.id == attached.id)
+        .unwrap();
+    assert_eq!((moved_attachment.board_id, moved_attachment.pin_id, moved_attachment.file), (to.board.id, moved.id, attached.file));
+    assert_eq!(first.read_pin_attachment(moved_attachment.clone()).await.unwrap(), b"source");
+    running.net.set(Mode::Works);
+    assert!(first.t.sync_and_upload().await.unwrap(), "all three files were uploaded");
+    running.work().await;
+    second.sync().await;
+    let received = second.data().await.unwrap().boards.into_iter().find(|row| row.summary.board.id == to.board.id).unwrap();
+    assert_eq!(received.items.iter().filter(|row| !row.archived).count(), 2);
+    assert_eq!(received.attachments.len(), 2);
+    for row in received.attachments {
+        assert_eq!(second.read_pin_attachment(row).await.unwrap(), b"source");
+    }
+    first.remove_pin_attachment(RemovePinAttachment { board: to.board.id, pin: copied.id, attachment: copies[0].id }).unwrap();
+    first.t.sync_and_upload().await.unwrap();
+    second.sync().await;
+    let remaining = second.data().await.unwrap().boards.into_iter().find(|row| row.summary.board.id == to.board.id).unwrap().attachments;
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].id, attached.id);
+    assert_eq!(second.read_pin_attachment(remaining[0].clone()).await.unwrap(), b"source");
+    assert!(first.workspace().uploads().unwrap().is_empty());
 }
 
 #[tokio::test]

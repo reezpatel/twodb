@@ -7,6 +7,10 @@ export function useStart() {
   const { data } = useKeeper();
   return useQuery({ queryKey: ["keeper", "start"], queryFn: () => data.start() });
 }
+export function useGlobalSearch() {
+  const { data } = useKeeper();
+  return useQuery({ queryKey: ["keeper", "global-search"], queryFn: () => data.globalSearch() });
+}
 export function useBoard(id: BoardId | undefined, enabled = true) {
   const { data } = useKeeper();
   return useQuery({ queryKey: ["keeper", "board", id], queryFn: () => data.board(id!), enabled: !!id && enabled });

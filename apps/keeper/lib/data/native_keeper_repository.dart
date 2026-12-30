@@ -259,6 +259,52 @@ class NativeKeeperRepository implements KeeperRepository {
   }
 
   @override
+  Future<String> addPinAttachment(
+    String boardId,
+    String pinId, {
+    required String id,
+    required String path,
+    required String name,
+    required String kind,
+  }) async => stringValue(
+    await _call<dynamic>('addAttachment', {
+      'boardId': boardId,
+      'pinId': pinId,
+      'id': id,
+      'path': path,
+      'name': name,
+      'kind': kind,
+    }),
+  );
+
+  @override
+  Future<Uint8List> readPinAttachment(
+    String boardId,
+    String pinId,
+    String id,
+  ) async {
+    final result = await _call<dynamic>('readAttachment', {
+      'boardId': boardId,
+      'pinId': pinId,
+      'id': id,
+    });
+    return base64Decode(stringValue(mapValue(result)['data']));
+  }
+
+  @override
+  Future<void> removePinAttachment(
+    String boardId,
+    String pinId,
+    String id,
+  ) async {
+    await _call<dynamic>('removeAttachment', {
+      'boardId': boardId,
+      'pinId': pinId,
+      'id': id,
+    });
+  }
+
+  @override
   Future<String> createFolder({required String name, String? parentId}) async =>
       stringValue(
         await _call<dynamic>('createFolder', {

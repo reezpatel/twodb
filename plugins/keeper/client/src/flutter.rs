@@ -1,5 +1,6 @@
 //! JSON projection for Flutter over the authoritative, encrypted twodb workspace.
 use crate::Keeper;
+use base64::{Engine, engine::general_purpose::STANDARD};
 use keeper_api::*;
 use keeper_core::mutations;
 use serde_json::{Value as Json, json};
@@ -9,7 +10,7 @@ use std::{
 };
 #[cfg(not(any(target_os = "android", target_os = "macos")))]
 use twodb_client::Secrets;
-use twodb_contract::{Error, Id, Result, UserId};
+use twodb_contract::{Error, Id, Result, Row, UserId};
 
 pub struct LocalOptions {
     pub root: PathBuf,
@@ -59,14 +60,15 @@ pub fn snapshot(k: &Keeper, _options: &LocalOptions) -> Result<Json> {
     let (name, members) = w.read(|r| Ok::<_, Error>((r.workspace()?.map(|w| w.0), r.members()?)))?;
     let workspace = name.unwrap_or_else(|| home.workspace.to_string());
     let connection = if state.last_sync.is_some() && state.problem.is_none() { "connected" } else { "offline" };
-    let delivery = if state.refused > 0 {
+    let uploads = w.uploads()?.into_iter().filter(|upload| upload.at.table == PinAttachmentRow::info().full_name()).collect::<Vec<_>>();
+    let delivery = if state.refused > 0 || state.files_failed > 0 {
         "refused"
-    } else if state.unsent {
+    } else if state.unsent || state.files_waiting > 0 {
         "localPending"
     } else {
         "synced"
     };
-    let summary = json!({ "connection": connection, "kind": "native", "server": home.server, "workspace": workspace, "lastSync": state.last_sync, "pendingCount": state.refused + u32::from(state.unsent), "cacheBytes": cache_bytes, "contractVersion": "keeper.v1", "message": state.problem.as_ref().map(|e| &e.message) });
+    let summary = json!({ "connection": connection, "kind": "native", "server": home.server, "workspace": workspace, "lastSync": state.last_sync, "pendingCount": state.refused + u32::from(state.unsent) + state.files_waiting + state.files_failed, "cacheBytes": cache_bytes, "contractVersion": "keeper.v1", "message": state.problem.as_ref().map(|e| &e.message) });
     let boards: Vec<_> = data.boards.iter().map(|b| {
         let members: Vec<_> = b.summary.members.iter().map(|m| {
             let name = members.iter().find(|p| p.user == m.user_id).map(|p| p.name.clone()).unwrap_or_default();
@@ -84,6 +86,10 @@ pub fn snapshot(k: &Keeper, _options: &LocalOptions) -> Result<Json> {
         let tags = b.pin_tags.iter().filter(|link| link.pin_id == pin.id).filter_map(|link| b.tags.iter().find(|tag| tag.id == link.tag_id)).map(|tag| tag.name.clone()).collect::<Vec<_>>();
         json!({ "id": pin.id, "boardId": pin.board_id, "sectionId": pin.section_id, "title": if pin.title.is_empty() { pin.resolved_title.clone() } else { pin.title.clone() }, "url": (pin.kind == "link").then_some(pin.url.clone()), "note": pin.note, "tags": tags, "createdAt": pin.created_at, "delivery": delivery, "metadata": metadata(&pin.fetch_state), "hasFavicon": pin.has_favicon, "hasImage": pin.has_image, "fetchedTitle": pin.resolved_title, "fetchedDescription": pin.resolved_description, "siteName": pin.site_name, "archived": pin.archived, "deletedAt": pin.archived.then_some(pin.created_at), "previousSectionId": pin.section_id })
     })).collect();
+    let attachments: Vec<_> = data.boards.iter().flat_map(|board| board.attachments.iter()).map(|row| {
+        let upload = uploads.iter().find(|upload| upload.at.key == [row.id.to_string()]);
+        json!({ "id": row.id, "boardId": row.board_id, "pinId": row.pin_id, "name": row.name, "kind": row.kind, "size": row.size, "createdAt": row.created_at, "addedBy": row.added_by, "delivery": upload.map_or("synced", |_| "localPending"), "problem": upload.and_then(|upload| upload.error.as_ref().map(|error| &error.message)) })
+    }).collect();
     let folders: Vec<_> = data.folders.iter().map(|f| json!({ "id": f.id, "name": f.name, "parentId": f.parent_id, "position": f.place, "archived": f.archived, "deletedAt": f.archived.then_some(f.created_at), "previousParentId": f.previous_parent_id })).collect();
     let bookmarks: Vec<_> = data.bookmarks.iter().map(|b| {
         let tags = data.links.iter().filter(|link| link.bookmark_id == b.id).filter_map(|link| data.tags.iter().find(|tag| tag.id == link.tag_id)).map(|tag| tag.name.clone()).collect::<Vec<_>>();
@@ -108,7 +114,7 @@ pub fn snapshot(k: &Keeper, _options: &LocalOptions) -> Result<Json> {
         pending.push(json!({ "id": format!("draft-{}", draft.id), "title": if draft.title.is_empty() { "Shared link awaiting confirmation" } else { &draft.title }, "kind": "shareDraft", "createdAt": draft.created_at, "attempts": 0, "error": Json::Null, "workspaceBound": true, "draft": crate::intake::to_json(&draft) }));
     }
     Ok(
-        json!({ "summary": summary, "boards": boards, "sections": sections, "pins": pins, "folders": folders, "bookmarks": bookmarks, "profiles": profiles, "pending": pending }),
+        json!({ "summary": summary, "boards": boards, "sections": sections, "pins": pins, "attachments": attachments, "folders": folders, "bookmarks": bookmarks, "profiles": profiles, "pending": pending }),
     )
 }
 fn color(value: &str) -> i64 {
@@ -183,6 +189,60 @@ pub fn search(k: &Keeper, args: &Json) -> Result<Json> {
         }
     }
     json(out)
+}
+
+pub fn add_attachment(k: &Keeper, args: &Json) -> Result<Json> {
+    let board = id(args, "boardId")?;
+    let pin = id(args, "pinId")?;
+    let attachment_id = id(args, "id")?;
+    let path = PathBuf::from(text(args, "path")?);
+    let size = std::fs::metadata(&path).map_err(|_| Error::new("file.unreadable", "This attachment cannot be read."))?.len();
+    if size < 1 || size > 25 * 1024 * 1024 {
+        return Err(keeper_core::invalid("An attachment must contain 1 byte to 25 MiB."));
+    }
+    let data = data(k)?;
+    let board_data = data.boards.iter().find(|row| row.summary.board.id == board).ok_or_else(keeper_core::not_found)?;
+    if board_data.summary.board.archived || !board_data.items.iter().any(|row| row.id == pin && !row.archived) {
+        return Err(keeper_core::not_found());
+    }
+    let file = std::fs::File::open(&path).map_err(|_| Error::new("file.unreadable", "This attachment cannot be read."))?;
+    let row = PinAttachmentRow {
+        board_id: board,
+        pin_id: pin,
+        id: attachment_id,
+        file: twodb_contract::FileId::new(),
+        name: text(args, "name")?,
+        kind: args["kind"].as_str().unwrap_or("application/octet-stream").into(),
+        size: size as i64,
+        added_by: k.workspace().home().user,
+        created_at: now(),
+        place: mutations::next_place(&board_data.attachments.iter().filter(|row| row.pin_id == pin).cloned().collect::<Vec<_>>(), |row| {
+            &row.place
+        }),
+    };
+    let id = k.attach_pin_file(AttachPinFile { attachment: row.clone() }, file)?.id;
+    Ok(json!(id))
+}
+
+pub fn read_attachment(k: &Keeper, args: &Json) -> Result<Json> {
+    let board = id(args, "boardId")?;
+    let pin = id(args, "pinId")?;
+    let id = id(args, "id")?;
+    let data = data(k)?;
+    let row = data
+        .boards
+        .iter()
+        .find(|row| row.summary.board.id == board)
+        .and_then(|row| row.attachments.iter().find(|row| row.pin_id == pin && row.id == id))
+        .cloned()
+        .ok_or_else(keeper_core::not_found)?;
+    let bytes = runtime().block_on(k.read_pin_attachment(row))?;
+    Ok(json!({ "data": STANDARD.encode(&bytes), "bytes": bytes.len() }))
+}
+
+pub fn remove_attachment(k: &Keeper, args: &Json) -> Result<Json> {
+    k.remove_pin_attachment(RemovePinAttachment { board: id(args, "boardId")?, pin: id(args, "pinId")?, attachment: id(args, "id")? })?;
+    Ok(Json::Null)
 }
 
 pub fn create_board(k: &Keeper, args: &Json) -> Result<Json> {

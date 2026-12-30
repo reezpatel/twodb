@@ -1,6 +1,6 @@
 import { HostError, newId } from "@twodb/app-kit/lib";
 import { checkedName, checkedNote, checkedTags, checkedTitle, checkedUrl, descendantsOf } from "../domain.ts";
-import type { BoardId, BookmarkId, ImportStatus, KeeperData } from "../types.ts";
+import type { BoardId, BookmarkId, ImportStatus, KeeperData, PinAttachmentRow } from "../types.ts";
 import { createDemoState, demoDeleted, demoOverview, summaryOf, type DemoState } from "./fixtures.ts";
 
 /**
@@ -33,6 +33,7 @@ export function createDemoData(options: { latency?: number; initial?: DemoState 
   let importStatus: ImportStatus | undefined;
   const transfer = (id: import("../types.ts").ImportId): import("../types.ts").ImportStatus => ({ id, state: "complete", total: 1, completed: 1, failed: 0, summary: { created: 1, skipped: 0, failed: 0, errors: [] } });
   return {
+    async globalSearch() { await wait(); return clone({ boards: state.boards.map((board) => ({ summary: summaryOf(board), items: board.items, tags: board.tags, pin_tags: board.pin_tags, attachments: board.attachments })), folders: state.folders, bookmarks: state.bookmarks, tags: state.tags, links: state.links, profiles: state.profiles, roots: state.roots, nodes: [], issues: state.issues, preference: state.preference }); },
     async start() { await wait(); return clone(demoOverview(state)); },
     async boards(archived = false) { await wait(); return clone(state.boards.filter((b) => b.board.archived === archived).map(summaryOf)); },
     async board(id) { await wait(); return clone(board(id)); },
@@ -44,7 +45,7 @@ export function createDemoData(options: { latency?: number; initial?: DemoState 
     async createBoard(id, name, members, description = "") {
       await wait();
       const memberRows = [state.preference.owner_id, ...members.filter((m) => m !== state.preference.owner_id)].map((user_id) => ({ board_id: id, user_id, added_by: state.preference.owner_id, added_at: Date.now() }));
-      const created = { board: { id, owner_id: state.preference.owner_id, kind: memberRows.length > 1 ? "shared" as const : "private" as const, name: checkedName(name, "Board name"), description, icon: "🔖", color: "#475ba4", place: state.boards.length.toString(), archived: false, created_by: state.preference.owner_id, created_at: Date.now() }, members: memberRows, sections: [], pins: 0, items: [], tags: [], pin_tags: [] };
+      const created = { board: { id, owner_id: state.preference.owner_id, kind: memberRows.length > 1 ? "shared" as const : "private" as const, name: checkedName(name, "Board name"), description, icon: "🔖", color: "#475ba4", place: state.boards.length.toString(), archived: false, created_by: state.preference.owner_id, created_at: Date.now() }, members: memberRows, sections: [], pins: 0, items: [], tags: [], pin_tags: [], attachments: [] };
       state.boards.push(created);
       return summaryOf(created);
     },
@@ -79,15 +80,28 @@ export function createDemoData(options: { latency?: number; initial?: DemoState 
         }
       }
     },
-    async movePin(sourceBoard, sourcePin, destinationBoard, destinationPin, section, move) {
-      await wait(); const source = board(sourceBoard); const pin = source.items.find((p) => p.id === sourcePin);
+    async movePin(sourceBoard, sourcePin, destinationBoard, destinationPin, section, move) {      await wait(); const source = board(sourceBoard); const pin = source.items.find((p) => p.id === sourcePin);
       if (!pin) throw new HostError("keeper.not_found", "Pin not found.");
       const copy = { ...pin, board_id: destinationBoard, id: destinationPin, section_id: section, created_at: Date.now(), archived: false };
       board(destinationBoard).items.push(copy);
-      if (move) pin.archived = true;
+      const destination = board(destinationBoard);
+      const copiedAttachments = source.attachments.filter((row) => row.pin_id === sourcePin);
+      for (const old of copiedAttachments) destination.attachments.push({ ...old, id: move ? old.id : newId<"PinAttachmentRow">(), file: move ? old.file : newId<"File">(), board_id: destinationBoard, pin_id: destinationPin, added_by: move ? old.added_by : state.preference.owner_id, created_at: move ? old.created_at : Date.now() });
+      if (move) source.attachments = source.attachments.filter((row) => row.pin_id !== sourcePin);
       return copy;
     },
-    async archivePin(boardId, id, archived) { await wait(); const pin = board(boardId).items.find((p) => p.id === id); if (!pin) throw new HostError("keeper.not_found", "Pin not found."); if (archived) pin.previous_section_id = pin.section_id; pin.archived = archived; },
+    async addPinAttachment(boardId, pinId, id, file, name, kind, progress) {
+      await wait(); const found = board(boardId); const pin = found.items.find((item) => item.id === pinId);
+      if (!pin || found.board.archived) throw new HostError("keeper.not_found", "This pin is not available for attachments.");
+      if (!name.trim() || name.length > 255 || /[/\\:]|[\u0000-\u001f]/.test(name)) throw new HostError("keeper.invalid", "The attachment needs a safe name.");
+      if (file.size < 1 || file.size > 25 * 1024 * 1024) throw new HostError("keeper.invalid", "An attachment must contain 1 byte to 25 MiB.");
+      if (found.attachments.filter((item) => item.pin_id === pinId).length >= 20) throw new HostError("keeper.invalid", "A pin can have at most 20 attachments.");
+      const row: PinAttachmentRow = { board_id: boardId, pin_id: pinId, id, file: newId<"File">(), name, kind: kind || "application/octet-stream", size: file.size, added_by: state.preference.owner_id, created_at: Date.now(), place: String(found.attachments.length) };
+      found.attachments.push(row); progress?.(1); return clone(row);
+    },
+    async removePinAttachment(boardId, pinId, id) { await wait(); const found = board(boardId); found.attachments = found.attachments.filter((item) => !(item.pin_id === pinId && item.id === id)); },
+    async openPinAttachment() { await wait(); },
+    async pinAttachmentUrl(attachment) { await wait(); return `data:${attachment.kind};base64,`; },
     async changeMembers(boardId, add, remove) {
       await wait(); const found = board(boardId);
       if (remove.includes(found.board.owner_id)) throw new HostError("keeper.owner_required", "Transfer ownership before removing the owner.");
@@ -136,7 +150,6 @@ export function createDemoData(options: { latency?: number; initial?: DemoState 
       if (item.kind === "bookmark" && item.bookmark) { const row = bookmark(item.bookmark.id); row.folder_id = folder !== undefined ? folder : row.previous_folder_id; if (row.folder_id && !state.folders.some((f) => f.id === row.folder_id && !f.archived)) throw new HostError("keeper.conflict", "Choose an active destination folder."); row.archived = false; }
       else if (item.kind === "folder" && item.folder) await this.archiveFolder(item.folder.id, false);
       else if (item.kind === "board" && item.board) board(item.board.board.id).board.archived = false;
-      else if (item.kind === "pin" && item.pin && item.board_id) { const pin = board(item.board_id).items.find((p) => p.id === item.pin!.id); if (pin) { pin.section_id = pin.previous_section_id ?? null; pin.archived = false; } }
       else throw new HostError("keeper.not_found", "Recovery item not found.");
     },
     async preview(url) { const checked = checkedUrl(url); await wait(); const parsed = new URL(checked); return { state: "ready", title: "", description: "Demo text preview only; no network request was made.", site_name: parsed.hostname, final_url: checked, suggested_title: `Saved link · ${parsed.hostname}` }; },

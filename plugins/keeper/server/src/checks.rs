@@ -11,7 +11,7 @@ pub fn register(r: &mut Registrar<Keeper>) {
         )*};
     }
     check! {
-        BoardRow BoardMemberRow BoardSectionRow BoardTagRow PinRow PinTagRow
+        BoardRow BoardMemberRow BoardSectionRow BoardTagRow PinRow PinTagRow PinAttachmentRow
         BookmarkFolderRow BookmarkRow BookmarkTagRow BookmarkTagLinkRow
         BrowserProfileRow BrowserRootRow BrowserNodeRow BrowserIssueRow PreferenceRow
     }

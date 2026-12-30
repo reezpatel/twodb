@@ -41,7 +41,10 @@ fn safe(link: &str) -> Result<Url> {
     match url.scheme() {
         "https" => Ok(url),
         "http" if url.host_str().is_some_and(is_local) => Ok(url),
-        _ => Err(Error::new("address.insecure", "The file storage of the server does not use https://. Others in the network could read the file.")),
+        _ => Err(Error::new(
+            "address.insecure",
+            "The file storage of the server does not use https://. Others in the network could read the file.",
+        )),
     }
 }
 
@@ -63,7 +66,12 @@ pub(crate) fn clean_address(typed: &str) -> Result<String> {
     match url.scheme() {
         "https" => {}
         "http" if is_local(host) => {}
-        "http" => return Err(Error::new("address.insecure", "The address must start with https://. Otherwise others in the network could read everything.")),
+        "http" => {
+            return Err(Error::new(
+                "address.insecure",
+                "The address must start with https://. Otherwise others in the network could read everything.",
+            ));
+        }
         _ => return Err(wrong()),
     }
     Ok(url.origin().ascii_serialization())
@@ -138,7 +146,15 @@ impl Http {
         b.build().map_err(Error::internal)
     }
 
-    fn request(&self, server: &str, key: Option<&str>, method: &str, params: Value, spaces: &[SpaceId], session: Option<&str>) -> reqwest::RequestBuilder {
+    fn request(
+        &self,
+        server: &str,
+        key: Option<&str>,
+        method: &str,
+        params: Value,
+        spaces: &[SpaceId],
+        session: Option<&str>,
+    ) -> reqwest::RequestBuilder {
         let mut body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
         if !spaces.is_empty() {
             body["scope"] = json!({ "spaces": spaces });
@@ -149,7 +165,15 @@ impl Http {
         let r = self.client.post(format!("{server}/api/rpc")).body(body.to_string());
         if let Some(key) = key { r.bearer_auth(key) } else { r }
     }
-    pub async fn call(&self, server: &str, key: Option<&str>, method: &str, params: Value, spaces: &[SpaceId], session: Option<&str>) -> Result<Value> {
+    pub async fn call(
+        &self,
+        server: &str,
+        key: Option<&str>,
+        method: &str,
+        params: Value,
+        spaces: &[SpaceId],
+        session: Option<&str>,
+    ) -> Result<Value> {
         let r = self.request(server, key, method, params, spaces, session).timeout(CALL_LIMIT).send().await.map_err(unreachable)?;
         if !r.status().is_success() {
             return Err(refused(r).await);
@@ -162,7 +186,14 @@ impl Http {
             None => Ok(reply.result),
         }
     }
-    pub async fn stream<T: DeserializeOwned>(&self, server: &str, key: &str, method: &str, params: Value, spaces: &[SpaceId]) -> Result<Pieces<T>> {
+    pub async fn stream<T: DeserializeOwned>(
+        &self,
+        server: &str,
+        key: &str,
+        method: &str,
+        params: Value,
+        spaces: &[SpaceId],
+    ) -> Result<Pieces<T>> {
         let r = self.request(server, Some(key), method, params, spaces, None).send().await.map_err(unreachable)?;
         let streams = r.headers().get(header::CONTENT_TYPE).is_some_and(|t| t.as_bytes().starts_with(b"text/event-stream"));
         if !r.status().is_success() || !streams {
@@ -188,15 +219,21 @@ impl Http {
 
     /// Below `/api/auth`, where errors look simpler.
     pub async fn auth<T: DeserializeOwned>(&self, server: &str, path: &str, body: Value) -> Result<T> {
-        let r = self.client.post(format!("{server}/api/auth/{path}")).header(header::CONTENT_TYPE, "application/json").body(body.to_string());
+        let r =
+            self.client.post(format!("{server}/api/auth/{path}")).header(header::CONTENT_TYPE, "application/json").body(body.to_string());
         let r = r.timeout(CALL_LIMIT).send().await.map_err(unreachable)?;
         let (status, body) = (r.status(), r.bytes().await.map_err(unreachable)?);
-        if status.is_success() { serde_json::from_slice(&body).map_err(failed) } else { Err(serde_json::from_slice::<Error>(&body).unwrap_or_else(|_| failed(status))) }
+        if status.is_success() {
+            serde_json::from_slice(&body).map_err(failed)
+        } else {
+            Err(serde_json::from_slice::<Error>(&body).unwrap_or_else(|_| failed(status)))
+        }
     }
 
     pub async fn asset_bytes(&self, url: &str, max: usize) -> Result<(Vec<u8>, String)> {
         let mut response = self.get(url).await?;
-        let kind = response.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("application/octet-stream").to_owned();
+        let kind =
+            response.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("application/octet-stream").to_owned();
         let mut bytes = Vec::new();
         while let Some(part) = next_bytes(&mut response).await? {
             if bytes.len() + part.len() > max {
@@ -211,10 +248,14 @@ impl Http {
         let r = self.client.get(safe(url)?).send().await.map_err(unreachable)?;
         if r.status().is_success() { Ok(r) } else { Err(failed(format!("the file storage says {}", r.status()))) }
     }
-    pub async fn put(&self, url: &str, headers: &[(String, String)], body: reqwest::Body) -> Result<StatusCode> {
+    /// `body` is streamed as `kind`, unless the signed link already includes Content-Type.
+    pub async fn put(&self, url: &str, headers: &[(String, String)], body: reqwest::Body, kind: &str) -> Result<StatusCode> {
         let mut r = self.patient.put(safe(url)?).body(body);
         for (name, value) in headers {
             r = r.header(name, value);
+        }
+        if !kind.is_empty() && !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case(header::CONTENT_TYPE.as_str())) {
+            r = r.header(header::CONTENT_TYPE, kind);
         }
         Ok(r.send().await.map_err(unreachable)?.status())
     }
@@ -296,7 +337,13 @@ mod tests {
         ] {
             assert_eq!(clean_address(typed).as_deref(), Ok(clean));
         }
-        for (typed, code) in [("", "address.invalid"), ("ftp://a.b", "address.invalid"), ("https://me:pw@a.b", "address.invalid"), ("http://twodb.example.com", "address.insecure"), ("http://localhost.example.com", "address.insecure")] {
+        for (typed, code) in [
+            ("", "address.invalid"),
+            ("ftp://a.b", "address.invalid"),
+            ("https://me:pw@a.b", "address.invalid"),
+            ("http://twodb.example.com", "address.insecure"),
+            ("http://localhost.example.com", "address.insecure"),
+        ] {
             assert_eq!(clean_address(typed).unwrap_err().code, code, "{typed}");
         }
     }
@@ -306,7 +353,9 @@ mod tests {
         for good in ["https://s3.example.com/a?b", "http://localhost:9000/a", "http://127.0.0.1/a", "http://[::1]/a"] {
             assert!(safe(good).is_ok(), "{good}");
         }
-        for (bad, code) in [("http://s3.example.com/a", "address.insecure"), ("file:///etc/passwd", "address.insecure"), ("", FAILED), ("<html>", FAILED)] {
+        for (bad, code) in
+            [("http://s3.example.com/a", "address.insecure"), ("file:///etc/passwd", "address.insecure"), ("", FAILED), ("<html>", FAILED)]
+        {
             assert_eq!(safe(bad).unwrap_err().code, code, "{bad}");
         }
     }

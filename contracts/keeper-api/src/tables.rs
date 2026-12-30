@@ -93,6 +93,22 @@ pub struct PinTagRow {
     pub tag_id: Id<BoardTagRow>,
 }
 
+/// A user-supplied file on a pin. Bookmarks deliberately have no attachment rows.
+#[table(sync, visible = "members(BoardMemberRow, board_id)", index = "board_id, pin_id, place")]
+pub struct PinAttachmentRow {
+    pub id: Id<PinAttachmentRow>,
+    pub board_id: Id<BoardRow>,
+    pub pin_id: Id<PinRow>,
+    pub file: FileId,
+    pub name: String,
+    /// MIME type, for example application/pdf or image/png.
+    pub kind: String,
+    pub size: i64,
+    pub added_by: UserId,
+    pub created_at: i64,
+    pub place: String,
+}
+
 #[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, parent_id, place")]
 pub struct BookmarkFolderRow {
     pub id: Id<BookmarkFolderRow>,

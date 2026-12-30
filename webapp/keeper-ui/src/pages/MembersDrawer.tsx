@@ -1,20 +1,18 @@
 import { messageOf, useToasts } from "@twodb/app-kit";
-import { Alert, Badge, Breadcrumb, Button, Card, CardContent, Checkbox, Field, FormDialog, KeeperMemberPicker, Page, PageHeader, Stack, Text } from "@twodb/blocks";
-import { ArrowLeft, Lock, ShieldCheck } from "lucide-react";
+import { Alert, Badge, Button, Card, CardContent, Checkbox, Drawer, Field, FormDialog, KeeperMemberPicker, Stack, Text } from "@twodb/blocks";
+import { Lock, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
 import { useKeeper } from "../context.tsx";
 import { useBoard, usePeople, useRefresh } from "../hooks.ts";
 import type { BoardId, UserId } from "../types.ts";
 import { ProblemPage } from "../parts/Status.tsx";
 
-export function MembersPage() {
-  const id = useParams().boardId as BoardId | undefined;
+export function MembersDrawer({ boardId, onClose }: { boardId: BoardId; onClose: () => void }) {
+  const id = boardId;
   const board = useBoard(id);
   const people = usePeople();
   const { data, currentUser } = useKeeper();
   const refresh = useRefresh();
-  const navigate = useNavigate();
   const { toast } = useToasts();
   const [busyId, setBusyId] = useState<string>();
   const [error, setError] = useState("");
@@ -23,7 +21,7 @@ export function MembersPage() {
   const [privatize, setPrivatize] = useState(false);
   const [busy, setBusy] = useState(false);
   if ((board.error && !board.data) || (people.error && !people.data)) return <ProblemPage error={board.error ?? people.error} retry={() => { void board.refetch(); void people.refetch(); }} />;
-  if (!id || !board.data || !people.data) return <Page width="narrow"><Text role="status" variant="muted">Loading board membership…</Text></Page>;
+  if (!id || !board.data || !people.data) return <Drawer open onOpenChange={(open) => !open && onClose()} title="People & ownership"><Text role="status" variant="muted">Loading board membership…</Text></Drawer>;
   const current = board.data;
   const owner = current.board.owner_id;
   const members = current.members.map((membership) => ({ id: membership.user_id as string, name: people.data!.find((p) => p.user === membership.user_id)?.name ?? "Former workspace member", email: people.data!.find((p) => p.user === membership.user_id)?.email, owner: membership.user_id === owner, current: membership.user_id === currentUser }));
@@ -47,10 +45,8 @@ export function MembersPage() {
   };
   const transferName = available.find((p) => p.id === transfer)?.name ?? "this member";
   return (
-    <Page width="narrow" padding="lg" className="mx-auto">
-      <Breadcrumb items={[{ label: current.board.name, href: `/keeper/boards/${id}`, onOpen: () => navigate(`/boards/${id}`) }, { label: "Members" }]} />
-      <PageHeader className="mt-3" title="People & ownership" description={`${current.board.name} · ${current.members.length} ${current.members.length === 1 ? "member" : "members"}`} actions={<Button variant="outline" onClick={() => navigate(`/boards/${id}`)}><ArrowLeft /> Back</Button>} />
-      <Stack gap="md">
+    <Drawer open onOpenChange={(open) => !open && onClose()} title="People & ownership" description={`${current.board.name} · ${current.members.length} ${current.members.length === 1 ? "member" : "members"}`} className="w-[min(32rem,100vw)]">
+      <Stack gap="md" className="pb-5">
         <Alert tone="info" icon title="One permission level">Every board member has full content and membership access. The owner is the single ownership-transfer authority; the owner cannot simply be removed.</Alert>
         {error ? <Alert tone="danger" title="Membership was not changed">{error}</Alert> : null}
         {!isOwner ? <Alert tone="warning" title="Ownership actions are limited">Only the current owner can confirm a transfer. The hub remains authoritative for all membership checks.</Alert> : null}
@@ -63,6 +59,6 @@ export function MembersPage() {
         <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-outline p-3"><Checkbox checked={removeOld} onCheckedChange={(checked) => setRemoveOld(checked === true)} /><span><Text type="body-bold">Remove me after transfer</Text><Text variant="caption">Optional. If unchecked, you remain a full-access member.</Text></span></label>
       </FormDialog> : null}
       {privatize ? <FormDialog open onOpenChange={(open) => !open && !busy && setPrivatize(false)} title="Revoke all other members?" description={`${current.members.length - 1} ${current.members.length - 1 === 1 ? "person" : "people"} will lose access. Only you will remain.`} submitLabel="Make board private" submitVariant="danger" busy={busy} error={error} onSubmit={() => void makePrivate()}><Stack direction="row" gap="xs" wrap>{members.filter((m) => !m.owner).map((m) => <Badge key={m.id} size="sm">{m.name}</Badge>)}</Stack><Field label="Confirmed membership"><Text variant="caption">This dialog submits the complete current non-owner list so a concurrent change is refused.</Text></Field><Button type="button" variant="ghost" onClick={() => setPrivatize(false)}><ShieldCheck /> Keep current members</Button></FormDialog> : null}
-    </Page>
+    </Drawer>
   );
 }

@@ -14,6 +14,16 @@ export interface Board {
   members: KeeperMember[];
 }
 
+export interface Attachment {
+  id: string;
+  name: string;
+  kind: string;
+  size: number;
+  /** A local object URL or an explicit mock-only data URL for its own bytes. */
+  url?: string;
+  pending?: boolean;
+}
+
 export interface Pin {
   id: string;
   board: string;
@@ -26,11 +36,12 @@ export interface Pin {
   author: string;
   created: string;
   createdAt: number;
-  archived?: boolean;
-  previousSection?: string | null;
   state?: string;
   site?: string;
   health?: string;
+  attachments?: Attachment[];
+  previewUrl?: string;
+  faviconUrl?: string;
 }
 
 export interface Folder {
@@ -49,7 +60,6 @@ export interface Bookmark {
   previousFolder?: string | null;
   source: Source;
   note: string;
-  tags: string[];
   created: string;
   createdAt: number;
   site: string;
@@ -59,12 +69,19 @@ export interface Bookmark {
   chromeDeleted?: boolean;
 }
 
+export interface ProfileFolder {
+  id: string;
+  name: string;
+  parent: string | null;
+  synced: boolean;
+}
+
 export interface Profile {
   id: string;
   name: string;
   device: string;
   status: "synced" | "attention" | "revoked";
-  roots: string[];
+  folders: ProfileFolder[];
   seen: string;
   bookmarks: number;
   pending: number;
@@ -74,7 +91,7 @@ export interface Profile {
 
 export interface DeletedItem {
   id: string;
-  kind: "bookmark" | "folder" | "pin";
+  kind: "bookmark" | "folder";
   title: string;
   detail: string;
   location: string;
@@ -82,6 +99,8 @@ export interface DeletedItem {
   origin: "manual" | "chrome";
   when: string;
 }
+
+export const keeperAttachment = (id: string, name: string, kind = "text/plain", size = 1024): Attachment => ({ id, name, kind, size });
 
 export interface Fixture {
   boards: Board[];

@@ -442,12 +442,54 @@ class PendingChange {
 }
 
 @immutable
+class PinAttachment {
+  const PinAttachment({
+    required this.id,
+    required this.boardId,
+    required this.pinId,
+    required this.name,
+    required this.kind,
+    required this.size,
+    this.createdAt,
+    this.addedBy,
+    this.delivery = DeliveryState.synced,
+    this.problem,
+  });
+  final String id;
+  final String boardId;
+  final String pinId;
+  final String name;
+  final String kind;
+  final int size;
+  final DateTime? createdAt;
+  final String? addedBy;
+  final DeliveryState delivery;
+  final String? problem;
+
+  factory PinAttachment.fromJson(Map<String, dynamic> json) => PinAttachment(
+    id: stringValue(json['id']),
+    boardId: stringValue(json['boardId']),
+    pinId: stringValue(json['pinId']),
+    name: stringValue(json['name'], 'Attachment'),
+    kind: stringValue(json['kind'], 'application/octet-stream'),
+    size: intValue(json['size']),
+    createdAt: dateValue(json['createdAt']),
+    addedBy: json['addedBy'] as String?,
+    delivery:
+        DeliveryState.values.asNameMap()[stringValue(json['delivery'])] ??
+        (json['problem'] is String ? DeliveryState.refused : DeliveryState.synced),
+    problem: json['problem'] as String?,
+  );
+}
+
+@immutable
 class KeeperSnapshot {
   const KeeperSnapshot({
     required this.summary,
     this.boards = const [],
     this.sections = const [],
     this.pins = const [],
+    this.attachments = const [],
     this.folders = const [],
     this.bookmarks = const [],
     this.profiles = const [],
@@ -457,6 +499,7 @@ class KeeperSnapshot {
   final List<Board> boards;
   final List<BoardSection> sections;
   final List<Pin> pins;
+  final List<PinAttachment> attachments;
   final List<BookmarkFolder> folders;
   final List<Bookmark> bookmarks;
   final List<BrowserProfile> profiles;
@@ -475,6 +518,7 @@ class KeeperSnapshot {
     boards: rows(json['boards'], Board.fromJson),
     sections: rows(json['sections'], BoardSection.fromJson),
     pins: rows(json['pins'], Pin.fromJson),
+    attachments: rows(json['attachments'], PinAttachment.fromJson),
     folders: rows(json['folders'], BookmarkFolder.fromJson),
     bookmarks: rows(json['bookmarks'], Bookmark.fromJson),
     profiles: rows(json['profiles'], BrowserProfile.fromJson),

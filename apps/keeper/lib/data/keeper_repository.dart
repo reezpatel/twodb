@@ -54,7 +54,16 @@ abstract interface class KeeperRepository {
     required bool move,
   });
   Future<void> archivePin(String boardId, String pinId, bool archived);
-
+  Future<String> addPinAttachment(
+    String boardId,
+    String pinId, {
+    required String id,
+    required String path,
+    required String name,
+    required String kind,
+  });
+  Future<Uint8List> readPinAttachment(String boardId, String pinId, String id);
+  Future<void> removePinAttachment(String boardId, String pinId, String id);
   Future<String> createFolder({required String name, String? parentId});
   Future<void> moveFolder(String id, String? parentId);
   Future<String> createBookmark(QuickAddDraft draft);

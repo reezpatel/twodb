@@ -14,9 +14,9 @@ Production React UI for `/keeper`: private bookmarks/folders/tags, newest-first 
 
 ## Routes
 
-`/`, `/boards`, `/boards/:boardId`, `/boards/:boardId/pins/:pinId`, `/boards/:boardId/members`, `/bookmarks`, `/bookmarks/:bookmarkId`, `/deleted`, `/profiles`, `/profiles/:profileId`, `/import`, `/export`, and `/settings`.
+`/`, `/boards`, `/boards/:boardId`, `/boards/:boardId/pins/:pinId`, `/bookmarks`, `/bookmarks/:bookmarkId`, `/deleted`, `/profiles`, `/profiles/:profileId`, `/import`, `/export`, and `/settings`.
 
-The layout docks folder/profile navigation on wide screens and uses explicit Back/folder controls on narrow screens. Ordered pins have drag **and** button alternatives. Quick Add never implicitly creates both a bookmark and a pin and never silently falls back to another board.
+The layout docks folder/profile navigation on wide screens and uses explicit Back/folder controls on narrow screens. Pins use newest-first creation order and have no manual reordering or archived-pin view. Quick Add never implicitly creates both a bookmark and a pin and never silently falls back to another board.
 
 ## Data and integration contract
 
@@ -32,7 +32,7 @@ Special methods used directly include:
 - `keeper.profile.roots/revoke`, `keeper.browser.issue.resolve`
 - shared `kernel.me` and `kernel.members`
 
-`keeper.edit` operations are typed from the generated `EditOperation` union: `SaveSection`, `SavePin`, `ArchivePin`, `SaveFolder`, `ArchiveFolder`, `SaveBookmark`, `OrderBookmark`, `ArchiveBookmark`. Pins have no position or reorder RPC; every board/filter view uses `created_at` descending, then id ascending. Editing does not change that position. Cross-board pin move remains create-destination plus archive-source through `keeper.pin.to_board`, without a destination place. Bookmark, folder, section and board order intents still resolve to `twodb-order` fractional `place` strings.
+The web application uses `SaveSection`, `SavePin`, `SaveFolder`, `ArchiveFolder`, `SaveBookmark`, `OrderBookmark`, and `ArchiveBookmark` from the generated `EditOperation` union. Pin archiving and pin recovery are not exposed; synced archive fields remain compatibility details. Every board list uses `created_at` descending, then id ascending, and editing does not change that position. Cross-board pin move uses `keeper.pin.to_board` to create the destination and remove the source from board lists. Bookmark, folder, section and board order intents still resolve to `twodb-order` fractional `place` strings.
 
 `LinkTarget` uses the generated Rust enum wire form (`{ Bookmark: { id } }` and `{ Pin: { board, id } }`). Open Graph assets are requested only for saved rows with `has_image`; the signed URL is converted to a page-local object URL through `Host.readFile`, then revoked. Unsaved Quick Add preview is safe text only.
 
