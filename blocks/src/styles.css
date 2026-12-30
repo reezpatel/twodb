@@ -13,6 +13,7 @@
 @source "../atoms";
 @source "../elements";
 @source "../compound";
+@source "../particles";
 
 /*
  * Isometric Lab theme — the full specification is in archived-v3/blocks/THEME.MD.
@@ -325,10 +326,11 @@
 @layer components {
   /* Semantic typography is the public API for text. Components may reference
      these roles, but never custom text-size, font-weight, or text-color utilities. */
-  .typ-display { @apply font-sans text-4xl font-semibold tracking-tight text-ink sm:text-5xl; }
+  .typ-display { @apply font-sans text-4xl font-medium tracking-normal text-ink sm:text-5xl; }
   .typ-title { @apply font-sans text-2xl font-normal tracking-tight text-ink sm:text-3xl; }
   h1, .typ-heading-1 { @apply font-sans text-3xl font-semibold tracking-tight text-ink; }
   h2, .typ-heading-2 { @apply font-sans text-2xl font-semibold tracking-tight text-ink; }
+  .typ-heading-2-muted { @apply font-sans text-2xl font-semibold tracking-tight text-ink-muted; }
   h3, .typ-heading-3 { @apply font-sans text-xl font-medium text-ink; }
   h4, .typ-heading-4 { @apply font-sans text-lg font-normal text-ink; }
   h5, .typ-heading-5 { @apply font-sans text-base font-medium text-ink; }
@@ -344,9 +346,8 @@
   .typ-hint-inverse { @apply font-sans text-xs font-light text-paper; }
   .typ-hint-strong { @apply font-sans text-sm font-medium text-ink-muted; }
   .typ-label { @apply font-sans text-xs font-normal uppercase tracking-wide text-ink-muted; }
-  .typ-caption { @apply font-sans text-xs font-normal text-ink-muted; }
+  .typ-caption { @apply font-sans text-xs font-light text-ink-muted; }
   .typ-caption-strong { @apply font-sans text-xs font-medium text-ink-muted; }
-  .typ-chip { @apply font-sans text-[11px] font-normal leading-none text-ink; }
   .typ-micro { @apply font-sans text-[10px] font-normal leading-none text-ink-muted; }
   .typ-code { @apply font-mono text-xs font-normal text-ink; }
   .typ-code-strong { @apply font-mono text-xs font-semibold text-ink; }
@@ -359,8 +360,10 @@
   .typ-danger-body { @apply text-[13px] font-light text-destructive; }
   .typ-warning-body { @apply text-[13px] font-light text-warning; }
   .typ-info-body { @apply text-[13px] font-light text-info; }
+  .typ-chip { @apply font-sans text-xs font-light leading-none text-ink; }
   /* Only the size, for tags of a few letters. The colour comes from the role beside it. */
   .typ-tag { @apply text-[10px] font-medium; }
+  .typ-planner-hour { @apply font-sans text-[9.5px] font-medium; }
 }
 
 /* Legacy default border colour. Tailwind v4's preflight leaves borders at
@@ -385,46 +388,6 @@
    it, nobody sees where the keyboard is. It is outside of all layers, so it wins. */
 :focus-visible {
   --tw-outline-style: solid;
-}
-
-/* Slider: a quiet track with a raised, pill-shaped mover. */
-.slider-pill::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(to right, var(--ink) 0 var(--slider-value), var(--elevation-3) var(--slider-value) 100%);
-}
-.slider-pill::-webkit-slider-thumb {
-  width: 18px;
-  height: 12px;
-  margin-top: -4px;
-  appearance: none;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: var(--ink);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 15%, transparent);
-}
-.slider-pill::-moz-range-track {
-  height: 4px;
-  border-radius: 999px;
-  background: var(--elevation-3);
-}
-.slider-pill::-moz-range-progress {
-  height: 4px;
-  border-radius: 999px;
-  background: var(--ink);
-}
-.slider-pill::-moz-range-thumb {
-  width: 18px;
-  height: 12px;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: var(--ink);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 15%, transparent);
-}
-.slider-pill:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--ion-deep) 50%, transparent);
-  outline-offset: 2px;
-  border-radius: 999px;
 }
 
 /* Indeterminate progress: a short segment moves across the segmented track. */
@@ -498,6 +461,47 @@ html {
   .chat-typing-dot { animation: none; opacity: 1; }
 }
 
+.planner-hour { fill: var(--ink-muted); }
+.pipeline-station { --pipeline-top: var(--neutral-400); transition: transform 180ms ease; }
+.pipeline-station[data-status="passed"] { --pipeline-top: var(--success); }
+.pipeline-station[data-status="running"] { --pipeline-top: var(--info); }
+.pipeline-station[data-status="failed"], .pipeline-station[data-status="canceled"] { --pipeline-top: var(--destructive); }
+.pipeline-roof { fill: color-mix(in oklab, var(--pipeline-top) 35%, var(--elevation-5)); }
+.pipeline-left { fill: color-mix(in oklab, var(--pipeline-top) 25%, var(--elevation-4)); }
+.pipeline-right { fill: color-mix(in oklab, var(--pipeline-top) 18%, var(--elevation-3)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pipeline-station { transition: none; }
+}
+
+[data-slot="allocation-slider"] [data-segment] { transition-property: left, width; }
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="allocation-slider"] [data-segment] { transition: none; }
+}
+
+/* New amount glyphs rise into place; grouping stays attached to its following digit. */
+@keyframes num-pad-digit-in {
+  from { opacity: 0; transform: translateY(-16px); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes num-pad-refuse {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+@keyframes num-pad-confirmation-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.num-pad-digit { animation: num-pad-digit-in 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+.num-pad-refuse { animation: num-pad-refuse 360ms ease-out; }
+.num-pad-confirmation { animation: num-pad-confirmation-in 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .num-pad-digit, .num-pad-refuse, .num-pad-confirmation { animation: none; }
+}
+
 /* The active plan step gets a quiet accent sweep, rather than a spinner on the text itself. */
 @keyframes plan-active-sweep {
   from { background-position: 100% 0; }
@@ -517,3 +521,10 @@ html {
 
 @keyframes cell-trend-in { from { opacity: 0; transform: scaleY(.2) rotateX(65deg); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { [data-slot="cell-column-trend"] * { animation: none !important; transition: none !important; } }
+
+/* FileTree drop feedback is a component state, not a hover-only style. */
+[data-slot="file-tree"] [data-drop-active="true"] {
+  outline: 2px solid var(--ion-deep);
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--ion-deep) 10%, transparent);
+}

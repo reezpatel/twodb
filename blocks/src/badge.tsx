@@ -27,11 +27,11 @@ const badgeVariants = cva(
         /** For two or three letters in a dense list. Two letters are equally wide, whichever they are. */
         xs: "typ-tag h-4 min-w-6 justify-center gap-0.5 px-0.5 [&_svg]:size-2.5",
         sm: "typ-hint h-5 gap-1 px-1.5 [&_svg]:size-3",
-        md: "typ-body h-6 px-2 [&_svg]:size-3",
-        lg: "typ-body h-7 px-2.5",
+        md: "typ-chip h-6 px-2 [&_svg]:size-3",
+        lg: "typ-chip h-7 px-2.5",
       },
       shape: { square: "rounded-[4px]", pill: "rounded-full" },
-      font: { sans: "typ-body ", mono: "typ-code " },
+      font: { sans: "typ-chip ", mono: "typ-code " },
       casing: { normal: "", upper: "uppercase tracking-wide" },
       /** `short` leaves room for what is beside it, such as a name in a toolbar. */
       width: { auto: "", short: "min-w-0 max-w-32" },
@@ -49,12 +49,14 @@ const badgeVariants = cva(
 export interface BadgeProps extends Omit<React.ComponentProps<"span">, "children">, VariantProps<typeof badgeVariants> {
   /** Optional leading glyph — an icon, a dot, anything small. */
   icon?: React.ReactNode;
+  /** Softens the border and fill without reducing text contrast. */
+  subtle?: boolean;
   children?: React.ReactNode;
 }
 
-function Badge({ className, tone = "neutral", size, shape, font, casing, width, icon, children, ...props }: BadgeProps) {
+function Badge({ className, tone = "neutral", size, shape, font, casing, width, icon, subtle = false, children, ...props }: BadgeProps) {
   return (
-    <span data-slot="badge" className={cn(badgeVariants({ tone, size, shape, font, casing, width }), className)} {...props}>
+    <span data-slot="badge" data-subtle={subtle || undefined} className={cn(badgeVariants({ tone, size, shape, font, casing, width }), subtle && "border-current/50 bg-current/[0.035]", className)} {...props}>
       {icon ? (
         <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5">
           {icon}
