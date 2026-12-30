@@ -77,6 +77,10 @@ export interface Methods {
   "layers.agent.get": { params: GetAgent; result: AgentSetup; error: never };
   /** Sets up the agent for the workspace, or with `board` for one board. Not with an API key. */
   "layers.agent.save": { params: SaveAgent; result: null; error: never };
+  /** How the caller likes the boards to look, and what there is to choose. Not with an API key. */
+  "layers.preference.get": { params: GetPreference; result: Preference; error: never };
+  /** Chooses the theme in which the caller sees all boards. Nobody else is changed by it. Not with an API key. */
+  "layers.preference.save": { params: SavePreference; result: null; error: never };
 }
 
 /** Adds a comment to a board, a diagram or a part of it, or with `answer_to` an answer to one. */
@@ -428,6 +432,9 @@ export type GetPicture = {
   theme?: string | null;
 };
 
+/** How the caller likes the boards to look, and what there is to choose. */
+export type GetPreference = Record<string, never>;
+
 /** Whether boards of this workspace can be shared with links. */
 export type GetSharing = Record<string, never>;
 
@@ -609,6 +616,13 @@ export type PlanStep = {
   text: string;
 };
 
+/** What one user chose for themselves. */
+export type Preference = {
+  /** `twodb` follows light and dark like the app. */
+  theme: string;
+  themes: ThemeInfo[];
+};
+
 /** Asks the agent. Waits in the queue if it works. `message` is made by the app: sent twice, it counts once. */
 export type PromptChat = {
   board: Id<"Board">;
@@ -739,6 +753,11 @@ export type RemoveLink = {
 export type SaveAgent = {
   board?: Id<"Board"> | null;
   config: AgentConfigInput;
+};
+
+/** Chooses the theme in which the caller sees all boards. Nobody else is changed by it. */
+export type SavePreference = {
+  theme: string;
 };
 
 /** The ids of icons, the best first: `azure queue` finds `azure/storage-queue`. For the field `icon` of parts. */

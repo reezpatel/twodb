@@ -1,20 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { codeOf, Loaded, useKeys, useToasts } from "@twodb/app-kit";
-import { Alert, AppShellHeader, Avatar, Badge, Button, EmptyState, IconButton, Select, SidePanel, Spacer, Stack, Text, useLargeViewport, type SceneChoice, type SceneMark, type SceneViewHandle } from "@twodb/blocks";
-import { Bot, Download, PanelRight, SearchX, Share2, WifiOff, Workflow } from "lucide-react";
+import { Alert, AppShellContent, AppShellHeader, AppShellMain, Avatar, Badge, Breadcrumb, Button, Drawer, EmptyState, IconButton, Stack, Text, useLargeViewport, type SceneChoice, type SceneMark, type SceneViewHandle } from "@twodb/blocks";
+import { Bot, PanelRight, SearchX, WifiOff, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import type { BoardContent, BoardInfo, ChangeInfo, CommentInfo } from "../api/layers.ts";
 import { summary } from "../lib/changes.ts";
 import { BoardMenu } from "../parts/BoardMenu.tsx";
 import { useLayers } from "../parts/context.tsx";
-import { changed, useHost, useQuickAction } from "../parts/data.ts";
+import { changed, useHost, useQuickAction, useRead } from "../parts/data.ts";
 import { Drawings } from "./Drawings.tsx";
 import { ExportDialog, memberFiles } from "./ExportDialog.tsx";
-import { ShareDialog } from "./ShareDialog.tsx";
 import { CopyForAgent } from "./CopyForAgent.tsx";
 import { useBoard } from "./live.ts";
 import { Beside, type Tab } from "./Beside.tsx";
+import { PartComments } from "./Comments.tsx";
+import { TextDrawer } from "./TextDrawer.tsx";
 
 /** Arrow keys come fast; only the last place is saved. */
 const SETTLE = 350;
@@ -24,10 +25,19 @@ export function BoardScreen({ id, menu, ended }: { id: BoardInfo["id"]; menu: Re
   const navigate = useNavigate();
   if (codeOf(board.error) === "layers.not_found")
     return (
-      <>
+      <AppShellMain>
         <AppShellHeader size="lg">{menu}</AppShellHeader>
         <EmptyState size="fill" icon={<SearchX />} title="This board does not exist" description="Maybe it was deleted, or it belongs to another workspace." action={<Button onClick={() => void navigate("/")}>All boards</Button>} />
-      </>
+      </AppShellMain>
+    );
+  if (!board.data)
+    return (
+      <AppShellMain>
+        <AppShellHeader bordered size="lg">{menu}</AppShellHeader>
+        <AppShellContent>
+          <Loaded of={board}>{() => null}</Loaded>
+        </AppShellContent>
+      </AppShellMain>
     );
   return <Loaded of={board}>{(content) => <Open content={content} comments={comments.data ?? []} changes={changes.data} here={here} offline={offline} menu={menu} />}</Loaded>;
 }
@@ -39,17 +49,20 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
   const content = useMemo(() => ({ ...saved, diagrams: saved.diagrams.map((d) => ({ ...d, ...places[d.id] })) }), [saved, places]);
   const { diagrams } = content;
   const host = useHost();
-  const { me, nameOf, knows } = useLayers();
+  const { me, nameOf, knows, shows } = useLayers();
+  // Everybody chooses their own, for all boards.
+  const chosenTheme = useRead("preference", "layers.preference.get", {}).data?.theme ?? "twodb";
   const client = useQueryClient();
   const { toast } = useToasts();
   const navigate = useNavigate();
   const large = useLargeViewport();
   const view = useRef<SceneViewHandle>(null);
   const [chosen, setChosen] = useState<SceneChoice>();
-  // An empty board is where one asks for the first drawing.
-  const [tab, setTab] = useState<Tab>(saved.diagrams.length ? "text" : "chat");
+  const [tab, setTab] = useState<Tab>("chat");
   const [panel, setPanel] = useState(large);
-  const [dialog, setDialog] = useState<"share" | "export">();
+  const [exporting, setExporting] = useState(false);
+  /** The diagram whose text is read. */
+  const [reading, setReading] = useState<string>();
   useEffect(() => setPanel(large), [large]);
   useEffect(() => {
     document.title = `${board.name} \u00b7 Layers`;
@@ -103,15 +116,8 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
     },
     [diagrams, move.start],
   );
-  const theme = useQuickAction((theme: string) => host.call("layers.board.change", { id: board.id, theme }), ["board"]);
 
-  const choose = (what: SceneChoice | undefined) => {
-    setChosen(what);
-    if (!what?.part) return;
-    // Whoever talks with the agent stays there.
-    setTab((t) => (t === "chat" ? t : "comments"));
-    setPanel(true);
-  };
+  const choose = (what: SceneChoice | undefined) => setChosen(what);
   useKeys({ Escape: () => (chosen ? setChosen(undefined) : false) });
   const others = here.filter((u) => u !== me.user);
   // Somebody joined the workspace after this page was opened. Asked once for each, as others have left it.
@@ -130,83 +136,73 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
 
   return (
     <>
-      <AppShellHeader bordered size="lg" inset="compact">
-        {menu}
-        <Text as="h1" variant="heading" truncate>
-          {board.name}
-        </Text>
-        <BoardMenu board={board} onGone={() => void navigate("/")} onExport={diagrams.length ? () => setDialog("export") : undefined} />
+      <AppShellMain>
+        <AppShellHeader bordered size="lg" inset="compact">
+          {menu}
+          <Stack grow>
+            {/* A long name would squeeze what is before it to nothing. */}
+            <Breadcrumb items={[...(large && board.name.length <= 50 ? [{ label: "Layers", href: host.addressOf(""), onOpen: () => void navigate("/") }] : []), { label: board.name }]} />
+          </Stack>
+          {board.archived ? (
+            <Badge size="sm" tone="neutral">
+              Archive
+            </Badge>
+          ) : null}
+          {offline ? (
+            <Badge size="sm" tone="warning" icon={<WifiOff />}>
+              Offline
+            </Badge>
+          ) : null}
+          <Stack direction="row" gap="xs" align="center" role="group" aria-label="Also here">
+            {others.slice(0, 4).map((u) => (
+              <Avatar key={u} size="sm" name={nameOf(u)} title={nameOf(u)} />
+            ))}
+            {others.length > 4 ? <Text variant="caption">+{others.length - 4}</Text> : null}
+          </Stack>
+          <BoardMenu board={board} size={large ? "md" : "lg"} onGone={() => void navigate("/")} onExport={diagrams.length ? () => setExporting(true) : undefined} />
+          <IconButton label="Chat, comments and changes" size={large ? "md" : "lg"} active={panel} aria-pressed={panel} onClick={() => setPanel(!panel)}>
+            <PanelRight />
+          </IconButton>
+        </AppShellHeader>
         {board.archived ? (
-          <Badge size="sm" tone="neutral">
-            Archive
-          </Badge>
+          <Alert layout="banner" tone="neutral">
+            This board is in the archive, so nothing on it changes.
+          </Alert>
         ) : null}
-        <Spacer />
-        {offline ? (
-          <Badge size="sm" tone="warning" icon={<WifiOff />}>
-            Offline
-          </Badge>
-        ) : null}
-        <Stack direction="row" gap="xs" align="center" role="group" aria-label="Also here">
-          {others.slice(0, 4).map((u) => (
-            <Avatar key={u} size="sm" name={nameOf(u)} title={nameOf(u)} />
-          ))}
-          {others.length > 4 ? <Text variant="caption">+{others.length - 4}</Text> : null}
+        <Stack direction="row" grow fill as="main">
+          {diagrams.length ? (
+            <Drawings
+              ref={view}
+              name={board.name}
+              diagrams={diagrams}
+              theme={chosenTheme}
+              themes={themes}
+              chosen={diagram ? chosen : undefined}
+              onChoose={choose}
+              marks={marks}
+              onMark={(m) => (m.part ? choose({ scene: m.scene, part: m.part }) : (choose({ scene: m.scene }), setTab("comments"), setPanel(true)))}
+              onMove={board.archived ? undefined : onMove}
+              textOf={reading}
+              onText={setReading}
+              popup={diagram && part ? { title: part.name, body: <PartComments content={content} comments={comments} diagram={diagram} part={part} /> } : undefined}
+            />
+          ) : (
+            <EmptyState size="fill" icon={<Workflow />} title="Nothing here yet" description="Ask the agent in the chat, or any agent with access to TwoDB, to draw on this board. What it draws appears here at once." action={board.archived ? undefined : (
+              <Stack direction="row" gap="sm" wrap justify="center">
+                <Button size="sm" onClick={() => (setTab("chat"), setPanel(true))}>
+                  <Bot /> Ask the agent
+                </Button>
+                <CopyForAgent board={board} work="Draw on" label="Copy a request for an agent" />
+              </Stack>
+            )} />
+          )}
         </Stack>
-        {large ? (
-          <Select aria-label="Theme" size="compact" value={board.theme} disabled={board.archived || theme.busy} onValueChange={theme.run} options={[{ value: "twodb", label: "Like the app" }, ...themes.map((t) => ({ value: t.id, label: t.name }))]} />
-        ) : null}
-        {large ? (
-          <>
-            <Button variant="secondary" size="sm" onClick={() => setDialog("share")}>
-              <Share2 /> {board.shared ? "Shared" : "Share"}
-            </Button>
-            {diagrams.length ? (
-              <IconButton label="Export" size="lg" onClick={() => setDialog("export")}>
-                <Download />
-              </IconButton>
-            ) : null}
-          </>
-        ) : null}
-        <IconButton label="Chat, text, comments and changes" size="lg" active={panel} aria-pressed={panel} onClick={() => setPanel(!panel)}>
-          <PanelRight />
-        </IconButton>
-      </AppShellHeader>
-      {board.archived ? (
-        <Alert layout="banner" tone="neutral">
-          This board is in the archive, so nothing on it changes.
-        </Alert>
-      ) : null}
-      <Stack direction="row" grow fill as="main">
-        {diagrams.length ? (
-          <Drawings
-            ref={view}
-            name={board.name}
-            diagrams={diagrams}
-            theme={board.theme}
-            themes={themes}
-            chosen={diagram ? chosen : undefined}
-            onChoose={choose}
-            marks={marks}
-            onMark={(m) => choose({ scene: m.scene, part: m.part }) ?? (setTab("comments"), setPanel(true))}
-            onMove={board.archived ? undefined : onMove}
-          />
-        ) : (
-          <EmptyState size="fill" icon={<Workflow />} title="Nothing here yet" description="Ask the agent in the chat, or any agent with access to TwoDB, to draw on this board. What it draws appears here at once." action={board.archived ? undefined : (
-            <Stack direction="row" gap="sm" wrap justify="center">
-              <Button size="sm" onClick={() => (setTab("chat"), setPanel(true))}>
-                <Bot /> Ask the agent
-              </Button>
-              <CopyForAgent board={board} work="Draw on" label="Copy a request for an agent" />
-            </Stack>
-          )} />
-        )}
-        <SidePanel side="right" mode={large ? "push" : "overlay"} open={panel} onOpenChange={setPanel} defaultWidth={400} minWidth={300} maxWidth={640} resizeLabel="Width of the panel" aria-label="Chat, text, comments and changes">
-          <Beside tab={tab} onTab={setTab} content={content} comments={comments} changes={changes} diagram={diagram} part={part} onGo={go} onChoose={setChosen} swap={swap} />
-        </SidePanel>
-      </Stack>
-      {dialog === "share" ? <ShareDialog board={board} onClose={() => setDialog(undefined)} /> : null}
-      {dialog === "export" ? <ExportDialog name={board.name} diagrams={diagrams} first={diagram?.key} files={memberFiles(host, board.id)} onClose={() => setDialog(undefined)} /> : null}
+      </AppShellMain>
+      <Drawer variant="flush" mode={large ? "push" : "overlay"} mobileSheet={false} resizable size={400} resizeLabel="Width of the panel" title="Chat, comments and changes" open={panel} onOpenChange={setPanel}>
+        <Beside tab={tab} onTab={setTab} onClose={large ? undefined : () => setPanel(false)} content={content} comments={comments} changes={changes} diagram={diagram} onGo={go} swap={swap} />
+      </Drawer>
+      <TextDrawer diagram={diagrams.find((d) => d.id === reading)} by={(d) => `${d.agent || nameOf(d.edited_by)}, ${shows.short(d.edited_at)}`} onClose={() => setReading(undefined)} />
+      {exporting ? <ExportDialog name={board.name} diagrams={diagrams} first={diagram?.key} files={memberFiles(host, board.id, chosenTheme)} onClose={() => setExporting(false)} /> : null}
     </>
   );
 }

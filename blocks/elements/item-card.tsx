@@ -36,7 +36,7 @@ export function ItemCard({ media, title, href, onOpen, description, badge, hatch
                 e.preventDefault();
                 onOpen();
               }}
-              className="outline-none after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:outline-2 focus-visible:after:outline-ion-deep"
+              className="block truncate outline-none after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:outline-2 focus-visible:after:outline-ion-deep"
             >
               {title}
             </a>

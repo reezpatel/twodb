@@ -510,3 +510,17 @@ async fn files_to_take_along() {
     assert_eq!(json["diagrams"][0]["data"]["nodes"][2]["name"], "Database");
     assert!(file(None, Format::Markdown).await.text.contains("\n\nWords\n"));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn everybody_chooses_their_own_theme() {
+    let t = T::start().await;
+    let ben = || t.k.as_user("ben").in_space("work");
+    let first = t.asha().call(GetPreference {}).await.unwrap();
+    assert_eq!((first.theme.as_str(), first.themes.is_empty()), ("twodb", false));
+    refused(t.asha().call(SavePreference { theme: "neon".into() }).await, "layers.value");
+    for theme in ["dark", "blueprint"] {
+        t.asha().call(SavePreference { theme: theme.into() }).await.unwrap();
+        assert_eq!(t.asha().call(GetPreference {}).await.unwrap().theme, theme);
+    }
+    assert_eq!(ben().call(GetPreference {}).await.unwrap().theme, "twodb");
+}

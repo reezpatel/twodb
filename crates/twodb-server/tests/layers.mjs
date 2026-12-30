@@ -25,35 +25,41 @@ await browser(async (b) => {
   same("only colors of the theme", await run(`getComputedStyle(document.querySelector("[data-slot=scene-view] [role=region]")).getPropertyValue("--layers-paper") !== ""`), true);
   await t.dark(false);
 
-  // Its text. The board was empty when it was opened, so the chat is still there.
-  await tab("Text");
-  await press("Checkout", "aside button");
+  // Its text, over the board.
+  await press("Read the text of Checkout");
   await see("How it pays");
-  same("Markdown", await run(`[...document.querySelectorAll("strong")].some((x) => x.textContent === "API")`), true);
+  same("Markdown", await run(`[...document.querySelectorAll("[data-slot=markdown-editor] strong")].some((x) => x.textContent === "API")`), true);
+  await press("Close drawer", "[role=dialog] button");
+  await until("the text is closed", `!document.querySelector("[data-slot=markdown-editor]")`);
 
   // A second one makes room; the view stays where it is.
   await draw(board, "people", { kind: "sequence", title: "Who asks whom", data: (await call("layers.guide", { kind: "sequence" })).detail.example });
   await untilSame("two diagrams", titles, ["Checkout", "Who asks whom"]);
   await press("Show all");
 
-  // A click on a part, then a comment about it.
+  // A click on a part opens a window beside it, with what was said about it.
+  const popup = `document.querySelector("[data-slot=scene-popup]")`;
   await clickPart("Checkout", "api");
-  await until("the field for a comment", `!!byName("textarea", "Comment")`);
-  same("it is about the part", await run(`byName("[role=combobox]", "About").innerText.trim()`), "API");
+  await until("the window of the part", `!!${popup} && !!byName("textarea", "Comment")`);
+  same("it names the part", await run(`${popup}.querySelector("h3").textContent`), "API");
+  // What is typed is kept if the window is closed.
+  await fill("Comment", "half a tho");
+  await press("Close", "[data-slot=scene-popup] button");
+  await until("the window is gone", `!${popup}`);
+  await clickPart("Checkout", "api");
+  await untilSame("what was typed", () => value("Comment"), "half a tho");
   await fill("Comment", "Please add a cache here");
-  await press("Comment", "button[data-slot=button]");
-  await has("1 open comment on API");
-  // The list can know it a moment before the field does.
+  await press("Send", "button");
+  await until("the comment in the window", `${popup}.querySelectorAll("[data-slot=comment-thread]").length === 1`);
   await untilSame("the field is empty", () => value("Comment"), "");
   const [comment] = await call("layers.comment.list", { board });
   same("on the server", [comment.key, comment.part, comment.part_name, comment.text], ["checkout", "api", "API", "Please add a cache here"]);
-  // What is typed is kept if something else is looked at.
-  await fill("Comment", "half a tho");
+  await press("Close", "[data-slot=scene-popup] button");
+  await has("1 open comment on API");
+  await tab("Comments");
+  await see("Please add a cache here");
   await tab("Changes");
   await see("First draft");
-  await tab("Comments");
-  await untilSame("what was typed", () => value("Comment"), "half a tho");
-  await fill("Comment", "");
 
   // The agent does it: one request, two diagrams. One undo takes both back.
   await draw(board, "checkout", { request: "r1", label: "Cache added", data: { nodes: [{ key: "cache", name: "Cache" }], arrows: [{ from: "api", to: "cache" }] } });
@@ -64,7 +70,7 @@ await browser(async (b) => {
   await untilSame("the new title", titles, ["Checkout", "Who asks the cache"]);
   await tab("Changes");
   await see("Cache added");
-  await until("one entry for both", `[...document.querySelectorAll("[aria-label^=Changes] > *")][0].innerText.includes("Checkout: 2 new parts")`);
+  await until("one entry for both", `document.querySelector("[aria-label^=Changes] [data-slot=activity-entry]").innerText.includes("2 new parts")`);
   await click("undo", `[...document.querySelectorAll("[aria-label^=Changes] button")].find((x) => x.textContent.trim() === "Undo")`);
   await until("no cache", `!${part("Checkout", "cache")}`);
   await untilSame("the old title too", titles, ["Checkout", "Who asks whom"]);
@@ -120,9 +126,17 @@ await browser(async (b) => {
   await ben.until("Asha is here", `!!document.querySelector('[aria-label="Also here"] [title="Asha Rao"]')`);
   await call("layers.comment.add", { board, text: "Look at this", key: "people" });
   await ben.has("1 open comment on Who asks the cache");
-  await choose("Theme", "Blueprint");
+  // The theme is each one's own choice, and counts for all boards.
   const paper = `getComputedStyle(document.querySelector("[data-slot=scene-view] [role=region]")).getPropertyValue("--layers-paper")`;
-  await ben.untilSame("the theme", () => ben.run(paper), await (async () => { const c = await call("layers.board.get", { id: board }); return Object.fromEntries(c.themes.find((x) => x.id === "blueprint").colors).paper; })());
+  const bens = await ben.run(paper);
+  await press("Settings");
+  await choose("Theme of the diagrams", "Blueprint");
+  const blue = await (async () => { const c = await call("layers.board.get", { id: board }); return Object.fromEntries(c.themes.find((x) => x.id === "blueprint").colors).paper; })();
+  await untilSame("saved", async () => (await call("layers.preference.get")).theme, "blueprint");
+  await open(`/layers/b/${board}`);
+  await until("the drawings", `!!${part("Checkout", "api")}`);
+  await untilSame("the theme", () => run(paper), blue);
+  same("Ben keeps his", await ben.run(paper), bens);
 
   // The network goes away and comes back.
   await ben.cdp("Network.enable");
@@ -137,26 +151,28 @@ await browser(async (b) => {
   await press("Rename", "[role=menuitem]");
   await fill("Name", "Shop 2");
   await press("Rename");
-  await ben.until("the new name", `document.querySelector("h1").textContent === "Shop 2"`);
+  await ben.until("the new name", `document.querySelector("[data-slot=breadcrumb] [aria-current=page]").textContent === "Shop 2"`);
+  await ben.tab("Comments");
+  await ben.until("the field for a comment", `!!byName("textarea", "Comment")`);
   await press("More about Shop 2");
   await press("Archive", "[role=menuitem]");
   await ben.see("This board is in the archive");
-  await ben.hasNot("Comment", "button[data-slot=button]");
+  await ben.until("no field for a comment", `!byName("textarea", "Comment")`);
   await press("More about Shop 2");
   await press("Take out of the archive", "[role=menuitem]");
   await ben.gone("This board is in the archive");
   await press("All boards", "aside button");
   await at("/layers");
   await fill("Find a board", "cache");
-  await has("Shop 2", "main button");
+  await has("Shop 2", "main a");
   await fill("Find a board", "nothing like this");
   await see("Nothing found");
   await fill("Find a board", "");
-  await press("More about Shop 2", "main button");
+  await press("Shop 2", "main a");
+  await press("More about Shop 2");
   await press("Delete", "[role=menuitem]");
   await see("are gone for good");
   await press("Delete");
-  await gone("Shop 2 \u00b7");
   await see("No board yet");
   await ben.see("This board does not exist");
 }, { args: [] });

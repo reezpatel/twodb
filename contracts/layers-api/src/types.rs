@@ -257,3 +257,10 @@ pub struct Sharing {
     /// Only the owner of the workspace.
     pub can_change: bool,
 }
+/// What one user chose for themselves.
+#[data]
+pub struct Preference {
+    /// `twodb` follows light and dark like the app.
+    pub theme: String,
+    pub themes: Vec<ThemeInfo>,
+}

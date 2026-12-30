@@ -115,6 +115,7 @@ pub fn register(r: &mut Registrar<Layers>) {
     r.table::<CommentRow>();
     r.table::<LinkRow>();
     r.table::<SetupRow>();
+    r.table::<PreferenceRow>();
     r.search::<BoardRow>().text(BoardRow::NAME);
     r.search::<DiagramRow>().text(DiagramRow::TITLE).text(DiagramRow::TEXT).text(DiagramRow::WORDS);
 }
@@ -124,4 +125,10 @@ pub struct SetupRow {
     pub id: Id<SetupRow>,
     /// JSON of an `AgentConfig`.
     pub config: String,
+}
+/// What one user chose for themselves. The id is made from the user.
+#[table(visible = "server")]
+pub struct PreferenceRow {
+    pub id: Id<PreferenceRow>,
+    pub theme: String,
 }

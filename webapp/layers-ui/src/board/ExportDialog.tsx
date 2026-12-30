@@ -11,14 +11,14 @@ type Kind = "svg" | "png" | "json" | "markdown";
 /** Where files come from: members and guests ask differently. Without a key: of the whole board. */
 export type Files = (kind: Kind, key?: string) => Promise<Blob>;
 
-export function memberFiles(host: Host, board: BoardInfo["id"]): Files {
+export function memberFiles(host: Host, board: BoardInfo["id"], /** As the member sees it; the board's own if left out. */ theme?: string): Files {
   const formats = { svg: "Svg", json: "Json", markdown: "Markdown" } as const;
   return async (kind, key) => {
     if (kind === "png") {
-      const p = await host.call("layers.picture", { board, key: key ?? null, pixels: 4096 });
+      const p = await host.call("layers.picture", { board, key: key ?? null, pixels: 4096, theme: theme ?? null });
       return new Blob([Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0))], { type: p.kind });
     }
-    const f = await host.call("layers.export", { board, key: key ?? null, format: formats[kind] });
+    const f = await host.call("layers.export", { board, key: key ?? null, format: formats[kind], theme: theme ?? null });
     return new Blob([f.text], { type: f.kind });
   };
 }

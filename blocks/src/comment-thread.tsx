@@ -11,6 +11,8 @@ export interface CommentMessage {
   name: string;
   time: string;
   text: string;
+  /** Shown instead of `text`, such as formatted. `text` is still what a folded thread shows. */
+  body?: React.ReactNode;
   /** Written by an agent. */
   agent?: boolean;
 }
@@ -25,7 +27,7 @@ const Face = ({ name, agent }: { name: string; agent?: boolean }) =>
   );
 
 /** Who wrote it, and below that what was written. */
-function Message({ name, time, agent, text, children }: Omit<CommentMessage, "id"> & { children?: React.ReactNode }) {
+function Message({ name, time, agent, text, body, children }: Omit<CommentMessage, "id"> & { children?: React.ReactNode }) {
   return (
     <div className="typ-body flex flex-col gap-1.5 px-3 py-2.5">
       <div className="typ-caption flex min-h-7 items-center gap-2">
@@ -34,18 +36,26 @@ function Message({ name, time, agent, text, children }: Omit<CommentMessage, "id
         <span className="typ-caption shrink-0">{time}</span>
         {children}
       </div>
-      <p className="typ-body whitespace-pre-wrap leading-[22px] [overflow-wrap:anywhere]">{text}</p>
+      {body ?? <p className="typ-body whitespace-pre-wrap leading-[22px] [overflow-wrap:anywhere]">{text}</p>}
     </div>
   );
 }
 
 /** A field without a frame, with the button that sends it. Enter sends, Shift and Enter makes a new line. */
-function Write({ label, placeholder, onSubmit, before, start, tall }: { label: string; placeholder: string; onSubmit: (text: string) => void; before?: React.ReactNode; start?: React.ReactNode; tall?: boolean }) {
-  const [text, setText] = React.useState("");
+function Write({ label, placeholder, onSubmit, before, start, tall, draft, onDraft, autoFocus }: { label: string; placeholder: string; onSubmit: (text: string) => void | Promise<unknown>; before?: React.ReactNode; start?: React.ReactNode; tall?: boolean; draft?: string; onDraft?: (text: string) => void; autoFocus?: boolean }) {
+  const [text, setText] = React.useState(draft ?? "");
+  const [busy, setBusy] = React.useState(false);
+  const change = (next: string) => {
+    setText(next);
+    onDraft?.(next);
+  };
   const send = () => {
-    if (!text.trim()) return;
-    onSubmit(text.trim());
-    setText("");
+    if (!text.trim() || busy) return;
+    const sent = onSubmit(text.trim());
+    if (!sent) return change("");
+    // What could not be sent stays where it is.
+    setBusy(true);
+    void sent.then(() => change(""), () => {}).finally(() => setBusy(false));
   };
   return (
     <div className={cn("typ-body flex", tall ? "flex-col gap-1" : "items-end gap-2")}>
@@ -58,8 +68,10 @@ function Write({ label, placeholder, onSubmit, before, start, tall }: { label: s
         resize="none"
         rows={1}
         minLines={tall ? 2 : 1}
+        maxLength={5000}
+        autoFocus={autoFocus}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
           e.preventDefault();
@@ -68,7 +80,7 @@ function Write({ label, placeholder, onSubmit, before, start, tall }: { label: s
       />
       <div className={cn("typ-caption flex shrink-0 items-center gap-2", tall ? "justify-between" : "h-9")}>
         {tall ? <div className="typ-caption min-w-0">{start}</div> : null}
-        <Button size="iconSm" variant={text.trim() ? "primary" : "soft"} shape="pill" aria-label="Send" disabled={!text.trim()} onClick={send}>
+        <Button size="iconSm" variant={text.trim() ? "primary" : "soft"} shape="pill" aria-label="Send" disabled={!text.trim() || busy} onClick={send}>
           <ArrowUp />
         </Button>
       </div>
@@ -79,15 +91,19 @@ function Write({ label, placeholder, onSubmit, before, start, tall }: { label: s
 export interface CommentComposerProps {
   label?: string;
   placeholder?: string;
-  onSubmit: (text: string) => void;
+  /** With a promise, the text is kept until it is kept by the server. */
+  onSubmit: (text: string) => void | Promise<unknown>;
+  /** What was begun before. */
+  draft?: string;
+  onDraft?: (text: string) => void;
   /** Left of the send button, such as what the comment is about. */
   start?: React.ReactNode;
 }
 /** Where a new thread is begun. */
-export function CommentComposer({ label = "Comment", placeholder = "Leave a comment…", onSubmit, start }: CommentComposerProps) {
+export function CommentComposer({ label = "Comment", placeholder = "Leave a comment…", onSubmit, start, draft, onDraft }: CommentComposerProps) {
   return (
     <div data-slot="comment-composer" className="typ-body rounded-[10px] border border-outline bg-card p-2 shadow-sm">
-      <Write tall label={label} placeholder={placeholder} onSubmit={onSubmit} start={start} />
+      <Write tall label={label} placeholder={placeholder} onSubmit={onSubmit} start={start} draft={draft} onDraft={onDraft} />
     </div>
   );
 }
@@ -102,7 +118,10 @@ export interface CommentThreadProps {
   /** Left out, it cannot be resolved or opened again. */
   onResolve?: () => void;
   /** Left out, nothing can be answered. */
-  onReply?: (text: string) => void;
+  onReply?: (text: string) => void | Promise<unknown>;
+  /** A reply that was begun before. */
+  replyDraft?: string;
+  onReplyDraft?: (text: string) => void;
   /** Who reads, for the face beside the field for a reply. */
   me?: string;
   /** More to do with it, at the end of its first line. */
@@ -110,7 +129,7 @@ export interface CommentThreadProps {
 }
 
 /** A comment and what was answered, in one card. A resolved one is a single line until it is asked for. */
-export function CommentThread({ comment, replies = [], about, resolved, onResolve, onReply, me, actions }: CommentThreadProps) {
+export function CommentThread({ comment, replies = [], about, resolved, onResolve, onReply, replyDraft, onReplyDraft, me, actions }: CommentThreadProps) {
   const [open, setOpen] = React.useState(false);
   // Resolving folds it again.
   const [was, setWas] = React.useState(resolved);
@@ -164,7 +183,7 @@ export function CommentThread({ comment, replies = [], about, resolved, onResolv
       ))}
       {onReply && !resolved ? (
         <div className="typ-body px-3 py-1">
-          <Write label={`Reply to ${comment.name}`} placeholder="Leave a reply…" onSubmit={onReply} before={me ? <Face name={me} /> : null} />
+          <Write label={`Reply to ${comment.name}`} placeholder="Leave a reply…" onSubmit={onReply} draft={replyDraft} onDraft={onReplyDraft} before={me ? <Face name={me} /> : null} />
         </div>
       ) : null}
     </article>

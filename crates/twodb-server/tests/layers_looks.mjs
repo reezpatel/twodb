@@ -4,7 +4,7 @@ import { FLOW, layersTools } from "./layers_tools.mjs";
 
 await browser(async (b) => {
   const t = layersTools(b);
-  const { run, until, see, press, same, call, keys, wait, size, dark, look, draw, open, titles, has, clickPart, tab } = t;
+  const { run, until, see, press, click, same, call, keys, wait, size, dark, look, draw, open, titles, has, clickPart, tab } = t;
   await t.signUp();
   await open("/layers");
   await see("No board yet");
@@ -22,34 +22,47 @@ await browser(async (b) => {
 
   const all = async (how, phone) => {
     await open("/layers");
-    await has("Shop", "main button");
+    await has("Shop", "main a");
     await look(`layers-${how}-boards`);
-    await press("More about Shop", "main button");
-    await wait(200);
-    await look(`layers-${how}-menu`);
-    await keys("Escape");
     if (phone) {
-      await press("Menu");
+      await press("Show menu");
       await wait(300);
       await look(`layers-${how}-side`);
     }
+    await open("/layers/settings");
+    await has("Theme of the diagrams", "[role=combobox]");
+    await look(`layers-${how}-settings`);
     await open(`/layers/b/${shop}`);
     await until("both diagrams", `document.querySelectorAll("[data-scene]").length === 2`);
     await wait(200);
     await look(`layers-${how}-board`);
-    await clickPart("Checkout", "api");
-    await until("the comments", `!!byName("textarea", "Comment")`);
+    await press("More about Shop");
+    await wait(200);
+    await look(`layers-${how}-menu`);
+    await keys("Escape");
+    await press("Read the text of Checkout");
+    await see("How it pays");
     await wait(300);
+    await look(`layers-${how}-text`);
+    await press("Close drawer", "[role=dialog] button");
+    await until("the text is closed", `!document.querySelector("[role=dialog]")`);
+    // On a phone the panel is closed at first, so nothing lies over the parts.
+    if (!phone) await clickPart("Checkout", "api");
+    else await press("Show all"), await clickPart("Checkout", "api");
+    await until("the window of the part", `!!document.querySelector("[data-slot=scene-popup] textarea")`);
+    await wait(300);
+    await look(`layers-${how}-part`);
+    await press("Close", "[data-slot=scene-popup] button");
+    if (phone) await press("Chat, comments and changes");
+    await tab("Comments");
+    await see("Lovely");
     await look(`layers-${how}-comments`);
-    await press("Show done", "[role=checkbox]");
+    await click("the resolved comment", `[...document.querySelectorAll("[data-slot=drawer] [data-resolved] button[aria-expanded]")][0]`);
     await see("Thank you");
     await look(`layers-${how}-comments-done`);
     await tab("Changes");
     await see("First draft");
     await look(`layers-${how}-changes`);
-    await tab("Text");
-    await see("How it pays");
-    await look(`layers-${how}-text`);
     await open(`/layers/b/${other}`);
     await see("Nothing here yet");
     await look(`layers-${how}-nothing`);

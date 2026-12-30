@@ -15,6 +15,6 @@ contract!("layers", methods = [
     ListChanges, UndoChange, RedoChange,
     ListComments, AddComment, FinishComment, DeleteComment,
     Export, ListLinks, CreateLink, RemoveLink, GetSharing, ChangeSharing,
-    GetChat, OpenChat, PromptChat, AnswerChat, StopChat, SendChatNow, ChangeChatQueue, ClearChat, GetAgent, SaveAgent
+    GetChat, OpenChat, PromptChat, AnswerChat, StopChat, SendChatNow, ChangeChatQueue, ClearChat, GetAgent, SaveAgent, GetPreference, SavePreference
 ], jobs = [RunAgent]);
 agent_api::runs_agents!(RunAgent, shared = true);

@@ -14,6 +14,27 @@ pub fn register(r: &mut Registrar<Layers>) {
     r.method(change);
     r.method(delete);
     r.method(get);
+    r.method(preference);
+    r.method(prefer);
+}
+fn preference_of(tx: &Tx) -> Result<Id<PreferenceRow>> {
+    Ok(Id::derived("layers.preference", &tx.user()?.to_string()))
+}
+async fn preference(cx: Cx, _: GetPreference) -> Result<Preference> {
+    let theme = cx.db().tx(|tx| Ok::<_, Error>(tx.get::<PreferenceRow>(&preference_of(tx)?)?.map(|p| p.theme))).await?;
+    Ok(Preference { theme: theme.unwrap_or_else(|| DEFAULT.into()), themes: themes() })
+}
+async fn prefer(cx: Cx, r: SavePreference) -> Result<()> {
+    colors(&r.theme)?;
+    cx.db()
+        .tx(move |tx| {
+            let id = preference_of(tx)?;
+            match tx.get::<PreferenceRow>(&id)? {
+                Some(_) => tx.edit(&id, |p: &mut PreferenceRow| p.theme = r.theme).map(drop),
+                None => tx.insert(&PreferenceRow { id, theme: r.theme }),
+            }
+        })
+        .await
 }
 
 pub fn board(tx: &Tx, id: Id<Board>) -> Result<BoardRow> {

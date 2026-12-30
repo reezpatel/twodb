@@ -1,11 +1,11 @@
 import { useKeys } from "@twodb/app-kit";
-import { AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Button, CenteredPage, EmptyState, IconButton, SidePanel, SidePanelContent, SidePanelHeader, Spacer, Stack, Text, useLargeViewport, type SceneChoice, type SceneViewHandle } from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Button, CenteredPage, EmptyState, IconButton, Spacer, Stack, Text, type SceneChoice } from "@twodb/blocks";
 import { useQuery } from "@tanstack/react-query";
-import { Download, PanelRight, WifiOff, Workflow } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, WifiOff, Workflow } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Drawings } from "../board/Drawings.tsx";
 import { ExportDialog, type Files } from "../board/ExportDialog.tsx";
-import { Texts } from "../board/Texts.tsx";
+import { TextDrawer } from "../board/TextDrawer.tsx";
 import { guest, GuestError, readLink, type GuestBoard } from "./ask.ts";
 
 const EVERY = 15_000;
@@ -40,13 +40,10 @@ function Linked({ link }: { link: { workspace: string; secret: string } }) {
 }
 
 function Shown({ board, files, offline }: { board: GuestBoard; files: Files; offline: boolean }) {
-  const { name, diagrams, theme, themes } = board;
-  const large = useLargeViewport();
-  const view = useRef<SceneViewHandle>(null);
+  const { name, diagrams, themes } = board;
   const [chosen, setChosen] = useState<SceneChoice>();
-  const [panel, setPanel] = useState(large);
+  const [reading, setReading] = useState<string>();
   const [exporting, setExporting] = useState(false);
-  useEffect(() => setPanel(large), [large]);
   useEffect(() => {
     document.title = `${name} \u00b7 Layers`;
   }, [name]);
@@ -71,37 +68,19 @@ function Shown({ board, files, offline }: { board: GuestBoard; files: Files; off
                 <Download />
               </IconButton>
             ) : null}
-            <IconButton label="Text" size="lg" active={panel} aria-pressed={panel} onClick={() => setPanel(!panel)}>
-              <PanelRight />
-            </IconButton>
           </AppShellHeader>
           <Stack direction="row" grow fill as="main">
             {diagrams.length ? (
               // Parts have nothing to say to a guest, so a click chooses their diagram.
-              <Drawings ref={view} name={name} diagrams={diagrams} theme={theme} themes={themes} chosen={diagram ? chosen : undefined} onChoose={(c) => setChosen(c && { scene: c.scene })} />
+              // A guest has nothing to set, so the board looks like the app.
+              <Drawings name={name} diagrams={diagrams} theme="twodb" themes={themes} chosen={diagram ? chosen : undefined} onChoose={(c) => setChosen(c && { scene: c.scene })} textOf={reading} onText={setReading} />
             ) : (
               <EmptyState size="fill" icon={<Workflow />} title="Nothing here yet" description="What is drawn on this board appears here." />
             )}
-            <SidePanel side="right" mode={large ? "push" : "overlay"} open={panel} onOpenChange={setPanel} defaultWidth={360} minWidth={300} maxWidth={640} resizeLabel="Width of the panel" aria-label="Text">
-              <SidePanelHeader>
-                <Text variant="heading">Text</Text>
-              </SidePanelHeader>
-              <SidePanelContent>
-                <Texts
-                  diagrams={diagrams}
-                  diagram={diagram}
-                  onChoose={setChosen}
-                  onGo={(to) => {
-                    setChosen(to);
-                    view.current?.show(to.scene);
-                    if (!large) setPanel(false);
-                  }}
-                />
-              </SidePanelContent>
-            </SidePanel>
           </Stack>
         </AppShellMain>
       </AppShellBody>
+      <TextDrawer diagram={diagrams.find((d) => d.id === reading)} onClose={() => setReading(undefined)} />
       {exporting ? <ExportDialog name={name} diagrams={diagrams} first={diagram?.key} files={files} onClose={() => setExporting(false)} /> : null}
     </AppShell>
   );

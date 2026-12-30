@@ -10,7 +10,7 @@ import { useLayers } from "./context.tsx";
 import { useAction, useHost, useQuickAction } from "./data.ts";
 
 /** Everything that can be done with a board as a whole. */
-export function BoardMenu({ board, onGone, onExport }: { board: BoardInfo; onGone?: () => void; onExport?: () => void }) {
+export function BoardMenu({ board, onGone, onExport, size }: { board: BoardInfo; onGone?: () => void; onExport?: () => void; size?: "md" | "lg" }) {
   const host = useHost();
   const { spaces } = useLayers();
   const { toast } = useToasts();
@@ -21,7 +21,7 @@ export function BoardMenu({ board, onGone, onExport }: { board: BoardInfo; onGon
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton label={`More about ${board.name}`}>
+          <IconButton label={`More about ${board.name}`} size={size}>
             <Ellipsis />
           </IconButton>
         </DropdownMenuTrigger>

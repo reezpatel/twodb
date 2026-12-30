@@ -18,6 +18,8 @@ export interface ActivityEntry {
   who: string;
   /** What was done, so that it reads on after `who`. */
   did: string;
+  /** What its author said about it. */
+  note?: string;
   /** Such as "for Asha Rao". */
   forWhom?: string;
   time: string;
@@ -77,6 +79,7 @@ export function ActivityList({ label, groups }: { label: string; groups: Activit
                   <p className="typ-body leading-[22px] [overflow-wrap:anywhere]">
                     <span className="typ-body-bold">{e.who}</span> <span className={cn(e.undone && "line-through")}>{e.did}</span>
                   </p>
+                  {e.note ? <p className="typ-body [overflow-wrap:anywhere]">{e.note}</p> : null}
                   <div className="flex min-h-7 items-center justify-between gap-2">
                     <span className="typ-caption min-w-0 [overflow-wrap:anywhere]">{[e.time, e.forWhom, e.undone ? "undone" : ""].filter(Boolean).join(" · ")}</span>
                     {e.action ? <span className="typ-caption shrink-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">{e.action}</span> : null}

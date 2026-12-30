@@ -17,7 +17,11 @@ await browser(async (b) => {
   await untilSame("the diagram", titles, ["Checkout"]);
 
   // A link, which is shown once.
-  await press("Share");
+  const menu = async (who, item) => {
+    await who.press("More about Shop");
+    await who.press(item, "[role=menuitem]");
+  };
+  await menu(t, "Share with a link");
   await see("Share with a link");
   await fill("For whom", "Mia");
   await press("Make a link");
@@ -26,7 +30,6 @@ await browser(async (b) => {
   if (!/\/layers\/shared#[0-9A-Z]{26}\.[0-9a-f]{64}$/.test(address)) throw new Error("the link: " + address);
   await look("layers-share");
   await press("Close");
-  await has("Shared");
 
   // Somebody without an account. Everything the page asks for is written down.
   const window = await b.another();
@@ -37,17 +40,21 @@ await browser(async (b) => {
   await mia.open(address.slice(address.indexOf("/layers")));
   await mia.untilSame("the board", mia.titles, ["Checkout"]);
   await mia.see("Shop");
-  await mia.press("Checkout", "aside button");
+  await mia.press("Read the text of Checkout");
   await mia.see("How it pays");
   const says = await mia.run("document.body.innerText");
   for (const hidden of ["Only for us", "Asha", "Claude", "Comments", "Changes", "Share"]) if (says.includes(hidden)) throw new Error(`a guest sees "${hidden}"`);
   const secret = address.split(".").at(-1);
   if (asked.some((r) => r.url.includes(secret))) throw new Error("the secret was in an address");
   if (asked.some((r) => /\/api\/(rpc|ws)|sign-in/.test(r.url))) throw new Error("a guest asked for more: " + asked.map((r) => r.url).join(" "));
+  await mia.press("Close drawer", "[role=dialog] button");
+  await mia.until("the text is closed", `!document.querySelector("[role=dialog]")`);
   same("titles cannot be moved", await mia.run(`${mia.title("Checkout")}.title`), "Checkout");
   await mia.look("layers-guest");
   await mia.size(390, 800);
   await mia.dark(true);
+  await mia.wait(300);
+  await mia.press("Show all");
   await mia.wait(300);
   await mia.look("layers-guest-phone");
   await mia.size(1280, 900);
@@ -71,7 +78,7 @@ await browser(async (b) => {
       return readFileSync(join(folder, name));
     };
     const save = async (what, as, name) => {
-      await who.press("Export");
+      await (who === t ? menu(who, "Export") : who.press("Export"));
       await who.choose("What", what);
       await who.choose("As", as);
       if (as.startsWith("PNG") && what === "The whole board") await who.look(who === t ? "layers-export" : "layers-guest-export");
@@ -87,7 +94,7 @@ await browser(async (b) => {
     // The fonts inside of it work, also as a picture, where nothing can be loaded.
     // PDF: only the pages are printed.
     await who.run("window.print = () => { window.printed = [...document.querySelectorAll('[data-slot=print-pages] img')].map((i) => i.naturalWidth > 0); }; 0");
-    await who.press("Export");
+    await (who === t ? menu(who, "Export") : who.press("Export"));
     await who.choose("As", "PDF, a page for each diagram");
     await who.press("Print or save");
     await who.until("the print view", "!!window.printed");
@@ -99,7 +106,7 @@ await browser(async (b) => {
   }
 
   // Removed: it ends at once, also where it is open.
-  await press("Shared");
+  await menu(t, "Share with a link");
   await press("Remove the link Mia");
   await see("The link does not work any more.");
   await mia.until("it ends", `(window.dispatchEvent(new Event("focus")), document.body.innerText.includes("This link does not work"))`).catch(() => mia.see("This link does not work"));
@@ -109,7 +116,6 @@ await browser(async (b) => {
   await press("Allow links in this workspace", "[role=switch]");
   await see("none of them works");
   await press("Close");
-  await has("Share");
   await mia.open("/layers/shared");
   await mia.see("This link does not work");
 });

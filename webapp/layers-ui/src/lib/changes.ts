@@ -31,18 +31,28 @@ export function groups(all: ChangeInfo[]): Group[] {
 }
 
 const several = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** "3 new parts, 1 changed". Empty for a new or deleted diagram. */
+export function counted(c: ChangeInfo): string {
+  if (c.what !== "Changed") return "";
+  return [c.added && several(c.added, "new part"), c.changed && `${c.changed} changed`, c.removed && `${c.removed} removed`].filter(Boolean).join(", ") || "title or text";
+}
 /** "Checkout: 3 new parts, 1 changed" */
 export function said(c: ChangeInfo): string {
   const name = c.title || c.key;
   if (c.what === "Created") return `${name}: new diagram`;
   if (c.what === "Deleted") return `${name}: deleted`;
-  const parts = [c.added && several(c.added, "new part"), c.changed && `${c.changed} changed`, c.removed && `${c.removed} removed`].filter(Boolean);
-  return `${name}: ${parts.join(", ") || "title or text"}`;
+  return `${name}: ${counted(c)}`;
 }
-/** For a message: "Claude Code changed 2 diagrams". */
-export function summary(all: ChangeInfo[]): string {
-  const who = all[0]!.agent || "An agent";
+/** What was done, to read on after who did it: "changed 2 diagrams". */
+export function verb(all: ChangeInfo[]): string {
   const names = [...new Set(all.map((c) => c.title || c.key))];
   const what = all.every((c) => c.what === "Created") ? "drew" : all.every((c) => c.what === "Deleted") ? "deleted" : "changed";
-  return `${who} ${what} ${names.length === 1 ? `\u201c${names[0]}\u201d` : `${names.length} diagrams`}`;
+  return `${what} ${names.length === 1 ? `\u201c${names[0]}\u201d` : `${names.length} diagrams`}`;
+}
+/** For a message: "Claude Code changed 2 diagrams". */
+export const summary = (all: ChangeInfo[]) => `${all[0]!.agent || "An agent"} ${verb(all)}`;
+/** Under which heading of the list it stands. Times are in milliseconds. */
+export function day(at: number, now: number): "Today" | "Yesterday" | "Earlier" {
+  const start = new Date(now).setHours(0, 0, 0, 0);
+  return at >= start ? "Today" : at >= new Date(start - 1).setHours(0, 0, 0, 0) ? "Yesterday" : "Earlier";
 }

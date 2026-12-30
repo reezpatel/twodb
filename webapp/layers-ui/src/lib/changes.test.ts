@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChangeInfo } from "../api/layers.ts";
-import { groups, said, summary } from "./changes.ts";
+import { day, groups, said, summary } from "./changes.ts";
 
 let n = 0;
 const change = (more: Partial<ChangeInfo>): ChangeInfo => ({ id: `c${++n}` as ChangeInfo["id"], key: "flow", title: "Flow", what: "Changed", added: 0, changed: 1, removed: 0, request: "", label: "", by: "u" as ChangeInfo["by"], agent: "Claude Code", at: n, undone: false, next: false, ...more });
@@ -20,4 +20,12 @@ test("in words", () => {
   assert.equal(said(change({ changed: 0, title: "" })), "flow: title or text");
   assert.equal(summary([change({}), change({ title: "Sequence" })]), "Claude Code changed 2 diagrams");
   assert.equal(summary([change({ what: "Created", agent: "" })]), "An agent drew \u201cFlow\u201d");
+});
+
+test("a change stands under its day", () => {
+  const now = new Date(2026, 11, 30, 10, 0).getTime();
+  assert.equal(day(new Date(2026, 11, 30, 0, 0).getTime(), now), "Today");
+  assert.equal(day(new Date(2026, 11, 29, 23, 59).getTime(), now), "Yesterday");
+  assert.equal(day(new Date(2026, 11, 29, 0, 0).getTime(), now), "Yesterday");
+  assert.equal(day(new Date(2026, 11, 28, 23, 59).getTime(), now), "Earlier");
 });

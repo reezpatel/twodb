@@ -206,6 +206,16 @@ pub struct GetSharing {}
 #[serde(deny_unknown_fields)]
 pub struct ChangeSharing { pub allowed: bool }
 
+/// How the caller likes the boards to look, and what there is to choose.
+#[method("layers.preference.get", public, interactive_only, spaces = "none", tool = false)]
+#[serde(deny_unknown_fields)]
+pub struct GetPreference {}
+/// Chooses the theme in which the caller sees all boards. Nobody else is changed by it.
+#[method("layers.preference.save", public, interactive_only, spaces = "none", tool = false)]
+#[serde(deny_unknown_fields)]
+pub struct SavePreference { pub theme: String }
+
+gives!(GetPreference => Preference, SavePreference => ());
 gives!(ReadGuide => Guide, SearchIcons => Vec<String>);
 gives!(ListBoards => Vec<BoardInfo>, CreateBoard => BoardInfo, ChangeBoard => BoardInfo, DeleteBoard => (), GetBoard => BoardContent);
 gives!(PutDiagram => PutReply, GetDiagram => DiagramData, MoveDiagram => (), DeleteDiagram => (), Describe => String, GetPicture => Picture);

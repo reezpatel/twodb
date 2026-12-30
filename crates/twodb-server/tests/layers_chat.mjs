@@ -74,7 +74,7 @@ await browser(async (b) => {
   // As on a phone: the panel lies over the board.
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await open(`/layers/b/${board}`);
-  await press("Chat, text, comments and changes");
+  await press("Chat, comments and changes");
   await t.tab("Chat");
   await see("Ask the agent");
   same("nothing is wider than the phone", await run(`document.documentElement.scrollWidth <= 390`), true);
