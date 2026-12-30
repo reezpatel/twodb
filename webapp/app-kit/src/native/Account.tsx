@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, CopyField, FormDialog, Row, Rows, Section, Stack, Text } from "@twodb/blocks";
+import { Alert, Button, CopyField, Field, FormDialog, Row, Rows, Section, Select, Stack, Text } from "@twodb/blocks";
 import { useState } from "react";
 import { codeOf, HostError, localZone, messageOf, shows } from "../lib/index.ts";
 import { ask, type Home, type Refused, type Sync } from "./bridge.ts";
@@ -7,7 +7,7 @@ import { syncLine } from "./texts.ts";
 
 const nothing = () => {};
 /** Who is signed in where, with the ways to add a workspace and to leave one. */
-export function AccountDialog({ homes, home, sync, version, onAdd, onClose }: { homes: Home[]; home: Home; sync?: Sync; version: string; onAdd: () => void; onClose: () => void }) {
+export function AccountDialog({ homes, home, sync, version, onWorkspace, onAdd, onClose }: { homes: Home[]; home: Home; sync?: Sync; version: string; onWorkspace: (id: string) => void; onAdd: () => void; onClose: () => void }) {
   const [leave, setLeave] = useState<Home>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -19,7 +19,10 @@ export function AccountDialog({ homes, home, sync, version, onAdd, onClose }: { 
   };
   if (leave) return <SignOut home={leave} onClose={() => setLeave(undefined)} />;
   return (
-    <FormDialog open onOpenChange={onClose} title="Account" size="lg" submitLabel="" hideSubmit cancelLabel="Close" error={problem} onSubmit={nothing}>
+    <FormDialog open onOpenChange={onClose} title="Workspaces and sync" size="lg" submitLabel="" hideSubmit cancelLabel="Close" error={problem} onSubmit={nothing}>
+      <Field label="Current workspace">
+        <Select aria-label="Current workspace" value={home.id} onValueChange={onWorkspace} options={homes.map((h) => ({ value: h.id, label: h.workspace || h.server }))} searchable={homes.length > 8} />
+      </Field>
       <Section
         level={2}
         title="Workspaces on this device"

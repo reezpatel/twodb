@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { Alert, Button, CenteredPage, FormDialog, Stack, Text } from "@twodb/blocks";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, useNavigate } from "react-router";
+import { BrowserRouter } from "react-router";
 import { changed } from "../data.ts";
 import { messageOf, type Me, type Space, type SpaceId } from "../lib/index.ts";
 import { Place } from "../Place.tsx";
@@ -21,7 +21,7 @@ export interface NativeScreenProps<H> {
   me: Me;
   /** The selected ones; at least one. */
   spaces: Space[];
-  /** Above the menu: choosing the workspace and the spaces. */
+  /** Above the menu: choosing the spaces for apps that use them. */
   above: ReactNode;
   /** What the user should know about the sync, above the screens. */
   notice: ReactNode;
@@ -87,6 +87,7 @@ function App<H>({ app }: { app: NativeApp<H> }) {
   /** Stays until it was read, as it can say that something was lost. */
   const [gone, setGone] = useState<string[]>([]);
   const choose = useCallback((id: string) => {
+    setAccount(false);
     kept.set("workspace", id);
     setChosen(id);
   }, []);
@@ -135,11 +136,11 @@ function App<H>({ app }: { app: NativeApp<H> }) {
   let page: ReactNode = null;
   if (homes.error && !all) page = <Problem name={app.name} of={homes.error} again={() => void homes.refetch()} />;
   else if (all && (adding || !here)) page = <SignIn about={app.about} problem={failed} onBack={here ? () => setAdding(false) : undefined} />;
-  else if (all && here) page = <Workspace key={here.id} app={app} home={here} all={all} onChange={choose} onSignIn={add} onAccount={() => setAccount(true)} />;
+  else if (all && here) page = <Workspace key={here.id} app={app} home={here} onSignIn={add} onAccount={() => setAccount(true)} />;
   return (
     <>
       {page}
-      {all && here && account ? <Account homes={all} home={here} version={about.data?.version ?? ""} onAdd={add} onClose={() => setAccount(false)} /> : null}
+      {all && here && account ? <Account homes={all} home={here} version={about.data?.version ?? ""} onWorkspace={choose} onAdd={add} onClose={() => setAccount(false)} /> : null}
       {gone.length ? (
         <FormDialog open onOpenChange={() => setGone([])} title="A workspace is no longer on this device" submitLabel="" hideSubmit cancelLabel="Close" onSubmit={() => {}}>
           {gone.map((text) => (
@@ -152,7 +153,7 @@ function App<H>({ app }: { app: NativeApp<H> }) {
   );
 }
 
-function Account(p: { homes: Home[]; home: Home; version: string; onAdd: () => void; onClose: () => void }) {
+function Account(p: { homes: Home[]; home: Home; version: string; onWorkspace: (id: string) => void; onAdd: () => void; onClose: () => void }) {
   return <AccountDialog {...p} sync={useSync(p.home.id)} />;
 }
 
@@ -213,14 +214,11 @@ function useSync(home: string) {
 interface WorkspaceProps<H> {
   app: NativeApp<H>;
   home: Home;
-  all: Home[];
-  onChange: (id: string) => void;
   onSignIn: () => void;
   onAccount: () => void;
 }
-function Workspace<H>({ app, home, all, onChange, onSignIn, onAccount }: WorkspaceProps<H>) {
+function Workspace<H>({ app, home, onSignIn, onAccount }: WorkspaceProps<H>) {
   const client = useQueryClient();
-  const navigate = useNavigate();
   const { toast } = useToasts();
   const sync = useSync(home.id);
   const get = <T,>(method: string) => ask<T>("call", { home: home.id, method, params: {}, spaces: [] });
@@ -245,24 +243,20 @@ function Workspace<H>({ app, home, all, onChange, onSignIn, onAccount }: Workspa
     const options: NativeHostOptions = {
       onSaved: (name) => say.current(`“${name}” is in your downloads.`, { action: { label: "Show", undoes: false, run: () => void ask("show_file", { name }).catch(() => {}) } }),
       onProblem: (e) => say.current(messageOf(e), { tone: "error" }),
+      server: home.server,
     };
     return app.host(home.id, key.split(" ").filter(Boolean), options);
-  }, [app, home.id, key]);
+  }, [app, home.id, home.server, key]);
 
   // What is in memory belongs to the other workspace or spaces.
   const forget = () => client.removeQueries({ predicate: ({ queryKey: [k] }) => !OWN.includes(k as string) });
-  const switchTo = (id: string) => {
-    forget();
-    void navigate("/", { replace: true });
-    onChange(id);
-  };
   const choose = (ids: SpaceId[]) => {
     const next = ids.length === known?.length ? [] : ids;
     kept.set(`spaces ${home.id}`, next.join(" "));
     forget();
     setChosen(next);
   };
-  const above = <Place workspaces={all.map((h) => ({ id: h.id, name: h.workspace || h.server }))} workspace={home.id} onWorkspace={switchTo} {...(app.usesSpaces === false ? {} : { spaces: known ?? [], selected, onSpaces: choose })} />;
+  const above = app.usesSpaces === false ? null : <Place spaces={known ?? []} selected={selected} onSpaces={choose} />;
 
   if (!me.data || (app.usesSpaces !== false && !known?.length)) {
     const wrong = home.problem ?? me.error ?? spaces.error;
@@ -273,7 +267,7 @@ function Workspace<H>({ app, home, all, onChange, onSignIn, onAccount }: Workspa
         of={wrong ? new Error(wrong.message) : new Error("You are in no space of this workspace.")}
         again={() => void Promise.all(["homes", "workspace"].map((k) => client.invalidateQueries({ queryKey: [k] })))}
       >
-        {all.length > 1 ? above : null}
+        {above}
         {sync?.signed_out ? <Button onClick={onSignIn}>Sign in again</Button> : null}
         <Button variant="quiet" onClick={onAccount}>
           Account

@@ -321,7 +321,13 @@ try {
     }
     await checkAxe(`${width}px settings`);
   }
-  console.log("Fincal real hub: account/transaction create and edit, transaction details, all responsive routes, and axe checks passed.");
+  await open("/calculators", 390, 844);
+  await click("Add transaction");
+  await waitFor("document.querySelector('[data-slot=dialog-content]')", "mobile transaction dialog");
+  const gutter = await evaluate("(() => { const r = document.querySelector('[data-slot=dialog-content]').getBoundingClientRect(); return { left:r.left, right:innerWidth-r.right, width:r.width, viewport:innerWidth }; })()");
+  assert.ok(gutter.left >= 11.5 && gutter.right >= 11.5, `mobile dialog keeps a 12px gutter: ${JSON.stringify(gutter)}`);
+  await click("Close");
+  console.log("Fincal real hub: account/transaction create and edit, transaction details, all responsive routes, axe checks and mobile dialog gutters passed.");
 } finally {
   socket?.close();
   const serverExited = new Promise((resolve) => server.once("exit", resolve));

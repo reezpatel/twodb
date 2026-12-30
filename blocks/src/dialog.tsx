@@ -35,7 +35,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 }
 
 const dialogContentVariants = cva(
-  "fixed top-1/2 left-1/2 z-50 grid w-full grid-cols-[minmax(0,1fr)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[10px] border border-outline bg-elevation-2 p-6 shadow-2xl",
+  "fixed top-1/2 left-1/2 z-50 grid w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] grid-cols-[minmax(0,1fr)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[10px] border border-outline bg-elevation-2 p-6 shadow-2xl",
   {
     variants: {
       size: { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl", app: "flex h-[min(820px,92vh)] w-[min(1240px,96vw)] max-w-none gap-0 overflow-hidden p-0", /** Near the top, so that it does not jump while the list below the field changes. */ find: "top-[12dvh] flex max-h-[min(30rem,70dvh)] w-[min(40rem,calc(100vw-1.5rem))] max-w-none translate-y-0 flex-col gap-0 overflow-hidden p-0" },
