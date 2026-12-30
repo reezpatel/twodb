@@ -1,13 +1,15 @@
 # twodb-hub
 
-The website of a TwoDB server. People sign in here, for the hub itself or for an app, and manage their workspaces, account and server. A thin ribbon shows the icons of all installed plugins. Those that are registered here open beside it, such as TwoRouter; the others are websites of their own.
+The website of a TwoDB server. People sign in here, for the hub itself or for an app, and manage their workspaces, account and server. A thin ribbon shows the icons of all installed plugins. Those that are registered here open beside it, such as TwoRouter; the others are websites of their own. Its first icon and the menu's **Your workspaces** open the Workspaces dialog; the user icon at the bottom opens one menu with the workspaces, personal settings, server settings and sign out.
 
 | Page | For |
 |---|---|
 | `/sign-in` | Everybody: passkey, login provider, recovery code, invite. Also opened by apps |
-| `/workspaces` | The first page: all workspaces of the user, their spaces, adding and inviting people |
-| `/w/<workspace>` | Its first page: the apps and everything else in it |
-| `/w/<workspace>/..` | Spaces, members and invites, API keys, settings |
+| `/workspaces/<workspace>/<page>` | The first page: the **Workspaces** dialog on the open workspace, with Spaces, Members, API keys and its Settings at the left. One workspace at a time; another one is chosen in the menu of the user icon |
+| `/workspaces` | Without a workspace: the list, and making the first one |
+| `/settings/account` | The **Settings** dialog: the account, and for super admins Users, Workspaces, Plugins and Log (`/settings/<page>`) |
+| `/w/<workspace>` | Inside a workspace: a card for every app |
+| `/w/<workspace>/..` | Spaces, members and invites, API keys, settings, machines |
 | `/w/<workspace>/<plugin>/..` | A plugin inside the hub, such as [TwoRouter](../tworouter-ui/README.md). What follows is up to the plugin. Hidden while it is switched off |
 | `/account` | Name, ways to sign in, recovery codes, devices |
 | `/admin/..` | Super admins: users, workspaces, plugins, log |

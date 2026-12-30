@@ -4,6 +4,17 @@ import { browser } from "./browser.mjs";
 const { URL_START, CHALLENGE, SETUP, MODELS } = process.env;
 await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choose, open, at, picture, copied, control, rpc }) => {
   // The first user.
+  // The user icon at the bottom of the ribbon opens workspaces and settings in one menu.
+  const user = `${JSON.stringify("Root <b>x</b> · workspaces and settings")}`;
+  const userButton = "[data-slot=ribbon-shell] nav button";
+  /** Closes the open dialog. It goes to the first page, which is the Workspaces dialog of the open workspace. */
+  const closeDialog = async () => {
+    await until("a close button", `!!document.querySelector('[data-slot=dialog-close-x]')`);
+    await run(`document.querySelector('[data-slot=dialog-close-x]').click()`);
+    await until("the dialog changing", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(mine)})`);
+  };
+  const menu = "[role=menuitem]";
+  const radio = "[role=menuitemradio]";
   await open("/");
   await at("/sign-in");
   await see("Set up this server");
@@ -15,25 +26,27 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await type("Setup code", SETUP);
   await press("Create account with a passkey");
   await see("Root <b>x</b>"); // not read as HTML
-  await see("General");
-  await at("/workspaces");
+  // The first page is the Workspaces dialog on the open workspace, at its settings.
   const mine = "Root <b>x</b>'s workspace";
-  await until("Publish in the workspace apps", `document.querySelector("main")?.innerText.includes("Publish")`);
-  await until("TwoDrive in the workspace apps", `document.querySelector("main")?.innerText.includes("TwoDrive")`);
+  await until("the Workspaces dialog", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(mine)})`);
+  const workspace = await run("location.pathname.split('/')[2]");
+  if (!workspace) throw new Error("the first page is not a workspace");
   await until("the menu", `(() => { const m = document.querySelector("aside"); return !m.inert && m.getBoundingClientRect().width > 200 && getComputedStyle(m).opacity === "1"; })()`);
+  const dialogNav = "[role=dialog] nav button";
 
-  // Spaces, on the first page and on that of the workspace.
-  await press("New space in " + mine);
+  // Spaces, in the dialog. The dialog is closed with Escape, and lands on the workspace.
+  await press("Spaces", dialogNav);
+  await at(`/workspaces/${workspace}/spaces`);
+  await press("New space");
   await type("Name", "Garden");
   await press("Create");
-  await press(`Rename Garden in ${mine}`);
+  await press("Rename Garden");
   await type("Name", "Yard");
   await press("Save");
-  await press(`Delete Yard in ${mine}`);
+  await press("Delete Yard");
   await see("Nothing is lost");
   await press("Delete");
   await until("the space being deleted", `!document.querySelector('[aria-label^="Delete Yard"]')`);
-  await press("Spaces");
   await press("New space");
   await type("Name", "Work");
   await press("Create");
@@ -50,7 +63,8 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await until("the space being deleted", `!document.querySelector('[aria-label="Delete Job"]')`);
 
   // An API key works, until it is revoked.
-  await press("API keys");
+  await press("API keys", dialogNav);
+  await at(`/workspaces/${workspace}/keys`);
   await see("No keys yet");
   await press("New key");
   await type("Name", "Script");
@@ -79,8 +93,6 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Close", "button:not([data-slot=dialog-close-x])");
 
   // Publish is a plugin inside the same hub. Its old standalone address keeps working.
-  const workspace = await run("location.pathname.match(/^\\/w\\/([^/]+)/)?.[1]");
-  if (!workspace) throw new Error("the current workspace was not found");
   await open("/publish?workspace=" + workspace);
   await at(`/w/${workspace}/publish`);
   await see("Ship a folder. Get a fast, reliable home on the web.");
@@ -93,16 +105,20 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await picture("publish-empty");
 
   // TwoRouter: an account at a provider.
-  await press("Home", "[aria-label=\"Apps\"] a");
   await press("TwoRouter", "[aria-label=\"Apps\"] a");
   await see("No connections yet");
   await until("the way at the top", `document.querySelector('[aria-label="Where you are"]').innerText.replace(/\\s+/g, " ") === "TwoRouter Connections"`);
   await until("the title", `document.title.startsWith("Connections · TwoRouter")`);
   const ribbon = '[aria-label="Apps"] a';
   await until("the open app in the ribbon", `document.querySelector('[aria-label="Apps"] [aria-current]').getAttribute("aria-label") === "TwoRouter"`);
-  await press("Home", ribbon);
+  // Home is a card for every app.
+  await open(`/w/${workspace}`);
+  await until("the cards", `document.querySelectorAll("[data-slot=item-card]").length > 3`);
   await see("Everything in this workspace.");
+  if (!(await run(`document.querySelector('[data-slot=item-card] a[href$="/tworouter"]') !== null`))) throw new Error("TwoRouter has no card: " + (await run(`[...document.querySelectorAll('[data-slot=item-card]')].map((c) => c.querySelector('a')?.getAttribute('href')).join(', ')`)));
   await picture("home");
+  await press("TwoRouter", "[data-slot=item-card] a");
+  await at(`/w/${workspace}/tworouter`);
   await press("TwoRouter", ribbon);
   await see("No connections yet");
   await press("Usage", "aside button");
@@ -184,9 +200,10 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Delete");
   await see("No connections yet");
 
-  // The account.
-  await press("Your account");
-  await press("Account", "[role=menuitem]");
+  // The account, from the menu of the user icon.
+  await press("Root <b>x</b> · workspaces and settings", userButton);
+  await press("Personal settings", menu);
+  await at("/settings/account");
   await see("Ways to sign in");
   await press("Passkey");
   await see("This device has a passkey for you already.");
@@ -203,44 +220,72 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Allow");
   await see("The device is signed in.");
   await picture("account");
-  await press("Your workspaces", "aside button");
-  await until("Home in the ribbon", `document.querySelector('[aria-label="Apps"] [aria-current]').getAttribute("aria-label") === "Home"`);
+  // A new workspace, from the settings of the open one. Closing the dialog lands there.
+  await closeDialog();
+  await at(`/workspaces/${workspace}/settings`);
+  await until("the Workspaces dialog again", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(mine)})`);
   await press("New workspace");
   await type("Name", "Family");
+  await run(`new Promise((r) => setTimeout(r, 300))`);
+  const before = await run(`JSON.stringify({ dialogs: document.querySelectorAll('[role=dialog]').length, inputs: [...document.querySelectorAll('[role=dialog] input')].map((i) => i.value), creates: [...document.querySelectorAll('[role=dialog] button')].filter((b) => b.textContent.trim() === 'Create').map((b) => b.disabled) })`);
   await press("Create");
-  await press("Options for Family");
-  await press("Make default");
-  await until("the new default", `[...document.querySelectorAll("h3")].some((h) => h.textContent.includes("Family") && h.textContent.includes("Default"))`);
-  await press("Options for Family");
+  await run(`new Promise((r) => setTimeout(r, 1200))`);
+  const after = await run(`JSON.stringify({ toasts: [...document.querySelectorAll('[data-slot=toast], [data-slot=toaster] li, [role=status]')].map((t) => t.textContent.trim()).slice(0, 4), dialogs: document.querySelectorAll('[role=dialog]').length, title: document.querySelector('[role=dialog] [data-slot=dialog-title]')?.textContent })`);
+  // The dialog covers the ribbon; closing it lands on the open workspace's page, without a dialog.
+  await open(`/w/${workspace}`);
+  await until("Family known", `document.body.innerText.includes("Family")`, ).catch(() => {});
+  await press("Root <b>x</b> · workspaces and settings", userButton);
+  await run(`new Promise((r) => setTimeout(r, 500))`);
+  const menuItems = await run(`[...document.querySelectorAll('[role=menu] [role=menuitemradio], [role=menu] [role=menuitem]')].map((i) => i.textContent.trim()).join(' | ')`);
+  if (!menuItems.includes("Family")) throw new Error("Family is not in the menu: " + menuItems);
+  await press("Family", radio);
+  await until("Family's Home", `location.pathname.startsWith("/w/") && location.pathname !== ${JSON.stringify(`/w/${workspace}`)} && document.body.innerText.includes("Everything in this workspace.")`);
+  const family = await run("location.pathname.split('/')[2]");
+  if (!family || family === workspace) throw new Error("Family was not opened: " + family);
+  // Its settings, in the dialog: the default workspace, and the name.
+  await press("Your workspaces", "aside button");
+  await at(`/workspaces/${family}/settings`);
+  await until("Family's dialog", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Family")`);
+  await press("Default workspace", "[role=switch]");
+  await until("the new default", `document.querySelector('[role=switch][aria-label="Default workspace"]').getAttribute("aria-checked") === "true"`);
   await press("Rename");
   await type("Name", "Our family");
   await press("Save");
   await see("Our family");
-  await press("Options for Our family");
   await press("Rename");
   await type("Name", "Family");
   await press("Save");
   await gone("Our family");
-  await press("Add somebody to Family");
+  // Its members.
+  await press("Members", dialogNav);
+  await at(`/workspaces/${family}/members`);
+  await press("Add");
   await see("Everybody with an account on this server is a member already.");
   await press("Close", "button:not([data-slot=dialog-close-x])");
   await picture("workspaces");
-  // Another workspace, on the same page.
-  await press("Open TwoRouter in Family");
+  // An app in it, from a card on its Home.
+  await open(`/w/${family}`);
+  await press("TwoRouter", "[data-slot=item-card] a");
+  await at(`/w/${family}/tworouter`);
   await see("No connections yet");
-  const family = await run("location.pathname");
-  await press("Workspace: Family");
-  await press(mine, "[role=menuitemradio]");
-  await until("the same page there", `location.pathname !== ${JSON.stringify(family)} && location.pathname.endsWith("/tworouter")`);
+  // Switching workspace in the menu keeps the page.
+  await press("Root <b>x</b> · workspaces and settings", userButton);
+  await press(mine, radio);
+  await until("the same page there", `location.pathname === ${JSON.stringify(`/w/${workspace}/tworouter`)}`);
   await see("No connections yet");
   // Also one that does not exist, and an app that is not there.
-  await open(family + "/connections/wrong");
+  await open(`/w/${family}/tworouter/connections/wrong`);
   await see("There is no such connection");
-  await open(family.replace("tworouter", "nothing"));
+  await open(`/w/${family}/nothing`);
   await see("There is no such app here");
-  await press("Home", ribbon);
-  await press("Your workspaces", "aside button");
-  await press("Members of Family");
+  // Back to Family, and its members in the dialog.
+  await press("Root <b>x</b> · workspaces and settings", userButton);
+  await press("Family", radio);
+  await until("Family", `location.pathname === ${JSON.stringify(`/w/${family}/nothing`)}`);
+  await open(`/workspaces/${family}/settings`);
+  await until("Family's dialog", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Family")`);
+  await press("Members", dialogNav);
+  await at(`/workspaces/${family}/members`);
 
   // An invite, and somebody else in the same browser.
   await press("Invite");
@@ -250,26 +295,38 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Close", "button:not([data-slot=dialog-close-x])");
   await see("Open invites");
   await picture("members");
-  await press("Users");
+  // The server, for super admins, in the submenu of Server settings. The Settings dialog covers the ribbon, so it is closed first.
+  const server = async (page) => {
+    if (await run(`!!document.querySelector('[role=dialog]')`)) await open(`/w/${family}`);
+    await press("Root <b>x</b> · workspaces and settings", userButton);
+    await until("Server settings", `${find} (() => { const t = [...document.querySelectorAll("[data-slot=dropdown-menu-sub-trigger]")].find((e) => e.textContent.trim() === "Server settings"); if (!t) return false; t.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" })); return true; })()`);
+    await press(page, "[role=menu] [role=menuitem]");
+  };
+  await server("Users");
+  await at("/settings/users");
   await see("Everybody with an account");
   await picture("users");
-  await press("Workspaces");
+  await server("Workspaces");
+  await at("/settings/workspaces");
   await see("Family");
-  await press("Plugins");
+  await server("Plugins");
+  await at("/settings/plugins");
   await see("example");
   await picture("plugins");
   await press("example", "[role=switch]");
   await see("Switch off example?");
   await press("Switch off");
   await see("Off. Its data stays.");
-  await press("Log");
+  await server("Log");
+  await at("/settings/log");
   await see("plugin.disabled");
   await picture("log");
-  await press("Your account");
-  await press("Sign out", "[role=menuitem]");
+  await open(`/w/${family}`);
+  await press("Root <b>x</b> · workspaces and settings", userButton);
+  await press("Sign out", menu);
   await see("Sign in to TwoDB");
   await picture("sign-in");
-  await open("/admin/users");
+  await open("/settings/users");
   await at("/sign-in");
 
   await open(new URL(invite).pathname + new URL(invite).hash);
@@ -279,36 +336,44 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await type("Your name", "Ben");
   await press("Create account with a passkey");
   await see("Ben's workspace");
-  await open("/admin/users");
-  await at("/workspaces");
-  await gone("New space in Family");
-  await press("Members of Family");
+  // Ben's own workspace opens first. Family is reached by switching to it, then its dialog.
+  await until("Ben's dialog", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Ben's workspace")`);
+  await open(`/workspaces/${family}/settings`);
+  await until("Family's settings", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Family")`);
+  await gone("New space");
+  await press("Members", dialogNav);
+  await at(`/workspaces/${family}/members`);
   await see("Invite");
   if (await run(`${find} !!named("button", "Add")`)) throw new Error("a member can add somebody");
   await press("Leave");
   await press("Leave");
-  await at("/workspaces");
+  // Back at Ben's own workspace, and Family is nowhere any more.
+  await until("Ben's own workspace again", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Ben's workspace")`);
+  await until("Family gone from the dialog", `!document.querySelector('[role=dialog]').innerText.includes("Family")`);
+  const bens = await run("location.pathname.split('/')[2]");
+  await open(`/w/${bens}`);
+  await press("Ben · workspaces and settings", userButton);
   await gone("Family");
-  await press("Your account");
-  await press("Sign out", "[role=menuitem]");
+  await press("Sign out", menu);
   await see("Sign in to TwoDB");
 
   // The recovery code, and back to where it began.
-  await open("/sign-in?back=/account");
+  await open("/sign-in?back=/settings/account");
   await press("Lost your passkey?");
   await type("Recovery code", code);
   await press("Use the recovery code");
-  await at("/account");
+  await at("/settings/account");
   await see("7 left");
 
   // Ben is added again, without an invite.
-  await open("/workspaces");
-  await press("Add somebody to Family");
+  await open(`/workspaces/${workspace}/members`);
+  await press("Add");
   await choose("Choose somebody", "Ben");
   await picture("add");
   await press("Add");
   await see("The person was added.");
-  await see("2 members");
+  await see("Ben");
+  await until("Ben in the list", `document.querySelector('[role=dialog]').innerText.includes("Ben")`);
 
   // Never to another site.
   await open("/sign-in?back=" + encodeURIComponent("//evil.org/x"));
@@ -337,24 +402,30 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
 
   // On a phone.
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await open("/account");
+  await open("/settings/account");
   await see("Ways to sign in");
   if (await run("document.documentElement.scrollWidth > innerWidth")) throw new Error("it is too wide for a phone");
   await picture("phone");
-  await open("/workspaces");
-  await see("2 members");
+  await open(`/workspaces/${workspace}/members`);
+  await see("Ben");
   await picture("phone-workspaces");
-  await press("Family");
+  await open(`/w/${workspace}`);
   await see("Everything in this workspace.");
   await picture("phone-home");
-  await press("Your account");
+  await press("Root <b>x</b> · workspaces and settings", userButton);
   await picture("phone-account");
-  await press("Account", "[role=menuitem]");
+  await press("Personal settings", menu);
   await see("Ways to sign in");
+  // The dialog takes the phone's whole screen; its nav is a row above the page.
+  if (await run(`document.querySelector('[role=dialog] nav').getBoundingClientRect().top < document.querySelector('[role=dialog] [data-slot=page-header]').getBoundingClientRect().top`) === false) throw new Error("the nav is not above the page");
+  await picture("phone-settings");
+  await open(`/w/${workspace}`);
   await press("Show menu");
   await picture("phone-menu");
   await press("Your workspaces", "aside button");
-  await until("the menu closing", `!!document.querySelector("aside[inert]")`);
+  await until("the dialog on the phone", `!!document.querySelector('[role=dialog]') && !document.querySelector("aside:not([inert])")`);
+  await picture("phone-workspaces-dialog");
+  await open(`/w/${workspace}`);
   await press("TwoRouter", ribbon);
   await see("No connections yet");
   await until("the open app in sight", `(() => { const r = document.querySelector('[aria-label="Apps"] [aria-current]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`);
@@ -374,9 +445,7 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await until("OpenAI being chosen", `${find} !!named("[role=combobox]", "OpenAI")`);
   await picture("phone-router-add");
   await press("Cancel");
-  await press("Home", ribbon);
-  await press("Show menu");
-  await press("Users", "aside button");
+  await open("/settings/users");
   await see("Everybody with an account");
-  await until("the menu closing", `!!document.querySelector("aside[inert]")`);
+  await picture("phone-users");
 });

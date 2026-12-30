@@ -16,7 +16,9 @@ async fn the_hub_in_a_browser() {
     let port = listener.local_addr().unwrap().port();
     let settings = settings(folder.path(), port, &[("ALLOW_REGISTRATION", "false"), ("TWODB_PRIVATE_HOSTS", "127.0.0.1")]);
     // The real browser covers an installed file store, so TwoDrive is present too.
-    let server = Server::new(settings, |k| twodb_server::plugins(common::plugins(k)).files(twodb_sdk_test::MemoryFiles::default())).await.unwrap_or_else(|e| panic!("{e:?}"));
+    let server = Server::new(settings, |k| twodb_server::plugins(common::plugins(k)).files(twodb_sdk_test::MemoryFiles::default()))
+        .await
+        .unwrap_or_else(|e| panic!("{e:?}"));
     let (s, code) = (server.clone(), server.identity().setup_code().await.unwrap().unwrap());
     let running = tokio::spawn(async move { s.run(listener, std::future::pending()).await });
     // Without it, browsers that know the app that used the domain before keep showing that app.
@@ -29,10 +31,13 @@ async fn the_hub_in_a_browser() {
     let (i, control) = (server.identity().clone(), TcpListener::bind("127.0.0.1:0").await.unwrap());
     let control_port = control.local_addr().unwrap().port();
     let helper = axum::Router::new()
-        .route("/later", axum::routing::post({
-            let i = i.clone();
-            async move || i.move_time(std::time::Duration::from_secs(11 * 60))
-        }))
+        .route(
+            "/later",
+            axum::routing::post({
+                let i = i.clone();
+                async move || i.move_time(std::time::Duration::from_secs(11 * 60))
+            }),
+        )
         .route("/pair", axum::routing::post(async move || i.start_pairing("Tablet").code));
     tokio::spawn(async move { axum::serve(control, helper).await });
 
@@ -53,12 +58,21 @@ async fn the_hub_in_a_browser() {
 fn challenge(verifier: &str) -> String {
     const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let bits: String = Sha256::digest(verifier).iter().map(|b| format!("{b:08b}")).collect();
-    bits.as_bytes().chunks(6).map(|c| LETTERS[usize::from_str_radix(&format!("{:0<6}", std::str::from_utf8(c).unwrap()), 2).unwrap()] as char).collect()
+    bits.as_bytes()
+        .chunks(6)
+        .map(|c| LETTERS[usize::from_str_radix(&format!("{:0<6}", std::str::from_utf8(c).unwrap()), 2).unwrap()] as char)
+        .collect()
 }
 
 /// A server with models, for TwoRouter.
 async fn models() -> String {
-    use axum::{Json, body::Bytes, http::{HeaderMap, StatusCode}, response::IntoResponse, routing::{get, post}};
+    use axum::{
+        Json,
+        body::Bytes,
+        http::{HeaderMap, StatusCode},
+        response::IntoResponse,
+        routing::{get, post},
+    };
     use futures_util::StreamExt;
     use serde_json::{Value, json};
     let chat = async |h: HeaderMap, Json(v): Json<Value>| {
@@ -73,12 +87,20 @@ async fn models() -> String {
             let p = piece(json!({ "choices": [{ "delta": { "content": if words == 1 { format!("You said <i>{said}</i>") } else { format!("{n} ") } } }] }));
             async { tokio::time::sleep(std::time::Duration::from_millis(20)).await; p }
         });
-        let end = futures_util::stream::iter([piece(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "usage": { "prompt_tokens": 1200, "completion_tokens": 34 } }))]);
+        let end = futures_util::stream::iter([piece(
+            json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "usage": { "prompt_tokens": 1200, "completion_tokens": 34 } }),
+        )]);
         ([("content-type", "text/event-stream")], axum::body::Body::from_stream(first.chain(all).chain(end))).into_response()
     };
-    let list = async || Json(json!({ "data": (0..120).map(|n| json!({ "id": format!("model-{n:03}"), "context_length": 128000, "pricing": { "prompt": "0.000003", "completion": "0.000015" } })).collect::<Vec<_>>() }));
+    let list = async || {
+        Json(
+            json!({ "data": (0..120).map(|n| json!({ "id": format!("model-{n:03}"), "context_length": 128000, "pricing": { "prompt": "0.000003", "completion": "0.000015" } })).collect::<Vec<_>>() }),
+        )
+    };
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/v1", l.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(l, axum::Router::new().route("/v1/models", get(list)).route("/v1/chat/completions", post(chat))).await });
+    tokio::spawn(async move {
+        axum::serve(l, axum::Router::new().route("/v1/models", get(list)).route("/v1/chat/completions", post(chat))).await
+    });
     url
 }

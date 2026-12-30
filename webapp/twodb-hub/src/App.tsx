@@ -16,6 +16,7 @@ import { WorkspacesPage } from "./pages/WorkspacesPage.tsx";
 import { Frame } from "./parts/Frame.tsx";
 import { PluginPage } from "./parts/PluginPage.tsx";
 import { AdminOnly, Shell, Workspace } from "./parts/Shell.tsx";
+import { First, WorkspacePage } from "./parts/DialogFrame.tsx";
 
 export function App() {
   return (
@@ -24,8 +25,24 @@ export function App() {
       <Route element={<Shell />}>
         <Route path="w/:workspace/:plugin/*" element={<PluginPage />} />
         <Route element={<Frame />}>
-          <Route index element={<Navigate to="/workspaces" replace />} />
+          <Route index element={<First />} />
+          {/* Without a workspace: the list, and making the first one. */}
           <Route path="workspaces" element={<WorkspacesPage />} />
+          {/* The two large dialogs (`Frame` draws them over these pages). Their pages are those of the hub. */}
+          <Route path="workspaces/:workspace/:page" element={<Workspace />}>
+            <Route index element={<WorkspacePage />} />
+          </Route>
+          <Route path="settings">
+            <Route index element={<Navigate to="account" replace />} />
+            <Route path="account" element={<AccountPage />} />
+            {/* The server, for super admins only; `AdminOnly` sends the others to the account. */}
+            <Route element={<AdminOnly to="/settings/account" />}>
+              <Route path="users" element={<AdminUsers />} />
+              <Route path="workspaces" element={<AdminWorkspaces />} />
+              <Route path="plugins" element={<AdminPlugins />} />
+              <Route path="log" element={<AdminLog />} />
+            </Route>
+          </Route>
           <Route path="w/:workspace" element={<Workspace />}>
             <Route index element={<HomePage />} />
             <Route path="spaces" element={<SpacesPage />} />
@@ -37,14 +54,10 @@ export function App() {
               <Route path="jobs/:job" element={<JobPage />} />
             </Route>
           </Route>
-          <Route path="account" element={<AccountPage />} />
-          <Route path="admin" element={<AdminOnly />}>
-            <Route index element={<Navigate to="users" replace />} />
-            <Route path="users" element={<AdminUsers />} />
-            <Route path="workspaces" element={<AdminWorkspaces />} />
-            <Route path="plugins" element={<AdminPlugins />} />
-            <Route path="log" element={<AdminLog />} />
-          </Route>
+          <Route path="account" element={<Navigate to="/settings/account" replace />} />
+          {/* Old addresses of the server pages. */}
+          <Route path="admin" element={<Navigate to="/settings/users" replace />} />
+          <Route path="admin/:page" element={<AdminOnly />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

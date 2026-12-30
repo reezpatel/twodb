@@ -98,7 +98,7 @@ export function AccountPage() {
           ))}
           <Row
             title="Browsers"
-            description="This website, wherever you are signed in to it"
+            description="Every browser you are signed in to, this one included"
             actions={
               <Button size="sm" variant="secondary" onClick={() => setOpen("everywhere")}>
                 Sign out everywhere
@@ -121,7 +121,7 @@ export function AccountPage() {
             navigate("/sign-in?new");
           }}
         >
-          Also of this one. Apps stay signed in.
+          Every browser, this one included. Apps stay signed in. To leave only this browser, use “Sign out” in the menu at the bottom.
         </AskDialog>
       ) : null}
       {typeof open === "object" && "login" in open ? (
