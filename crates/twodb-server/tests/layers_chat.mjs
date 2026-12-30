@@ -69,6 +69,7 @@ await browser(async (b) => {
   await see("Ask the agent");
   await gone("I drew the checkout.");
   await t.dark(true);
+  await t.wait(300);
   await look("layers-chat-dark");
   // As on a phone: the panel lies over the board.
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
