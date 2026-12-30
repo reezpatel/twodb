@@ -6,6 +6,7 @@ version.workspace = true
 publish = false
 
 [dependencies]
+agent-api.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 twodb-contract.workspace = true

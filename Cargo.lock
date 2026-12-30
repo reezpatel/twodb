@@ -4393,26 +4393,39 @@ dependencies = [
 name = "layers"
 version = "0.1.0"
 dependencies = [
+ "agent-api",
+ "agent-core",
+ "agent-mcp",
+ "async-trait",
  "base64 0.22.1",
+ "decode",
+ "decode-api",
+ "decode-core",
  "futures-util",
  "getrandom 0.3.4",
  "layers-api",
  "layers-core",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tokio",
  "tracing",
+ "twodb-agent",
  "twodb-contract",
  "twodb-kernel",
  "twodb-sdk",
  "twodb-sdk-test",
+ "tworouter",
+ "tworouter-api",
+ "tworouter-core",
 ]
 
 [[package]]
 name = "layers-api"
 version = "0.1.0"
 dependencies = [
+ "agent-api",
  "serde",
  "serde_json",
  "twodb-contract",

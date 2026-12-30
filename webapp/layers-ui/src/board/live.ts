@@ -17,7 +17,7 @@ export function useBoard(id: BoardInfo["id"], ended?: (e: unknown) => void) {
   const onEnd = useRef(ended);
   onEnd.current = ended;
   useEffect(() => {
-    const all = () => void changed(client, "board", "comments", "changes");
+    const all = () => void changed(client, "board", "comments", "changes", "chat");
     const { end, tryNow } = listen(host, id, {
       online: setOnline,
       onError: (e) => {
@@ -29,6 +29,7 @@ export function useBoard(id: BoardInfo["id"], ended?: (e: unknown) => void) {
         if (news === "Ready" || news === "LoadAgain") all();
         else if (news === "Board") void changed(client, "board");
         else if (news === "Comments") void changed(client, "comments");
+        else if (news === "Chat") void changed(client, "chat");
         else if (news === "StillHere") return;
         else if ("Here" in news) setHere(news.Here.users);
         else void changed(client, "board", "changes", "comments");

@@ -1,7 +1,8 @@
 id = "layers"
 version = "0.1.0"
 hosts = ["server"]
-capabilities = ["bus", "db", "http.inbound", "kv", "realtime", "scheduler"]
+requires = ["decode-api@^0", "tworouter-api@^0"]
+capabilities = ["act_as_user", "bus", "db", "http.fetch", "http.inbound", "kv", "queue", "realtime", "scheduler"]
 
 [scope]
 spaces = "multi"

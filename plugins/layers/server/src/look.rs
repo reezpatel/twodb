@@ -45,7 +45,7 @@ pub fn register(r: &mut Registrar<Layers>) {
     r.method(export);
 }
 
-async fn guide(_: Cx, r: ReadGuide) -> Result<Guide> {
+pub async fn guide(_: Cx, r: ReadGuide) -> Result<Guide> {
     let detail = match &r.kind {
         None => None,
         Some(kind) => {
@@ -60,7 +60,7 @@ async fn guide(_: Cx, r: ReadGuide) -> Result<Guide> {
     }
     Ok(Guide { how: HOW.into(), methods: methods(), types, detail })
 }
-async fn search_icons(_: Cx, r: SearchIcons) -> Result<Vec<String>> {
+pub async fn search_icons(_: Cx, r: SearchIcons) -> Result<Vec<String>> {
     let most = r.most.unwrap_or(20).min(100) as usize;
     slow(move || icons::search(&r.words, most).into_iter().map(|i| i.id()).collect()).await
 }
@@ -69,7 +69,7 @@ fn cut(text: &str, most: usize) -> String {
     let short: String = text.chars().take(most).collect();
     if short.len() < text.len() { short + " …" } else { short }
 }
-async fn describe(cx: Cx, r: Describe) -> Result<String> {
+pub async fn describe(cx: Cx, r: Describe) -> Result<String> {
     let key = r.key.clone();
     let (board, comments, all) = cx.db().tx(move |tx| Ok::<_, Error>((boards::board(tx, r.board)?, tx.count(CommentRow::query().filter(CommentRow::BOARD_ID.eq(r.board)).filter(CommentRow::ANSWER_TO.is_null()).filter(CommentRow::DONE.eq(false)).all_spaces())?, match &r.key {
         Some(k) => vec![diagrams::find(tx, r.board, k)?],
@@ -171,7 +171,7 @@ fn with_fonts(svg: &str) -> String {
     }
 }
 
-async fn picture(cx: Cx, r: GetPicture) -> Result<Picture> {
+pub async fn picture(cx: Cx, r: GetPicture) -> Result<Picture> {
     let shown = cx.db().tx(move |tx| shown(tx, r.board, r.key.as_deref())).await?;
     let bytes = shown.png(r.theme.as_deref(), r.pixels.unwrap_or(1600).clamp(64, 4096)).await?;
     Ok(Picture { kind: "image/png".into(), data: STANDARD.encode(bytes) })

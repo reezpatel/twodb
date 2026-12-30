@@ -114,6 +114,14 @@ pub fn register(r: &mut Registrar<Layers>) {
     r.table::<ChangeRow>();
     r.table::<CommentRow>();
     r.table::<LinkRow>();
+    r.table::<SetupRow>();
     r.search::<BoardRow>().text(BoardRow::NAME);
     r.search::<DiagramRow>().text(DiagramRow::TITLE).text(DiagramRow::TEXT).text(DiagramRow::WORDS);
+}
+/// What the agent is set up with: for the workspace, or for one board.
+#[table(visible = "server")]
+pub struct SetupRow {
+    pub id: Id<SetupRow>,
+    /// JSON of an `AgentConfig`.
+    pub config: String,
 }

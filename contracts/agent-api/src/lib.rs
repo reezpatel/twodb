@@ -36,12 +36,16 @@ pub struct ChatInfo {
 /// ```
 pub trait RunsAgents: twodb_contract::ContractInfo {
     type Run: Job<Contract = Self> + From<Id<Chat>> + Into<Id<Chat>>;
+    /// A chat is not only its owner's. Then the plugin has methods of its own, and each of them checks who may use the chat.
+    const SHARED: bool = false;
 }
 #[macro_export]
 macro_rules! runs_agents {
-    ($job:ident) => {
+    ($job:ident) => { $crate::runs_agents!($job, shared = false); };
+    ($job:ident, shared = $shared:literal) => {
         impl $crate::RunsAgents for Contract {
             type Run = $job;
+            const SHARED: bool = $shared;
         }
         impl From<::twodb_contract::Id<$crate::Chat>> for $job {
             fn from(chat: ::twodb_contract::Id<$crate::Chat>) -> Self { $job { chat } }

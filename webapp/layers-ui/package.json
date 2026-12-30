@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
+    "@twodb/agent-chat": "workspace:*",
     "@twodb/app-kit": "workspace:*",
     "@twodb/blocks": "workspace:*",
     "lucide-react": "^1.29.0"

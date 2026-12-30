@@ -153,5 +153,5 @@ macro_rules! row {
 const fn is_id(name: &str) -> bool {
     matches!(name.as_bytes(), b"id")
 }
-row!(ChatRow, Id<Chat>, "agent_chat", Visible::Owner, Some("user"), &[], ID id: Id<Chat>, false; USER user: UserId, true; TITLE title: String, false; CREATED created: i64, false; USED used: i64, false; LAST last: i64, false; SEEN seen: i64, false; NOW now: Json<Now>, false;);
+row!(ChatRow, Id<Chat>, "agent_chat", if C::SHARED { Visible::Server } else { Visible::Owner }, if C::SHARED { None } else { Some("user") }, &[], ID id: Id<Chat>, false; USER user: UserId, true; TITLE title: String, false; CREATED created: i64, false; USED used: i64, false; LAST last: i64, false; SEEN seen: i64, false; NOW now: Json<Now>, false;);
 row!(EntryRow, Id<Entry>, "agent_entry", Visible::Server, None, &[&["chat", "n"], &["chat", "kind", "n"]], ID id: Id<Entry>, false; CHAT chat: Id<Chat>, false; N n: i64, false; AT at: i64, false; ITEM item: String, false; KIND kind: String, false; LOG log: i64, false;);

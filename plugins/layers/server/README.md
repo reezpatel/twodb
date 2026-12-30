@@ -20,6 +20,16 @@ The plugin on the server. [`layers-core`](../core/README.md) turns the data of a
 - Changes with the same `request` are undone together, in one transaction, or not at all.
 - Drawings are saved with roles instead of colors, so another theme needs no new drawing. One that is saved stays as it is after an update of `layers-core`, until the diagram is changed.
 
+## The agent of a board
+
+Each board has one chat with an agent, shared by all members (`chat.rs`, on [`twodb-agent`](../../../crates/twodb-agent/README.md)).
+
+- Its tools (`agent.rs`) are the plugin's own methods, locked to that board. It has no others, apart from chosen MCP servers.
+- It acts with the rights of whoever asked. Each message carries the name of its author.
+- Model, thinking, instructions, skills, MCP servers and tools are set for the workspace; a board can override each of them.
+- In Decode it is the agent `layers/default`, so skills and servers can be only for it. It is listed there once it was used.
+- Only MCP servers with an address work, as the server runs no programs.
+
 ## Guests
 
 Somebody with a secret link, but without an account, sees one board and can export it. They ask at `/api/hooks/layers/<workspace>/..` (`board`, `picture`, `file`), not with methods, so **no method can be open to them by mistake**.

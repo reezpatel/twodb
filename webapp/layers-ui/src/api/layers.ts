@@ -57,6 +57,26 @@ export interface Methods {
   "layers.sharing.get": { params: GetSharing; result: Sharing; error: never };
   /** Without it no link works, also none that is there already. Only for the owner of the workspace. */
   "layers.sharing.change": { params: ChangeSharing; result: Sharing; error: never };
+  /** The chat of a board, as it is now. Not with an API key. */
+  "layers.chat.get": { params: GetChat; result: ChatInfo; error: never };
+  /** Everything in the log after `after`, then what comes. At most `most` old ones, the newest. Not with an API key. */
+  "layers.chat.open": { params: OpenChat; piece: OpenPiece; error: never };
+  /** Asks the agent. Waits in the queue if it works. `message` is made by the app: sent twice, it counts once. Not with an API key. */
+  "layers.chat.prompt": { params: PromptChat; result: ChatInfo; error: never };
+  /** The first answer counts. Not with an API key. */
+  "layers.chat.answer": { params: AnswerChat; result: null; error: never };
+  /** Not with an API key. */
+  "layers.chat.stop": { params: StopChat; result: null; error: never };
+  /** Interrupts the agent and sends what waits. Not with an API key. */
+  "layers.chat.send_now": { params: SendChatNow; result: null; error: never };
+  /** Replaces a waiting message, or removes it if there are no parts. Not with an API key. */
+  "layers.chat.change_queue": { params: ChangeChatQueue; result: null; error: never };
+  /** Forgets the conversation of a board, for everybody. The diagrams stay. Not with an API key. */
+  "layers.chat.clear": { params: ClearChat; result: null; error: never };
+  /** What the agent is set up with, and what can be chosen. Not with an API key. */
+  "layers.agent.get": { params: GetAgent; result: AgentSetup; error: never };
+  /** Sets up the agent for the workspace, or with `board` for one board. Not with an API key. */
+  "layers.agent.save": { params: SaveAgent; result: null; error: never };
 }
 
 /** Adds a comment to a board, a diagram or a part of it, or with `answer_to` an answer to one. */
@@ -74,12 +94,76 @@ export type AddComment = {
   text: string;
 };
 
+export type AgentChoice = {
+  about: string;
+  id: string;
+  name: string;
+};
+
+/** What is left out is taken from the workspace, and for the workspace it is the usual. */
+export type AgentConfig = {
+  instructions: string | null;
+  /** `<connection>/<model>` of TwoRouter. */
+  model: string | null;
+  /** Ids of MCP servers of Decode. Usually all with an address that count for this agent. */
+  servers: string[] | null;
+  /** Ids of skills of Decode. Usually all that count for this agent. */
+  skills: string[] | null;
+  thinking: (Thinking | null);
+  /** Names of the tools for the board. Usually all. */
+  tools: string[] | null;
+};
+
+/** What is left out is taken from the workspace, and for the workspace it is the usual. */
+export type AgentConfigInput = {
+  instructions?: string | null;
+  /** `<connection>/<model>` of TwoRouter. */
+  model?: string | null;
+  /** Ids of MCP servers of Decode. Usually all with an address that count for this agent. */
+  servers?: string[] | null;
+  /** Ids of skills of Decode. Usually all that count for this agent. */
+  skills?: string[] | null;
+  thinking?: (Thinking | null);
+  /** Names of the tools for the board. Usually all. */
+  tools?: string[] | null;
+};
+
+export type AgentModel = {
+  id: string;
+  name: string;
+  thinks: boolean;
+};
+
+export type AgentSetup = {
+  /** Of the board that was asked for. */
+  board: AgentConfig;
+  models: AgentModel[];
+  servers: AgentChoice[];
+  /** Those that count for this agent. Which ones do is set in Decode. */
+  skills: AgentChoice[];
+  tools: AgentChoice[];
+  workspace: AgentConfig;
+};
+
 export type Answer = {
   agent: string;
   at: number;
   by: Id<"User">;
   id: Id<"Comment">;
   text: string;
+};
+
+/** The first answer counts. */
+export type AnswerChat = {
+  answers: Answered[];
+  board: Id<"Board">;
+  question: string;
+};
+
+export type Answered = {
+  chosen: string[];
+  field: string;
+  own: string;
 };
 
 export type BoardContent = {
@@ -114,6 +198,13 @@ export type ChangeBoard = {
   theme?: string | null;
 };
 
+/** Replaces a waiting message, or removes it if there are no parts. */
+export type ChangeChatQueue = {
+  board: Id<"Board">;
+  message: string;
+  parts: PromptPartInput[];
+};
+
 export type ChangeInfo = {
   added: number;
   agent: string;
@@ -141,6 +232,37 @@ export type ChangeSharing = {
   allowed: boolean;
 };
 
+export type ChatInfo = {
+  /** What it does now, the question, or why it failed. */
+  about: string | null;
+  context: (ContextUse | null);
+  created: number;
+  id: Id<"Chat">;
+  /** The last number in the log. */
+  last: number;
+  /** Messages that wait until the agent is free. */
+  queue: Queued[];
+  /** The last number that the user saw, on any device. */
+  seen: number;
+  status: Status;
+  title: string;
+  used: number;
+};
+
+export type ChoiceInfo = {
+  /** Of a model: how much it can read, in tokens, if its agent tells it. */
+  context: number | null;
+  name: string;
+  /** Of a model: it can think before it answers. */
+  thinks: boolean;
+  value: string;
+};
+
+/** Forgets the conversation of a board, for everybody. The diagrams stay. */
+export type ClearChat = {
+  board: Id<"Board">;
+};
+
 /** What somebody wants, or says about it. Agents work through those that are not done. */
 export type CommentInfo = {
   /** The part as it is now, from `data` of the diagram. None if it is gone, or if it is about more than a part. */
@@ -159,6 +281,13 @@ export type CommentInfo = {
   /** What the part was called when this was written. */
   part_name: string;
   text: string;
+};
+
+export type ContextUse = {
+  /** In dollars, if the agent tells it. */
+  cost: number | null;
+  size: number;
+  used: number;
 };
 
 /** Creates a new, empty board for diagrams in the selected spaces. */
@@ -268,9 +397,19 @@ export type FinishComment = {
 
 export type Format = ("Svg" | "Json" | "Markdown");
 
+/** What the agent is set up with, and what can be chosen. */
+export type GetAgent = {
+  board?: Id<"Board"> | null;
+};
+
 /** Everything on a board, for showing it. Agents use `layers.describe`, which is much shorter. */
 export type GetBoard = {
   id: Id<"Board">;
+};
+
+/** The chat of a board, as it is now. */
+export type GetChat = {
+  board: Id<"Board">;
 };
 
 /** One diagram with its data, and what does not look good. */
@@ -344,6 +483,59 @@ export type Live = {
   board: Id<"Board">;
 };
 
+export type LogEntry = {
+  at: number;
+  item: LogItem;
+  n: number;
+};
+
+export type LogItem = ({
+  from: Sender;
+  parts: PromptPart[];
+  type: "user";
+} | {
+  of: string;
+  text: string;
+  type: "text";
+} | {
+  of: string;
+  text: string;
+  type: "thinking";
+} | ({
+  type: "tool";
+} & ToolCall) | {
+  steps: PlanStep[];
+  type: "plan";
+} | ({
+  type: "question";
+} & QuestionCard) | {
+  answers: Answered[];
+  by: string | null;
+  question: string;
+  type: "answered";
+} | {
+  call: string | null;
+  session: string;
+  title: string;
+  type: "child";
+} | {
+  type: "shortened";
+} | {
+  text: string;
+  type: "note";
+  warning: boolean;
+} | {
+  linked: boolean;
+  type: "pull_request";
+  url: string;
+} | {
+  status: Status;
+  type: "end";
+  why: string | null;
+} | {
+  type: "unknown";
+});
+
 export type MethodGuide = {
   about: string;
   /** A field with `?` can be left out. */
@@ -374,7 +566,30 @@ export type News = ("StillHere" | "Ready" | "Board" | {
   Here: {
     users: Id<"User">[];
   };
-} | "LoadAgain");
+} | "Chat" | "LoadAgain");
+
+/** Everything in the log after `after`, then what comes. At most `most` old ones, the newest. */
+export type OpenChat = {
+  after?: number;
+  board: Id<"Board">;
+  most?: number | null;
+};
+
+export type OpenPiece = ({
+  entries: LogEntry[];
+  first: number;
+  kind: "log";
+} | {
+  kind: "ready";
+} | {
+  kind: "live";
+  of: string;
+  text: string;
+  thinking: boolean;
+} | {
+  kind: "void";
+  of: string[];
+});
 
 export type PartInfo = {
   key: string;
@@ -387,6 +602,51 @@ export type Picture = {
   /** `image/png` */
   kind: string;
 };
+
+export type PlanStep = {
+  /** `pending`, `in_progress` or `completed`. */
+  state: string;
+  text: string;
+};
+
+/** Asks the agent. Waits in the queue if it works. `message` is made by the app: sent twice, it counts once. */
+export type PromptChat = {
+  board: Id<"Board">;
+  message: string;
+  parts: PromptPartInput[];
+};
+
+export type PromptPart = ({
+  text: string;
+  type: "text";
+} | {
+  lines: [number, number] | null;
+  path: string;
+  type: "file";
+} | {
+  type: "diff";
+} | {
+  id: string;
+  kind: string;
+  name: string;
+  type: "upload";
+});
+
+export type PromptPartInput = ({
+  text: string;
+  type: "text";
+} | {
+  lines?: [number, number] | null;
+  path: string;
+  type: "file";
+} | {
+  type: "diff";
+} | {
+  id: string;
+  kind: string;
+  name: string;
+  type: "upload";
+});
 
 /** Draws a diagram, or changes the one with this key. Without positions: everything is placed for you. */
 export type PutDiagram = {
@@ -430,6 +690,31 @@ export type PutReply = {
   words_changed: boolean;
 };
 
+export type QuestionCard = {
+  fields: QuestionField[];
+  question: string;
+  text: string;
+  /** A page to open instead of fields, e.g. to sign in. */
+  url: string | null;
+};
+
+export type QuestionField = {
+  id: string;
+  /** `text`, `number` or `yes_no`. */
+  kind: string;
+  multiple: boolean;
+  options: ChoiceInfo[];
+  /** Something else can be written, too. */
+  own: boolean;
+  required: boolean;
+  text: string;
+};
+
+export type Queued = {
+  id: string;
+  parts: PromptPart[];
+};
+
 /** Which types of diagrams there are and how to work with boards. With `kind`, everything needed to draw one of them: rules, schema and an example. Begin here before drawing. */
 export type ReadGuide = {
   /** Such as `stacked`, for types that have forms. */
@@ -450,6 +735,12 @@ export type RemoveLink = {
   id: Id<"Link">;
 };
 
+/** Sets up the agent for the workspace, or with `board` for one board. */
+export type SaveAgent = {
+  board?: Id<"Board"> | null;
+  config: AgentConfigInput;
+};
+
 /** The ids of icons, the best first: `azure queue` finds `azure/storage-queue`. For the field `icon` of parts. */
 export type SearchIcons = {
   /** 20 if left out, at most 100. */
@@ -457,10 +748,31 @@ export type SearchIcons = {
   words: string;
 };
 
+/** Interrupts the agent and sends what waits. */
+export type SendChatNow = {
+  board: Id<"Board">;
+};
+
+export type Sender = ({
+  device: string | null;
+  from: "person";
+} | {
+  from: "poke";
+  id: string;
+} | {
+  from: "parent";
+});
+
 export type Sharing = {
   allowed: boolean;
   /** Only the owner of the workspace. */
   can_change: boolean;
+};
+
+export type Status = ("working" | "sleeping" | "done" | "failed" | "stopped" | "new" | "waiting");
+
+export type StopChat = {
+  board: Id<"Board">;
 };
 
 /** What undoing, or bringing back, did. */
@@ -477,6 +789,35 @@ export type ThemeInfo = {
   id: string;
   name: string;
 };
+
+export type Thinking = "Off" | "Low" | "Medium" | "High" | "Max";
+
+export type ToolCall = {
+  call: string;
+  content: ToolContent[];
+  files: string[];
+  input: unknown;
+  /** `read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch` or `other`. */
+  kind: string;
+  state: ToolState;
+  title: string;
+};
+
+export type ToolContent = ({
+  text: string;
+  type: "text";
+} | {
+  after: string;
+  before: string | null;
+  path: string;
+  type: "diff";
+} | {
+  data: string;
+  kind: string;
+  type: "image";
+});
+
+export type ToolState = "pending" | "running" | "done" | "failed";
 
 export type TypeGuide = {
   example: unknown;

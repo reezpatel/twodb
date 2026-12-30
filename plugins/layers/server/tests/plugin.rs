@@ -17,7 +17,7 @@ struct T {
 }
 impl T {
     async fn start() -> T {
-        T { k: TestKernel::start(|k| k.plugin::<Layers>()).await }
+        T { k: TestKernel::start(|k| k.plugin::<tworouter::TwoRouter>().plugin::<decode::Decode>().plugin::<Layers>()).await }
     }
     fn asha(&self) -> Caller<'_> {
         self.k.as_user("asha").in_space("work")

@@ -76,6 +76,8 @@ agent_api::runs_agents!(RunAgent);
 // in the plugin: twodb_agent::register_agents(r);
 ```
 
+- **A chat that several users share:** `agent_api::runs_agents!(RunAgent, shared = true)`. Then nobody is kept out by the table, so every method of the
+  plugin must check who may use the chat. The tools have the rights of whoever started the job.
 - `note_in` tells an agent something that no user wrote, e.g. that other work is over. It starts a turn.
 - `ChatAgent::changed` runs in each transaction that changes a chat, so tables of the plugin that follow from it are never behind.
 

@@ -3,10 +3,11 @@ import { Bot, History, Redo2, Undo2 } from "lucide-react";
 import type { BoardContent, ChangeInfo, CommentInfo, DiagramInfo, PartInfo } from "../api/layers.ts";
 import { groups, said } from "../lib/changes.ts";
 import { useLayers } from "../parts/context.tsx";
+import { BoardChat } from "./BoardChat.tsx";
 import { Comments } from "./Comments.tsx";
 import { Texts } from "./Texts.tsx";
 
-export type Tab = "text" | "comments" | "changes";
+export type Tab = "chat" | "text" | "comments" | "changes";
 
 export interface BesideProps {
   tab: Tab;
@@ -21,7 +22,7 @@ export interface BesideProps {
   onChoose: (what: SceneChoice | undefined) => void;
   swap: { busy: boolean; run: (what: { id: ChangeInfo["id"]; redo?: boolean }) => void };
 }
-/** Beside the board: the text of a diagram, comments, and what agents changed. */
+/** Beside the board: the chat with its agent, the text of a diagram, comments, and what agents changed. */
 export function Beside(p: BesideProps) {
   const { nameOf, shows } = useLayers();
   const open = p.comments.filter((c) => !c.done).length;
@@ -33,13 +34,18 @@ export function Beside(p: BesideProps) {
           value={p.tab}
           onChange={(t) => p.onTab(t as Tab)}
           tabs={[
+            { value: "chat", label: "Chat" },
             { value: "text", label: "Text" },
             { value: "comments", label: "Comments", badge: open || undefined },
             { value: "changes", label: "Changes" },
           ]}
         />
       </SidePanelHeader>
-      <SidePanelContent>{p.tab === "text" ? <Texts diagrams={p.content.diagrams} diagram={p.diagram} onGo={p.onGo} onChoose={p.onChoose} by={(d) => `${d.agent || nameOf(d.edited_by)}, ${shows.short(d.edited_at)}`} /> : p.tab === "comments" ? <Comments {...p} /> : <Changes {...p} />}</SidePanelContent>
+      {p.tab === "chat" ? (
+        <BoardChat key={p.content.board.id} board={p.content.board} />
+      ) : (
+        <SidePanelContent>{p.tab === "text" ? <Texts diagrams={p.content.diagrams} diagram={p.diagram} onGo={p.onGo} onChoose={p.onChoose} by={(d) => `${d.agent || nameOf(d.edited_by)}, ${shows.short(d.edited_at)}`} /> : p.tab === "comments" ? <Comments {...p} /> : <Changes {...p} />}</SidePanelContent>
+      )}
     </>
   );
 }

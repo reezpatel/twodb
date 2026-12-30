@@ -25,7 +25,8 @@ await browser(async (b) => {
   same("only colors of the theme", await run(`getComputedStyle(document.querySelector("[data-slot=scene-view] [role=region]")).getPropertyValue("--layers-paper") !== ""`), true);
   await t.dark(false);
 
-  // Its text.
+  // Its text. The board was empty when it was opened, so the chat is still there.
+  await tab("Text");
   await press("Checkout", "aside button");
   await see("How it pays");
   same("Markdown", await run(`[...document.querySelectorAll("strong")].some((x) => x.textContent === "API")`), true);

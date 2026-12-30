@@ -174,7 +174,7 @@ fn wanted(r: &PutDiagram, old: Option<&State>) -> Result<State> {
     })
 }
 
-async fn put(cx: Cx, r: PutDiagram) -> Result<PutReply> {
+pub async fn put(cx: Cx, r: PutDiagram) -> Result<PutReply> {
     check(&r)?;
     let (label, agent, request) = (line("The label", &r.label, 200)?, agent(&cx, &r.agent)?, line("The request", &r.request, 100)?);
     let (me, id) = (cx.user()?, id(r.board, &r.key));
@@ -227,13 +227,13 @@ async fn put(cx: Cx, r: PutDiagram) -> Result<PutReply> {
     }
     Err(Error::new("layers.busy", "Others are changing this diagram all the time. Try again in a moment."))
 }
-async fn get(cx: Cx, r: GetDiagram) -> Result<DiagramData> {
+pub async fn get(cx: Cx, r: GetDiagram) -> Result<DiagramData> {
     let d = cx.db().tx(move |tx| find(tx, r.board, &r.key)).await?;
     let s = state(&d)?;
     let findings = findings(&draw(d.id, &s).await?.findings);
     Ok(DiagramData { diagram: info(d)?, data: s.data, findings })
 }
-async fn move_it(cx: Cx, r: MoveDiagram) -> Result<()> {
+pub async fn move_it(cx: Cx, r: MoveDiagram) -> Result<()> {
     if !(r.x.abs() <= FAR && r.y.abs() <= FAR) {
         return Err(invalid("This is too far away."));
     }
@@ -245,7 +245,7 @@ async fn move_it(cx: Cx, r: MoveDiagram) -> Result<()> {
         live::tell(tx, r.board, News::Diagrams { ids: vec![d.id] })
     }).await
 }
-async fn delete(cx: Cx, r: DeleteDiagram) -> Result<()> {
+pub async fn delete(cx: Cx, r: DeleteDiagram) -> Result<()> {
     let who = changes::Who { request: line("The request", &r.request, 100)?, label: line("The label", &r.label, 200)?, by: cx.user()?, agent: agent(&cx, &r.agent)? };
     cx.db().tx(move |tx| {
         boards::open(tx, r.board)?;

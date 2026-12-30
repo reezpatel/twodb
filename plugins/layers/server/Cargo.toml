@@ -6,6 +6,15 @@ version.workspace = true
 publish = false
 
 [dependencies]
+agent-api.workspace = true
+agent-core.workspace = true
+agent-mcp.workspace = true
+async-trait = "0.1"
+decode-api.workspace = true
+decode-core.workspace = true
+schemars.workspace = true
+twodb-agent.workspace = true
+tworouter-api.workspace = true
 base64 = "0.22"
 getrandom.workspace = true
 layers-api.workspace = true
@@ -19,7 +28,10 @@ twodb-contract.workspace = true
 twodb-sdk.workspace = true
 
 [dev-dependencies]
+decode.workspace = true
+tworouter.workspace = true
+tworouter-core.workspace = true
 futures-util.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 twodb-kernel.workspace = true
 twodb-sdk-test.workspace = true

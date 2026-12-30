@@ -1137,6 +1137,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
+      '@twodb/agent-chat':
+        specifier: workspace:*
+        version: link:../agent-chat
       '@twodb/app-kit':
         specifier: workspace:*
         version: link:../app-kit

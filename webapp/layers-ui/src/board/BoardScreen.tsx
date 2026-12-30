@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { codeOf, Loaded, useKeys, useToasts } from "@twodb/app-kit";
 import { Alert, AppShellHeader, Avatar, Badge, Button, EmptyState, IconButton, Select, SidePanel, Spacer, Stack, Text, useLargeViewport, type SceneChoice, type SceneMark, type SceneViewHandle } from "@twodb/blocks";
-import { Download, PanelRight, SearchX, Share2, WifiOff, Workflow } from "lucide-react";
+import { Bot, Download, PanelRight, SearchX, Share2, WifiOff, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import type { BoardContent, BoardInfo, ChangeInfo, CommentInfo } from "../api/layers.ts";
@@ -46,7 +46,8 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
   const large = useLargeViewport();
   const view = useRef<SceneViewHandle>(null);
   const [chosen, setChosen] = useState<SceneChoice>();
-  const [tab, setTab] = useState<Tab>("text");
+  // An empty board is where one asks for the first drawing.
+  const [tab, setTab] = useState<Tab>(saved.diagrams.length ? "text" : "chat");
   const [panel, setPanel] = useState(large);
   const [dialog, setDialog] = useState<"share" | "export">();
   useEffect(() => setPanel(large), [large]);
@@ -107,7 +108,8 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
   const choose = (what: SceneChoice | undefined) => {
     setChosen(what);
     if (!what?.part) return;
-    setTab("comments");
+    // Whoever talks with the agent stays there.
+    setTab((t) => (t === "chat" ? t : "comments"));
     setPanel(true);
   };
   useKeys({ Escape: () => (chosen ? setChosen(undefined) : false) });
@@ -166,7 +168,7 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
             ) : null}
           </>
         ) : null}
-        <IconButton label="Text, comments and changes" size="lg" active={panel} aria-pressed={panel} onClick={() => setPanel(!panel)}>
+        <IconButton label="Chat, text, comments and changes" size="lg" active={panel} aria-pressed={panel} onClick={() => setPanel(!panel)}>
           <PanelRight />
         </IconButton>
       </AppShellHeader>
@@ -190,9 +192,16 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
             onMove={board.archived ? undefined : onMove}
           />
         ) : (
-          <EmptyState size="fill" icon={<Workflow />} title="Nothing here yet" description="Ask an agent with access to TwoDB to draw on this board. What it draws appears here at once." action={board.archived ? undefined : <CopyForAgent board={board} work="Draw on" label="Copy a request for an agent" />} />
+          <EmptyState size="fill" icon={<Workflow />} title="Nothing here yet" description="Ask the agent in the chat, or any agent with access to TwoDB, to draw on this board. What it draws appears here at once." action={board.archived ? undefined : (
+            <Stack direction="row" gap="sm" wrap justify="center">
+              <Button size="sm" onClick={() => (setTab("chat"), setPanel(true))}>
+                <Bot /> Ask the agent
+              </Button>
+              <CopyForAgent board={board} work="Draw on" label="Copy a request for an agent" />
+            </Stack>
+          )} />
         )}
-        <SidePanel side="right" mode={large ? "push" : "overlay"} open={panel} onOpenChange={setPanel} defaultWidth={360} minWidth={300} maxWidth={640} resizeLabel="Width of the panel" aria-label="Text, comments and changes">
+        <SidePanel side="right" mode={large ? "push" : "overlay"} open={panel} onOpenChange={setPanel} defaultWidth={400} minWidth={300} maxWidth={640} resizeLabel="Width of the panel" aria-label="Chat, text, comments and changes">
           <Beside tab={tab} onTab={setTab} content={content} comments={comments} changes={changes} diagram={diagram} part={part} onGo={go} onChoose={setChosen} swap={swap} />
         </SidePanel>
       </Stack>

@@ -213,6 +213,8 @@ pub enum News {
     Comments,
     /// Who has the board open.
     Here { users: Vec<UserId> },
+    /// The chat with the agent of this board works, waits, or has ended.
+    Chat,
     /// Something was missed: read the board again.
     LoadAgain,
     StillHere,

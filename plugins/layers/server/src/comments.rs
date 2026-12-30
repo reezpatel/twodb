@@ -31,7 +31,7 @@ fn room(tx: &Tx, board: Id<Board>) -> Result<()> {
     if tx.count(CommentRow::query().filter(CommentRow::BOARD_ID.eq(board)).all_spaces())? >= MOST { Err(limit(format!("A board has at most {MOST} comments."))) } else { Ok(()) }
 }
 
-async fn list(cx: Cx, r: ListComments) -> Result<Vec<CommentInfo>> {
+pub async fn list(cx: Cx, r: ListComments) -> Result<Vec<CommentInfo>> {
     cx.db().tx(move |tx| {
         boards::board(tx, r.board)?;
         let all = tx.all(CommentRow::query().filter(CommentRow::BOARD_ID.eq(r.board)).order(CommentRow::AT.asc()).order(CommentRow::ID.asc()).all_spaces())?;
@@ -50,7 +50,7 @@ async fn list(cx: Cx, r: ListComments) -> Result<Vec<CommentInfo>> {
         }).collect())
     }).await
 }
-async fn add(cx: Cx, r: AddComment) -> Result<()> {
+pub async fn add(cx: Cx, r: AddComment) -> Result<()> {
     let (text, agent, me) = (text(&r.text)?, diagrams::agent(&cx, &r.agent)?, cx.user()?);
     let id = r.id.unwrap_or_else(Id::new);
     cx.db().tx(move |tx| {
@@ -81,7 +81,7 @@ async fn add(cx: Cx, r: AddComment) -> Result<()> {
         live::tell(tx, r.board, News::Comments)
     }).await
 }
-async fn finish(cx: Cx, r: FinishComment) -> Result<()> {
+pub async fn finish(cx: Cx, r: FinishComment) -> Result<()> {
     let answer = if r.text.trim().is_empty() { None } else { Some(text(&r.text)?) };
     let (agent, me) = (diagrams::agent(&cx, &r.agent)?, cx.user()?);
     cx.db().tx(move |tx| {

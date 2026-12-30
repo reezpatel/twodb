@@ -98,11 +98,17 @@ async fn change(cx: Cx, r: ChangeBoard) -> Result<BoardInfo> {
     }).await
 }
 async fn delete(cx: Cx, r: DeleteBoard) -> Result<()> {
+    let chat = crate::chat::chat_of(r.id)?;
     cx.db().tx(move |tx| {
         board(tx, r.id)?;
         tx.delete::<BoardRow>(&r.id)?;
+        let setup = crate::chat::setup_id(Some(r.id));
+        if tx.get::<crate::tables::SetupRow>(&setup)?.is_some() {
+            tx.delete::<crate::tables::SetupRow>(&setup)?;
+        }
         live::gone(tx, r.id)
-    }).await
+    }).await?;
+    twodb_agent::delete_chat(&cx, chat).await
 }
 pub fn themes() -> Vec<ThemeInfo> {
     THEMES.iter().map(|t| ThemeInfo { id: t.id.into(), name: t.name.into(), colors: ROLES.iter().map(|(r, n)| (n.to_string(), t.color(*r).into())).collect() }).collect()

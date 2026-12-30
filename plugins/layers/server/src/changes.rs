@@ -52,7 +52,7 @@ fn next(all: &[ChangeRow]) -> (Option<Id<Change>>, Option<Id<Change>>) {
     (all.iter().rev().find(|c| !c.undone).map(|c| c.id), all.iter().find(|c| c.undone).map(|c| c.id))
 }
 
-async fn list(cx: Cx, r: ListChanges) -> Result<Vec<ChangeInfo>> {
+pub async fn list(cx: Cx, r: ListChanges) -> Result<Vec<ChangeInfo>> {
     cx.db().tx(move |tx| {
         boards::board(tx, r.board)?;
         let mut q = ChangeRow::query().filter(ChangeRow::BOARD_ID.eq(r.board)).order(ChangeRow::AT.desc()).order(ChangeRow::NUMBER.desc()).limit(LISTED).all_spaces();
@@ -94,7 +94,7 @@ fn versions(tx: &Tx, all: &[ChangeRow]) -> Result<Vec<Option<i64>>> {
     all.iter().map(|c| Ok(tx.get::<DiagramRow>(&c.diagram_id)?.map(|d| d.version))).collect()
 }
 /// Swaps the diagrams with the states on the other side of the changes: all, or none.
-async fn swap(cx: Cx, id: Id<Change>, whole: bool, undone: bool) -> Result<Vec<Swapped>> {
+pub async fn swap(cx: Cx, id: Id<Change>, whole: bool, undone: bool) -> Result<Vec<Swapped>> {
     let me = cx.user()?;
     for _ in 0..TRIES {
         let (all, before) = cx.db().tx(move |tx| {

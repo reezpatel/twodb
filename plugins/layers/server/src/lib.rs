@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
+mod agent;
 mod boards;
+mod chat;
 mod changes;
 mod comments;
 mod diagrams;
@@ -30,6 +32,8 @@ impl Plugin for Layers {
         guests::register(r);
         live::register(r);
         upkeep::register(r);
+        twodb_agent::register_agents(r);
+        chat::register(r);
     }
 }
 
