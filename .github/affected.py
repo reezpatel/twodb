@@ -14,7 +14,11 @@ SERVER = "twodb-server"
 WORKER = ["twodb-worker", "twodb-holder", "decode-acp"]
 # Nothing of these is tested or published here. The apps that are published are in APPS.
 IGNORED = ("archived-v3/", "apps/", "crates/twodb-app/", ".gitignore", ".gitattributes", "rustfmt.toml")
-APPS = {"decode": ("apps/decode/", ["decode-client", "twodb-client", "twodb-contract"]), "unpack": ("apps/unpack/", ["unpack-client"])}
+APPS = {
+    "decode": ("apps/decode/", ["decode-client", "twodb-client", "twodb-contract"]),
+    "fincal": ("apps/fincal/", ["fincal-client", "twodb-client", "twodb-contract"]),
+    "unpack": ("apps/unpack/", ["unpack-client"]),
+}
 # Tests that look at files of others: the start of the file, and the package.
 LOOKS_AT = [(".env.sample", SERVER)]
 USES_WEB = {"twodb-agent": "@twodb/agent-chat"}  # Its test runs the code of this package.
@@ -45,7 +49,7 @@ DEV = {n: deps - EXCLUDED_DEV for n, deps in DEV.items()}
 PLUGINS = {n for n, f in FOLDER.items() if re.fullmatch(r"plugins/[^/]+/server/", f)}
 
 WEB = {}
-for f in ["blocks", *("webapp/" + d for d in sorted(os.listdir(ROOT + "/webapp"))), "apps/decode"]:
+for f in ["blocks", *("webapp/" + d for d in sorted(os.listdir(ROOT + "/webapp"))), *("apps/" + d for d in APPS if os.path.exists(f"{ROOT}/apps/{d}/package.json"))]:
     if os.path.exists(f"{ROOT}/{f}/package.json"):
         p = json.load(open(f"{ROOT}/{f}/package.json"))
         WEB[p["name"]] = (f + "/", {k for d in ("dependencies", "devDependencies") for k, v in p.get(d, {}).items() if v.startswith("workspace:")})

@@ -2,7 +2,7 @@ name: Release
 
 # A push to main tests what it affects. A tag vX.Y.Z tests and builds what has changed since the last release, and publishes
 # - ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z, always. If nothing of it has changed, it is the image of that release.
-# - only if they have changed, beside the release: decode-X.Y.Z.apk, unpack-X.Y.Z.apk (both signed, ARM64),
+# - only if they have changed, beside the release: decode-X.Y.Z.apk, fincal-X.Y.Z.apk, unpack-X.Y.Z.apk (all signed, ARM64),
 #   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac, decode-X.Y.Z-aarch64-darwin.zip (the app for the Mac, with its worker).
 # `affected.py` says what a change affects. It is built while the tests run, but published only after they passed.
 # Started by hand, it tests everything and publishes nothing.
@@ -330,8 +330,66 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Fincal uses the same Tauri toolchain and signing key, but has its own release artifact.
+  fincal-android:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.build), 'fincal')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # The same versions as in apps/fincal/src-tauri/gen/android.
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;30.0.16248370"
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        working-directory: apps/fincal
+        run: |
+          set -euo pipefail
+          export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+          # OpenSSL's Configure reads RANLIB for this cross build. The NDK has llvm-ranlib,
+          # not the old aarch64-linux-android-ranlib name.
+          export RANLIB="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
+          pnpm tauri android build --apk --target aarch64 --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
+      - name: Sign and verify
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/fincal-release.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          out="fincal-${GITHUB_REF_NAME#v}.apk"
+          "$tools/zipalign" -P 16 -f 4 apps/fincal/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk "$out"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$out"
+          "$tools/apksigner" verify --verbose "$out"
+          "$tools/aapt" dump badging "$out" | grep -F "package: name='io.twodb.fincal'" | grep -F "versionName='${GITHUB_REF_NAME#v}'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-fincal
+          path: fincal-*.apk
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: [plan, test, image, worker, unpack-android, android]
+    needs: [plan, test, image, worker, unpack-android, android, fincal-android]
     # What had nothing to do was skipped.
     if: github.ref_type == 'tag' && github.event_name == 'push' && !failure() && !cancelled()
     runs-on: ubuntu-latest
