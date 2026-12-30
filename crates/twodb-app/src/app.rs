@@ -464,6 +464,15 @@ impl App {
 
     // ---- files ----
 
+    /// A plugin method that receives bytes directly, for atomic row-and-file mutations.
+    pub async fn call_file(&self, home: HomeId, method: &str, params: Value, bytes: Vec<u8>) -> Result<Value> {
+        let own = method.strip_prefix(self.0.kind.plugin).is_some_and(|m| m.starts_with('.'));
+        if !own {
+            return Err(Error::new("method.not_here", "Only this app's methods can accept a file."));
+        }
+        self.plugin(home).await?.call_file(method, params, bytes).await.map_err(needs_network)
+    }
+
     fn check_table(&self, table: &str) -> Result<()> {
         let own = table.strip_prefix(self.0.kind.plugin).is_some_and(|t| t.starts_with("__"));
         if own { Ok(()) } else { Err(Error::new("not_found", "There is no such file.")) }
@@ -479,6 +488,12 @@ impl App {
     pub async fn read_file(&self, home: HomeId, link: &str) -> Result<Vec<u8>> {
         let (_, f) = self.open_file(home, link).await?;
         blocking(move || files::bytes(f)).await
+    }
+    /// Bytes of a fresh, signed asset link, bounded so a remote file cannot exhaust app memory.
+    pub async fn read_asset(&self, home: HomeId, url: &str) -> Result<Vec<u8>> {
+        let w = self.workspace(home).await?;
+        let (bytes, _) = w.asset_bytes(url, 200 << 20).await.map_err(needs_network)?;
+        Ok(bytes)
     }
     /// Copies the file for the user, and gives the name it has there.
     pub async fn save_file(&self, home: HomeId, link: &str) -> Result<String> {

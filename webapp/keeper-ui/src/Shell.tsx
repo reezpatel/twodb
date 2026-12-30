@@ -1,4 +1,4 @@
-import { HostProvider, ToastProvider, useAnyHost, useKeys, type Me } from "@twodb/app-kit";
+import { HostProvider, ToastProvider, useAnyHost, useKeys, type AnyHost, type Me } from "@twodb/app-kit";
 import { AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, BottomBar, Button, Fab, IconButton, Sidebar, Spacer, Stack, Text, useLargeViewport } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
 import { Archive, Bookmark, BookOpenCheck, Globe2, Download, FlaskConical, Home, LayoutList, Menu, Plus, Settings, Upload } from "lucide-react";
@@ -41,7 +41,7 @@ export interface KeeperProps {
 export function Keeper({ host, me, above, links, ended, data: supplied, demo = false }: KeeperProps) {
   const data = useMemo(() => supplied ?? keeperData(host), [host, supplied]);
   if (supplied && !demo) throw new Error("Injected KeeperData must set demo=true so the UI is explicitly labelled.");
-  return <HostProvider host={host}><ToastProvider><KeeperProvider data={data} me={me} currentUser={me.user} demo={demo}><Frame above={above} links={links} ended={ended} /></KeeperProvider></ToastProvider></HostProvider>;
+  return <HostProvider host={host as AnyHost}><ToastProvider><KeeperProvider data={data} me={me} currentUser={me.user} demo={demo}><Frame above={above} links={links} ended={ended} /></KeeperProvider></ToastProvider></HostProvider>;
 }
 
 function Frame({ above, links = [] }: Pick<KeeperProps, "above" | "links" | "ended">) {
@@ -54,6 +54,11 @@ function Frame({ above, links = [] }: Pick<KeeperProps, "above" | "links" | "end
   const [adding, setAdding] = useState<null | { board?: string; folder?: string | null }>(null);
   const [members, setMembers] = useState<string | null>(null);
   const start = useStart();
+  useEffect(() => {
+    const quickAdd = () => setAdding({});
+    window.addEventListener("keeper:quick-add", quickAdd);
+    return () => window.removeEventListener("keeper:quick-add", quickAdd);
+  }, []);
   const go = useCallback((path: string) => { setMenu(false); void navigate(path); }, [navigate]);
   useEffect(() => { document.title = `${titleOf(pathname)} · Keeper`; }, [pathname]);
   useEffect(() => host.onChange(() => void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "keeper" })), [client, host]);

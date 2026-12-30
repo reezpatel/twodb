@@ -24,9 +24,16 @@ impl<R: Runtime> Phone<R> {
     }
     /// Android shares saved files with another app instead of revealing a private app folder.
     fn show_file(&self, path: &std::path::Path) -> Result<()> {
-        self.ask::<Value>("showFile", json!({ "path": path })).map(drop)
+        self.ask::<Value>("showFile", json!({ "path": path, "name": path.file_name().unwrap_or_default().to_string_lossy() })).map(drop)
     }
-    /// Used by Unpack's label print studio. Other Android apps keep the default Kotlin plugin.
+    fn open_address(&self, address: &str) -> Result<()> {
+        self.ask::<Value>("openPage", json!({ "address": address })).map(drop)
+    }
+    pub fn open_page(handle: &AppHandle, address: &str) -> Result<()> {
+        let phone = handle.state::<Arc<Phone<tauri::Wry>>>();
+        phone.open_address(address)
+    }
+
     pub fn print_page(&self) -> Result<()> {
         self.ask::<Value>("printPage", json!({})).map(drop)
     }
