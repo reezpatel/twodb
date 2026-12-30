@@ -206,6 +206,8 @@ async fn with_the_browser() {
     assert!(app.take_news().is_empty());
 
     // The app was quit while the browser was open, and is started by the link.
+    app.link("twodb://add-transaction");
+    assert_eq!(seen.news(&app).await, News::Link { link: "twodb://add-transaction".into() });
     app.close();
     drop(app);
     let (app, seen) = c.open().await;

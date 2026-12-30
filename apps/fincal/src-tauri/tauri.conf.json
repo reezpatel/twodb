@@ -10,7 +10,7 @@
     "beforeBuildCommand": "pnpm build"
   },
   "app": {
-    "windows": [{ "label": "main", "create": false, "title": "Fincal", "width": 1280, "height": 860, "minWidth": 360, "minHeight": 500, "dragDropEnabled": false, "backgroundThrottling": "disabled" }],
+    "windows": [{ "label": "main", "title": "Fincal", "width": 1280, "height": 860, "minWidth": 360, "minHeight": 500, "dragDropEnabled": false, "backgroundThrottling": "disabled" }],
     "security": {
       "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src ipc: http://ipc.localhost; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
       "dangerousDisableAssetCspModification": ["style-src"]

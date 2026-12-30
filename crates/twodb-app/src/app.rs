@@ -231,11 +231,18 @@ impl App {
     }
     /// The system has opened the app with this: the browser after signing in, or another program.
     pub fn link(&self, link: &str) {
-        let scheme = self.0.kind.link.split("://").next().unwrap_or_default();
-        if starts_with(link, &format!("{scheme}:")) {
+        let sign_in = self.0.kind.link.split('?').next().unwrap_or_default();
+        let callback = link.split('?').next().unwrap_or_default();
+        if callback.eq_ignore_ascii_case(sign_in) {
             let _ = self.0.sign_ins.send(link.into());
         } else if self.0.kind.links.iter().any(|s| starts_with(link, s)) {
             self.news(News::Link { link: link.into() });
+        } else {
+            // Other links owned by this app are actions for its page, not sign-in callbacks.
+            let scheme = format!("{}://", self.0.kind.link.split("://").next().unwrap_or_default());
+            if starts_with(link, &scheme) {
+                self.news(News::Link { link: link.into() });
+            }
         }
     }
     fn news(&self, n: News) {

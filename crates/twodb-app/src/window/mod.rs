@@ -8,7 +8,7 @@ use crate::{App, Device, Event, Kind, System, app::lock, is_web_or_mail, secrets
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Context, Emitter, Manager, RunEvent, Url, WindowEvent, Wry, async_runtime::spawn};
 #[cfg(not(target_os = "android"))]
-use tauri::{Url, WebviewWindowBuilder, webview::NewWindowResponse};
+use tauri::{WebviewWindowBuilder, webview::NewWindowResponse};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
@@ -183,6 +183,7 @@ impl Window {
                 }
                 #[cfg(target_os = "android")]
                 let _ = menu;
+                // Android creates the main WebView automatically from the window configuration.
                 #[cfg(not(target_os = "android"))]
                 make_window(&handle, kind)?;
                 // Not waited for: the page asks as well. Only now, as the number at the icon needs the window.
