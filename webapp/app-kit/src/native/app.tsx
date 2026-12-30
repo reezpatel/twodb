@@ -36,6 +36,7 @@ export interface NativeApp<H> {
   /** Begins anew when the workspace or the spaces change, so nothing goes to the wrong place. */
   screen: (props: NativeScreenProps<H>) => ReactNode;
   /** Whether something was written that is only on this page. */
+  usesSpaces?: boolean;
   unsaved: () => boolean;
   /** Saves it, before the app is quit. */
   save: () => Promise<void>;
@@ -224,7 +225,7 @@ function Workspace<H>({ app, home, all, onChange, onSignIn, onAccount }: Workspa
   const sync = useSync(home.id);
   const get = <T,>(method: string) => ask<T>("call", { home: home.id, method, params: {}, spaces: [] });
   const me = useQuery({ queryKey: ["workspace", home.id, "me"], queryFn: () => get<Me>("kernel.me") });
-  const spaces = useQuery({ queryKey: ["workspace", home.id, "spaces"], queryFn: () => get<Space[]>("kernel.spaces") });
+  const spaces = useQuery({ queryKey: ["workspace", home.id, "spaces"], queryFn: () => get<Space[]>("kernel.spaces"), enabled: app.usesSpaces !== false });
   // Without a choice, all of them; also those that are added later.
   const [chosen, setChosen] = useState<SpaceId[]>(() => kept.get(`spaces ${home.id}`).split(" ").filter(Boolean));
   const [refused, setRefused] = useState(false);
@@ -234,9 +235,9 @@ function Workspace<H>({ app, home, all, onChange, onSignIn, onAccount }: Workspa
     if (first === false) void client.invalidateQueries({ queryKey: ["workspace", home.id] });
   }, [first, client, home.id]);
 
-  const known = spaces.data;
+  const known = app.usesSpaces === false ? [] : spaces.data;
   const some = known?.filter((s) => chosen.includes(s.id)) ?? [];
-  const selected = useMemo(() => (some.length ? some : (known ?? [])), [known, some.map((s) => s.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selected = useMemo(() => (app.usesSpaces === false ? [] : some.length ? some : (known ?? [])), [app.usesSpaces, known, some.map((s) => s.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = selected.map((s) => s.id).join(" ");
   const say = useRef(toast);
   say.current = toast;
@@ -261,9 +262,9 @@ function Workspace<H>({ app, home, all, onChange, onSignIn, onAccount }: Workspa
     forget();
     setChosen(next);
   };
-  const above = <Place workspaces={all.map((h) => ({ id: h.id, name: h.workspace || h.server }))} workspace={home.id} onWorkspace={switchTo} spaces={known ?? []} selected={selected} onSpaces={choose} />;
+  const above = <Place workspaces={all.map((h) => ({ id: h.id, name: h.workspace || h.server }))} workspace={home.id} onWorkspace={switchTo} {...(app.usesSpaces === false ? {} : { spaces: known ?? [], selected, onSpaces: choose })} />;
 
-  if (!me.data || !known?.length) {
+  if (!me.data || (app.usesSpaces !== false && !known?.length)) {
     const wrong = home.problem ?? me.error ?? spaces.error;
     if (!wrong && !(known && !known.length)) return <CenteredPage title={app.name} description={sync?.first ? `Getting everything from the server…${sync.rows ? ` ${sync.rows.toLocaleString()} so far.` : ""}` : "Loading…"} />;
     return (
