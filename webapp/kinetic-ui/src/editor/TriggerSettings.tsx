@@ -26,7 +26,7 @@ export function TriggerSettings({ workflow, trigger: t, address, onAddress, onCh
     case "call":
       return (
         <>
-          <Text variant="muted">Somebody presses Run, or another workflow starts this one.</Text>
+          <Text type="body-muted">Somebody presses Run, or another workflow starts this one.</Text>
           <FieldsEditor label="Input" hint="What it has to be given. Steps read it as {{ trigger.name }}." value={on.input} onChange={(input) => onChange({ ...on, input: input as never })} />
         </>
       );
@@ -37,10 +37,10 @@ export function TriggerSettings({ workflow, trigger: t, address, onAddress, onCh
       return (
         <>
           <Field label="Event" error={wrongEvent} hint={event?.about}>
-            <Select searchable value={on.event} placeholder="Choose an event" disabled={readOnly} onValueChange={(name) => onChange({ ...on, event: name })} options={catalog.events.filter((e) => e.enabled || e.name === on.event).map((e) => ({ value: e.name, label: e.title, description: PLUGINS[e.plugin]?.label ?? e.plugin }))} />
+            <Select searchable value={on.event} placeholder="Choose an event" disabled={readOnly} onValueChange={(name) => onChange({ ...on, event: name })} options={catalog.events.filter((e) => e.enabled || e.name === on.event).map((e) => ({ value: e.name, label: e.title, text: `${e.title} ${PLUGINS[e.plugin]?.label ?? e.plugin}`, icon: PLUGINS[e.plugin]?.icon }))} />
           </Field>
           <Words label="Only if" field="when" font="mono" value={on.when ?? ""} placeholder="{{ trigger.ticket.priority == 'high' }}" onChange={(w) => onChange({ ...on, when: w || null })} hint="Without it, each of these events starts a run." />
-          <Text variant="hint">It only hears of what whoever publishes it may see.</Text>
+          <Text type="caption">It only hears of what whoever publishes it may see.</Text>
         </>
       );
     }
@@ -129,7 +129,7 @@ function Schedule({ on, onChange }: { on: OnSchedule; onChange: (on: On) => void
         <Field label="Next times">
           <Stack gap="none">
             {next.data.slice(0, 5).map((at) => (
-              <Text key={at} variant="muted">
+              <Text key={at} type="body-muted">
                 {shows.full(Number(at))}
               </Text>
             ))}

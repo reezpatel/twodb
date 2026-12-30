@@ -75,3 +75,10 @@ test("without a connection it is kept, and saved later", async () => {
   await d.close();
   assert.deepEqual([s.saved, d.unsaved], [["1"], false]);
 });
+test("problems are looked at again without a change", async () => {
+  const d = new Draft({ save: async () => ({ revision: 2, problems: [] }), codeOf: () => undefined, messageOf: String }, { graph: {} as never, rules: {} as never }, 1, [{ text: "old" }] as never);
+  d.check(2, []);
+  assert.equal(d.now().problems.length, 1);
+  d.check(1, []);
+  assert.equal(d.now().problems.length, 0);
+});

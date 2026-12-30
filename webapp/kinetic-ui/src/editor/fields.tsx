@@ -1,6 +1,8 @@
-import { Checkbox, ChoicePicker, CodeField, ExpressionField, Field, IconButton, Input, Select, Stack, Button, Text, type ExpressionSuggestion } from "@twodb/blocks";
+import { ProviderIcon } from "@twodb/agent-chat/ProviderIcon";
+import { messageOf } from "@twodb/app-kit";
+import { Checkbox, ChoicePicker, CodeField, ExpressionField, Field, IconButton, Input, ModelPicker, Select, Stack, Button, Text, type ExpressionSuggestion, type ModelGroup } from "@twodb/blocks";
 import { Plus, X } from "lucide-react";
-import { createContext, useContext, useId, useState } from "react";
+import { createContext, useContext, useId, useMemo, useState } from "react";
 import type { Problem } from "../api/kinetic.ts";
 import { KINDS, readFields, writeFields, type FieldDef, type Kind } from "../lib/fields.ts";
 import { chosen, NO_ID } from "../lib/ids.ts";
@@ -48,6 +50,23 @@ export function One({ label, field, what, value, onChange, hint, optional = fals
   return (
     <Field label={label} htmlFor={id} error={useWrong(field).error} hint={hint}>
       <ChoicePicker id={id} label={label} values={chosen(value) ? [value] : []} onPick={(v) => onChange(v as string)} onClear={optional ? () => onChange(null) : undefined} load={load} disabled={readOnly} />
+    </Field>
+  );
+}
+const ALL_MODELS = { action: "kinetic.models", field: "", input: null as never, search: "" };
+/** Of all accounts in TwoRouter. */
+export function Model({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const { readOnly } = useAround();
+  const all = useRead("value", "kinetic.choices", ALL_MODELS);
+  const groups = useMemo(() => {
+    const by = Map.groupBy((all.data ?? []).map((m) => m.value as unknown as string), (id) => id.split("/")[0]!);
+    const found: ModelGroup[] = [...by].map(([id, models]) => ({ id, label: id, icon: <ProviderIcon name={id} />, models: models.map((m) => ({ id: m, label: m.slice(id.length + 1) || m })) }));
+    // It stays visible, also if its account is gone.
+    return value && !found.some((g) => g.models.some((m) => m.id === value)) ? [...found, { id: "gone", label: all.data ? "Not available" : "Chosen", models: [{ id: value, label: value }] }] : found;
+  }, [all.data, value]);
+  return (
+    <Field label="Model" error={useWrong("model").error ?? (all.error ? messageOf(all.error) : undefined)}>
+      <ModelPicker groups={groups} value={value} onChange={onChange} span="full" disabled={readOnly} />
     </Field>
   );
 }

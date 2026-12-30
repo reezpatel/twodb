@@ -24,7 +24,7 @@ export function AgentLogView({ entries, working }: { entries: unknown; working: 
   const all = (Array.isArray(entries) ? entries : []) as Entry[];
   const results = new Map(all.flatMap((e) => (e.item.type === "result" ? [[e.item.call, e.item.output] as const] : [])));
   const [asked, wrote] = all.reduce(([a, b], e) => (e.item.type === "reply" ? [a + (e.item.usage?.input ?? 0), b + (e.item.usage?.output ?? 0)] : [a, b]), [0, 0]);
-  if (!all.length) return <Text variant="muted">{working ? "It begins." : "Nothing"}</Text>;
+  if (!all.length) return <Text type="body-muted">{working ? "It begins." : "Nothing"}</Text>;
   return (
     <Stack gap="sm">
       {all.map(({ n, item }) => {
@@ -57,7 +57,7 @@ export function AgentLogView({ entries, working }: { entries: unknown; working: 
         );
       })}
       {asked + wrote ? (
-        <Text variant="hint">
+        <Text type="caption">
           {asked.toLocaleString()} tokens read, {wrote.toLocaleString()} written
         </Text>
       ) : null}

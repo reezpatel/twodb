@@ -1,5 +1,5 @@
 import { messageOf } from "@twodb/app-kit";
-import { Alert, Button, JsonView, Stack, Text } from "@twodb/blocks";
+import { Alert, Button, JsonView, Stack, Tabs, Text } from "@twodb/blocks";
 import { useState } from "react";
 import type { StepInfo, Which } from "../api/kinetic.ts";
 import { bytes } from "../lib/words.ts";
@@ -16,14 +16,8 @@ export function StepValues({ step, name, agent = false, onPick }: { step: StepIn
   const [chosen, setChosen] = useState<Which>();
   const which = chosen && kinds.includes(chosen) ? chosen : kinds[0]!;
   return (
-    <Stack gap="sm">
-      <Stack direction="row" gap="xs">
-        {kinds.map((k) => (
-          <Button key={k} size="compact" variant={k === which ? "tabActive" : "tab"} aria-pressed={k === which} onClick={() => setChosen(k)}>
-            {NAMES[k]}
-          </Button>
-        ))}
-      </Stack>
+    <Stack gap="md">
+      <Tabs variant="underline" label="What to show" value={which} onValueChange={(k) => setChosen(k as Which)} items={kinds.map((k) => ({ value: k, label: NAMES[k] }))} />
       <One key={`${step.id} ${which}`} step={step} which={which} name={name} onPick={which === "output" ? onPick : undefined} />
     </Stack>
   );
@@ -44,8 +38,8 @@ function One({ step, which, name, onPick }: { step: StepInfo; which: Which; name
         {messageOf(value.error)}
       </Alert>
     );
-  if (value.data === undefined) return <Text variant="muted">Loading…</Text>;
+  if (value.data === undefined) return <Text type="body-muted">Loading…</Text>;
   if (which === "log") return <AgentLogView entries={value.data} working={step.state === "running"} />;
-  if (value.data === null) return <Text variant="muted">Nothing</Text>;
+  if (value.data === null) return <Text type="body-muted">Nothing</Text>;
   return <JsonView label={NAMES[which]} value={value.data} path={which === "output" ? name : ""} height="limited" search={size > 2000} onPick={onPick} />;
 }

@@ -1,104 +1,146 @@
 import { codeOf, messageOf, newId, useKeys, useSettled, useToasts } from "@twodb/app-kit";
 import {
-  Alert, AppShellHeader, Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, FlowCanvas, IconButton, Input, Page, SidePanel, SidePanelContent, SidePanelHeader, Spacer, Stack, StepList, Switch, Text, useLargeViewport,
+  Alert, Button, Drawer, EmptyState, Field, FloatingToolbar, FlowCanvas, IconButton, Input, SidePanel, SidePanelContent, SidePanelHeader, Skeleton, Spacer, Stack, StepList, Switch, Tabs, Text, useLargeViewport,
   type FlowAdd, type FlowCanvasHandle, type FlowPlace,
 } from "@twodb/blocks";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Copy, Ellipsis, FlaskConical, History, ListTree, Pin, PinOff, Play, Plus, Redo2, Settings2, StickyNote, Trash2, Undo2, Upload, WandSparkles, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Copy, FlaskConical, ListTree, Pin, PinOff, Play, Plus, Redo2, SearchX, StickyNote, Trash2, Undo2, WandSparkles, X, Zap } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import type { Does, Graph, On, WorkflowDetails } from "../api/kinetic.ts";
 import { copied, pasted, tidy } from "../lib/arrange.ts";
-import { Draft, type SaveState } from "../lib/draft.ts";
+import { Draft, type Content, type SaveState } from "../lib/draft.ts";
 import { addNote, addStep, addTrigger, applyMoves, before, changeStep, changeTrigger, connect, copyStep, remove, removeLine, stepOf, whyNot } from "../lib/graph.ts";
+import { runPath, workflowPath } from "../lib/projects.ts";
 import { expressionsOf, statesOf, stateOfLine } from "../lib/shown.ts";
 import { suggestionsFor, suggestionsForTrigger } from "../lib/suggest.ts";
 import { setUnsaved } from "../lib/unsaved.ts";
-import { duration, isOver, STATES } from "../lib/words.ts";
-import { StateBadge, WorkflowMenu } from "../pages/WorkflowsPage.tsx";
+import { duration, isOver, STEP_STATES } from "../lib/words.ts";
+import { Aside, HeaderActions, useName, WorkflowBar } from "../parts/chrome.tsx";
 import { useKinetic } from "../parts/context.tsx";
 import { useHost, useQuickAction, useRead } from "../parts/data.ts";
 import { useNews } from "../parts/live.ts";
+import { RunChip, WorkflowChip } from "../parts/show.tsx";
 import { useRun } from "../parts/useRun.ts";
 import { StepValues } from "../parts/Values.tsx";
+import { WorkflowMenu, type EditorDialog } from "../parts/WorkflowMenu.tsx";
 import { InputDialog, PinDialog, PublishDialog, RulesDialog, triggerForHand, VersionsDialog } from "./dialogs.tsx";
 import { AroundContext, type Around } from "./fields.tsx";
-import { iconOf, KINDS, linesOf, nodesOf, TRIGGERS } from "./looks.tsx";
+import { iconOf, iconOfTrigger, KINDS, linesOf, nameOfTrigger, nodesOf, TRIGGERS } from "./looks.tsx";
 import { StepPicker, TriggerPicker } from "./Picker.tsx";
 import { StepRules, StepSettings } from "./StepSettings.tsx";
 import { TriggerSettings } from "./TriggerSettings.tsx";
 
+const keyOf = (id: string) => ["workflow", "editor", id];
 /** Drafts that are saved for the last time, by the id of the workflow. */
 const leaving = new Map<string, Promise<void>>();
+/** The last draft that was left, so that undo still works after a look at the runs, and all that could not be saved. */
+const kept = new Map<string, Draft>();
+/** Workflows that were deleted while there was still something to save. */
+const gone = new Set<string>();
+function keep(id: string, draft: Draft) {
+  for (const [other, d] of kept) if (!d.unsaved) kept.delete(other);
+  kept.set(id, draft);
+}
 
-export default function EditorScreen({ id, menu }: { id: string; menu: ReactNode }) {
+export default function EditorScreen({ id }: { id: string }) {
   const navigate = useNavigate();
   const host = useHost();
   const details = useQuery({
-    queryKey: ["workflow", "kinetic.workflow.get", { id }],
+    // Not the key of others that only look at a workflow: what they read may be old.
+    queryKey: keyOf(id),
     // What was changed right before leaving may still be on its way.
     queryFn: async () => (await leaving.get(id), host.call("kinetic.workflow.get", { id: id as never })),
     // An old draft must never be edited, so it is read anew each time the editor opens.
     gcTime: 0,
+    refetchOnMount: "always",
   });
-  if (details.data) return <Editor details={details.data} reload={() => details.refetch().then((r) => r.data)} menu={menu} />;
+  if (details.data && details.isFetchedAfterMount) return <Editor details={details.data} reload={() => details.refetch().then((r) => r.data)} />;
+  if (details.error)
+    return (
+      <EmptyState
+        size="fill"
+        icon={<SearchX />}
+        title="This workflow cannot be shown"
+        description={messageOf(details.error)}
+        action={
+          <Stack direction="row" gap="sm">
+            <Button onClick={() => void details.refetch()}>Try again</Button>
+            <Button variant="secondary" onClick={() => void navigate("/")}>
+              To the projects
+            </Button>
+          </Stack>
+        }
+      />
+    );
   return (
-    <Page>
-      {details.error ? (
-        <Alert tone="danger" icon action={{ label: "All workflows", onClick: () => void navigate("/") }}>
-          {messageOf(details.error)}
-        </Alert>
-      ) : (
-        <Text variant="muted">Loading…</Text>
-      )}
-    </Page>
+    <Stack grow padding="md" role="status" aria-label="Loading">
+      <Skeleton className="h-full" />
+    </Stack>
   );
 }
 
-const SAVES: Record<SaveState, string> = { saved: "Saved", saving: "Saving\u2026", waiting: "Saving\u2026", offline: "No connection, it is saved later", conflict: "Changed by somebody else", failed: "Not saved" };
+const SAVES: Record<SaveState, string> = { saved: "Saved", saving: "Saving\u2026", waiting: "Saving\u2026", offline: "No connection, it is saved later", conflict: "Not saved", failed: "Not saved" };
 type Adding = { at?: FlowAdd } | "trigger";
 type DialogKind = "publish" | "versions" | "rules" | "input" | { pin: string; value: unknown };
 
-function Editor({ details, reload, menu }: { details: WorkflowDetails; reload: () => Promise<WorkflowDetails | undefined>; menu: ReactNode }) {
+function Editor({ details, reload }: { details: WorkflowDetails; reload: () => Promise<WorkflowDetails | undefined> }) {
   const { info } = details;
   const host = useHost();
   const client = useQueryClient();
   const navigate = useNavigate();
   const { toast } = useToasts();
-  const { me, catalog, nameOf } = useKinetic();
+  const { me, catalog } = useKinetic();
   const large = useLargeViewport();
   const readOnly = !large;
   const canvas = useRef<FlowCanvasHandle>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [adding, setAdding] = useState<Adding>();
-  const [dialog, setDialog] = useState<DialogKind>();
+  const [search, setSearch] = useSearchParams();
+  // The other side of the workflow links to these.
+  const [dialog, setDialog] = useState<DialogKind | undefined>(() => (search.get("show") as EditorDialog | null) ?? undefined);
+  useEffect(() => {
+    if (search.has("show")) setSearch({}, { replace: true });
+  }, [search, setSearch]);
+  const [tab, setTab] = useState("settings");
   const [list, setList] = useState(false);
   const [shown, setShown] = useState<string>();
-  const start = useRead("start", "kinetic.start", {});
 
-  const [draft] = useState(() => new Draft({ save: (c, revision) => host.call("kinetic.workflow.save", { id: info.id, revision, ...c }), codeOf, messageOf }, { graph: details.graph, rules: details.rules }, details.revision, details.problems));
+  const [draft] = useState(() => {
+    const old = kept.get(info.id);
+    if (old && (old.unsaved || old.now().revision === details.revision)) return old;
+    const save = (c: Content, revision: number) =>
+      host.call("kinetic.workflow.save", { id: info.id, revision, ...c }).catch((e: unknown) => {
+        if (codeOf(e) === "kinetic.missing") gone.add(info.id);
+        throw e;
+      });
+    return new Draft({ save, codeOf, messageOf }, { graph: details.graph, rules: details.rules }, details.revision, details.problems);
+  });
   const now = useSyncExternalStore(draft.listen, draft.now);
   const { graph } = now;
   useEffect(() => {
     draft.open();
+    if (draft.unsaved) void draft.flush();
     return () => {
-      const last = draft.close().finally(() => leaving.get(info.id) === last && leaving.delete(info.id));
+      keep(info.id, draft);
+      const last = draft.close().finally(() => {
+        if (gone.has(info.id)) kept.delete(info.id);
+        setUnsaved(draft, draft.unsaved && !gone.has(info.id));
+        if (leaving.get(info.id) === last) leaving.delete(info.id);
+      });
       leaving.set(info.id, last);
     };
   }, [draft, info.id]);
-  useEffect(() => {
-    setUnsaved(draft, draft.unsaved);
-    return () => setUnsaved(draft, false);
-  }, [draft, now]);
-  useEffect(() => void (document.title = `${info.name} \u00b7 Kinetic`), [info.name]);
+  useEffect(() => setUnsaved(draft, draft.unsaved), [draft, now]);
+  useName(info.name);
   // Somebody else has saved, and there is nothing here that would be lost.
   useEffect(() => {
     if (details.revision > draft.now().revision && !draft.unsaved && draft.now().state === "saved") draft.replace({ graph: details.graph, rules: details.rules }, details.revision, details.problems);
+    else draft.check(details.revision, details.problems);
   }, [details, draft]);
-  const params = useMemo(() => ({ id: info.id }), [info.id]);
   useNews(null, (n) => {
     if (n.kind === "missed" || (n.kind === "workflow" && n.workflow.id === info.id && n.workflow.edited_by !== me.user)) void reload();
-    else if (n.kind === "workflow" && n.workflow.id === info.id) client.setQueryData<WorkflowDetails>(["workflow", "kinetic.workflow.get", params], (old) => old && { ...old, info: n.workflow });
+    else if (n.kind === "workflow" && n.workflow.id === info.id) client.setQueryData<WorkflowDetails>(keyOf(info.id), (old) => old && { ...old, info: n.workflow });
   });
   const noAddress = graph.triggers.some((t) => t.on.kind === "webhook" && !details.webhooks[t.id]);
   useEffect(() => {
@@ -117,6 +159,7 @@ function Editor({ details, reload, menu }: { details: WorkflowDetails; reload: (
   const lines = useMemo(() => linesOf(graph).map((l, i) => (shown ? { ...l, state: stateOfLine(graph.lines[i]!, steps) } : l)), [graph, steps, shown]);
 
   const opened = selected.length === 1 ? selected[0]! : undefined;
+  useEffect(() => setTab("settings"), [opened]);
   const step = opened ? stepOf(graph, opened) : undefined;
   const trigger = opened ? graph.triggers.find((t) => t.id === opened) : undefined;
 
@@ -212,205 +255,59 @@ function Editor({ details, reload, menu }: { details: WorkflowDetails; reload: (
   const active = run.data && shown ? run.data.info : undefined;
   const items = useMemo(
     () => [
-      ...graph.triggers.map((t) => ({ id: t.id, name: nodes.find((n) => n.id === t.id && n.kind !== "note") ? TRIGGERS[t.on.kind].label : "", icon: TRIGGERS[t.on.kind].icon })),
+      ...graph.triggers.map((t) => ({ id: t.id, name: nameOfTrigger(t, catalog), icon: iconOfTrigger(t) })),
       ...graph.steps.map((s) => ({ id: s.id, name: s.name, icon: iconOf(s), inside: s.inside ?? undefined, problem: now.problems.filter((p) => p.step === s.id).map((p) => ({ text: p.text, stops: p.stops }))[0], pinned: pins.has(s.id) })),
     ],
-    [graph, nodes, now.problems, pins],
+    [graph, catalog, now.problems, pins],
   );
-  const general = now.problems.filter((p) => !p.step);
+  const stops = now.problems.filter((p) => p.stops);
+  const first = stops.find((p) => p.step);
+  const show = (id: string) => (setSelected([id]), canvas.current?.show(id));
+  const empty = !graph.triggers.length && !graph.steps.length;
+  const publishNow = () => void draft.flush().then(() => setDialog("publish"));
+  const last = steps.findLast((s) => s.step === opened);
 
   return (
     <>
-      <AppShellHeader bordered size="lg" inset="compact" weight="normal">
-        {menu}
-        <IconButton label="All workflows" onClick={() => void navigate("/")}>
-          <ArrowLeft />
-        </IconButton>
-        <Text as="h1" variant="heading" truncate>
-          {info.name}
-        </Text>
-        <StateBadge w={info} />
-        {large ? (
-          <Text as="span" variant="hint" truncate role="status">
-            {[SAVES[now.state], info.version ? (info.changed ? `Draft, differs from version ${info.version}` : `Same as version ${info.version}`) : "Never published", info.runs_as ? `Runs with ${nameOf(info.runs_as)}\u2019s access` : null].filter(Boolean).join(" \u00b7 ")}
-          </Text>
-        ) : null}
-        <Spacer />
-        {large ? (
-          <>
-            <IconButton label="Undo" disabled={!now.canUndo} onClick={() => draft.undo()}>
-              <Undo2 />
-            </IconButton>
-            <IconButton label="Do it again" disabled={!now.canRedo} onClick={() => draft.redo()}>
-              <Redo2 />
-            </IconButton>
-          </>
-        ) : null}
-        {info.version ? <Switch aria-label={info.active ? "Switch it off" : "Switch it on"} title={info.active ? "On" : "Off"} checked={info.active} disabled={setActive.busy} onCheckedChange={(on) => setActive.run(on)} /> : null}
-        {active && !isOver(active.state) ? (
-          <Button variant="outlineDanger" onClick={() => stop.run(active.id)}>
-            Stop
-          </Button>
-        ) : (
-          <Button variant="secondary" loading={go.busy} onClick={runDraft}>
-            <Play /> Run
-          </Button>
-        )}
-        {large ? (
-          <Button onClick={() => void draft.flush().then(() => setDialog("publish"))}>
-            <Upload /> Publish
-          </Button>
-        ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton label="More about this workflow">
-              <Ellipsis />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => void navigate(`/runs?workflow=${info.id}`)}>
-              <History /> Runs
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setDialog("versions")}>
-              <History /> Versions
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setDialog("rules")}>
-              <Settings2 /> Settings
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <WorkflowMenu w={info} start={start.data} onGone={() => void navigate("/")} />
-      </AppShellHeader>
-      {now.state === "conflict" ? (
-        <Alert tone="warning" layout="banner" icon>
-          <Stack direction="row" gap="sm" align="center" wrap>
-            <Text as="span">Somebody has changed this workflow meanwhile.</Text>
-            <Button size="sm" variant="secondary" onClick={() => void reload().then((d) => d && draft.replace({ graph: d.graph, rules: d.rules }, d.revision, d.problems))}>
-              Take theirs
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => void reload().then((d) => d && draft.keepMine(d.revision))}>
-              Keep mine
-            </Button>
-          </Stack>
-        </Alert>
-      ) : null}
-      {now.state === "failed" ? (
-        <Alert tone="danger" layout="banner" icon action={{ label: "Try again", onClick: () => void draft.flush() }}>
-          {now.why}
-        </Alert>
-      ) : null}
-      {info.paused ? (
-        <Alert tone="warning" layout="banner" icon>
-          It was switched off by itself. {info.paused}
-        </Alert>
-      ) : null}
-      {general.length ? (
-        <Alert tone="danger" layout="banner" icon>
-          {general.map((p) => p.text).join(" ")}
-        </Alert>
-      ) : null}
-      {active ? (
-        <Stack direction="row" gap="sm" align="center" inset="bar" divider="bottom" wrap>
-          <Badge tone={STATES[active.state].tone}>{STATES[active.state].label}</Badge>
-          <Text as="span" variant="muted">
-            {[active.about, active.started && active.ended ? duration(Number(active.ended) - Number(active.started)) : null].filter(Boolean).join(" \u00b7 ") || "This run is shown on the canvas."}
-          </Text>
-          <Spacer />
-          <Button size="sm" variant="ghost" onClick={() => void navigate(`/runs/${active.id}`)}>
-            Open the run
-          </Button>
-          <IconButton label="Do not show this run" onClick={() => setShown(undefined)}>
-            <X />
-          </IconButton>
-        </Stack>
-      ) : null}
-      {readOnly ? (
-        <Stack inset="bar" divider="bottom">
-          <Text variant="hint">It can be looked at here. To change it, use a larger window.</Text>
-        </Stack>
-      ) : null}
-      <Stack as="main" direction="row" grow scroll="hidden">
-        {list && large ? (
-          <SidePanel side="left" defaultWidth={260} aria-label="Steps">
-            <SidePanelHeader>
-              Steps
-              <IconButton label="Close the list" size="sm" onClick={() => setList(false)}>
-                <X />
-              </IconButton>
-            </SidePanelHeader>
-            <SidePanelContent>
-              <StepList label="Steps" items={items} open="all" selected={opened} onSelect={(s) => (setSelected([s]), canvas.current?.show(s))} />
-            </SidePanelContent>
-          </SidePanel>
-        ) : null}
-        <Stack grow scroll="hidden">
+      <HeaderActions>
+        <Stack direction="row" gap="xs" align="center">
           {large ? (
-            <Stack direction="row" gap="xs" inset="bar" divider="bottom" wrap>
-              <Button size="sm" variant="ghost" onClick={() => setAdding({})}>
-                <Plus /> Step
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAdding("trigger")}>
-                <Plus /> Trigger
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  const at = canvas.current?.middle() ?? { x: 0, y: 0 };
-                  const r = addNote(graph, at.x, at.y);
-                  change(r.graph);
-                  setSelected([r.id]);
-                  requestAnimationFrame(() => canvas.current?.editNote(r.id));
-                }}
-              >
-                <StickyNote /> Note
-              </Button>
-              <Spacer />
-              <Button size="sm" variant="ghost" onClick={() => (change(tidy(graph)), requestAnimationFrame(() => canvas.current?.fit()))}>
-                <WandSparkles /> Tidy up
-              </Button>
-              <Button size="sm" variant={list ? "selectedHighlight" : "ghost"} aria-pressed={list} onClick={() => setList(!list)}>
-                <ListTree /> List
-              </Button>
-            </Stack>
+            <>
+              <IconButton label="Undo" disabled={!now.canUndo} onClick={() => draft.undo()}>
+                <Undo2 />
+              </IconButton>
+              <IconButton label="Do it again" disabled={!now.canRedo} onClick={() => draft.redo()}>
+                <Redo2 />
+              </IconButton>
+            </>
           ) : null}
-          <FlowCanvas
-            ref={canvas}
-            label={`Steps of ${info.name}`}
-            nodes={nodes}
-            lines={lines}
-            selected={selected}
-            onSelect={setSelected}
-            readOnly={readOnly}
-            onOpen={(n) => setSelected([n])}
-            onMove={(moves) => change(applyMoves(graph, moves))}
-            onConnect={(l) => {
-              const why = whyNot(graph, l as never);
-              if (why) toast(why, { tone: "error" });
-              else change(connect(graph, l as never));
-            }}
-            onDelete={({ nodes: gone, lines: cut }) => {
-              const left = gone.length ? remove(graph, gone) : graph;
-              change(cut.filter((l) => !gone.includes(l.from) && !gone.includes(l.to)).reduce((g, l) => removeLine(g, l as never), left));
-              setSelected([]);
-            }}
-            onAdd={(at) => setAdding({ at })}
-            onNote={(n, c) => change({ ...graph, notes: graph.notes.map((o) => (o.id === n ? { ...o, text: c.text ?? o.text, x: c.x ?? o.x, y: c.y ?? o.y, w: c.width ?? o.w, h: c.height ?? o.h } : o)) }, `note ${n}`)}
-          />
-          {!graph.triggers.length && !graph.steps.length && large ? (
-            <Stack direction="row" justify="center" padding="md" gap="sm">
-              <Button onClick={() => setAdding("trigger")}>Choose what starts it</Button>
-            </Stack>
+          {info.version ? <Switch aria-label={info.active ? "Switch it off" : "Switch it on"} title={info.active ? "On" : "Off"} checked={info.active} disabled={setActive.busy} onCheckedChange={(on) => setActive.run(on)} /> : <WorkflowChip w={info} />}
+          {active && !isOver(active.state) ? (
+            <Button size="sm" variant="outlineDanger" loading={stop.busy} onClick={() => stop.run(active.id)}>
+              Stop
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" loading={go.busy} disabled={!graph.triggers.length} onClick={runDraft}>
+              <Play /> Run
+            </Button>
+          )}
+          {large ? (
+            <Button size="sm" disabled={!graph.steps.length} onClick={publishNow}>
+              Publish
+            </Button>
           ) : null}
+          <WorkflowMenu w={info} open large={!large} onEditor={setDialog} />
         </Stack>
-        <SidePanel side="right" variant="fixed" mode={large ? "push" : "overlay"} open={!!(step ?? trigger)} onOpenChange={(o) => !o && setSelected([])} defaultWidth={400} minWidth={320} maxWidth={720} resizeLabel="Resize the settings" aria-label="Settings of the step">
+      </HeaderActions>
+      <Aside>
+        <Drawer variant="flush" mode={large ? "push" : "overlay"} mobileSheet={false} resizable size={400} maxSize={720} resizeLabel="Resize the settings" title="Settings of the step" open={!!(step ?? trigger)} onOpenChange={(yes) => yes || setSelected([])}>
           {opened && (step ?? trigger) ? (
             <AroundContext.Provider value={around}>
               <SidePanelHeader>
-                <Text as="span" variant="heading" truncate>
+                <Text as="h2" type="heading-5" truncate>
                   {step ? KINDS[step.does.kind].label : TRIGGERS[trigger!.on.kind].label}
                 </Text>
-                <Stack direction="row" gap="none">
+                <Stack direction="row">
                   {readOnly ? null : (
                     <>
                       {step && step.does.kind !== "for_each" ? (
@@ -431,44 +328,172 @@ function Editor({ details, reload, menu }: { details: WorkflowDetails; reload: (
                       </IconButton>
                     </>
                   )}
-                  <IconButton size="sm" label="Close the settings" onClick={() => setSelected([])}>
+                  <IconButton size={large ? "sm" : "lg"} label="Close the settings" onClick={() => setSelected([])}>
                     <X />
                   </IconButton>
                 </Stack>
               </SidePanelHeader>
-              <Stack key={`${opened} ${now.turn}`} gap="lg" padding="md" scroll="y" grow>
-                {now.problems
-                  .filter((p) => p.step === opened && !p.field)
-                  .map((p, i) => (
-                    <Alert key={i} tone={p.stops ? "danger" : "warning"}>
-                      {p.text}
-                    </Alert>
-                  ))}
-                {step ? (
-                  <>
-                    <StepName name={step.name} readOnly={readOnly} onChange={(name) => change(changeStep(graph, step.id, { name }))} />
-                    <StepSettings step={step} onChange={(does) => change(changeStep(draft.now().graph, step.id, { does }), `does ${step.id}`)} />
-                    <StepRules step={step} onChange={(c) => change(changeStep(draft.now().graph, step.id, c), `rules ${step.id}`)} />
-                  </>
-                ) : trigger ? (
-                  <TriggerSettings workflow={info.id} trigger={trigger} address={details.webhooks[trigger.id]} onAddress={() => void reload()} onChange={(on) => change(changeTrigger(draft.now().graph, trigger.id, on), `on ${trigger.id}`)} />
-                ) : null}
-                <Results
-                  details={details}
-                  id={opened}
-                  name={step ? `steps.${step.name}` : "trigger"}
-                  agent={step?.does.kind === "agent"}
-                  steps={steps}
-                  readOnly={readOnly}
-                  testing={test.busy}
-                  onTest={step && step.does.kind !== "for_each" && !readOnly ? () => test.run(step.id) : undefined}
-                  onPin={(value) => setDialog({ pin: opened, value })}
-                  onUnpin={() => unpin.run(opened)}
-                />
+              <Stack inset="bar">
+                <Tabs variant="segment" label="About this step" value={tab} onValueChange={setTab} items={[{ value: "settings", label: "Settings" }, { value: "result", label: "Last result" }]} />
               </Stack>
+              {tab === "result" ? (
+                <Stack key={opened} as="section" aria-label="Last result" gap="lg" padding="md" scroll="y" grow>
+                  <Results
+                    details={details}
+                    id={opened}
+                    name={step ? `steps.${step.name}` : "trigger"}
+                    agent={step?.does.kind === "agent"}
+                    last={last}
+                    readOnly={readOnly}
+                    testing={test.busy}
+                    onTest={step && step.does.kind !== "for_each" && !readOnly ? () => test.run(step.id) : undefined}
+                    onPin={(value) => setDialog({ pin: opened, value })}
+                    onUnpin={() => unpin.run(opened)}
+                    onShow={run.data && last ? () => void navigate(runPath(run.data.info, last.id)) : undefined}
+                  />
+                </Stack>
+              ) : (
+                <Stack key={`${opened} ${now.turn}`} gap="lg" padding="md" scroll="y" grow>
+                  {now.problems
+                    .filter((p) => p.step === opened && !p.field)
+                    .map((p, i) => (
+                      <Alert key={i} tone={p.stops ? "danger" : "warning"}>
+                        {p.text}
+                      </Alert>
+                    ))}
+                  {step ? (
+                    <>
+                      <StepName name={step.name} readOnly={readOnly} onChange={(name) => change(changeStep(graph, step.id, { name }))} />
+                      <StepSettings step={step} onChange={(does) => change(changeStep(draft.now().graph, step.id, { does }), `does ${step.id}`)} />
+                      <StepRules step={step} onChange={(c) => change(changeStep(draft.now().graph, step.id, c), `rules ${step.id}`)} />
+                    </>
+                  ) : trigger ? (
+                    <TriggerSettings workflow={info.id} trigger={trigger} address={details.webhooks[trigger.id]} onAddress={() => void reload()} onChange={(on) => change(changeTrigger(draft.now().graph, trigger.id, on), `on ${trigger.id}`)} />
+                  ) : null}
+                </Stack>
+              )}
             </AroundContext.Provider>
           ) : null}
-        </SidePanel>
+        </Drawer>
+      </Aside>
+      <Stack grow fill>
+        <WorkflowBar workflow={info.id} active="editor">
+          <Text as="span" type="caption" role="status" truncate>
+            {[SAVES[now.state], info.version ? (info.changed ? `differs from version ${info.version}` : `same as version ${info.version}`) : "never published"].join(" \u00b7 ")}
+          </Text>
+        </WorkflowBar>
+        {now.state === "conflict" ? (
+          <Alert tone="warning" layout="banner" icon>
+            <Stack direction="row" gap="sm" align="center" wrap>
+              <Text as="span">Somebody has changed this workflow meanwhile. Your last changes are not saved.</Text>
+              <Button size="sm" variant="secondary" onClick={() => void reload().then((d) => d && draft.replace({ graph: d.graph, rules: d.rules }, d.revision, d.problems))}>
+                Take theirs
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => void reload().then((d) => d && draft.keepMine(d.revision))}>
+                Keep mine
+              </Button>
+            </Stack>
+          </Alert>
+        ) : now.state === "failed" ? (
+          <Alert tone="danger" layout="banner" icon action={{ label: "Try again", onClick: () => void draft.flush() }}>
+            {now.why}
+          </Alert>
+        ) : info.paused ? (
+          <Alert tone="warning" layout="banner" icon action={{ label: "Show the runs", onClick: () => void navigate(`${workflowPath(info.id)}/runs`) }}>
+            It was switched off by itself. {info.paused}
+          </Alert>
+        ) : !empty && stops.length ? (
+          <Alert tone="danger" layout="banner" icon action={first && { label: "Show the first", onClick: () => show(first.step!) }}>
+            {first ? `${stops.length === 1 ? "One thing has" : `${stops.length} things have`} to be solved before it can be published.` : stops.map((p) => p.text).join(" ")}
+          </Alert>
+        ) : readOnly ? (
+          <Alert tone="info" layout="banner">
+            Workflows are changed on a larger screen. Here you can look at them and run them.
+          </Alert>
+        ) : null}
+        {active ? (
+          <Stack direction="row" gap="sm" align="center" inset="bar" divider="bottom">
+            <RunChip state={active.state} />
+            <Text as="span" type="caption" truncate>
+              {[active.about, active.started && active.ended ? duration(active.ended - active.started) : null].filter(Boolean).join(" \u00b7 ") || "This run is shown on the canvas."}
+            </Text>
+            <Spacer />
+            <Button size="sm" variant="ghost" onClick={() => void navigate(runPath(active))}>
+              Show the whole run
+            </Button>
+            <IconButton size="sm" label="Do not show this run" onClick={() => setShown(undefined)}>
+              <X />
+            </IconButton>
+          </Stack>
+        ) : null}
+        <Stack direction="row" grow fill>
+          {list && large ? (
+            <SidePanel side="left" defaultWidth={280} aria-label="Steps">
+              <SidePanelContent>
+                <StepList label="Steps" items={items} open="all" selected={opened} onSelect={show} />
+              </SidePanelContent>
+            </SidePanel>
+          ) : null}
+          <div className="relative flex min-h-0 min-w-0 flex-1">
+            {empty ? (
+              <EmptyState size="fill" icon={<Zap />} title="What starts it?" description="A schedule, something that happens in TwoDB, another service, or somebody who presses Run." action={readOnly ? undefined : <Button onClick={() => setAdding("trigger")}>Choose a trigger</Button>} />
+            ) : (
+              <FlowCanvas
+                surface="flat"
+                ref={canvas}
+                label={`Steps of ${info.name}`}
+                nodes={nodes}
+                lines={lines}
+                selected={selected}
+                onSelect={setSelected}
+                readOnly={readOnly}
+                onOpen={(n) => setSelected([n])}
+                onMove={(moves) => change(applyMoves(graph, moves))}
+                onConnect={(l) => {
+                  const why = whyNot(graph, l as never);
+                  if (why) toast(why, { tone: "error" });
+                  else change(connect(graph, l as never));
+                }}
+                onDelete={({ nodes: gone, lines: cut }) => {
+                  const left = gone.length ? remove(graph, gone) : graph;
+                  change(cut.filter((l) => !gone.includes(l.from) && !gone.includes(l.to)).reduce((g, l) => removeLine(g, l as never), left));
+                  setSelected([]);
+                }}
+                onAdd={(at) => setAdding({ at })}
+                onNote={(n, c) => change({ ...graph, notes: graph.notes.map((o) => (o.id === n ? { ...o, text: c.text ?? o.text, x: c.x ?? o.x, y: c.y ?? o.y, w: c.width ?? o.w, h: c.height ?? o.h } : o)) }, `note ${n}`)}
+              />
+            )}
+            {readOnly || empty ? null : (
+              <FloatingToolbar label="Add and arrange" placement="container" position="top-center" size="sm">
+                <Button size="sm" onClick={() => setAdding({})}>
+                  <Plus /> Step
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setAdding("trigger")}>
+                  <Zap /> Trigger
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    const at = canvas.current?.middle() ?? { x: 0, y: 0 };
+                    const r = addNote(graph, at.x, at.y);
+                    change(r.graph);
+                    setSelected([r.id]);
+                    requestAnimationFrame(() => canvas.current?.editNote(r.id));
+                  }}
+                >
+                  <StickyNote /> Note
+                </Button>
+                <IconButton label="Tidy up" onClick={() => (change(tidy(graph)), requestAnimationFrame(() => canvas.current?.fit()))}>
+                  <WandSparkles />
+                </IconButton>
+                <IconButton label="List of steps" active={list} aria-pressed={list} onClick={() => setList(!list)}>
+                  <ListTree />
+                </IconButton>
+              </FloatingToolbar>
+            )}
+          </div>
+        </Stack>
       </Stack>
 
       {adding === "trigger" ? <TriggerPicker catalog={catalog} onPick={addOn} onClose={() => setAdding(undefined)} /> : adding ? <StepPicker catalog={catalog} onPick={(does, name) => place(does, name, adding.at)} onClose={() => setAdding(undefined)} /> : null}
@@ -478,7 +503,7 @@ function Editor({ details, reload, menu }: { details: WorkflowDetails; reload: (
           content={now}
           revision={now.revision}
           problems={now.problems}
-          onShow={(s) => (setDialog(undefined), setSelected([s]), canvas.current?.show(s))}
+          onShow={(s) => (setDialog(undefined), show(s))}
           onDone={(r) => {
             setDialog(undefined);
             toast(`Version ${r.version} is published and on.`);
@@ -522,33 +547,32 @@ function StepName({ name, readOnly, onChange }: { name: string; readOnly: boolea
   );
 }
 
-function Results({ details, id, name, agent, steps, readOnly, testing, onTest, onPin, onUnpin }: { details: WorkflowDetails; id: string; name: string; agent: boolean; steps: NonNullable<ReturnType<typeof useRun>["data"]>["steps"]; readOnly: boolean; testing: boolean; onTest?: () => void; onPin: (value: unknown) => void; onUnpin: () => void }) {
+type StepOfRun = NonNullable<ReturnType<typeof useRun>["data"]>["steps"][number];
+function Results({ details, id, name, agent, last, readOnly, testing, onTest, onPin, onUnpin, onShow }: { details: WorkflowDetails; id: string; name: string; agent: boolean; last?: StepOfRun; readOnly: boolean; testing: boolean; onTest?: () => void; onPin: (value: unknown) => void; onUnpin: () => void; /** The whole run that it is from. */ onShow?: () => void }) {
   const host = useHost();
   const { nameOf } = useKinetic();
   const pin = details.pins.find((p) => p.step === id);
-  const last = steps.findLast((s) => s.step === id);
   const take = useQuickAction(async () => onPin(last?.output_size ? await host.call("kinetic.run.value", { step: last.id, which: "output" }) : null), []);
   return (
-    <Stack gap="md" divider="top" as="section" aria-label="Last result">
-      <Stack direction="row" gap="xs" align="center" wrap>
-        <Text as="h2" variant="heading" grow>
-          Last result
-        </Text>
-        {readOnly ? null : pin ? (
-          <Button size="sm" variant="secondary" onClick={onUnpin}>
-            <PinOff /> Unpin
-          </Button>
-        ) : (
-          <Button size="sm" variant="secondary" loading={take.busy} onClick={() => take.run()}>
-            <Pin /> Pin
-          </Button>
-        )}
-        {onTest ? (
-          <Button size="sm" variant="secondary" loading={testing} onClick={onTest}>
-            <FlaskConical /> Try this step
-          </Button>
-        ) : null}
-      </Stack>
+    <>
+      {readOnly ? null : (
+        <Stack direction="row" gap="xs" wrap>
+          {onTest ? (
+            <Button size="sm" variant="secondary" loading={testing} onClick={onTest}>
+              <FlaskConical /> Try this step
+            </Button>
+          ) : null}
+          {pin ? (
+            <Button size="sm" variant="secondary" onClick={onUnpin}>
+              <PinOff /> Unpin
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" loading={take.busy} onClick={() => take.run()}>
+              <Pin /> Pin
+            </Button>
+          )}
+        </Stack>
+      )}
       {pin ? (
         <Alert tone="info" action={readOnly ? undefined : { label: "Change", onClick: () => onPin(pin.value) }}>
           Data is pinned by {nameOf(pin.by)}. Runs of the draft take it instead of doing this.
@@ -556,16 +580,19 @@ function Results({ details, id, name, agent, steps, readOnly, testing, onTest, o
       ) : null}
       {last ? (
         <>
-          <Text variant="hint">
-            {[last.state, last.started && last.ended ? duration(Number(last.ended) - Number(last.started)) : null, last.about, last.tries > 1 ? `${last.tries} tries` : null].filter(Boolean).join(" \u00b7 ")}
-          </Text>
+          <Text type="caption">{[STEP_STATES[last.state], last.started && last.ended ? duration(last.ended - last.started) : null, last.about, last.tries > 1 ? `${last.tries} tries` : null].filter(Boolean).join(" \u00b7 ")}</Text>
           {last.error ? <Alert tone="danger">{last.error}</Alert> : null}
           <StepValues step={last} name={name} agent={agent} />
+          {onShow ? (
+            <Button size="sm" variant="ghost" onClick={onShow}>
+              Show the whole run
+            </Button>
+          ) : null}
         </>
       ) : (
-        <Text variant="muted">It has not run yet. Trying it really does it, with your access.</Text>
+        <Text type="body-muted">It has not run yet. Trying it really does it, with your access.</Text>
       )}
-    </Stack>
+    </>
   );
 }
 
