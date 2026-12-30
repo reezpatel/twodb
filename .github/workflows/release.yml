@@ -219,12 +219,13 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
       - run: pnpm install --frozen-lockfile
       - name: Build the React/Tauri ARM64 release
-        env:
-          NDK_HOME: "$ANDROID_HOME/ndk/30.0.16248370"
-          ANDROID_NDK_ROOT: "$ANDROID_HOME/ndk/30.0.16248370"
-          RANLIB: "$ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
         working-directory: apps/unpack
-        run: pnpm exec tauri android build --apk --target aarch64 --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
+        # Set here, not in `env`: that does not fill in $ANDROID_HOME.
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+          export ANDROID_NDK_ROOT="$NDK_HOME"
+          export RANLIB="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
+          pnpm exec tauri android build --apk --target aarch64 --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
       - name: Sign and verify
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
