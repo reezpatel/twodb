@@ -4,7 +4,7 @@ import { useState } from "react";
 import { call } from "../api/client.ts";
 import type { Member } from "../api/kernel.ts";
 import { date, useHere, useQuickAction, useRead } from "../parts/data.ts";
-import { useSettings } from "../parts/settings.tsx";
+import { useDialog } from "../parts/settings.tsx";
 import { AskDialog } from "../parts/dialogs.tsx";
 import { Loaded } from "../parts/Loaded.tsx";
 import { AddPerson, Invite } from "../parts/people.tsx";
@@ -15,7 +15,7 @@ export function MembersPage() {
   const invites = useRead("kernel.invites", {}, me.workspace);
   const [open, setOpen] = useState<"invite" | "add" | { remove: Member } | { owner: Member }>();
   const close = () => setOpen(undefined);
-  const settings = useSettings();
+  const dialog = useDialog();
   const withdraw = useQuickAction((invite: string) => call("kernel.invite.withdraw", { invite }, me.workspace), "The invite no longer works.");
   const nameOf = (id: string) => members.data?.find((m) => m.user === id)?.name ?? "somebody";
   const workspace = { id: me.workspace, name: me.workspace_name };
@@ -122,7 +122,7 @@ export function MembersPage() {
           onClose={close}
           run={async () => {
             await call("kernel.member.remove", { user: open.remove.user }, me.workspace);
-            if (self(open.remove)) settings.open(null); // back to the Home, of the workspace that opens first
+            if (self(open.remove)) dialog.open(null); // back to the Home, of the workspace that opens first
           }}
         >
           Access ends right away, and apps delete their copy of this workspace. What was added stays.

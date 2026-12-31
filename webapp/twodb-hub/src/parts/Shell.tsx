@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Alert, Avatar, Button, CenteredPage, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
-  DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, Page, RibbonButton, RibbonShell, Stack, Text,
+  DropdownMenuTrigger, Page, RibbonButton, RibbonShell, Stack, Text,
 } from "@twodb/blocks";
 import { ConfirmItIsYou } from "@twodb/session";
-import { Building2, House, LogOut, Shield, UserRound } from "lucide-react";
+import { Building2, House, LogOut, Settings } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { auth, codeOf, messageOf } from "../api/client.ts";
@@ -13,7 +13,7 @@ import { AccountContext, useAccount, useChosenWorkspace, useQuickAction, useRead
 import { Loaded } from "./Loaded.tsx";
 import { endNotifications } from "./notifications.ts";
 import { appsOf, isSite, placeIn, placeOf } from "./places.tsx";
-import { serverPages, SettingsDialog, SettingsContext, type SettingsTab } from "./settings.tsx";
+import { DialogContext, HubDialog, type DialogTab } from "./settings.tsx";
 
 /** A smaller icon with a thinner stroke, for entries that lead somewhere rather than act: lighter than the ones beside them. */
 function Light({ children }: { children: ReactNode }) {
@@ -48,10 +48,10 @@ function Ribbon({ account }: { account: AccountInfo }) {
   const here = workspaces.find((w) => w.id === asked)?.id ?? workspaces.find((w) => w.id === chosen)?.id ?? workspaces.find((w) => w.is_default)?.id ?? workspaces[0]?.id;
   const navigate = useNavigate();
   const client = useQueryClient();
-  // Which page of the Settings dialog is open, or none. It is not the address: closing the dialog is what was open, and back goes to what was before it.
-  const [tab, setTab] = useState<SettingsTab | null>(null);
+  // Which page of which dialog is open (the workspace's, or Settings), or none. It is not the address: closing the dialog is what was open, and back goes to what was before it.
+  const [tab, setTab] = useState<DialogTab | null>(null);
   // An old address (`/settings/…`, `/w/<id>/<page>`) comes with its page in the router state: it opens the dialog once, and the state is dropped, so that closing it stays closed. The server's pages are for super admins; the others get the account.
-  const fromAddress = (state as { page?: SettingsTab } | null)?.page;
+  const fromAddress = (state as { page?: DialogTab } | null)?.page;
   useEffect(() => {
     if (!fromAddress) return;
     setTab(fromAddress.kind === "server" && !user.super_admin ? { kind: "account" } : fromAddress);
@@ -124,30 +124,14 @@ function Ribbon({ account }: { account: AccountInfo }) {
                 </Light>
                 Workspace settings
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {/* The account and, for super admins, the server: one dialog, so one entry. */}
               <DropdownMenuItem onSelect={() => settings.open({ kind: "account" })}>
                 <Light>
-                  <UserRound />
+                  <Settings />
                 </Light>
-                Personal settings
+                Settings
               </DropdownMenuItem>
-              {user.super_admin ? (
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <Light>
-                      <Shield />
-                    </Light>
-                    Server settings
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {serverPages.map((p) => (
-                      <DropdownMenuItem key={p.page} onSelect={() => settings.open({ kind: "server", page: p.page })}>
-                        {p.icon}
-                        {p.label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => leave.run(undefined)}>
                 <LogOut /> Sign out
@@ -163,11 +147,11 @@ function Ribbon({ account }: { account: AccountInfo }) {
           </Alert>
         ) : null}
         <AccountContext.Provider value={{ account, here }}>
-          <SettingsContext.Provider value={settings}>
+          <DialogContext.Provider value={settings}>
             <Outlet context={{ account }} />
-            {/* The Settings dialog is over whatever is open: the Home or an app. */}
-            {tab ? <SettingsDialog tab={tab} /> : null}
-          </SettingsContext.Provider>
+            {/* The open dialog is over whatever is open: the Home or an app. */}
+            {tab ? <HubDialog tab={tab} /> : null}
+          </DialogContext.Provider>
         </AccountContext.Provider>
       </RibbonShell>
       <ConfirmItIsYou user={user.id} onAnotherWay={() => navigate("/sign-in?back=" + encodeURIComponent(pathname))} />

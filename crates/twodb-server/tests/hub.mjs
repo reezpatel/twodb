@@ -15,15 +15,25 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   };
   const menu = "[role=menuitem]";
   const radio = "[role=menuitemradio]";
-  /** The dialog is not an address: its page is known by the entry of its sidenav that is current, and the heading of the page. */
+  /** The dialogs are not an address: which one is open is known by the name of its sidenav, and its page by the entry that is current and the heading of the page. */
   const dialogNav = "[role=dialog] nav button";
+  const inDialog = (name) => until(`the ${name} dialog`, `document.querySelector('[role=dialog] nav')?.getAttribute("aria-label") === ${JSON.stringify(name)}`);
   const atPage = (page, heading) => until(`the page ${page}`, `[...document.querySelectorAll(${JSON.stringify(dialogNav)})].some((b) => b.getAttribute("aria-current") === "page" && b.textContent.trim() === ${JSON.stringify(page)}) && document.querySelector('[role=dialog] [data-slot=page-header]').innerText.includes(${JSON.stringify(heading)})`);
-  const home = () => until("the Home", `location.pathname === "/" && !document.querySelector('[role=dialog]') && document.body.innerText.includes("Everything in this workspace.")`);
-  const inHome = (name) => until(`the Home of ${name}`, `location.pathname === "/" && !document.querySelector('[role=dialog]') && document.querySelector("[data-slot=page-header]").innerText.includes(${JSON.stringify(name)}) && document.body.innerText.includes("Everything in this workspace.")`);
-  /** The Settings dialog, from the menu of the user icon, on the page of the open workspace that is named. */
-  const openSettings = async (page, who = "Root <b>x</b>") => {
+  /** The Workspace dialog, from the menu of the user icon: the open workspace with its pages. */
+  const openWorkspace = async (who = "Root <b>x</b>") => {
     await press(`${who} · workspaces and settings`, userButton);
     await press("Workspace settings", menu);
+  };
+  /** The Settings dialog, from the menu of the user icon: the account and the server. */
+  const openSettings = async (who = "Root <b>x</b>") => {
+    await press(`${who} · workspaces and settings`, userButton);
+    await press("Settings", menu);
+  };
+  const home = () => until("the Home", `location.pathname === "/" && !document.querySelector('[role=dialog]') && document.body.innerText.includes("Everything in this workspace.")`);
+  const inHome = (name) => until(`the Home of ${name}`, `location.pathname === "/" && !document.querySelector('[role=dialog]') && document.querySelector("[data-slot=page-header]").innerText.includes(${JSON.stringify(name)}) && document.body.innerText.includes("Everything in this workspace.")`);
+  /** A page of the open workspace, in the Workspace dialog. */
+  const openWorkspacePage = async (page, who = "Root <b>x</b>") => {
+    await openWorkspace(who);
     await atPage("Workspace settings", "Workspace settings");
     await press(page, dialogNav);
   };
@@ -49,8 +59,8 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
 
   // Escape and the cross close it, and then nothing covers the apps.
   for (const close of [() => key("Escape"), closeDialog]) {
-    await press("Root <b>x</b> · workspaces and settings", userButton);
-    await press("Workspace settings", menu);
+    await openWorkspace();
+    await inDialog(mine);
     await atPage("Workspace settings", "Workspace settings");
     await close();
     await home();
@@ -225,11 +235,11 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Delete");
   await see("No connections yet");
 
-  // The account, from the menu of the user icon, also beside an app. The Settings dialog has the pages of the workspace, the account and the server.
-  await press("Root <b>x</b> · workspaces and settings", userButton);
-  await press("Personal settings", menu);
+  // The account, from the menu of the user icon, also beside an app. One entry, Settings, opens the dialog of the account and the server; the workspace's pages are in their own dialog.
+  await openSettings();
+  await inDialog("Settings");
   await atPage("Account", "Account");
-  if ((await run(`[...document.querySelectorAll("[role=dialog] nav button")].map((b) => b.textContent.trim()).join("|")`)) !== "Spaces|Members|API keys|Workspace settings|Account|Users|Workspaces|Plugins|Log") throw new Error("the dialog's pages: " + (await run(`[...document.querySelectorAll("[role=dialog] nav button")].map((b) => b.textContent.trim()).join("|")`)));
+  if ((await run(`[...document.querySelectorAll("[role=dialog] nav button")].map((b) => b.textContent.trim()).join("|")`)) !== "Account|Users|Workspaces|Plugins|Log") throw new Error("the Settings dialog's pages: " + (await run(`[...document.querySelectorAll("[role=dialog] nav button")].map((b) => b.textContent.trim()).join("|")`)));
   await press("Passkey");
   await see("This device has a passkey for you already.");
   await press("Make new ones");
@@ -245,9 +255,9 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Allow");
   await see("The device is signed in.");
   await picture("account");
-  // A new workspace, from the settings of the open one, in the Settings dialog.
-  await press("Workspace settings", dialogNav);
-  await atPage("Workspace settings", "Workspace settings");
+  // A new workspace, from the settings of the open one, in the Workspace dialog.
+  await closeDialog();
+  await openWorkspacePage("Workspace settings");
   await press("New workspace");
   await type("Name", "Family");
   await press("Create");
@@ -267,7 +277,7 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   const family = await idOf("Family");
   if (!family || family === workspace) throw new Error("Family was not opened: " + family);
   // Its settings, in the dialog: the default workspace, and the name.
-  await openSettings("Workspace settings");
+  await openWorkspacePage("Workspace settings");
   await press("Default workspace", "[role=switch]");
   await until("the new default", `document.querySelector('[role=switch][aria-label="Default workspace"]').getAttribute("aria-checked") === "true"`);
   await press("Rename");
@@ -305,7 +315,7 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Root <b>x</b> · workspaces and settings", userButton);
   await press("Family", radio);
   await until("Family", `location.pathname === ${JSON.stringify(`/w/${family}/nothing`)}`);
-  await openSettings("Members");
+  await openWorkspacePage("Members");
 
   // An invite, and somebody else in the same browser.
   await press("Invite");
@@ -315,12 +325,12 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Close", "button:not([data-slot=dialog-close-x])");
   await see("Open invites");
   await picture("members");
-  // The server, for super admins, in the submenu of Server settings. The Settings dialog covers the ribbon, so it is closed first.
+  // The server, for super admins, is a group of the Settings dialog. The dialog covers the ribbon, so it is closed first.
   const server = async (page) => {
     if (await run(`!!document.querySelector('[role=dialog]')`)) await open("/");
-    await press("Root <b>x</b> · workspaces and settings", userButton);
-    await until("Server settings", `${find} (() => { const t = [...document.querySelectorAll("[data-slot=dropdown-menu-sub-trigger]")].find((e) => e.textContent.trim() === "Server settings"); if (!t) return false; t.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" })); return true; })()`);
-    await press(page, "[role=menu] [role=menuitem]");
+    await openSettings();
+    await inDialog("Settings");
+    await press(page, dialogNav);
   };
   await server("Users");
   await atPage("Users", "Users");
@@ -366,7 +376,7 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Ben · workspaces and settings", userButton);
   await press("Family", radio);
   await inHome("Family");
-  await openSettings("Members", "Ben");
+  await openWorkspacePage("Members", "Ben");
   await atPage("Members", "Members");
   await see("Invite");
   if (await run(`${find} !!named("button", "Add")`)) throw new Error("a member can add somebody");
@@ -444,13 +454,17 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await picture("phone-home");
   await press("Root <b>x</b> · workspaces and settings", userButton);
   await picture("phone-account");
-  await press("Personal settings", menu);
+  await press("Settings", menu);
   await see("Ways to sign in");
   // The dialog takes the phone's whole screen; its nav is a row above the page.
   if (await run(`document.querySelector('[role=dialog] nav').getBoundingClientRect().top < document.querySelector('[role=dialog] [data-slot=page-header]').getBoundingClientRect().top`) === false) throw new Error("the nav is not above the page");
   await picture("phone-settings");
-  await press("Spaces", dialogNav);
+  // The Workspace dialog, on a phone too: its nav is a row above the page as well.
+  await closeDialog();
+  await openWorkspacePage("Spaces");
+  await inDialog("Family"); // the default workspace by now
   await atPage("Spaces", "Spaces");
+  if (await run(`document.querySelector('[role=dialog] nav').getBoundingClientRect().top < document.querySelector('[role=dialog] [data-slot=page-header]').getBoundingClientRect().top`) === false) throw new Error("the nav is not above the page");
   await picture("phone-spaces");
   await open("/");
   await press("TwoRouter", ribbon);

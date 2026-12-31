@@ -5,7 +5,7 @@ import { SignInPage } from "./pages/SignInPage.tsx";
 import { Frame } from "./parts/Frame.tsx";
 import { PluginPage } from "./parts/PluginPage.tsx";
 import { Shell, Workspace } from "./parts/Shell.tsx";
-import { settingsTabOf } from "./parts/settings.tsx";
+import { dialogTabOf } from "./parts/settings.tsx";
 
 export function App() {
   return (
@@ -40,7 +40,7 @@ export function App() {
 /** The first word after `/w/<id>/` names an app, or one of the hub's old pages: that is the Home with the Settings dialog open. */
 function InWorkspace() {
   const { plugin } = useParams();
-  const tab = settingsTabOf(plugin);
+  const tab = dialogTabOf(plugin);
   if (tab) return <Navigate to="/" state={{ page: tab }} replace />;
   return <PluginPage />;
 }
@@ -48,7 +48,7 @@ function InWorkspace() {
 /** `/workspaces/<id>/<page>`, `/settings/<page>` and, with `server`, `/settings/server/<page>` and `/admin/<page>`: the Home, with that page of the dialog open. An unknown one is only the Home. */
 function OldAddress({ server }: { server?: boolean }) {
   const { page } = useParams();
-  const tab = settingsTabOf(page, server);
+  const tab = dialogTabOf(page, server);
   return <Navigate to="/" state={tab ? { page: tab } : undefined} replace />;
 }
 
