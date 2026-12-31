@@ -96,7 +96,7 @@ async fn gmail() {
     refused(t.bob().call(finish()).await, "engage.sign_in_expired");
     refused(asha.call(FinishAccount { state: "odd".into(), ..finish() }).await, "engage.sign_in_expired");
     let native = asha.call(BeginAccount { from_app: true, ..begin() }).await.unwrap();
-    assert!(native.app_url.as_deref().is_some_and(|u| u.ends_with("/engage/connected?app=1") && !u.contains("state=")));
+    assert!(native.app_url.as_deref().is_some_and(|u| u.ends_with("/engage/connected?app=1") && !u.contains("state=")), "{:?}", native.app_url);
     assert!(state_of(&native.url).len() > 20 && state_of(&native.url).chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)), "OAuth state stays opaque");
     let connected = asha.call(FinishAccount { state: state_of(&native.url), code: format!("code:{me}") }).await.unwrap();
     assert_eq!(connected.address, me);

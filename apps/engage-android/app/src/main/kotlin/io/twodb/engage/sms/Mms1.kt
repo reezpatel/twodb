@@ -18,7 +18,8 @@ object Mms1 {
     }
     fun message(pdu: ByteArray): Message = read(pdu) {
         val h = headers()
-        if (h.number(0x8C) != 0x84) throw Broken("not a message")
+        val type = h.number(0x8C)
+        if (type != 0x80 && type != 0x84) throw Broken("not a message")
         val status = h.number(0x99)
         Message(h.text(0x8B), h.text(0x98), h.sender(), h.texts(0x97), h.texts(0x82), h.text(0x96), h.long(0x85), if (left > 0) parts() else emptyList(), if (status != null && status != 0x80) h.text(0x9A) ?: "error $status" else null)
     }

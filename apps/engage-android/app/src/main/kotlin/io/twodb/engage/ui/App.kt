@@ -165,7 +165,11 @@ private fun SideMenu(top: Route, onClose: () -> Unit) {
         Text(names[c.w.home.id] ?: "Engage", Modifier.padding(12.dp, 10.dp), style = MaterialTheme.typography.titleLarge)
         if (top is Route.Days) CalendarMenu() else {
             val now = top as? Route.Mail
-            val sms = top as? Route.SmsList
+            val sms = when (top) {
+                is Route.SmsList -> top
+                is Route.SmsTalk, is Route.SmsNew -> c.nav.stack.value.filterIsInstance<Route.SmsList>().lastOrNull() ?: Route.SmsList()
+                else -> null
+            }
             if (sms != null) {
                 MenuTitle("My messages")
                 for ((v, name) in SMS_VIEWS) MenuRow(name, null, sms.view == v && sms.label == null) { to(Route.SmsList(v, sms.label)) }

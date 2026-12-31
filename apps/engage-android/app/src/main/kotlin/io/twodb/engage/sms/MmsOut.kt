@@ -18,25 +18,22 @@ data class MmsSend(val id: String, val at: Long, val to: List<String>, val text:
 
     /** OMA MMS SendReq, with a multipart body accepted by SmsManager.sendMultimediaMessage. */
     fun pdu(): ByteArray = ByteArrayOutputStream().apply {
-        text(0x8C, byteArrayOf(0x80.toByte()))
+        write(0x8C); write(0x80)
         text(0x98, id.toByteArray())
-        text(0x8D, byteArrayOf(0x92.toByte()))
+        write(0x8D); write(0x92)
         number(0x85, at / 1000)
         to.forEach { text(0x97, address(it)) }
-        text(0x89, byteArrayOf(0x81.toByte()))
+        write(0x89); write(0x81)
         // multipart/related; no SMIL is required: the body is ordered text followed by media.
         val body = mutableListOf<Pair<ByteArray, ByteArray>>()
         if (text.isNotBlank()) body += contentType("text/plain", utf8 = true) to text.toByteArray(Charsets.UTF_8)
         parts.forEach { body += contentType(it.kind) to File(it.path).readBytes() }
         val multipart = ByteArrayOutputStream().apply {
-            write("application/vnd.wap.multipart.related".toByteArray()); write(0)
             uint(body.size)
             body.forEach { (head, data) -> uint(head.size); uint(data.size); write(head); write(data) }
         }.toByteArray()
-        // In WSP the multipart body is inside the Content-Type value's length.
-        write(0x84); write(if (multipart.size < 31) multipart.size else 31)
-        if (multipart.size >= 31) uint(multipart.size)
-        write(multipart)
+        // The well-known multipart/related type is followed directly by the body.
+        write(0x84); write(0xA3); write(multipart)
     }.toByteArray()
 
     companion object {

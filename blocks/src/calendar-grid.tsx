@@ -240,9 +240,9 @@ export function Agenda({ days, onOpen }: { days: AgendaDay[]; onOpen: (id: strin
           <h3 className={cn("typ-body-bold  ", d.today ? "typ-info" : "typ-body")}>{d.name}</h3>
           {d.events.map((e) => (
             <button key={e.id} type="button" onClick={() => onOpen(e.id)} className={cn(eventClass, "typ-body flex items-baseline gap-3 px-3 py-2 leading-5")} style={look(e.color, e.look)}>
-              <span className="typ-caption w-28 shrink-0 tabular-nums">{e.time}</span>
+              <span className="typ-body w-28 shrink-0 tabular-nums">{e.time}</span>
               <span role="presentation" className="min-w-0 flex-1 truncate">{e.title}</span>
-              {e.place ? <span className="typ-caption hidden max-w-40 truncate sm:block">{e.place}</span> : null}
+              {e.place ? <span className="typ-body hidden max-w-40 truncate sm:block">{e.place}</span> : null}
             </button>
           ))}
         </section>

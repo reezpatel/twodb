@@ -240,7 +240,7 @@ class SmsTest {
         assertNotNull(thread)
         val p = shadowOf(manager(2)).lastSentMultimediaMessageParams
         val m = Mms1.message(app.contentResolver.openInputStream(p.contentUri)!!.readBytes())
-        assertEquals(listOf("+49170", "Look"), listOf(m.to.single(), m.parts.single().text))
+        assertEquals(listOf("+49170", "Look"), listOf(m.to.single(), m.parts.mapNotNull { it.text }.single()))
         assertEquals("sending", f.sms.single().state)
         fire(p.sentIntent!!, Activity.RESULT_OK)
         wait("MMS result") { f.sms.single().state == "sent" }

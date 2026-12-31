@@ -70,7 +70,7 @@ async fn begin(cx: Cx, r: BeginAccount) -> Result<Begun> {
     let started = setup.start(&scopes, old.as_ref().map(|a| &*a.address)).map_err(told)?;
     let (place, url) = (waiting_place(&started.state), started.url.clone());
     // Android opens this signed-in page directly. Google returns to it, where `app=1` selects the account-only deep link.
-    let app_url = r.from_app.then(|| format!("{}/connected?app=1", back()));
+    let app_url = r.from_app.then(|| format!("{}?app=1", back()));
     let id = place.clone();
     cx.db()
         .tx(move |tx| {

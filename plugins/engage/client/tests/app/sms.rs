@@ -78,7 +78,7 @@ async fn taking_over_what_is_there() {
     d.sync().await;
     assert_eq!(d.refused().unwrap(), []);
 
-    let page = s.web(&s.asha, &[home], ListSmsThreads { view: "inbox".into(), lines: vec![], after: None, count: 50 }).await.unwrap();
+    let page = s.web(&s.asha, &[home], ListSmsThreads { view: "inbox".into(), lines: vec![], label: None, after: None, count: 50 }).await.unwrap();
     let show: Vec<_> = page.threads.iter().map(|t| (t.numbers.0.join(" "), t.snippet.clone(), t.last_in_at > t.seen_at)).collect();
     let expected = [("+4915112345678 +491700000001", "To all", true), ("+919876500001", "In 697", true), ("VK-BANK", "In 698", true), ("+4915112345678", "In 699", true)];
     let mut sorted = show.clone();

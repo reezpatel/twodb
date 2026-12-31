@@ -161,7 +161,7 @@ fn results() {
         ("dateadd(\"2024-02-29\", 1, \"Years\")", t("2025-02-28"), t("2025-02-28")), ("dateadd([Day], [Price], \"weeks\")", t("2026-02-14"), None), ("dateadd([Day], 99999999, \"days\")", None, None),
         ("datebetween([Day], today(), \"days\")", n(-334.0), None), ("datebetween(today(), [Day], \"months\")", n(11.0), None), ("datebetween(\"2026-12-31\", \"2027-01-01\", \"year\")", n(0.0), n(0.0)), ("dateadd([Day], -[Price], \"days\") < today()", yes(), None),
         ("year([Day])", n(2026.0), None), ("month([Time])", n(12.0), None), ("day([Time])", n(31.0), None), ("weekday(today())", n(4.0), n(4.0)), ("formatdate([Day], \"D MMMM YYYY\")", t("31 January 2026"), None), ("formatdate([Time], \"HH:mm\")", t("23:30"), None),
-        ("concat([Time])", t("2026-12-31 23:30"), None), ("[Time] = today()", yes(), None), ("[Time] < \"2027-01-01\"", yes(), None), ("[Time] < now()", None, None), ("dateadd([Time], 30, \"minutes\")", Some(Is::Time(1798741800000)), None),
+        ("concat([Time])", t("2026-12-31 23:30"), None), ("[Time] = today()", yes(), None), ("[Time] < \"2027-01-01\"", yes(), None), ("now() < dateadd(now(), 1, \"minute\")", yes(), yes()), ("dateadd([Time], 30, \"minutes\")", Some(Is::Time(1798741800000)), None),
         ("day(dateadd([Time], 1, \"hour\"))", n(1.0), None), ("min([Day], \"2026-01-01\")", t("2026-01-01"), t("2026-01-01")), ("datebetween([Time], dateadd([Time], 3, \"hours\"), \"minutes\")", n(-180.0), None),
     ] {
         let s = space(vec![formula("F", text)], vec![]);

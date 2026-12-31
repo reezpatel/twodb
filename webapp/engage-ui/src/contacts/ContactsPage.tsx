@@ -6,7 +6,7 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, Mail, MessageSquare, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import type { Contact, ContactGroupRow } from "../api/engage.ts";
 import { ThreadLine } from "../mail/ThreadList.tsx";
 import { useThreadActions } from "../mail/data.ts";
@@ -28,9 +28,11 @@ const STARRED = "starred";
 export function ContactsPage() {
   const { host, start, me } = useEngage();
   const { id } = useParams();
+  const { search } = useLocation();
   const go = useGo();
   const [text, setText] = useState("");
-  const [group, setGroup] = useState("");
+  const group = new URLSearchParams(search).get("label") ?? "";
+  const setGroup = (value: string) => go(value ? `/contacts?label=${encodeURIComponent(value)}` : "/contacts");
   const [picked, setPicked] = useState<ReadonlyMap<string, Contact>>(new Map());
   const [create, setCreate] = useState(false);
   const [newGroup, setNewGroup] = useState<ContactGroupRow | "new">();

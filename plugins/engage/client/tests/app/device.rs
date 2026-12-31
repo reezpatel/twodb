@@ -100,7 +100,7 @@ async fn messages_as_json() {
     assert_eq!(ask(&d, "news", json!({ "sms": [thread] })).await["gone"], json!([]));
     assert_eq!(ask(&d, "sms.thread", json!({ "id": thread })).await["id"], *thread);
     assert_eq!(ask(&d, "sms.thread", json!({ "id": Id::<SmsThreadRow>::new() })).await, Json::Null);
-    d.call_json("engage.sms.change", json!({ "ids": [thread], "read": true, "place": null, "starred": null, "muted": true })).await.unwrap();
+    d.call_json("engage.sms.change", json!({ "ids": [thread], "read": true, "place": null, "starred": null, "muted": true, "add_labels": [], "remove_labels": [] })).await.unwrap();
     assert_eq!(ask(&d, "news", json!({ "sms": [thread] })).await["gone"], json!([thread]));
     assert_eq!(ask(&d, "sms.take", json!({ "line": l.id, "messages": [one(at + 2, "Again")] })).await[0]["muted"], true);
 

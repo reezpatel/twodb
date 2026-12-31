@@ -83,7 +83,7 @@ async fn two_phones_with_the_same_conversation() {
     let kept = one.take_sms(l.id, &[sms("one", "+4915112345678")]).unwrap()[0];
     let gone = two.take_sms(l.id, &[sms("two", "+4915112345678"), sms("three", "+4915112345679")]).unwrap();
     for id in gone { two.delete_sms(DeleteSms { id }).await.unwrap() }
-    let shown = async |d: &Device| d.list_sms_threads(ListSmsThreads { view: "inbox".into(), lines: vec![], after: None, count: 50 }).await.unwrap().threads.len();
+    let shown = async |d: &Device| d.list_sms_threads(ListSmsThreads { view: "inbox".into(), lines: vec![], label: None, after: None, count: 50 }).await.unwrap().threads.len();
     assert_eq!(shown(&two).await, 0);
     s.net.set(Mode::Works);
     one.sync().await;

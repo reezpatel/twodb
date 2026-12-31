@@ -228,7 +228,7 @@ impl Engage {
                 json(self.take_sms_to_send(&r.lines).await?)
             }
             // The lists have it only page by page, and a notification opens a conversation without a list.
-            "sms.thread" => here!(Of<Id<SmsThreadRow>>, |r, me| me.workspace().read(|rows| rows.get::<SmsThreadRow>(&r.id)?.ok_or_else(not_found))?),
+            "sms.thread" => here!(Of<Id<SmsThreadRow>>, |r, me| me.workspace().read(|rows| Ok::<_, Error>(rows.get::<SmsThreadRow>(&r.id)?))?),
             "sms.report" => here!(Report, |r, me| me.report_sms(r.id, match &*r.state {
                 "sent" => SmsReport::Sent,
                 "delivered" => SmsReport::Delivered,
