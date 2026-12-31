@@ -41,8 +41,8 @@ await browser(async (b) => {
   // The hub leads to all that works, and SMS is nowhere without a phone.
   await see("Contacts");
   await press("Home", '[aria-label="Apps"] a');
-  await press("Open Calendar");
-  await at("/engage/calendar");
+  await press("Engage");
+  await at("/engage/mail/inbox");
   await until("the menu", `${find} !!named("aside button", "Contacts")`);
   same("no SMS yet", await run(`${find} !!named("aside button", "Messages")`), false);
   await open("/engage/sms");
@@ -222,11 +222,12 @@ await browser(async (b) => {
   for (let i = 0; i < 100 && !(await run(`${find} [...document.querySelectorAll("aside button")].some((x) => x.textContent.startsWith("Messages"))`)); i++) await wait(200);
   await run(`[...document.querySelectorAll("aside button")].find((x) => x.textContent.startsWith("Messages")).click()`);
   await at("/engage/sms");
-  await listed("Are you coming?");
-  await until("the name of the contact", `!!${row("Bruno Silva")}`);
-  await pick("Are you coming?");
-  await until("the field", `!!document.querySelector("textarea[aria-label=\"Message SMS\"]")`);
-  await run(`document.querySelector("textarea[aria-label=\"Message SMS\"]").focus()`);
+  const chatRow = (text) => `[...document.querySelectorAll("[data-slot=chat-row]")].find((r) => r.textContent.includes(${js(text)}))`;
+  await until("the incoming message", `!!${chatRow("Are you coming?")}`);
+  await until("the name of the contact", `!!${chatRow("Bruno Silva")}`);
+  await run(`${chatRow("Are you coming?")}.querySelector("a").click()`);
+  await until("the field", `!!document.querySelector("textarea[aria-label='Message SMS']")`);
+  await run(`document.querySelector("textarea[aria-label='Message SMS']").focus()`);
   await cdp("Input.insertText", { text: "Yes, at 5" });
   await keys("Enter");
   await see("Waits for the phone");
@@ -234,11 +235,12 @@ await browser(async (b) => {
   await control("phone-sends");
   await press("Look for new mail");
   await see("Delivered");
-  await choose("Inbox", "Codes");
-  await listed("482913");
+  await until("the code in the inbox", `!!${chatRow("482913")}`);
+  await until("the code in its conversation", `!!${chatRow("482913")}`);
+  await run(`${chatRow("482913")}.querySelector("a").click()`);
   await until("the button", `${find} !!named("button", "Copy 482913")`);
-  await gone("Are you coming?");
+  await until("the other conversation not shown here", `!${chatRow("Are you coming?")}`);
   await open("/engage/search?q=coming");
-  await press("Messages", "main button");
-  await listed("Are you coming?");
+  await press("Messages", "aside button");
+  await until("the found conversation", `!!${chatRow("Bruno Silva")} && ${chatRow("Bruno Silva")}.textContent.includes("Yes, at 5")`);
 });
