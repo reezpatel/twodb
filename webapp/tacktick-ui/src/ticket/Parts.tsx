@@ -1,20 +1,21 @@
 import { canShow, FilePreview, isPicture, messageOf, newId } from "@twodb/app-kit";
 import {
-  Button, CheckRow, CheckRows, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, FileCard, FilePicker, FormDialog, IconButton, Input, OpenRow, OpenRows, safeLink, Section, Stack, TaskRows,
+  Button, CheckRow, CheckRows, ContextMeter, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, FileCard, FilePicker, FormDialog, IconButton, Input, OpenRow, OpenRows, safeLink, Section, Stack, TaskRows,
 } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ChevronDown, Download, Ellipsis, ExternalLink, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { BoardSetup, ChecklistItemRow, TicketDetails, TicketFileRow, TicketUrlRow } from "../api/tacktick.ts";
 import { moved } from "../lib/order.ts";
+import { isClosed } from "../lib/words.ts";
 import { firstStatus, values } from "../lib/tickets.ts";
 import { nameOf, useChange } from "../parts/change.ts";
 import { useTacktick } from "../parts/context.tsx";
-import { useAction, useQuickAction } from "../parts/data.ts";
+import { changed, useAction, useQuickAction } from "../parts/data.ts";
 import { EditText } from "../parts/edit.tsx";
 import { useOpen } from "../parts/nav.ts";
 import { PickTicket } from "../parts/PickTicket.tsx";
-import { TicketRow } from "../boards/TicketList.tsx";
+import { SubTicketRow } from "../parts/SubTicketRow.tsx";
 import { again, stop, TABLE, upload, useUploads } from "./uploads.ts";
 
 export interface PartProps {
@@ -23,7 +24,6 @@ export interface PartProps {
   /** The board is archived, so nothing can be changed. */
   fixed: boolean;
 }
-const part = (done: number, all: number) => (all ? `${done} of ${all} done` : undefined);
 
 /** A line to add something. It stays, so more can follow. */
 function AddLine({ label, onAdd }: { label: string; onAdd: (text: string) => Promise<boolean> }) {
@@ -40,7 +40,14 @@ function AddLine({ label, onAdd }: { label: string; onAdd: (text: string) => Pro
 
 export function Checklist({ of: d, fixed }: PartProps) {
   const { host } = useTacktick();
+  const client = useQueryClient();
   const { edit } = useChange();
+  const [adding, setAdding] = useState<string>();
+  const all = async (done: boolean) => {
+    const items = d.items.map((i) => ({ ...i, done }));
+    await edit(d.info, (now) => ({ ...now, items, info: { ...now.info, items: items.length, items_done: items.filter((i) => i.done).length } }), () => Promise.all(items.filter((i, at) => i.done !== d.items[at]!.done).map((i) => host.call("tacktick.ticket.save_item", { item: i, remove: false }))));
+    await changed(client, "tickets", "start");
+  };
   const save = (items: ChecklistItemRow[], item: ChecklistItemRow, remove = false) =>
     edit(d.info, (now) => ({ ...now, items, info: { ...now.info, items: items.length, items_done: items.filter((i) => i.done).length } }), () => host.call("tacktick.ticket.save_item", { item, remove }));
   const put = (item: ChecklistItemRow) => void save(d.items.map((i) => (i.id === item.id ? item : i)), item);
@@ -53,7 +60,14 @@ export function Checklist({ of: d, fixed }: PartProps) {
   };
   if (fixed && !d.items.length) return null;
   return (
-    <Section title="Checklist" description={part(d.items.filter((i) => i.done).length, d.items.length)}>
+    <Section title="Checklist" actions={<ContextMeter
+      variant="done"
+      used={d.items.filter((i) => i.done).length}
+      limit={d.items.length || 1}
+      label={`Checklist complete: ${d.items.filter((i) => i.done).length} of ${d.items.length} done`}
+      unitLabel="complete"
+      onDoneChange={fixed ? undefined : () => void all(d.items.some((i) => !i.done))}
+    />}>
       {d.items.length ? (
         <CheckRows label="Checklist">
           {d.items.map((i, at) => (
@@ -61,6 +75,7 @@ export function Checklist({ of: d, fixed }: PartProps) {
               key={i.id}
               label={i.text}
               done={i.done}
+              size="sm"
               disabled={fixed}
               onDone={(done) => put({ ...i, done })}
               actions={
@@ -82,7 +97,7 @@ export function Checklist({ of: d, fixed }: PartProps) {
                 )
               }
             >
-              <EditText label={`Text of ${i.text}`} size="compact" appearance="bare" emphasis={i.done ? "done" : "normal"} disabled={fixed} required value={i.text} onSave={(text) => put({ ...i, text })} />
+              <EditText autoFocus={adding === i.id} onFocus={() => { setAdding(undefined); }} label={`Text of ${i.text}`} size="compact" appearance="bare" emphasis={i.done ? "done" : "normal"} disabled={fixed} required value={i.text} onSave={(text) => put({ ...i, text })} />
             </CheckRow>
           ))}
         </CheckRows>
@@ -92,6 +107,7 @@ export function Checklist({ of: d, fixed }: PartProps) {
           label="Add to the checklist"
           onAdd={(text) => {
             const item: ChecklistItemRow = { id: newId<"ChecklistItemRow">(), ticket_id: d.info.ticket.id, text, done: false, place: "" };
+            setAdding(item.id);
             return save([...d.items, item], item);
           }}
         />
@@ -107,11 +123,11 @@ export function SubTickets({ of: d, setup, fixed }: PartProps) {
   // Only one level.
   if (d.parent || (fixed && !d.subtickets.length)) return null;
   return (
-    <Section title="Sub-tickets" description={part(d.info.subtickets_done, d.info.subtickets)}>
+    <Section title="Sub-tickets" actions={<ContextMeter variant="done" used={d.subtickets.filter((t) => isClosed(t.kind)).length} limit={d.subtickets.length || 1} label={`Sub-tickets complete: ${d.subtickets.filter((t) => isClosed(t.kind)).length} of ${d.subtickets.length} done`} unitLabel="complete" />}>
       {d.subtickets.length ? (
-        <TaskRows label="Sub-tickets">
+        <TaskRows label="Sub-tickets" variant="plain">
           {d.subtickets.map((t) => (
-            <TicketRow key={t.ticket.id} of={t} showStatus onOpen={() => open(nameOf(t))} />
+            <SubTicketRow key={t.ticket.id} of={t} onOpen={() => open(nameOf(t))} />
           ))}
         </TaskRows>
       ) : null}

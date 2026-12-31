@@ -1,7 +1,7 @@
 //! Answers the methods. Most of what they do is in `cord-core`; what follows from a change is in `follow`.
 use crate::{Cord, Cx, Tx, follow, forward, rooms, store::Store, upkeep};
 use cord_api::*;
-use cord_core::{chats, info, messages, not_found, people, store::Rows, threads};
+use cord_core::{chats, info, messages, not_found, people, store::Rows};
 use twodb_sdk::prelude::*;
 
 /// The codes of the framework mean the same as ours. Nobody hears that something exists that they may not see.
@@ -26,7 +26,6 @@ pub fn register(r: &mut Registrar<Cord>) {
         chats::save_chat chats::remove_member chats::set_admin chats::leave chats::save_mine
         messages::media messages::list messages::send messages::edit messages::delete messages::react messages::star messages::pin messages::starred messages::mark_read
         messages::mark_arrived messages::search
-        threads::list threads::follow
         people::save_person people::save_preference
     }
     r.method(async |cx: Cx, _: Start| {
@@ -87,7 +86,7 @@ async fn post(cx: Cx, r: Post) -> Result<Id<MessageRow>> {
 }
 pub fn text_of(id: Id<MessageRow>, chat: Id<ChatRow>, sender: UserId, text: String) -> MessageRow {
     MessageRow {
-        id, chat_id: chat, number: None, thread_id: None, also_in_chat: false, quote_id: None, sender_id: sender, kind: "text".into(), text, call_id: None, notice: Json(None), forwarded: false, via: None,
+        id, chat_id: chat, number: None, quote_id: None, sender_id: sender, kind: "text".into(), text, call_id: None, notice: Json(None), forwarded: false, via: None,
         sent_at: cord_core::now(), edited_at: None, deleted_at: None,
     }
 }

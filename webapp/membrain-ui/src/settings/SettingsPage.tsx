@@ -229,7 +229,7 @@ function Numbers({ of: u }: { of: Usage }) {
         {u.calls.length ? (
           <Rows>
             {u.calls.slice(0, most).map((c, i) => (
-              <Row key={i} title={<Text as="span" variant="mono">{c.method}</Text>} badges={c.error ? <Badge tone="danger">Failed</Badge> : undefined} description={`${c.niri?.name ?? "Nora"} · ${show.full(c.at)} · ${c.milliseconds} ms${c.error ? ` · ${c.error}` : ""}`} />
+              <Row key={i} title={<Text as="span">{c.method}</Text>} badges={c.error ? <Badge tone="danger">Failed</Badge> : undefined} description={`${c.niri?.name ?? "Nora"} · ${show.full(c.at)} · ${c.milliseconds} ms${c.error ? ` · ${c.error}` : ""}`} />
             ))}
           </Rows>
         ) : (

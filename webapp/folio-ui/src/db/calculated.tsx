@@ -9,6 +9,7 @@ import { today } from "../lib/rows.ts";
 import { nameOf } from "../lib/tree.ts";
 import { byPlace } from "../lib/views.ts";
 import { useFolio } from "../parts/context.tsx";
+import { scoped } from "../parts/data.ts";
 import { CellValue } from "./cells.tsx";
 import { useDb } from "./context.tsx";
 import { columnIcon } from "./icons.tsx";
@@ -115,12 +116,12 @@ export function FormulaField({ value, onChange, column, onSubmit }: { value: str
 }
 /** Asks the server about a formula once nobody types for a moment. */
 export function useFormula(text: string, column?: ColumnInfo) {
-  const { host } = useFolio();
+  const { host, space } = useFolio();
   const { id, title } = useDb();
   const waited = useSettled(text, 300);
   const now = today();
-  const check = useQuery({ queryKey: ["rows", "folio.formula.check", id, column?.id, waited, now], enabled: !!waited.trim(), retry: false, placeholderData: (old) => old, queryFn: () => host.call("folio.formula.check", { database: id, column: column?.id ?? null, text: waited, today: now }) });
-  const first = useQuery({ queryKey: ["rows", "folio.row.list", "first", id], queryFn: async () => (await host.call("folio.row.list", { database: id, sort: [], trashed: false, today: now, count: 3 })).rows });
+  const check = useQuery({ queryKey: scoped(space.id, ["rows", "folio.formula.check", id, column?.id, waited, now]), enabled: !!waited.trim(), retry: false, placeholderData: (old) => old, queryFn: () => host.call("folio.formula.check", { database: id, column: column?.id ?? null, text: waited, today: now }) });
+  const first = useQuery({ queryKey: scoped(space.id, ["rows", "folio.row.list", "first", id]), queryFn: async () => (await host.call("folio.row.list", { database: id, sort: [], trashed: false, today: now, count: 3 })).rows });
   return { check, first, title, settled: waited === text && !check.isPlaceholderData };
 }
 /** In words that help, for a list that took too long. */

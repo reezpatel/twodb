@@ -1,7 +1,14 @@
 //! Databases and their views.
 use crate::{Cx, Folio, calc, here::*, links, store, table::*, tables::*};
 use folio_api::*;
-use folio_core::{DAY, block::FillIn, cell, invalid, limit, not_found, now, view};
+use folio_core::{
+    DAY,
+    block::FillIn,
+    cell::{self, Is},
+    invalid, limit, not_found, now,
+    query::At,
+    view,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use twodb_sdk::{ColumnValue, prelude::*};
 
@@ -11,6 +18,7 @@ const TEMPLATES: usize = 200;
 
 pub fn register(r: &mut Registrar<Folio>) {
     r.method(async |cx: Cx, r: CreateDatabase| run(&cx, move |h| create(h, r)).await);
+    r.method(async |cx: Cx, r: ConvertDatabase| run(&cx, move |h| convert(h, r)).await);
     // Counting the rows of a large one takes a moment, so nobody who writes waits for that.
     r.method(async |cx: Cx, r: GetDatabase| {
         has_table(&cx, r.id).await?;
@@ -24,14 +32,25 @@ pub fn register(r: &mut Registrar<Folio>) {
 
 pub fn get(q: &impl Reads, home: Id<HomeRow>, id: Id<Database>) -> Result<DatabaseInfo> {
     let t = Table::in_space(q, home, id)?;
-    let page = q.read(&format!("SELECT {} FROM folio__page WHERE id = ?1", crate::pages::LISTED), &[text(t.page)])?.pop().ok_or_else(not_found)?;
+    let page =
+        q.read(&format!("SELECT {} FROM folio__page WHERE id = ?1", crate::pages::LISTED), &[text(t.page)])?.pop().ok_or_else(not_found)?;
     let mut columns = t.query(q, home, "")?;
     let views = shown_views(q, &t, &mut columns)?;
-    let sql = format!("SELECT r.id FROM {} r WHERE r.template = 1 AND r.trashed_at IS NULL AND r.copying = 0 ORDER BY r.place, r.id LIMIT {TEMPLATES}", t.name());
+    let sql = format!(
+        "SELECT r.id FROM {} r WHERE r.template = 1 AND r.trashed_at IS NULL AND r.copying = 0 ORDER BY r.place, r.id LIMIT {TEMPLATES}",
+        t.name()
+    );
     let ids = q.read(&sql, &[])?.into_iter().map(|r| Values::of(r).next()).collect::<Result<Vec<_>>>()?;
     let templates = t.rows(q, &ids)?.iter().map(|r| r.page(&t)).collect();
     Ok(DatabaseInfo {
-        id, page: crate::pages::listed(page)?, sql_name: t.sql_name.clone(), columns: t.infos(q, home)?, deleted: t.deleted.iter().map(Col::info).collect(), views, templates, rows: t.count(q)? as u64,
+        id,
+        page: crate::pages::listed(page)?,
+        sql_name: t.sql_name.clone(),
+        columns: t.infos(q, home)?,
+        deleted: t.deleted.iter().map(Col::info).collect(),
+        views,
+        templates,
+        rows: t.count(q)? as u64,
     })
 }
 
@@ -103,7 +122,14 @@ fn create(h: &Here, r: CreateDatabase) -> Result<DatabaseInfo> {
     }
     h.open()?;
     h.under_for_database(r.page.parent)?;
-    let page = PageRow { parent_id: r.page.parent, kind: "database".into(), title, icon, place: r.page.place, ..new_page(r.page.id, h.home, h.me, now()) };
+    let page = PageRow {
+        parent_id: r.page.parent,
+        kind: "database".into(),
+        title,
+        icon,
+        place: r.page.place,
+        ..new_page(r.page.id, h.home, h.me, now())
+    };
     h.tx.insert(&page)?;
     h.tx.insert(&DatabaseRow { id: r.id, page_id: page.id, number: None, sql_name: free_sql_name(h, &page.title)?, next_column: 1 })?;
     crate::table::create(h, r.id)?;
@@ -117,6 +143,188 @@ fn create(h: &Here, r: CreateDatabase) -> Result<DatabaseInfo> {
     calculated.into_iter().try_for_each(|c| calc::check(h, r.id, c))?;
     h.tell(News::Tree)?;
     get(&q, h.home, r.id)
+}
+
+fn convert(h: &Here, r: ConvertDatabase) -> Result<DatabaseInfo> {
+    let page = h.own_page(r.id)?;
+    // The caller may not have received the reply. The same first-row id makes that retry safe.
+    if page.kind == "database" {
+        let database = Id::from_bytes(page.id.to_bytes());
+        if h.tx.get::<PageRow>(&r.first_row)?.is_some_and(|row| row.parent_id == Some(page.id) && row.database_id == Some(database)) {
+            return get(&h.tx.runtime(), h.home, database);
+        }
+    }
+    if page.kind != "page" || page.database_id != Some(all_pages(h.space)) {
+        return Err(invalid("Only an ordinary page that is not a row of a database can be converted."));
+    }
+    if r.first_row == page.id || h.taken(r.first_row)? {
+        return Err(not_found());
+    }
+    let database = Id::from_bytes(page.id.to_bytes());
+    if h.tx.get::<DatabaseRow>(&database)?.is_some() {
+        return Err(not_found());
+    }
+    h.under_for_database(page.parent_id)?;
+    let (home, mut row) = h.row(page.id)?;
+    // Every property of "All pages" that can be copied safely gets a matching column here. Relation and calculated properties stay in
+    // "All pages": copying those would change their meaning or other databases.
+    let mut added = r.columns.clone();
+    let mut names = BTreeSet::new();
+    names.insert("Name".to_string());
+    for c in &r.columns {
+        if h.tx.get::<ColumnRow>(&c.id)?.is_some() || h.taken(Id::from_bytes(c.id.to_bytes()))? {
+            return Err(not_found());
+        }
+        if let ColumnKind::Relation { database: to, other, .. } = &c.settings {
+            h.own_table(*to)?;
+            if h.tx.get::<ColumnRow>(other)?.is_some() || h.taken(Id::from_bytes(other.to_bytes()))? {
+                return Err(not_found());
+            }
+        }
+        names.insert(cell::name(&c.name)?);
+    }
+    let places = folio_core::order::spread(home.columns.len() + 1);
+    let mut places = places.into_iter();
+    places.next();
+    for c in &home.columns {
+        if c.is_title() || matches!(c.at, At::Fixed(_) | At::Calc) {
+            continue;
+        }
+        let Some(new) = carried_column(database, c) else { continue };
+        let name = unique_name(&c.name, &mut names);
+        added.push(NewColumn { name, place: places.next().unwrap_or_else(|| "a0".into()), ..new });
+    }
+    h.tx.insert(&DatabaseRow { id: database, page_id: page.id, number: None, sql_name: free_sql_name(h, &page.title)?, next_column: 1 })?;
+    crate::table::create(h, database)?;
+    let calculated: Vec<_> = added.iter().filter(|c| cell::is_calculated(&c.settings)).map(|c| c.id).collect();
+    for c in added {
+        crate::columns::insert(h, &h.any_table(database)?, c)?;
+    }
+    // Now that all columns exist: their cells can be carried over.
+    let t = h.any_table(database)?;
+    let mut cells = carried_cells(h, &home, &t, &row.cells)?;
+    set_title(&mut cells, &t, &page.title)?;
+    row.id = r.first_row;
+    row.parent = Some(page.id);
+    row.cells = cells;
+    store::room(h, &t, 1)?;
+    let moved = PageRow {
+        id: r.first_row,
+        parent_id: Some(page.id),
+        database_id: Some(database),
+        title: row.title(&t),
+        icon: page.icon.clone(),
+        place: row.place.clone(),
+        template: row.template,
+        copying: page.copying,
+        copy_from: page.copy_from,
+        created_by: row.created_by,
+        created_at: row.created_at,
+        edited_by: row.edited_by,
+        edited_at: row.edited_at,
+        last_version: page.last_version,
+        writers: page.writers.clone(),
+        trashed_at: page.trashed_at,
+        trashed_with: page.trashed_with,
+        ..new_page(r.first_row, h.home, h.me, now())
+    };
+    h.tx.insert(&moved)?;
+    store::insert(h, &t, &row)?;
+    // The content keeps its block, version and attachment ids. Only its owning page changes. Uses by cells stay with the database page.
+    for table in ["folio__block", "folio__file", "folio__version"] {
+        h.tx.runtime().execute(&format!("UPDATE {table} SET page_id = ?2 WHERE page_id = ?1"), &[text(page.id), text(moved.id)])?;
+    }
+    h.tx.runtime()
+        .execute("UPDATE folio__file_use SET page_id = ?2 WHERE page_id = ?1 AND instr(user, '/') = 0", &[text(page.id), text(moved.id)])?;
+    h.tx.runtime().execute("UPDATE folio__page_link SET from_page = ?2 WHERE from_page = ?1", &[text(page.id), text(moved.id)])?;
+    store::index(h, &t, &row, None)?;
+    h.tx.edit(&page.id, |p: &mut PageRow| {
+        p.kind = "database".into();
+        p.database_id = None;
+        p.last_version = 0;
+        p.writers = Json(vec![]);
+    })?;
+    store::remove(h, &home, page.id)?;
+    h.tx.edit(&text_id(page.id), |t: &mut TextRow| (t.database_id, t.title) = (database, page.title.clone()))?;
+    h.tx.edit(&text_id(page.id), |w: &mut WordsRow| w.text = String::new())?;
+    first_view(h, database)?;
+    // Now that all columns exist, formulas and rollups may use each other.
+    calculated.into_iter().try_for_each(|c| calc::check(h, database, c))?;
+    h.tell(News::Tree)?;
+    h.tell(News::Database { id: database })?;
+    get(&h.tx.runtime(), h.home, database)
+}
+
+/// A property of "All pages" and its counterpart in the converted database.
+fn carried_column(database: Id<Database>, c: &Col) -> Option<NewColumn> {
+    if matches!(c.at, At::Fixed(_) | At::Calc | At::Links(_)) {
+        return None;
+    }
+    let id = Id::derived("folio.convert.column", &format!("{database}/{}", c.id));
+    Some(NewColumn { id, name: c.name.clone(), settings: c.kind.clone(), place: c.place.clone() })
+}
+
+/// The old column ids in the cells are replaced by those of their counterparts.
+fn carried_cells(h: &Here, home: &Table, to: &Table, cells: &Cells) -> Result<Cells> {
+    let mut out = Cells::new();
+    for c in &home.columns {
+        if c.is_title() || matches!(c.at, At::Fixed(_) | At::Calc) {
+            continue;
+        }
+        let Some(wanted) = carried_column(to.id, c) else { continue };
+        let target = to.column(wanted.id)?;
+        let Some(is) = cells.get(&c.id) else { continue };
+        if c.has_choices() {
+            let list = target.list.ok_or_else(|| Error::internal("a choice has no list"))?;
+            let choices: Vec<_> = c
+                .choices
+                .iter()
+                .map(|choice| ChoiceInfo { id: crate::table::choice_id(target.id, list, &choice.name), ..choice.clone() })
+                .collect();
+            crate::table::insert_choices(h, target.id, list, &choices)?;
+        }
+        let value = match is {
+            Is::Text(value) if c.has_choices() => {
+                let name = c
+                    .choices
+                    .iter()
+                    .find(|choice| choice.id.to_string() == *value)
+                    .map(|choice| choice.name.clone())
+                    .ok_or_else(not_found)?;
+                Is::Text(crate::table::choice_id(target.id, target.list.unwrap(), &name).to_string())
+            }
+            Is::Many(values) if c.has_choices() => {
+                let mut mapped = BTreeSet::new();
+                for value in values {
+                    let name = c
+                        .choices
+                        .iter()
+                        .find(|choice| choice.id.to_string() == *value)
+                        .map(|choice| choice.name.clone())
+                        .ok_or_else(not_found)?;
+                    mapped.insert(crate::table::choice_id(target.id, target.list.unwrap(), &name).to_string());
+                }
+                Is::Many(mapped)
+            }
+            value => value.clone(),
+        };
+        out.insert(target.id, value);
+    }
+    Ok(out)
+}
+
+fn unique_name(name: &str, taken: &mut BTreeSet<String>) -> String {
+    if taken.insert(name.into()) {
+        return name.into();
+    }
+    for n in 2.. {
+        let suffix = format!(" ({n})");
+        let base: String = name.chars().take(200usize.saturating_sub(suffix.chars().count())).collect();
+        if taken.insert(format!("{base}{suffix}")) {
+            return format!("{base}{suffix}");
+        }
+    }
+    unreachable!()
 }
 
 fn save_view(h: &Here, r: SaveView) -> Result<()> {
@@ -202,7 +410,9 @@ pub fn copy_structure(h: &Here, from: &Table, id: Id<Database>, page: &PageRow, 
                 let column = if let (Some(d), Some(to)) = (there, to) { copied_column(d, to, *column) } else { *column };
                 ColumnKind::Rollup { relation: copied_column(from.id, id, *relation), column, how: how.clone() }
             }
-            ColumnKind::Formula { text } => ColumnKind::Formula { text: folio_core::formula::with_columns(text, &|c| copied_column(from.id, id, c)) },
+            ColumnKind::Formula { text } => {
+                ColumnKind::Formula { text: folio_core::formula::with_columns(text, &|c| copied_column(from.id, id, c)) }
+            }
             kind => kind.clone(),
         };
         let (number, pairs) = match links::side(&kind) {
@@ -213,7 +423,9 @@ pub fn copy_structure(h: &Here, from: &Table, id: Id<Database>, page: &PageRow, 
                 let pairs = match there {
                     // Its other side was copied before.
                     Some(o) => o.pairs,
-                    None if database == id || copied.database(h, links::side(&c.kind).map_or(database, |s| s.0))?.is_some() => Some(links::new_pairs(h)?),
+                    None if database == id || copied.database(h, links::side(&c.kind).map_or(database, |s| s.0))?.is_some() => {
+                        Some(links::new_pairs(h)?)
+                    }
                     None => match links::make(h, &new, column, &c.name, &kind) {
                         Ok(pairs) => Some(pairs),
                         // The other database is in the trash, or has no room for one more column. Then the copy has no such relation.
@@ -226,11 +438,24 @@ pub fn copy_structure(h: &Here, from: &Table, id: Id<Database>, page: &PageRow, 
         };
         let list = c.list.map(|_| next_column(h, id)).transpose()?;
         // The other side of one of its relations with itself may have the name.
-        let sql_name = if links::side(&kind).is_some() { sql_name(&c.sql_name, "column", &h.any_table(id)?.sql_names()) } else { c.sql_name.clone() };
-        h.tx.insert(&ColumnRow { id: column, database_id: id, name: c.name.clone(), sql_name, number, pairs, list, settings: json(&kind)?, place, deleted_at: None })?;
+        let sql_name =
+            if links::side(&kind).is_some() { sql_name(&c.sql_name, "column", &h.any_table(id)?.sql_names()) } else { c.sql_name.clone() };
+        h.tx.insert(&ColumnRow {
+            id: column,
+            database_id: id,
+            name: c.name.clone(),
+            sql_name,
+            number,
+            pairs,
+            list,
+            settings: json(&kind)?,
+            place,
+            deleted_at: None,
+        })?;
         if let Some(list) = list {
             let places = folio_core::places_of_copy(&c.choices.iter().map(|x| &*x.place).collect::<Vec<_>>());
-            let choices: Vec<_> = c.choices.iter().zip(places).map(|(x, place)| ChoiceInfo { id: copied_choice(id, x.id), place, ..x.clone() }).collect();
+            let choices: Vec<_> =
+                c.choices.iter().zip(places).map(|(x, place)| ChoiceInfo { id: copied_choice(id, x.id), place, ..x.clone() }).collect();
             insert_choices(h, column, list, &choices)?;
         }
     }
@@ -253,7 +478,8 @@ pub fn copy_structure(h: &Here, from: &Table, id: Id<Database>, page: &PageRow, 
                 }
             }
         }
-        let choice = |c: &str| if known.contains(c) { c.parse().map(|c| copied_choice(id, c).to_string()).ok() } else { other.get(c).cloned() };
+        let choice =
+            |c: &str| if known.contains(c) { c.parse().map(|c| copied_choice(id, c).to_string()).ok() } else { other.get(c).cloned() };
         let mut v = view::copied(v, &|c| copied_column(from.id, id, c), &choice);
         (v.id, v.place) = (copied_view(id, v.id), place);
         h.tx.insert(&ViewRow { id: v.id, database_id: id, settings: json(&v)? })?;
@@ -274,9 +500,22 @@ pub fn copied_view(to: Id<Database>, old: Id<View>) -> Id<View> {
 ///
 /// Pages of rows were copied at the beginning. So if a row was deleted since then, it is copied when it has such a page.
 #[allow(clippy::too_many_arguments)]
-pub fn copy_rows(h: &Here, from: &Table, to: &Table, after: Option<Id<Page>>, count: usize, rows: bool, copied: &Copied, fill: Option<&FillIn>) -> Result<Option<Id<Page>>> {
-    let sql = format!("SELECT r.id FROM {} r WHERE r.id > ?1 AND r.copying = 0 AND (?2 OR r.template = 1) ORDER BY r.id LIMIT {count}", from.name());
-    let ids = h.tx.runtime().query(&sql, &[after.map_or(twodb_sdk::Value::Text(String::new()), text), twodb_sdk::Value::Integer(rows.into())])?;
+pub fn copy_rows(
+    h: &Here,
+    from: &Table,
+    to: &Table,
+    after: Option<Id<Page>>,
+    count: usize,
+    rows: bool,
+    copied: &Copied,
+    fill: Option<&FillIn>,
+) -> Result<Option<Id<Page>>> {
+    let sql = format!(
+        "SELECT r.id FROM {} r WHERE r.id > ?1 AND r.copying = 0 AND (?2 OR r.template = 1) ORDER BY r.id LIMIT {count}",
+        from.name()
+    );
+    let ids =
+        h.tx.runtime().query(&sql, &[after.map_or(twodb_sdk::Value::Text(String::new()), text), twodb_sdk::Value::Integer(rows.into())])?;
     let ids = ids.into_iter().map(|r| Values::of(r).next()).collect::<Result<Vec<Id<Page>>>>()?;
     for r in from.rows(&h.tx.runtime(), &ids)? {
         let id = (copied.id)(r.id);
@@ -292,12 +531,15 @@ pub fn copy_rows(h: &Here, from: &Table, to: &Table, after: Option<Id<Page>>, co
                 continue;
             }
             let choice = |i: &String| i.parse().map(|i| copied_choice(to.id, i).to_string()).map_err(Error::internal);
-            cells.insert(new, match is {
-                cell::Is::Many(ids) if let Some((to, _)) = links::side(&c.kind) => cell::Is::Many(copied.links(h, to, &ids)?),
-                cell::Is::Text(i) if c.has_choices() => cell::Is::Text(choice(&i)?),
-                cell::Is::Many(ids) if c.has_choices() => cell::Is::Many(ids.iter().map(choice).collect::<Result<_>>()?),
-                is => is,
-            });
+            cells.insert(
+                new,
+                match is {
+                    cell::Is::Many(ids) if let Some((to, _)) = links::side(&c.kind) => cell::Is::Many(copied.links(h, to, &ids)?),
+                    cell::Is::Text(i) if c.has_choices() => cell::Is::Text(choice(&i)?),
+                    cell::Is::Many(ids) if c.has_choices() => cell::Is::Many(ids.iter().map(choice).collect::<Result<_>>()?),
+                    is => is,
+                },
+            );
         }
         // The page has its title from the beginning, and both must be the same.
         if let Some(p) = &page {
@@ -306,7 +548,18 @@ pub fn copy_rows(h: &Here, from: &Table, to: &Table, after: Option<Id<Page>>, co
             fill_title(&mut cells, to, f)?;
         }
         let at = now();
-        let r = RowNow { id, cells, trashed_with: None, trashed_at: None, created_by: h.me, created_at: at, edited_by: h.me, edited_at: at, copying: false, ..r };
+        let r = RowNow {
+            id,
+            cells,
+            trashed_with: None,
+            trashed_at: None,
+            created_by: h.me,
+            created_at: at,
+            edited_by: h.me,
+            edited_at: at,
+            copying: false,
+            ..r
+        };
         store::insert(h, to, &r)?;
         // That of a page comes with its text.
         if page.is_none_or(|p| p.copy_from.is_none()) {
@@ -329,7 +582,11 @@ pub fn rows_for_pages(h: &Here, t: &Table) -> Result<()> {
 }
 pub fn set_title(cells: &mut Cells, t: &Table, title: &str) -> Result<()> {
     let id = t.title()?.id;
-    if title.is_empty() { cells.remove(&id) } else { cells.insert(id, cell::Is::Text(title.into())) };
+    if title.is_empty() {
+        cells.remove(&id)
+    } else {
+        cells.insert(id, cell::Is::Text(title.into()))
+    };
     Ok(())
 }
 /// For a row that is made from a template.
@@ -344,7 +601,20 @@ pub fn row_of(t: &Table, p: &PageRow) -> Result<RowNow> {
     let mut cells = Cells::new();
     set_title(&mut cells, t, &p.title)?;
     Ok(RowNow {
-        id: p.id, place: p.place.clone(), template: p.template, copying: t.is_home && p.copying.is_some(), trashed_with: p.trashed_with, trashed_at: p.trashed_at, created_by: p.created_by, created_at: p.created_at,
-        edited_by: p.edited_by, edited_at: p.edited_at, icon: Some(p.icon.clone()), parent: p.parent_id, text: false, picture: None, cells,
+        id: p.id,
+        place: p.place.clone(),
+        template: p.template,
+        copying: t.is_home && p.copying.is_some(),
+        trashed_with: p.trashed_with,
+        trashed_at: p.trashed_at,
+        created_by: p.created_by,
+        created_at: p.created_at,
+        edited_by: p.edited_by,
+        edited_at: p.edited_at,
+        icon: Some(p.icon.clone()),
+        parent: p.parent_id,
+        text: false,
+        picture: None,
+        cells,
     })
 }

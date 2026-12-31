@@ -95,6 +95,12 @@ async fn gmail() {
     let finish = || FinishAccount { state: state_of(&b.url), code: format!("code:{me}") };
     refused(t.bob().call(finish()).await, "engage.sign_in_expired");
     refused(asha.call(FinishAccount { state: "odd".into(), ..finish() }).await, "engage.sign_in_expired");
+    let native = asha.call(BeginAccount { from_app: true, ..begin() }).await.unwrap();
+    assert!(native.app_url.as_deref().is_some_and(|u| u.ends_with("/engage/connected?app=1") && !u.contains("state=")));
+    assert!(state_of(&native.url).len() > 20 && state_of(&native.url).chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)), "OAuth state stays opaque");
+    let connected = asha.call(FinishAccount { state: state_of(&native.url), code: format!("code:{me}") }).await.unwrap();
+    assert_eq!(connected.address, me);
+    refused(asha.call(FinishAccount { state: state_of(&native.url), code: "wrong".into() }).await, "engage.sign_in_expired");
     world(&me, |w| w.put(Place::Inbox, THEN, false, mail("g1", "bob@else.example", &me, "Hi", "", "text")));
     let a = asha.call(finish()).await.unwrap();
     refused(asha.call(finish()).await, "engage.sign_in_expired");

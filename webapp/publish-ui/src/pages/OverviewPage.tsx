@@ -79,7 +79,7 @@ function NewSiteDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
   return <FormDialog open onOpenChange={onClose} title="Create a website" description="One home for every version of your static build." submitLabel="Create website" busy={busy} submitDisabled={!name.trim() || !space || !(slugify(slug) || suggested)} onSubmit={() => void create()} error={error ? messageOf(error) : undefined}>
     <Field label="Website name" hint="You can change this later."><Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="My new website" /></Field>
     <Field label="Space" hint="Every website belongs to exactly one space."><Select value={space} onValueChange={setSpace} options={spaces.map((item) => ({ value: item.id, label: item.name }))} /></Field>
-    <Field label="Built-in address" hint="Lowercase letters, numbers and dashes. This cannot be changed later."><Input value={slug} onChange={(event) => setSlug(event.target.value)} placeholder={suggested} font="mono" /></Field>
+    <Field label="Built-in address" hint="Lowercase letters, numbers and dashes. This cannot be changed later."><Input value={slug} onChange={(event) => setSlug(event.target.value)} placeholder={suggested} /></Field>
     <Alert tone="neutral" icon>Nothing goes public until you deploy and promote a release.</Alert>
   </FormDialog>;
 }

@@ -23,18 +23,17 @@ async fn two_hundred_thousand_messages() {
     // One chat has 50,000, the others 300 each. Over three years, one every 8 minutes.
     sql(format!(
         "WITH n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200000), m AS (SELECT i, CASE WHEN i <= 50000 THEN 1 ELSE 2 + (i - 50001) % 499 END AS c, CASE WHEN i <= 50000 THEN i ELSE 1 + (i - 50001) / 499 END AS nr FROM n)
-         INSERT INTO cord__message(id, chat_id, number, thread_id, sender_id, kind, text, sent_at, notice)
-         SELECT printf('%026d', i), printf('%026d', c), nr, CASE WHEN i % 10 = 0 AND nr > 20 AND c = 1 THEN printf('%026d', i - 11 - i % 20) END, CASE i % 3 WHEN 0 THEN '{asha}' ELSE '{ben}' END, 'text',
+         INSERT INTO cord__message(id, chat_id, number, sender_id, kind, text, sent_at, notice)
+         SELECT printf('%026d', i), printf('%026d', c), nr, CASE i % 3 WHEN 0 THEN '{asha}' ELSE '{ben}' END, 'text',
            'Message ' || i || ' about word' || (i % 997) || CASE WHEN i % 50 = 0 THEN ' https://example.com' ELSE '' END, {now} - (200000 - i) * 480000, 'null' FROM m;
          INSERT INTO cord__reaction(message_id, user_id, emoji, chat_id, at) SELECT id, '{ben}', '👍', chat_id, 1 FROM cord__message WHERE number % 7 = 0;
          INSERT INTO cord__attachment(id, chat_id, message_id, name, kind, size, preview, place, arrived) SELECT id, chat_id, id, 'x', CASE WHEN number % 3 = 0 THEN 'image/png' ELSE 'application/pdf' END, 1, '', 'a0', 1 FROM cord__message WHERE number % 25 = 0;
          INSERT INTO cord__my_chat(user_id, chat_id, read, cleared, mentions) SELECT '{asha}', id, CASE WHEN id = printf('%026d', 1) THEN 49900 ELSE 280 END, 0, 1 FROM cord__chat;
-         INSERT INTO cord__receipt(chat_id, user_id, delivered, read) SELECT id, '{ben}', 250, 250 FROM cord__chat;
-         INSERT INTO cord__my_thread(user_id, message_id, chat_id, follows, read) SELECT '{asha}', thread_id, chat_id, 1, 40000 FROM cord__message WHERE thread_id IS NOT NULL GROUP BY thread_id LIMIT 300;"
+         INSERT INTO cord__receipt(chat_id, user_id, delivered, read) SELECT id, '{ben}', 250, 250 FROM cord__chat;"
     )).await;
     assert_eq!(one("SELECT (SELECT count(*) FROM cord__message) || ' ' || (SELECT count(*) FROM cord__chat)").await, "200000 500");
     let big: Id<ChatRow> = "00000000000000000000000001".parse().unwrap();
-    let top: Id<MessageRow> = one("SELECT thread_id FROM cord__message WHERE thread_id IS NOT NULL ORDER BY number DESC LIMIT 1").await.parse().unwrap();
+    let top: Id<MessageRow> = "00000000000000000000025000".parse().unwrap();
     // The machines of GitHub are several times slower.
     let limit = Duration::from_millis(if std::env::var_os("CI").is_some() { 400 } else { 100 });
     let mut slow = vec![];
@@ -52,7 +51,7 @@ async fn two_hundred_thousand_messages() {
             if all[4] > limit { slow.push(($name, all[4])) }
         }};
     }
-    let list = || ListMessages { chat: big, thread: None, before: None, after: None, around: None, count: 0 };
+    let list = || ListMessages { chat: big, before: None, after: None, around: None, count: 0 };
     let find = |text: &str| Search { text: text.into(), chat: None, sender: None, after: None, count: 0 };
     let media = |kind: &str| ListMedia { chat: big, kind: kind.into(), after: None, count: 50 };
     let info = t.as_user("asha").call(GetChat { id: big }).await.unwrap();
@@ -62,8 +61,6 @@ async fn two_hundred_thousand_messages() {
     time!("newest", |_| list());
     time!("in the middle", |n| ListMessages { before: Some(25_000 + n as i64), count: 100, ..list() });
     time!("around", |_| ListMessages { around: Some(top), count: 100, ..list() });
-    time!("thread", |_| ListMessages { thread: Some(top), ..list() });
-    time!("threads", |_| ListThreads { unread: false, after: None, count: 50 });
     time!("pictures", |_| media("pictures"));
     time!("files", |_| media("files"));
     time!("links", |_| media("links"));
@@ -76,13 +73,13 @@ async fn two_hundred_thousand_messages() {
     time!("starred", |_| ListStarred { after: None, count: 50 });
     time!("send", |n| SendMessage { message: new(big, n), attachments: vec![] });
     time!("react", |n| React { message: top, emoji: "👍".into(), on: n % 2 == 0 });
-    time!("read", |n| MarkRead { chat: big, thread: None, number: 49_950 + n as i64 });
+    time!("read", |n| MarkRead { chat: big, number: 49_950 + n as i64 });
     assert!(slow.is_empty(), "{slow:?}");
 }
 
 fn new(chat: Id<ChatRow>, n: usize) -> MessageRow {
     MessageRow {
-        id: Id::new(), chat_id: chat, number: None, thread_id: None, also_in_chat: false, quote_id: None, sender_id: user("asha"), kind: "text".into(), text: format!("new {n}"), call_id: None,
+        id: Id::new(), chat_id: chat, number: None, quote_id: None, sender_id: user("asha"), kind: "text".into(), text: format!("new {n}"), call_id: None,
         notice: Json(None), forwarded: false, via: None, sent_at: 0, edited_at: None, deleted_at: None,
     }
 }

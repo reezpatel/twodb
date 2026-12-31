@@ -9,7 +9,7 @@ contract!("folio", methods = [
     Start,
     CreatePage, ChangePage, PreviewMove, MovePage, CopyPage, GetPage, WriteBlocks, TrashPages, RestorePages, ListTrash, DeletePage, SetFavorite, Backlinks,
     ListVersions, GetVersion, RestoreVersion, StartExport, GetExport,
-    CreateDatabase, GetDatabase, ChangeDatabase, AddColumn, ChangeColumn, PreviewColumn, ConvertColumn, DeleteColumn, UndoColumn, SaveChoices, SaveView, DeleteView,
+    CreateDatabase, ConvertDatabase, GetDatabase, ChangeDatabase, AddColumn, ChangeColumn, PreviewColumn, ConvertColumn, DeleteColumn, UndoColumn, SaveChoices, SaveView, DeleteView,
     ListRows, GroupRows, SaveRows, TrashRows, RestoreRows, OpenRow, CheckFormula, RunSql,
     Search, AddFile, FinishFile, FileLink, Live
 ]);

@@ -23,7 +23,7 @@ fn edit(d: &TestDevice<'_>, dice: &mut Dice, who: &str, n: usize) -> Option<Id<M
     let me = user(who);
     // A fixed time long ago for each, so nothing is too fast.
     let at = now() - 40 * DAY + n as i64 * 5000;
-    match (dice.roll(24), chat) {
+    match (dice.roll(23), chat) {
         (0, _) | (1..=9, None) => {
             let c = ChatRow { id: Id::from_bytes(((n as u128 + 1) << 90 | me.to_bytes()[15] as u128).to_be_bytes()), ..group_row(who) };
             d.insert(&c, &[]);
@@ -40,10 +40,6 @@ fn edit(d: &TestDevice<'_>, dice: &mut Dice, who: &str, n: usize) -> Option<Id<M
         }
         (2..=8, Some(c)) => {
             let mut m = MessageRow { sent_at: at, ..message(c, who, &format!("{who} {n} <@{}>", user(other))) };
-            if dice.roll(3) == 0 {
-                m.thread_id = dice.pick(d, &in_chat("message"), "id").map(|t| t.parse().unwrap());
-                m.also_in_chat = m.thread_id.is_some() && dice.roll(2) == 0;
-            }
             if dice.roll(4) == 0 { m.quote_id = dice.pick(d, &in_chat("message"), "id").map(|t| t.parse().unwrap()) }
             d.insert(&m, &[]);
             if dice.roll(4) == 0 { d.insert(&attachment(&m, "image/png", 3), &[]) }
@@ -80,11 +76,6 @@ fn edit(d: &TestDevice<'_>, dice: &mut Dice, who: &str, n: usize) -> Option<Id<M
         }
         (21, Some(c)) => d.run(&format!("UPDATE cord__chat SET title = '{who} {n}' WHERE id = '{c}'")),
         (22, _) => d.run(&format!("UPDATE cord__person SET about = '{n}' WHERE id = '{me}'")),
-        (23, Some(c)) => {
-            if let Some(m) = dice.pick(d, &in_chat("message"), "id") {
-                d.run(&format!("INSERT INTO cord__my_thread(user_id, message_id, chat_id, follows, read) VALUES('{me}', '{m}', '{c}', 1, 0) ON CONFLICT DO UPDATE SET follows = 1 - follows"));
-            }
-        }
         _ => {}
     }
     None
@@ -144,7 +135,7 @@ async fn one_round(seed: u64) {
             }
         )*};
     }
-    same!(PersonRow, ChatRow, MemberRow, MessageRow, ReactionRow, AttachmentRow, PinRow, ReceiptRow, MyChatRow, MyThreadRow, StarRow);
+    same!(PersonRow, ChatRow, MemberRow, MessageRow, ReactionRow, AttachmentRow, PinRow, ReceiptRow, MyChatRow, StarRow);
     assert!(devices.iter().all(|d| !d.has_unsent()), "seed {seed}");
     // Nothing is lost without a word: it is there, was refused, or went with a deleted group or with somebody who left it.
     let there: BTreeSet<_> = t.rows("SELECT id FROM cord__message").await.into_iter().collect();
@@ -161,14 +152,13 @@ async fn one_round(seed: u64) {
     wrong("a member without a chat", "SELECT chat_id FROM cord__member WHERE chat_id NOT IN (SELECT id FROM cord__chat)").await;
     wrong("a group without an admin", "SELECT c.id FROM cord__chat c WHERE kind = 'group' AND EXISTS(SELECT 1 FROM cord__member m WHERE m.chat_id = c.id) AND NOT EXISTS(SELECT 1 FROM cord__member m WHERE m.chat_id = c.id AND m.admin)").await;
     wrong("a direct chat without two", "SELECT chat_id FROM cord__member m JOIN cord__chat c ON c.id = m.chat_id WHERE c.kind = 'direct' GROUP BY chat_id HAVING count(*) <> 2").await;
-    wrong("two levels", "SELECT m.id FROM cord__message m JOIN cord__message t ON t.id = m.thread_id WHERE t.thread_id IS NOT NULL OR t.chat_id <> m.chat_id").await;
-    for table in ["reaction", "attachment", "star", "pin", "my_thread"] {
+    for table in ["reaction", "attachment", "star", "pin"] {
         wrong(table, &format!("SELECT r.message_id FROM cord__{table} r LEFT JOIN cord__message m ON m.id = r.message_id AND m.chat_id = r.chat_id WHERE m.id IS NULL")).await;
     }
     for table in ["reaction", "attachment", "star", "pin"] {
         wrong("on a deleted one", &format!("SELECT id FROM cord__message m WHERE deleted_at IS NOT NULL AND EXISTS(SELECT 1 FROM cord__{table} r WHERE r.message_id = m.id)")).await;
     }
-    for table in ["star", "my_chat", "my_thread", "receipt"] {
+    for table in ["star", "my_chat", "receipt"] {
         wrong(table, &format!("SELECT r.user_id FROM cord__{table} r WHERE NOT EXISTS(SELECT 1 FROM cord__member m WHERE m.chat_id = r.chat_id AND m.user_id = r.user_id)")).await;
     }
 }

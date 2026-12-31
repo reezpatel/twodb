@@ -1,10 +1,11 @@
+import { useNavigate } from "../parts/router.ts";
 import { addDays, AskDialog, Loaded } from "@twodb/app-kit";
 import {
   Avatar, Button, ColorDot, CountButton, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, Figure, Figures, IconButton, OpenRow, OpenRows, Page, PageHeader, Section, SplitView, Stack, Text, Toolbar, YearMap,
 } from "@twodb/blocks";
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Ellipsis, Pencil, Plus, Repeat, SearchX, Trash2, Undo2, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { HabitInfo, HabitRow } from "../api/tacktick.ts";
 import { showSchedule, streakIn, yearOf } from "../lib/days.ts";
 import { moved } from "../lib/order.ts";

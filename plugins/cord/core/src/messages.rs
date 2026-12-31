@@ -3,7 +3,7 @@ use crate::{
     MINUTE,
     checks::{chat_of, message_of},
     chats::new_mine,
-    info::{above, cleared, in_chat, message_infos, not_cleared, not_sent},
+    info::{above, cleared, message_infos, not_cleared, not_sent},
     invalid, not_found, now, page, people, read_token,
     store::{Changes, Rows, save, switch},
     text::has_link,
@@ -21,14 +21,7 @@ const NEWEST: i64 = 30 * 24 * 60 * MINUTE;
 pub fn list(s: &impl Rows, r: ListMessages) -> Result<MessagePage> {
     chat_of(s, r.chat)?;
     let hidden = cleared(s, r.chat)?;
-    if let Some(top) = r.thread && message_of(s, top)?.chat_id != r.chat {
-        return Err(not_found());
-    }
-    let all = || match r.thread {
-        // The first message is always shown, or nobody knows what the replies are about.
-        Some(top) => MessageRow::query().filter(MessageRow::THREAD_ID.eq(top).and(MessageRow::NUMBER.gt(hidden)).or(MessageRow::ID.eq(top))),
-        None => MessageRow::query().filter(MessageRow::CHAT_ID.eq(r.chat)).filter(MessageRow::NUMBER.gt(hidden)).filter(in_chat()),
-    };
+    let all = || MessageRow::query().filter(MessageRow::CHAT_ID.eq(r.chat)).filter(MessageRow::NUMBER.gt(hidden));
     let older = |than: i64, count: usize| s.all(all().filter(MessageRow::NUMBER.lt(than)).order(MessageRow::NUMBER.desc()).limit(count as u32));
     let newer = |than: i64, count: usize| s.all(all().filter(MessageRow::NUMBER.gt(than)).order(MessageRow::NUMBER.asc()).limit(count as u32));
     let count = page(r.count);
@@ -57,11 +50,7 @@ pub fn list(s: &impl Rows, r: ListMessages) -> Result<MessagePage> {
     let oldest = number(found.last(), r.after.map(|a| a.saturating_add(1)).or(r.before).unwrap_or(0));
     let (more_before, more_after) = (!older(oldest, 1)?.is_empty(), !newer(newest, 1)?.is_empty());
     if !more_after && r.before.is_none() {
-        let here = match r.thread {
-            Some(top) => MessageRow::THREAD_ID.eq(top).or(MessageRow::ID.eq(top)),
-            None => MessageRow::CHAT_ID.eq(r.chat).and(in_chat()),
-        };
-        found.splice(0..0, not_sent(s, here)?);
+        found.splice(0..0, not_sent(s, MessageRow::CHAT_ID.eq(r.chat))?);
     }
     Ok(MessagePage { messages: message_infos(s, found)?, more_before, more_after, next: None })
 }
@@ -131,16 +120,6 @@ pub fn mark_read(s: &impl Changes, r: MarkRead) -> Result<()> {
     let me = s.user()?;
     // What comes later was not read yet.
     let number = r.number.min(last_number(s, r.chat)?);
-    if let Some(top) = r.thread {
-        if message_of(s, top)?.chat_id != r.chat {
-            return Err(not_found());
-        }
-        // Without this row nothing of the thread is new for the user.
-        if s.get::<MyThreadRow>(&(me, top))?.is_some_and(|t| t.read < number) {
-            s.edit(&(me, top), |t: &mut MyThreadRow| t.read = number)?;
-        }
-        return Ok(());
-    }
     match s.get::<MyChatRow>(&(me, r.chat))? {
         Some(m) if m.read >= number && !m.unread_mark => {}
         Some(m) => s.edit(&(me, r.chat), |c: &mut MyChatRow| (c.read, c.unread_mark) = (m.read.max(number), false)).map(drop)?,

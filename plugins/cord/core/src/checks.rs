@@ -34,7 +34,6 @@ tables! {
     PinRow: pin;
     ReceiptRow: receipt;
     MyChatRow: my_chat;
-    MyThreadRow: my_thread;
     StarRow: star;
     PreferenceRow: preference;
     CallRow: call;
@@ -221,17 +220,6 @@ fn new_message(s: &impl Rows, m: &MessageRow) -> Result<()> {
     one_of(&m.kind, &["text", "voice"], "The kind of a message")?;
     may_write(s, m.chat_id)?;
     let same_chat = |id: Id<MessageRow>| s.get::<MessageRow>(&id).map(|o| o.filter(|o| o.chat_id == m.chat_id && o.id != m.id));
-    if let Some(id) = m.thread_id {
-        let top = same_chat(id)?.ok_or_else(not_found)?;
-        if top.thread_id.is_some() {
-            return Err(error("cord.one_level", "A thread cannot be in a thread."));
-        }
-        if top.kind == "notice" {
-            return Err(invalid("This is not a message of a person."));
-        }
-    } else if m.also_in_chat {
-        return Err(invalid("Only a reply in a thread can be in the chat too."));
-    }
     if let Some(id) = m.quote_id && same_chat(id)?.is_none_or(|q| q.kind == "notice") {
         return Err(not_found());
     }
@@ -336,11 +324,6 @@ fn receipt(s: &impl Rows, c: Change<ReceiptRow>) -> Result<()> {
 fn my_chat(s: &impl Rows, c: Change<MyChatRow>) -> Result<()> {
     let r = stays(s, &c, |r| r.user_id)?;
     chat_of(s, r.chat_id).map(drop)
-}
-fn my_thread(s: &impl Rows, c: Change<MyThreadRow>) -> Result<()> {
-    let r = stays(s, &c, |r| r.user_id)?;
-    let top = s.get::<MessageRow>(&r.message_id)?.filter(|m| m.chat_id == r.chat_id && m.kind != "notice").ok_or_else(not_found)?;
-    if top.thread_id.is_some() { Err(error("cord.one_level", "A thread cannot be in a thread.")) } else { Ok(()) }
 }
 fn star(s: &impl Rows, c: Change<StarRow>) -> Result<()> {
     for r in [c.old, c.new].into_iter().flatten() {

@@ -1,5 +1,8 @@
 package io.twodb.engage.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.twodb.engage.*
+import io.twodb.engage.sms.MmsSend
 import io.twodb.engage.sms.SmsState
 import io.twodb.engage.sms.smsCount
 import io.twodb.kit.*
@@ -57,20 +61,22 @@ fun SmsListScreen(r: Route.SmsList) {
     var line by rememberSaveable { mutableStateOf("") }
     val here = line.takeIf { l -> start.lines.any { it.id == l } }.orEmpty()
     var codes by remember { mutableStateOf<Map<String, Sms>>(emptyMap()) }
-    val pages = rememberPages(r.view, here, keyOf = { t: SmsThread -> t.id }) { after, count ->
-        val p = ask<SmsThreadPage>("engage.sms.threads", "view" to js(r.view), "lines" to js(listOfNotNull(here.ifEmpty { null })), "after" to js(after), "count" to js(count))
+    var labels by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    val pages = rememberPages(r.view, here, r.label, keyOf = { t: SmsThread -> t.id }) { after, count ->
+        val p = ask<SmsThreadPage>("engage.sms.threads", "view" to js(r.view), "lines" to js(listOfNotNull(here.ifEmpty { null })), "label" to js(r.label), "after" to js(after), "count" to js(count))
         codes = (if (after == null) emptyMap() else codes) + p.codes.associateBy { it.thread_id }
+        labels = (if (after == null) emptyMap() else labels) + p.labels.groupBy { it.thread_id }.mapValues { it.value.map { l -> l.label_id } }
         p.threads to p.next
     }
     Column(Modifier.fillMaxSize()) {
-        Head("SMS", face = { IconButton("Menu", Icons.Menu, LocalMenu.current) }) { IconButton("Search SMS", Icons.Search, { c.nav.go(Route.Search(kind = "sms")) }) }
+        Head(r.label?.let { id -> start.labels.firstOrNull { it.id == id }?.name } ?: "SMS", face = { IconButton("Menu", Icons.Menu, LocalMenu.current) }) { IconButton("Search SMS", Icons.Search, { c.nav.go(Route.Search(kind = "sms")) }) }
         Chips("Messages", SMS_VIEWS.toList(), r.view, { c.nav.replace(Route.SmsList(it)) }, Modifier.padding(horizontal = 12.dp))
         if (start.lines.size > 1) Chips("Line", listOf("" to "All lines") + start.lines.map { it.id to nameOfLine(it) }, here, { line = it }, Modifier.padding(horizontal = 12.dp))
         AskBanner()
         PhoneBanner()
         Box(Modifier.weight(1f)) {
             PagesList(pages, Area.Sms, empty = { Empty("No messages here", icon = Icons.MessageSquare) }) { all ->
-                items(all, { it.id }) { t -> SmsLineRow(t, codes[t.id].takeIf { r.view == "codes" }, Modifier.animateItem()) }
+                items(all, { it.id }) { t -> SmsLineRow(t, codes[t.id].takeIf { r.view == "codes" }, labels[t.id].orEmpty(), Modifier.animateItem()) }
             }
             RoundButton("New message", Icons.Pencil, Modifier.align(Alignment.BottomEnd)) { c.nav.go(Route.SmsNew()) }
         }
@@ -93,7 +99,7 @@ fun wordsOf(s: SmsState): String? = when {
 }
 
 @Composable
-private fun SmsLineRow(t: SmsThread, code: Sms?, modifier: Modifier) {
+private fun SmsLineRow(t: SmsThread, code: Sms?, labels: List<String>, modifier: Modifier) {
     val c = engage
     val start = known().start
     val show = rememberShows()
@@ -111,6 +117,8 @@ private fun SmsLineRow(t: SmsThread, code: Sms?, modifier: Modifier) {
                     Text(show.short(code?.at ?: t.last_at), color = look.muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Text(code?.body ?: t.snippet, color = if (t.unread) look.ink else look.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val marked = start.labels.filter { it.id in labels }
+                if (marked.isNotEmpty()) FlowRow(Modifier.padding(top = 3.dp), Arrangement.spacedBy(4.dp)) { marked.take(3).forEach { LabelTag(it) } }
                 code?.code?.let { x -> TextButton("Copy $x", { c.copyCode(x) }, kind = Kind.Secondary, icon = Icons.Copy) }
             }
         }
@@ -123,7 +131,7 @@ private fun move(c: EngageSession, t: SmsThread, place: String) {
         c.say("Conversation ${MOVED[place]}", if (place == t.place) null else "Undo" to { c.act { change(t.id, t.place) } })
     }
 }
-private suspend fun Store.change(id: String, place: String?, read: Boolean? = null) = tell("engage.sms.change", "ids" to js(listOf(id)), "place" to js(place), "read" to js(read), "starred" to js(null as Boolean?), "muted" to js(null as Boolean?))
+private suspend fun Store.change(id: String, place: String?, read: Boolean? = null, muted: Boolean? = null, add: List<String> = emptyList(), remove: List<String> = emptyList()) = tell("engage.sms.change", "ids" to js(listOf(id)), "place" to js(place), "read" to js(read), "starred" to js(null as Boolean?), "muted" to js(muted), "add_labels" to js(add), "remove_labels" to js(remove))
 
 /** `/sms/<id>` */
 @Composable
@@ -132,7 +140,8 @@ fun SmsTalkScreen(id: String) {
     val start = known().start
     val show = rememberShows()
     var block by rememberSaveable { mutableStateOf(false) }
-    val thread = rememberLive(listOf(Area.Sms), id) { ask<SmsThread?>("engage.device.sms.thread", "id" to js(id)) }
+    var labelsOpen by rememberSaveable { mutableStateOf(false) }
+    val thread = rememberLive(listOf(Area.Sms), id) { ask<SmsThreadDetails>("engage.sms.thread", "id" to js(id)) }
     var files by remember(id) { mutableStateOf<Map<String, List<SmsFile>>>(emptyMap()) }
     // The newest first, and shown from below.
     val pages = rememberPages(id, keyOf = { m: Sms -> m.id }) { after, count ->
@@ -140,17 +149,18 @@ fun SmsTalkScreen(id: String) {
         files = files + p.files.groupBy { it.sms_id }
         p.messages to p.next
     }
-    val t = thread.data
+    val t = thread.data?.thread
     val seen by c.kit.onScreen.collectAsState()
+    val numbers = t?.numbers.orEmpty()
     // Seen when it is open, and again if something new comes while it is.
     LaunchedEffect(t?.last_in_at, seen) { if (t != null && t.unread && seen) try { c.engageApp.readSms(c.w.home.id, id, t.numbers) } catch (e: BridgeException) { c.say(e.reason) } }
-    val numbers = t?.numbers.orEmpty()
     val names = rememberNames(numbers)
     val line = start.lines.firstOrNull { it.id == t?.line_id }
     fun put(place: String) { t?.let { move(c, it, place) }; c.nav.forget(Route.SmsTalk(id)) }
     Column(Modifier.fillMaxSize().imePadding()) {
         Head(if (t == null) "" else names, about = listOfNotNull(numbers.joinToString(", ").takeIf { it != names && it.isNotEmpty() }, line?.takeIf { start.lines.size > 1 }?.sim).joinToString(" · ").ifEmpty { null }, onBack = { c.nav.back() }) {
             if (t != null) {
+                IconButton("Message labels", Icons.Tag, { labelsOpen = true })
                 if (numbers.size == 1 && isNumber(numbers[0])) { val links = androidx.compose.ui.platform.LocalUriHandler.current; IconButton("Call ${numbers[0]}", Icons.Phone, { links.openUri("tel:" + android.net.Uri.encode(numbers[0])) }) }
                 if (t.place != "inbox") IconButton("Move to the inbox", Icons.Inbox, { put("inbox") }) else IconButton("Archive", Icons.Archive, { put("archive") })
                 MenuButton("More", Icons.EllipsisVertical) { close ->
@@ -165,8 +175,14 @@ fun SmsTalkScreen(id: String) {
         PhoneBanner()
         Loaded(thread, Modifier.weight(1f)) { found ->
             if (found == null) { Empty("This conversation is gone", Modifier.weight(1f), Icons.MessageSquare); return@Loaded }
-            Talk(pages, files, found, line, show, Modifier.weight(1f))
-            if (canAnswer(numbers) && line != null) Composer(line.id, numbers) {} else Text("This sender cannot be answered.", Modifier.fillMaxWidth().background(look.level3).navigationBarsPadding().padding(16.dp), look.muted, style = MaterialTheme.typography.bodySmall)
+            Talk(pages, files, found.thread, line, show, Modifier.weight(1f))
+            if (canAnswer(numbers) && line != null) Composer(line.id, numbers, canAttach = c.smsHere() && c.engageApp.sms.simOf(c.w, line.id) != null) {} else Text("This sender cannot be answered.", Modifier.fillMaxWidth().background(look.level3).navigationBarsPadding().padding(16.dp), look.muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (labelsOpen && thread.data != null) FormDialog("Message labels", "", { labelsOpen = false }, run = null) {
+        val assigned = thread.data!!.labels.map { it.label_id }
+        for ((label, depth) in tree(start.labels)) MenuRow("\u2003".repeat(depth) + label.name, null, label.id in assigned, color = label.color) {
+            c.act { tell("engage.sms.change", "ids" to js(listOf(id)), "place" to js(null as String?), "read" to js(null as Boolean?), "starred" to js(null as Boolean?), "muted" to js(null as Boolean?), "add_labels" to js(if (label.id !in assigned) listOf(label.id) else emptyList()), "remove_labels" to js(if (label.id in assigned) listOf(label.id) else emptyList())); labelsOpen = false }
         }
     }
     if (block) AskDialog("Block ${numbers.joinToString(", ")}?", "New messages from there go to spam.", "Block", { block = false }) {
@@ -224,12 +240,12 @@ private fun Bubble(m: Sms, files: List<SmsFile>, line: SmsLine?, group: Boolean,
             }
             DropdownMenu(menu, { menu = false }, containerColor = look.level3) {
                 if (m.body.isNotEmpty()) MenuItem("Copy the text", Icons.Copy) { menu = false; copy(c.app, m.body) }
-                if (!waiting) MenuItem("Delete the message", Icons.Trash2, danger = true) { menu = false; once { c.deleteSms(m) } }
+                if (!waiting) MenuItem("Delete the message", Icons.Trash2, danger = true) { menu = false; once { c.deleteSms(m, files.isNotEmpty()) } }
             }
         }
         Text(listOf(if (group && !mine) m.number else "", show.time(m.at), if (mine) state else "", if (failed) m.problem.orEmpty() else "").filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(horizontal = 4.dp, vertical = 2.dp), if (failed) look.danger else look.muted, style = MaterialTheme.typography.bodySmall)
         m.code?.let { TextButton("Copy $it", { c.copyCode(it) }, kind = Kind.Secondary, icon = Icons.Copy) }
-        if (failed) TextButton("Send again", { once { c.sendSms(next, m.line_id, m.number.split(','), m.body); c.deleteSms(m) } }, kind = Kind.Secondary, busy = busy)
+        if (failed) TextButton("Send again", { once { val thread = if (files.isEmpty()) c.sendSms(next, m.line_id, m.number.split(','), m.body) else c.engageApp.sms.sendMmsAgain(next, m); if (thread != null) c.deleteSms(m, files.isNotEmpty()) } }, kind = Kind.Secondary, busy = busy)
         if (waiting) TextButton("Take back", { once { tell("engage.sms.delete", "id" to js(m.id)) } }, kind = Kind.Secondary, busy = busy)
     }
     picture?.let { f -> PictureDialog(f, { picture = null }) { save(f) } }
@@ -247,14 +263,14 @@ suspend fun EngageSession.sendSms(id: String, line: String, numbers: List<String
     if (smsHere()) engageApp.sms.send(id, line, numbers, body)
     else store.ask<Sms>("engage.sms.send", "id" to js(id), "line" to js(line), "numbers" to js(numbers), "body" to js(body)).thread_id
 /** In Engage, and in the store of the phone if it is one of this phone. */
-suspend fun EngageSession.deleteSms(m: Sms) {
+suspend fun EngageSession.deleteSms(m: Sms, multimedia: Boolean = false) {
     store.tell("engage.sms.delete", "id" to js(m.id))
     val sms = engageApp.sms
-    if (smsHere() && sms.state.value.role && sms.simOf(w, m.line_id) != null) withContext(Dispatchers.IO) { sms.phone.delete(m.direction == "in", m.at, m.body) }
+    if (smsHere() && sms.state.value.role && sms.simOf(w, m.line_id) != null) withContext(Dispatchers.IO) { sms.phone.delete(m.direction == "in", m.at, m.body, multimedia = multimedia) }
 }
 
 @Composable
-private fun Composer(line: String, numbers: List<String>, start: String = "", onSent: ((String?) -> Unit)?) {
+private fun Composer(line: String, numbers: List<String>, start: String = "", canAttach: Boolean = false, onSent: ((String?) -> Unit)?) {
     val c = engage
     // While the number is being typed, it is no conversation yet.
     val key = if (numbers.isEmpty() || onSent != null && start.isNotEmpty()) "new" else "$line ${numbers.joinToString()}"
@@ -262,21 +278,31 @@ private fun Composer(line: String, numbers: List<String>, start: String = "", on
     // The same id if it is tried again, so it is never sent twice.
     var id by rememberSaveable { mutableStateOf(Ids.new()) }
     var busy by remember { mutableStateOf(false) }
+    var pictures by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { all -> pictures = (pictures + all).distinct().take(20) }
     val body = text.trim()
-    val ready = body.isNotEmpty() && numbers.isNotEmpty() && line.isNotEmpty() && !busy
+    val ready = (body.isNotEmpty() || pictures.isNotEmpty()) && numbers.isNotEmpty() && line.isNotEmpty() && !busy
     val count = smsCount(body)
     fun send() {
         if (!ready) return
         busy = true
-        c.act { try { val thread = c.sendSms(id, line, numbers, body); id = Ids.new(); text = ""; c.begunSms.remove(key); onSent?.invoke(thread) } finally { busy = false } }
+        c.act { try {
+            val thread = if (pictures.isEmpty()) c.sendSms(id, line, numbers, body) else c.engageApp.sms.sendMms(id, line, numbers, body, pictures)
+            id = Ids.new(); text = ""; pictures = emptyList(); c.begunSms.remove(key); onSent?.invoke(thread)
+        } finally { busy = false } }
     }
     Column(Modifier.fillMaxWidth().background(look.paper)) {
         HorizontalDivider(color = look.outline)
         Row(Modifier.navigationBarsPadding().padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Field(text, { text = it.take(MOST_SMS); if (text.isEmpty()) c.begunSms.remove(key) else c.begunSms[key] = text }, "Message", placeholder = "Message", lines = 6)
+                if (pictures.isNotEmpty()) FlowRow(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp)) {
+                    pictures.forEach { u -> InputChip(true, { pictures -= u }, { Text(c.files.nameOf(u), maxLines = 1, overflow = TextOverflow.Ellipsis) }, Modifier.widthIn(max = 240.dp).semantics { contentDescription = "Remove ${c.files.nameOf(u)}" }, trailingIcon = { Icon(Icons.X, null, Modifier.size(14.dp)) }) }
+                    Text("${pictures.size} picture${if (pictures.size == 1) "" else "s"}, at most 1 MiB altogether", Modifier.padding(4.dp), look.muted, style = MaterialTheme.typography.bodySmall)
+                }
                 if (count > 1) Text("$count SMS", Modifier.padding(4.dp, 2.dp).semantics { liveRegion = LiveRegionMode.Polite }, look.muted, style = MaterialTheme.typography.bodySmall)
             }
+            if (canAttach) IconButton("Attach pictures", Icons.Paperclip, { try { pick.launch(MmsSend.KINDS.toTypedArray()) } catch (_: android.content.ActivityNotFoundException) { c.say("This phone has no app to choose pictures.") } })
             IconButton("Send", Icons.Send, ::send, enabled = ready, solid = true)
         }
     }
@@ -309,6 +335,6 @@ fun SmsNewScreen(r: Route.SmsNew) {
             if (line == null) Banner("No phone is connected yet.", icon = Icons.CircleAlert, action = "Settings" to { c.nav.go(Route.Settings("phone")) })
             else if (!online(line)) Banner("This phone is not connected right now. The message waits for it, for up to 24 hours.", icon = Icons.CircleAlert)
         }
-        Composer(line?.id.orEmpty(), numbers, r.text) { thread -> c.nav.replace(if (thread != null) Route.SmsTalk(thread) else Route.SmsList()) }
+        Composer(line?.id.orEmpty(), numbers, r.text, canAttach = line != null && c.smsHere() && c.engageApp.sms.simOf(c.w, line.id) != null) { thread -> c.nav.replace(if (thread != null) Route.SmsTalk(thread) else Route.SmsList()) }
     }
 }

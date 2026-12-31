@@ -9,6 +9,7 @@ import { isNumbers, runSql, sqlMistake, sqlNames, type SqlName } from "../lib/sq
 import { nameOf } from "../lib/tree.ts";
 import { count } from "../lib/words.ts";
 import { useFolio } from "../parts/context.tsx";
+import { scoped } from "../parts/data.ts";
 
 export interface OwnSql {
   sql: string;
@@ -26,12 +27,12 @@ function Result({ of, label }: { of: SqlResult; label: string }) {
 }
 /** `sql` in a text: the result of a query. It runs when it is shown, and when somebody asks for it. */
 export function SqlBlock({ block, how }: { block: PageBlock; how: Parameters<DrawThing>[1] }) {
-  const { host } = useFolio();
+  const { host, space } = useFolio();
   const [editing, setEditing] = useState(false);
   const own: OwnSql = { sql: String(block.content["sql"] ?? ""), title: String(block.content["title"] ?? "") };
   const { sql, title } = own;
   // Not again by itself: a query may be a lot of work.
-  const result = useQuery({ queryKey: ["sql", block.id, sql], queryFn: () => runSql(host, sql), enabled: !!sql.trim(), retry: false, staleTime: 5_000, gcTime: 60_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const result = useQuery({ queryKey: scoped(space.id, ["sql", block.id, sql]), queryFn: () => runSql(host, sql), enabled: !!sql.trim(), retry: false, staleTime: 5_000, gcTime: 60_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const edit = how.canEdit ? <IconButton label="Edit the query" onClick={() => setEditing(true)}><Pencil /></IconButton> : null;
   return (
     <Stack data-keeps="" gap="xs" role="group" aria-label={`Query ${title || "without a title"}`}>
@@ -51,12 +52,12 @@ export function SqlBlock({ block, how }: { block: PageBlock; how: Parameters<Dra
 
 /** Writing a query and trying it. */
 export function SqlDialog({ start, onSave, onClose }: { start: OwnSql; onSave: (own: OwnSql) => void; onClose: () => void }) {
-  const { host } = useFolio();
+  const { host, space } = useFolio();
   const [title, setTitle] = useState(start.title);
   const [sql, setSql] = useState(start.sql);
   const [asked, setAsked] = useState({ sql: start.sql, n: 0 });
   const input = useRef<QueryInputHandle>(null);
-  const result = useQuery({ queryKey: ["sql", "try", asked], queryFn: () => runSql(host, asked.sql), enabled: !!asked.sql.trim(), retry: false, gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const result = useQuery({ queryKey: scoped(space.id, ["sql", "try", asked]), queryFn: () => runSql(host, asked.sql), enabled: !!asked.sql.trim(), retry: false, gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const run = () => sql.trim() && setAsked({ sql, n: asked.n + 1 });
   // What was written since may be right again, so the old mistake would be at a wrong place.
   const mistake = result.error && asked.sql === sql ? sqlMistake(result.error) : undefined;

@@ -197,7 +197,6 @@ methods! {
     change save_group: SaveGroup => contacts::save_group;
     change delete_group: DeleteGroup => contacts::delete_group;
     read list_sms_threads: ListSmsThreads => sms::threads;
-    read get_sms_thread: GetSmsThread => sms::thread;
     read list_sms: ListSms => sms::list;
     change send_sms: SendSms => sms::send;
     change change_sms_threads: ChangeSmsThreads => sms::change;

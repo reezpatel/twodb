@@ -34,7 +34,7 @@ function Picker({ all, list, inverted, onChange }: { all: ToolInfo[]; list: read
             <CheckRows label={`Tools of ${p.name}`}>
               {tools.map((t) => (
                 <CheckRow key={t.name} whole label={t.name} done={has(list, t.name) !== inverted} onDone={(to) => onChange(withTool(list, p, t.name, to !== inverted))} actions={t.reads ? <Badge size="sm">Reads</Badge> : undefined}>
-                  <Text as="div" variant="mono" wrap="anywhere">
+                  <Text as="div" wrap="anywhere">
                     {t.name}
                   </Text>
                   <Text as="div" variant="caption" wrap="anywhere">

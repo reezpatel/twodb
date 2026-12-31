@@ -6,8 +6,8 @@ Cord as a website at `/cord` of a TwoDB server. It can be installed. The screens
 |---|---|
 | `/cord` | The chats |
 | `/cord/chat/<id>`, `..?at=<message>` | A chat, at the first new message or at a certain one |
-| `/cord/chat/<id>/thread/<message>`, `/cord/chat/<id>/info` | Beside the chat: a thread, or what is known about the chat |
-| `/cord/threads`, `starred`, `calls`, `search?text=&chat=&by=` | Lists over all chats |
+| `/cord/chat/<id>/info` | Beside the chat: what is known about the chat |
+| `/cord/starred`, `calls`, `search?text=&chat=&by=` | Lists over all chats |
 | `/cord/person/<id>`, `/cord/settings` | Somebody else, and the user |
 | `/cord?workspace=<id>` | Opens a certain workspace. The hub links to it |
 
@@ -22,12 +22,12 @@ The settings have a switch for them as soon as the plugin has the capability `pu
 | Field | |
 |---|---|
 | `title`, `body` | What is shown |
-| `workspace`, `chat`, `thread`, `message` | What a click opens |
+| `workspace`, `chat`, `message` | What a click opens |
 | `number` | Of the message. Once the user has read up to it, the notification goes away |
 | `call`, `ringing: true` | Somebody calls: it stays until something is pressed. Pressing it opens Cord, which then rings |
 | `silent: true` | Without a sound |
-| `tag` | A newer one with the same tag takes its place. Without it: the call, the thread or the chat |
-| `done: true` | Shows nothing, and takes those of this `chat`, `thread` or `call` away, up to `number` |
+| `tag` | A newer one with the same tag takes its place. Without it: the call or the chat |
+| `done: true` | Shows nothing, and takes those of this `chat` or `call` away, up to `number` |
 
 Browsers may take the permission away if `done` comes often, as nothing is shown then.
 

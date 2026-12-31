@@ -30,7 +30,6 @@ pub fn register(r: &mut Registrar<Cord>) {
     r.on_change(pin);
     r.on_change(receipt);
     r.on_change(my_chat);
-    r.on_change(my_thread);
     r.on_change(star);
     r.on_change(preference);
 }
@@ -153,9 +152,6 @@ fn forget(tx: &Tx, chat: Id<ChatRow>, user: UserId) -> Result<()> {
     if tx.get::<ReceiptRow>(&(chat, user))?.is_some() {
         tx.delete::<ReceiptRow>(&(chat, user))?;
     }
-    for t in tx.all(MyThreadRow::query().filter(MyThreadRow::USER_ID.eq(user)).filter(MyThreadRow::CHAT_ID.eq(chat)))? {
-        tx.delete::<MyThreadRow>(&t.key())?;
-    }
     for s in tx.all(StarRow::query().filter(StarRow::USER_ID.eq(user)).filter(StarRow::CHAT_ID.eq(chat)))? {
         tx.delete::<StarRow>(&s.key())?;
     }
@@ -199,14 +195,6 @@ fn message_added(tx: &Tx, m: MessageRow) -> Result<()> {
     let number = last_number(tx, m.chat_id)? + 1;
     let m = tx.edit(&m.id, |m: &mut MessageRow| (m.number, m.via, m.sent_at) = (Some(number), via, past(m.sent_at)))?;
     changed(tx, m.chat_id, Some(m.id))?;
-    if let Some(top) = m.thread_id && let Some(top) = tx.get::<MessageRow>(&top)? {
-        // Not again for somebody who switched it off.
-        if tx.get::<MemberRow>(&(m.chat_id, top.sender_id))?.is_some() && tx.get::<MyThreadRow>(&(top.sender_id, top.id))?.is_none() {
-            follow(tx, top.sender_id, &top, 0)?;
-        }
-        follow(tx, m.sender_id, &top, number)?;
-        changed(tx, m.chat_id, Some(top.id))?;
-    }
     named(tx, &m)?;
     tx.enqueue(Notify { message: m.id })?;
     tx.emit_about(MessageSent { message: m.id, chat: m.chat_id, sender: m.sender_id }, &m)
@@ -221,10 +209,9 @@ fn message_changed(tx: &Tx, old: &MessageRow, new: &MessageRow) -> Result<()> {
         tx.edit(&new.id, |m: &mut MessageRow| m.edited_at = old.edited_at)?
     };
     named(tx, &m)?;
-    changed(tx, m.chat_id, Some(m.id))?;
-    m.thread_id.map_or(Ok(()), |top| changed(tx, m.chat_id, Some(top)))
+    changed(tx, m.chat_id, Some(m.id))
 }
-/// Everything that belongs to a message goes with it. Its thread stays.
+/// Everything that belongs to a message goes with it.
 fn empty(tx: &Tx, id: Id<MessageRow>) -> Result<()> {
     for a in tx.all(AttachmentRow::query().filter(AttachmentRow::MESSAGE_ID.eq(id)))? {
         tx.delete::<AttachmentRow>(&a.id)?;
@@ -248,7 +235,7 @@ pub fn is_for_all(tx: &Tx, m: &MessageRow) -> Result<bool> {
     let all = members(tx, m.chat_id)?;
     Ok(all.len() <= ALL_BY_ANYBODY || all.iter().any(|a| a.user_id == m.sender_id && a.admin))
 }
-/// Remembers who is named in the message. In a thread, they follow it from now on.
+/// Remembers who is named in the message.
 fn named(tx: &Tx, m: &MessageRow) -> Result<()> {
     let old = tx.all(MentionRow::query().filter(MentionRow::MESSAGE_ID.eq(m.id)))?;
     for r in &old {
@@ -260,26 +247,10 @@ fn named(tx: &Tx, m: &MessageRow) -> Result<()> {
     let (all, number) = (is_for_all(tx, m)?, m.number.unwrap_or(0));
     let there = users(tx, m.chat_id)?;
     let named: BTreeSet<_> = if all { there.into_iter().collect() } else { mentions(&m.text).into_iter().filter(|u| there.contains(u)).collect() };
-    if let Some(top) = m.thread_id && let Some(top) = tx.get::<MessageRow>(&top)? {
-        for user in named.iter().filter(|u| **u != m.sender_id) {
-            follow(tx, *user, &top, number - 1)?;
-        }
-        if !m.also_in_chat {
-            return Ok(());
-        }
-    }
     for user in if all { [everybody()].into() } else { named } {
         tx.insert(&MentionRow { message_id: m.id, user_id: user, chat_id: m.chat_id, number, sender_id: m.sender_id })?;
     }
     Ok(())
-}
-/// `read`: what was there before is not new for them.
-fn follow(tx: &Tx, user: UserId, top: &MessageRow, read: i64) -> Result<()> {
-    match tx.get::<MyThreadRow>(&(user, top.id))? {
-        Some(t) if t.follows => Ok(()),
-        Some(t) => tx.edit(&t.key(), |t: &mut MyThreadRow| (t.follows, t.read) = (true, t.read.max(read))).map(drop),
-        None => tx.insert(&MyThreadRow { user_id: user, message_id: top.id, chat_id: top.chat_id, follows: true, read }),
-    }
 }
 
 fn reaction(tx: &Tx, c: &Change<ReactionRow>) -> Result<()> {
@@ -335,21 +306,8 @@ fn tell_receipt(tx: &Tx, row: ReceiptRow) -> Result<()> {
 fn my_chat(tx: &Tx, c: &Change<MyChatRow>) -> Result<()> {
     let Some(new) = &c.new else { return Ok(()) };
     let last = last_number(tx, new.chat_id)?;
-    let m = tx.edit(&new.key(), |m: &mut MyChatRow| (m.read, m.cleared) = (m.read.clamp(0, last), m.cleared.clamp(0, last)))?;
-    if m.cleared > c.old.as_ref().map_or(0, |o| o.cleared) {
-        // What is not shown any more is not new either.
-        let threads = MyThreadRow::query().filter(MyThreadRow::USER_ID.eq(m.user_id)).filter(MyThreadRow::CHAT_ID.eq(m.chat_id));
-        for t in tx.all(threads.filter(MyThreadRow::READ.lt(m.cleared)))? {
-            tx.edit(&t.key(), |t: &mut MyThreadRow| t.read = m.cleared)?;
-        }
-    }
+    tx.edit(&new.key(), |m: &mut MyChatRow| (m.read, m.cleared) = (m.read.clamp(0, last), m.cleared.clamp(0, last)))?;
     tell_me(tx, new.chat_id, None)
-}
-fn my_thread(tx: &Tx, c: &Change<MyThreadRow>) -> Result<()> {
-    let Some(new) = &c.new else { return Ok(()) };
-    let last = last_number(tx, new.chat_id)?;
-    tx.edit(&new.key(), |t: &mut MyThreadRow| t.read = t.read.clamp(0, last))?;
-    tell_me(tx, new.chat_id, Some(new.message_id))
 }
 fn star(tx: &Tx, c: &Change<StarRow>) -> Result<()> {
     if let Some(s) = &c.new {

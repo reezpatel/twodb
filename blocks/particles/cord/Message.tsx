@@ -1,10 +1,10 @@
-import { CircleCheck, Copy, Download, Ellipsis, Forward, Info, MessagesSquare, Pencil, Phone, Pin, PinOff, Reply, RotateCw, SmilePlus, Star, Trash2, Video } from "lucide-react";
+import { CircleCheck, Copy, Download, Ellipsis, Forward, Info, Pencil, Phone, Pin, PinOff, Reply, RotateCw, SmilePlus, Star, Trash2, Video } from "lucide-react";
 import { useState } from "react";
 import {
-  Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, EmojiMenuRow, EmojiPicker, IconButton, Markdown, Popover, PopoverAnchor, PopoverContent, Stack, Text, ThreadLink, type ChatAttachment, type ChatMessage,
+  Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, EmojiMenuRow, EmojiPicker, IconButton, Markdown, Popover, PopoverAnchor, PopoverContent, Stack, Text, type ChatAttachment, type ChatMessage,
 } from "../../src";
 import { loudness, ME, personOf, recording, root } from "./mock";
-import { callText, Face, mayNotWrite, oneLine, whenOf, youOr } from "./show";
+import { callText, mayNotWrite, oneLine, youOr } from "./show";
 import { withNames, type Cord } from "./store";
 import type { Attachment, Chat, Message } from "./types";
 
@@ -27,25 +27,23 @@ function fileOf({ toast, setQuery }: Cord, f: Attachment): ChatAttachment {
 }
 
 /** A message of Cord as the `ChatThread` of Blocks shows it. */
-export function shown(cord: Cord, chat: Chat, m: Message, inThread: boolean): ChatMessage {
-  const { go, toChat, send, setQuery, call } = cord;
+export function shown(cord: Cord, chat: Chat, m: Message): ChatMessage {
+  const { go, send, setQuery, call } = cord;
   const base = { id: m.id, authorId: m.by, time: m.time, date: m.day };
   if (m.kind === "notice") return { ...base, notice: true, body: m.text };
   if (m.deleted) return { ...base, tone: "deleted", text: "Deleted", body: "This message was deleted", delivery: null };
-  const thread = () => toChat(chat.id, `/thread/${m.thread ?? m.id}`);
   const person = (id: string) => {
     const p = personOf(id);
     if (p) go(`${root}/person/${p.id}`);
   };
   const quoted = m.quote ? chat.messages.find((x) => x.id === m.quote) : undefined;
-  const replies = inThread ? [] : chat.messages.filter((r) => r.thread === m.id);
   const about = {
     ...base,
     delivery: m.state ?? null,
     tone: m.state === "failed" ? "failed" as const : undefined,
     quote: quoted ? { id: quoted.id, name: youOr(quoted.by), text: oneLine(quoted) } : undefined,
     reactions: m.reactions?.map((r) => ({ emoji: r.emoji, count: r.by.length, mine: r.by.includes(ME), names: r.by.map(youOr).join(", ") })),
-    label: m.forwarded ? <><Forward aria-hidden /> Forwarded</> : m.thread && !inThread ? <Button size="xs" variant="link" onClick={thread}><MessagesSquare /> In a thread</Button> : undefined,
+    label: m.forwarded ? <><Forward aria-hidden /> Forwarded</> : undefined,
     meta: (
       <>
         {m.starred ? <Star role="img" aria-label="Starred" size={12} /> : null}
@@ -62,8 +60,6 @@ export function shown(cord: Cord, chat: Chat, m: Message, inThread: boolean): Ch
         </Stack>
       ) : m.kind === "call" ? (
         <Button size="xs" variant="outline" onClick={() => call(chat.id, m.call!.video)}>{m.call!.video ? <Video /> : <Phone />} Call again</Button>
-      ) : replies.length ? (
-        <ThreadLink replies={replies.length} time={whenOf(replies.at(-1)!)} unread={chat.threadNews?.[m.id]} people={[...new Set(replies.map((r) => r.by))].slice(0, 3).map((p) => <Face key={p} id={p} size="xs" />)} onOpen={thread} />
       ) : undefined,
   };
   if (m.kind === "call") return { ...about, text: callText(m.call!, m.by === ME), body: callText(m.call!, m.by === ME) };
@@ -80,7 +76,6 @@ export interface MessageToolsProps {
   cord: Cord;
   chat: Chat;
   m: Message;
-  inThread: boolean;
   menu: boolean;
   onMenu: (open: boolean) => void;
   onSelect: () => void;
@@ -88,8 +83,8 @@ export interface MessageToolsProps {
   onEdit: () => void;
 }
 /** What can be done with a message: the most used ones as buttons, everything in the menu. */
-export function MessageTools({ cord, chat, m, inThread, menu, onMenu, onSelect, onQuote, onEdit }: MessageToolsProps) {
-  const { change, react, setQuery, toast, toChat } = cord;
+export function MessageTools({ cord, chat, m, menu, onMenu, onSelect, onQuote, onEdit }: MessageToolsProps) {
+  const { change, react, setQuery, toast } = cord;
   const [picker, setPicker] = useState(false);
   const mine = m.by === ME;
   const admin = chat.admins.includes(ME);
@@ -100,7 +95,6 @@ export function MessageTools({ cord, chat, m, inThread, menu, onMenu, onSelect, 
     setPicker(false);
     react(chat.id, m.id, emoji);
   };
-  const thread = () => toChat(chat.id, `/thread/${m.thread ?? m.id}`);
   const ask = (dialog: string) => setQuery({ dialog, message: m.id });
   const copy = () => {
     void navigator.clipboard?.writeText(withNames(m.text!));
@@ -115,14 +109,12 @@ export function MessageTools({ cord, chat, m, inThread, menu, onMenu, onSelect, 
         <EmojiPicker recent={QUICK} onPick={pick} />
       </PopoverContent>
       {writes ? <IconButton label="Quote" onClick={onQuote}><Reply /></IconButton> : null}
-      {inThread ? null : <IconButton label="Reply in thread" onClick={thread}><MessagesSquare /></IconButton>}
       <DropdownMenu open={menu} onOpenChange={onMenu}>
         <DropdownMenuTrigger asChild><IconButton label="More"><Ellipsis /></IconButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" collisionPadding={8}>
           <EmojiMenuRow emoji={QUICK} active={m.reactions?.filter((r) => r.by.includes(ME)).map((r) => r.emoji)} onPick={pick} onMore={() => setTimeout(() => setPicker(true), 50)} />
           {/* The menu gives the keyboard back to its button first. */}
           {writes ? <DropdownMenuItem onSelect={() => setTimeout(onQuote, 60)}><Reply /> Quote</DropdownMenuItem> : null}
-          {inThread ? null : <DropdownMenuItem onSelect={thread}><MessagesSquare /> Reply in thread</DropdownMenuItem>}
           {written ? <DropdownMenuItem onSelect={() => ask("forward")}><Forward /> Forward</DropdownMenuItem> : null}
           {m.text ? <DropdownMenuItem onSelect={copy}><Copy /> Copy the text</DropdownMenuItem> : null}
           <DropdownMenuItem onSelect={() => change(chat.id, m.id, () => ({ starred: !m.starred }))}><Star /> {m.starred ? "Take the star away" : "Star"}</DropdownMenuItem>

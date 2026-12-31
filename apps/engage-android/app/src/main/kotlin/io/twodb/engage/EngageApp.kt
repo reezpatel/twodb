@@ -111,9 +111,9 @@ open class EngageApp : Application(), HasKit {
         }
         return new
     }
-    /** Read in the notification or on the screen. */
+    /** Read in a notification or on the screen; both encrypted and Android stores follow it. */
     suspend fun readSms(home: String, thread: String, numbers: List<String>) {
-        kit.bridge().workspace(home).call("engage.sms.change", kotlinx.serialization.json.buildJsonObject { put("ids", js(listOf(thread))); put("place", js(null as String?)); put("read", js(true)); put("starred", js(null as Boolean?)); put("muted", js(null as Boolean?)) })
+        Store(kit.bridge().workspace(home), kit.scope, kit.onScreen).readSms(thread)
         if (Choices(this).smsHome == home && SmsWork.hasRole(this)) withContext(Dispatchers.IO) { sms.phone.read(numbers, System.currentTimeMillis()) }
     }
 

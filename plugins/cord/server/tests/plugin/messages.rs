@@ -6,7 +6,7 @@ async fn write_edit_and_delete() {
     let g = t.group(&["asha", "ben", "cleo"]).await;
     let m = message(g, "asha", "Who buys milk?");
     let sent = t.who("asha").call(send(m.clone())).await.unwrap();
-    assert_eq!((sent.message.number, sent.message.via.clone(), sent.thread), (Some(4), None, None));
+    assert_eq!((sent.message.number, sent.message.via.clone()), (Some(4), None));
     // The answer was lost, so the app sends it again.
     assert_eq!(t.who("asha").call(send(MessageRow { text: "other".into(), ..m.clone() })).await.unwrap().message, sent.message);
     let quote = t.who("ben").call(send(MessageRow { quote_id: Some(m.id), ..message(g, "ben", "I do") })).await.unwrap();
@@ -67,25 +67,21 @@ async fn what_cannot_be_sent() {
     ] {
         try_it(m, "cord.server_only").await;
     }
-    for m in [MessageRow { text: " \n".into(), ..ok() }, MessageRow { kind: "x".into(), ..ok() }, MessageRow { text: "x".repeat(40_001), ..ok() }, MessageRow { also_in_chat: true, ..ok() }, MessageRow { kind: "voice".into(), ..ok() }] {
+    for m in [MessageRow { text: " \n".into(), ..ok() }, MessageRow { kind: "x".into(), ..ok() }, MessageRow { text: "x".repeat(40_001), ..ok() }, MessageRow { kind: "voice".into(), ..ok() }] {
         try_it(m, "cord.invalid").await;
     }
     for m in [
         MessageRow { quote_id: Some(elsewhere.id), ..ok() },
         MessageRow { quote_id: Some(Id::new()), ..ok() },
-        MessageRow { thread_id: Some(elsewhere.id), ..ok() },
-        MessageRow { thread_id: Some(Id::new()), ..ok() },
         MessageRow { chat_id: Id::new(), ..ok() },
     ] {
         try_it(m, "cord.not_found").await;
     }
     let m = ok();
     try_it(MessageRow { quote_id: Some(m.id), ..m.clone() }, "cord.not_found").await;
-    try_it(MessageRow { thread_id: Some(m.id), ..m }, "cord.not_found").await;
-    // Notices have no thread, reactions and so on.
+    // Notices have no quotes, reactions and so on.
     let notice = t.who("asha").call(list(g)).await.unwrap().messages[0].message.id;
     try_it(MessageRow { quote_id: Some(notice), ..ok() }, "cord.not_found").await;
-    try_it(MessageRow { thread_id: Some(notice), ..ok() }, "cord.invalid").await;
     refused(t.who("asha").call(React { message: notice, emoji: "👍".into(), on: true }).await, "cord.invalid");
     refused(t.who("asha").call(DeleteMessage { id: notice }).await, "cord.server_only");
     assert_eq!(t.count("message WHERE kind = 'text'").await, 1);
@@ -130,7 +126,6 @@ async fn pages_of_messages() {
     let g = t.group(&["asha"]).await; // number 1
     let mut ids = vec![];
     for n in 2..=20 { ids.push(t.say("asha", g, &n.to_string()).await); }
-    t.reply("asha", &ids[0], "hidden").await; // 21
     let show = async |r: ListMessages| {
         let p = t.who("asha").call(r).await.unwrap();
         (p.messages.iter().map(|m| m.message.number.unwrap()).collect::<Vec<_>>(), p.more_before, p.more_after)
@@ -347,15 +342,9 @@ async fn too_fast() {
 }
 
 #[tokio::test]
-async fn whose_answers_and_files() {
+async fn whose_files() {
     let t = T::start().await;
     let g = t.group(&["asha", "ben", "cleo", "dan"]).await;
-    let top = t.say("asha", g, "top").await;
-    for who in ["asha", "ben", "cleo", "dan", "dan"] {
-        t.reply(who, &top, "r").await;
-    }
-    let info = t.one("asha", top.id).await.thread.unwrap();
-    assert_eq!((info.replies, info.people.iter().map(|u| name_of(*u)).collect::<Vec<_>>()), (5, vec!["dan", "cleo", "ben"]), "at most three");
 
     // A file is taken away by whoever sent it, or by an admin.
     let m = message(g, "ben", "");
@@ -422,8 +411,6 @@ async fn searching_far_back() {
 
     // Another chat that the user is in as well.
     refused(t.who("asha").call(ListMessages { around: Some(new.id), ..list(d) }).await, "cord.not_found");
-    refused(t.who("asha").call(ListMessages { thread: Some(new.id), ..list(d) }).await, "cord.not_found");
-    refused(t.who("asha").call(MarkRead { chat: d, thread: Some(new.id), number: 1 }).await, "cord.not_found");
 
     let file = message(g, "asha", "https://example.com");
     t.who("asha").call(SendMessage { attachments: vec![attachment(&file, "image/png", 1)], message: file }).await.unwrap();

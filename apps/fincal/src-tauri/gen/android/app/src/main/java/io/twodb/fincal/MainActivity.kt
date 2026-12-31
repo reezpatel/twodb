@@ -24,6 +24,6 @@ class MainActivity : TauriActivity() {
     // page scale on a phone; leave font sizes and browser rendering unchanged.
     webView.settings.useWideViewPort = true
     webView.settings.loadWithOverviewMode = false
-    webView.setInitialScale(120)
+    webView.setInitialScale(115)
   }
 }

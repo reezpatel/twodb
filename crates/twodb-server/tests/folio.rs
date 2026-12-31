@@ -39,6 +39,10 @@ async fn pages_and_spaces() {
     in_a_browser("folio_pages.mjs").await;
 }
 #[tokio::test(flavor = "multi_thread")]
+async fn hub_sections_conversion_and_inline_databases() {
+    in_a_browser("folio_hub_smoke.mjs").await;
+}
+#[tokio::test(flavor = "multi_thread")]
 async fn how_it_looks() {
     in_a_browser("folio_looks.mjs").await;
 }

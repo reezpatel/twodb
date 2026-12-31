@@ -1,7 +1,7 @@
 import { open, type Particle } from "../particle";
 import { Toasts, useToast } from "../parts/toasts";
 import { CallView } from "./CallView";
-import { ChatPane, GoneChat, NothingOpen, ThreadPane } from "./Conversation";
+import { ChatPane, GoneChat, NothingOpen } from "./Conversation";
 import { Dialogs } from "./Dialogs";
 import { InfoPane, PersonPage } from "./Info";
 import { root } from "./mock";
@@ -22,8 +22,8 @@ function Screen({ path }: { path: string }) {
   const query = new URLSearchParams(search);
   const data = useChats();
   const toast = useToast();
-  const [, , place = "", id, part, thread] = page.split("/");
-  const area: Area = place === "threads" || place === "calls" ? place : ((query.get("list") as Area | null) ?? "chats");
+  const [, , place = "", id, part] = page.split("/");
+  const area: Area = place === "calls" ? place : ((query.get("list") as Area | null) ?? "chats");
   const setQuery: Cord["setQuery"] = (values) => {
     // The address may have changed since this was drawn.
     const [now, text = ""] = window.location.hash.slice(1).split("?");
@@ -47,8 +47,7 @@ function Screen({ path }: { path: string }) {
   };
 
   const chat = place === "chat" ? data.chats.find((c) => c.id === id) : undefined;
-  const inThread = !!chat && part === "thread" && chat.messages.some((m) => m.id === thread);
-  const side = !chat ? undefined : part === "info" ? <InfoPane key={chat.id} chat={chat} /> : inThread ? <ThreadPane chat={chat} thread={thread!} /> : undefined;
+  const side = !chat ? undefined : part === "info" ? <InfoPane key={chat.id} chat={chat} /> : undefined;
   const main =
     place === "chat" ? (chat ? <ChatPane chat={chat} /> : <GoneChat />)
     : place === "starred" ? <StarredPage />
@@ -58,7 +57,7 @@ function Screen({ path }: { path: string }) {
     : <NothingOpen area={area} />;
   return (
     <CordContext value={cord}>
-      <Shell area={area} chat={chat?.id} thread={inThread ? thread : undefined} on={side ? "side" : ["", "threads", "calls"].includes(place) ? "list" : "main"} main={main} side={side} />
+      <Shell area={area} chat={chat?.id} on={side ? "side" : ["", "calls"].includes(place) ? "list" : "main"} main={main} side={side} />
       <Dialogs chat={chat} />
       <CallView />
     </CordContext>
@@ -115,14 +114,6 @@ export const cord: Particle = {
       [`${launch}?compose=files`, "Files attached"],
       [`${sofia}?compose=voice`, "Record a voice message"],
       [`${sofia}?compose=emoji`, "Choose an emoji"],
-    ]),
-    ...group("Threads", [
-      ["/threads", "Threads I follow"],
-      ["/threads?filter=unread", "Unread threads"],
-      [`${launch}/thread/l5`, "Thread beside its chat"],
-      [`${launch}/thread/l5?list=threads`, "Thread opened from the list"],
-      [`${launch}/thread/l7`, "Thread without replies"],
-      ["/threads?state=empty", "No threads yet"],
     ]),
     ...group("Calls", [
       ["/calls", "Calls"],

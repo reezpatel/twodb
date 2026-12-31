@@ -26,7 +26,7 @@ export function AdminPlugins() {
                     key={p.id}
                     media={<Plug />}
                     title={p.id}
-                    badges={<Badge size="sm" font="mono">{p.version}</Badge>}
+                    badges={<Badge size="sm">{p.version}</Badge>}
                     description={p.enabled ? "On" : "Off. Its data stays."}
                     actions={<Switch aria-label={p.id} checked={p.enabled} disabled={on.busy} onCheckedChange={(yes) => (yes ? on.run(p.id) : setOff(p))} />}
                   />

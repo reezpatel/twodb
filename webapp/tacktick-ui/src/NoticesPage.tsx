@@ -1,8 +1,9 @@
+import { useNavigate } from "./parts/router.ts";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { messageOf } from "@twodb/app-kit";
 import { Alert, Avatar, Button, EmptyState, OpenRow, OpenRows, Page, PageHeader, SplitView, Stack, Text } from "@twodb/blocks";
 import { Bell, CalendarDays, CheckCheck, Repeat } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import type { NoticeRow } from "./api/tacktick.ts";
 import { withNames } from "./lib/mentions.ts";
 import { useTacktick } from "./parts/context.tsx";

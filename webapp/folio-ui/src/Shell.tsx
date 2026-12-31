@@ -197,7 +197,7 @@ function usePage(id: PageId | undefined) {
   const page = useSyncExternalStore(pages.subscribe, () => (id ? pages.find(id) : undefined));
   return useSyncExternalStore(page?.subscribe ?? nothing, () => page?.state);
 }
-function SaveState({ id }: { id: PageId }) {
+export function SaveState({ id }: { id: PageId }) {
   const { pages } = useFolio();
   // The page is opened by its screen, which is drawn after this.
   const page = useSyncExternalStore(pages.subscribe, () => pages.find(id));

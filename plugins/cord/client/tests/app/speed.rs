@@ -30,11 +30,9 @@ async fn two_hundred_thousand_messages() {
          INSERT INTO cord__my_chat(user_id, chat_id, read, mentions) SELECT '{asha}', id, 290, 1 FROM cord__chat")).await;
     s.sql(format!(
         "WITH n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200000), m AS (SELECT i, CASE WHEN i <= 50000 THEN 1 ELSE 2 + (i - 50001) % 499 END AS c FROM n)
-         INSERT INTO cord__message(id, chat_id, number, sender_id, kind, text, notice, also_in_chat, forwarded, sent_at)
+         INSERT INTO cord__message(id, chat_id, number, sender_id, kind, text, notice, forwarded, sent_at)
          SELECT printf('%026d', i), printf('%026d', c), row_number() OVER (PARTITION BY c ORDER BY i), CASE i % 3 WHEN 0 THEN '{asha}' ELSE '{ben}' END, 'text',
-                'message ' || i || CASE WHEN i % 1000 = 0 THEN ' rare' ELSE ' about lunch and other things' END, 'null', 0, 0, {now} - (200000 - i) * 480000 FROM m;
-         UPDATE cord__message SET thread_id = printf('%026d', 49000) WHERE id > printf('%026d', 49000) AND id <= printf('%026d', 49050);
-         INSERT INTO cord__my_thread(user_id, message_id, chat_id, follows, read) VALUES('{asha}', printf('%026d', 49000), printf('%026d', 1), 1, 0);
+                'message ' || i || CASE WHEN i % 1000 = 0 THEN ' rare' ELSE ' about lunch and other things' END, 'null', 0, {now} - (200000 - i) * 480000 FROM m;
          UPDATE cord__my_chat SET read = 49900 WHERE chat_id = printf('%026d', 1)")).await;
     let began = Instant::now();
     let d = Device::new(&s, &p[0]).await;
@@ -48,7 +46,6 @@ async fn two_hundred_thousand_messages() {
     assert_eq!((page.messages.len(), page.more_before), (50, true));
     let page = fast("in its middle", 100, || d.list_messages(ListMessages { around: Some(format!("{:026}", 25_000).parse().unwrap()), ..list(big) })).await.unwrap();
     assert!(page.more_before && page.more_after);
-    fast("a thread", 100, || d.list_messages(ListMessages { thread: Some(format!("{:026}", 49_000).parse().unwrap()), ..list(big) })).await.unwrap();
     let find = |text: &str, chat| Search { text: text.into(), chat, sender: None, after: None, count: 50 };
     fast("search for a rare word", 200, || d.search(find("rare", None))).await.unwrap();
     let common = fast("for one that is everywhere", 200, || d.search(find("lunch", None))).await.unwrap();
@@ -56,6 +53,6 @@ async fn two_hundred_thousand_messages() {
     fast("in one chat", 200, || d.search(find("rare", Some(big)))).await.unwrap();
     fast("nothing found", 200, || d.search(find("xylophone", None))).await.unwrap();
     fast("write", 150, || d.send(SendMessage { ..write(asha, big, "one more") })).await.unwrap();
-    fast("read", 100, || d.mark_read(MarkRead { chat: big, thread: None, number: 49_950 })).await.unwrap();
+    fast("read", 100, || d.mark_read(MarkRead { chat: big, number: 49_950 })).await.unwrap();
     fast("one chat", 100, || d.get_chat(GetChat { id: big })).await.unwrap();
 }

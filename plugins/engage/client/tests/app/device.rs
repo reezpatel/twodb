@@ -32,9 +32,7 @@ async fn new_mail_is_told_once() {
     d.sync().await;
     assert_eq!(ask(&d, "news", json!({})).await, nothing);
 
-    let put = |id: &str, from: &str, subject: &str, more: &str| {
-        world(&me, |w| w.put(Place::Inbox, now(), false, mail(id, from, &me, subject, more, "Come at noon")))
-    };
+    let put = |id: &str, from: &str, subject: &str, more: &str| world(&me, |w| w.put(Place::Inbox, now(), false, mail(id, from, &me, subject, more, "Come at noon")));
     put("a", "Bob <bob@else.example>", "Lunch", "");
     put("b", "eve@else.example", "Offer", "");
     s.fetch(&s.asha, home).await;
@@ -43,10 +41,7 @@ async fn new_mail_is_told_once() {
     d.workspace().select_spaces(&[work]).unwrap();
     let news = ask(&d, "news", json!({})).await;
     assert_eq!(subjects(&news), ["Lunch", "Offer"]);
-    assert_eq!(
-        (&news["fresh"][0]["from"], &news["fresh"][0]["address"], &news["fresh"][0]["account"]),
-        (&json!("Bob"), &json!("bob@else.example"), &json!(a.id))
-    );
+    assert_eq!((&news["fresh"][0]["from"], &news["fresh"][0]["address"], &news["fresh"][0]["account"]), (&json!("Bob"), &json!("bob@else.example"), &json!(a.id)));
     assert_eq!(news["fresh"][1]["from"], "eve@else.example");
     assert!(news["fresh"][0]["snippet"].as_str().unwrap().contains("noon"));
     assert_eq!(ask(&d, "unread", json!({})).await, 3);
@@ -69,17 +64,7 @@ async fn new_mail_is_told_once() {
     assert_eq!(ask(&d, "news", json!({ "mail": [threads[0], threads[1], none] })).await["gone"], json!([threads[0], none]));
 
     // Only from people the user wrote to.
-    d.save_account(SaveAccount {
-        id: a.id,
-        name: None,
-        color: None,
-        signature: None,
-        notify: Some("important".into()),
-        calendars: None,
-        contacts: None,
-    })
-    .await
-    .unwrap();
+    d.save_account(SaveAccount { id: a.id, name: None, color: None, signature: None, notify: Some("important".into()), calendars: None, contacts: None }).await.unwrap();
     d.sync().await;
     s.sql("UPDATE engage__sender SET written = 1 WHERE address = 'bob@else.example'".into()).await;
     d.sync().await;
@@ -90,17 +75,7 @@ async fn new_mail_is_told_once() {
     let news = ask(&d, "news", json!({})).await;
     assert_eq!(subjects(&news), ["Dinner"]);
     // What was not wanted is no news either after it is switched on again.
-    d.save_account(SaveAccount {
-        id: a.id,
-        name: None,
-        color: None,
-        signature: None,
-        notify: Some("all".into()),
-        calendars: None,
-        contacts: None,
-    })
-    .await
-    .unwrap();
+    d.save_account(SaveAccount { id: a.id, name: None, color: None, signature: None, notify: Some("all".into()), calendars: None, contacts: None }).await.unwrap();
     assert_eq!(subjects(&ask(&d, "news", json!({})).await), ["Dinner"]);
     // Muted meanwhile.
     let dinner: Id<ThreadRow> = news["fresh"][0]["thread"].as_str().unwrap().parse().unwrap();
@@ -120,17 +95,12 @@ async fn messages_as_json() {
     let one = |at: i64, body: &str| json!({ "incoming": true, "numbers": ["+4915112345678"], "at": at, "body": body, "read": false, "failed": false });
     let at = now() - 1000;
     let taken = ask(&d, "sms.take", json!({ "line": l.id, "messages": [one(at, "Your code is 482913"), one(at + 1, "Hi")] })).await;
-    assert_eq!(
-        (&taken[0]["sms"]["code"], &taken[0]["place"], &taken[0]["unread"], &taken[0]["muted"]),
-        (&json!("482913"), &json!("inbox"), &json!(true), &json!(false))
-    );
+    assert_eq!((&taken[0]["sms"]["code"], &taken[0]["place"], &taken[0]["unread"], &taken[0]["muted"]), (&json!("482913"), &json!("inbox"), &json!(true), &json!(false)));
     let thread = &taken[1]["sms"]["thread_id"];
     assert_eq!(ask(&d, "news", json!({ "sms": [thread] })).await["gone"], json!([]));
     assert_eq!(ask(&d, "sms.thread", json!({ "id": thread })).await["id"], *thread);
     assert_eq!(ask(&d, "sms.thread", json!({ "id": Id::<SmsThreadRow>::new() })).await, Json::Null);
-    d.call_json("engage.sms.change", json!({ "ids": [thread], "read": true, "place": null, "starred": null, "muted": true, "add_labels": [], "remove_labels": [] }))
-        .await
-        .unwrap();
+    d.call_json("engage.sms.change", json!({ "ids": [thread], "read": true, "place": null, "starred": null, "muted": true })).await.unwrap();
     assert_eq!(ask(&d, "news", json!({ "sms": [thread] })).await["gone"], json!([thread]));
     assert_eq!(ask(&d, "sms.take", json!({ "line": l.id, "messages": [one(at + 2, "Again")] })).await[0]["muted"], true);
 
@@ -155,9 +125,7 @@ async fn messages_as_json() {
     s.net.set(Mode::Works);
     d.sync().await;
     let web: Id<SmsRow> = Id::new();
-    s.web(&s.asha, &[home], SendSms { id: web, line: l.id, numbers: vec!["+4915112345678".into()], body: "From the web".into() })
-        .await
-        .unwrap();
+    s.web(&s.asha, &[home], SendSms { id: web, line: l.id, numbers: vec!["+4915112345678".into()], body: "From the web".into() }).await.unwrap();
     d.sync().await;
     s.net.set(Mode::Off);
     refused(d.call_json("engage.device.sms.waiting", json!({ "lines": [l.id] })).await, "server.unreachable");
@@ -180,22 +148,11 @@ async fn files_contacts_and_reminders_as_json() {
     std::fs::write(&path, "content").unwrap();
     let file = || vec![FileToSend { of: String::new(), path: path.clone() }];
     let mail = d.save_draft(SaveDraft { draft: draft(s.asha.id, a.id, "bob@else.example", "x"), read_at: None }).await.unwrap();
-    let row = d
-        .call_json_with_files("engage.device.draft.attach", json!({ "draft": mail.id, "name": "a.txt", "kind": "text/plain" }), file())
-        .await
-        .unwrap();
+    let row = d.call_json_with_files("engage.device.draft.attach", json!({ "draft": mail.id, "name": "a.txt", "kind": "text/plain" }), file()).await.unwrap();
     assert_eq!((&row["name"], &row["size"], &row["draft_id"]), (&json!("a.txt"), &json!(7), &json!(mail.id)));
     let gone = vec![FileToSend { of: String::new(), path: folder.path().join("none") }];
-    refused(
-        d.call_json_with_files("engage.device.draft.attach", json!({ "draft": mail.id, "name": "a.txt", "kind": "text/plain" }), gone)
-            .await,
-        "file.unreadable",
-    );
-    refused(
-        d.call_json_with_files("engage.device.draft.attach", json!({ "draft": mail.id, "name": "a.txt", "kind": "text/plain" }), vec![])
-            .await,
-        "engage.invalid",
-    );
+    refused(d.call_json_with_files("engage.device.draft.attach", json!({ "draft": mail.id, "name": "a.txt", "kind": "text/plain" }), gone).await, "file.unreadable");
+    refused(d.call_json_with_files("engage.device.draft.attach", json!({ "draft": mail.id, "name": "a.txt", "kind": "text/plain" }), vec![]).await, "engage.invalid");
     refused(d.call_json_with_files("engage.start", json!({}), file()).await, "engage.invalid");
 
     let id: Id<ContactRow> = Id::new();
@@ -212,13 +169,10 @@ async fn files_contacts_and_reminders_as_json() {
     let c = calendar(s.asha.id, "Mine");
     d.workspace().select_spaces(&[home]).unwrap();
     d.save_calendar(SaveCalendar { calendar: c.clone() }).await.unwrap();
-    d.view_calendar(ViewCalendar {
-        view: CalendarMemberRow { calendar_id: c.id, user_id: s.asha.id, color: None, shown: true, reminders: Json_(vec![10]) },
-    })
-    .await
-    .unwrap();
+    d.view_calendar(ViewCalendar { view: CalendarMemberRow { calendar_id: c.id, user_id: s.asha.id, color: None, shown: true, reminders: Json_(vec![10]) } }).await.unwrap();
     d.save_event(SaveEvent { event: event(c.id, "Dentist", now() + DAY), which: Which::All, tell_guests: false }).await.unwrap();
     let next = ask(&d, "reminders", json!({ "after": now(), "count": 5, "zone": "UTC" })).await;
     assert_eq!((next.as_array().unwrap().len(), &next[0]["event"]["title"]), (1, &json!("Dentist")));
     assert_eq!(next[0]["starts_at"].as_i64().unwrap() - next[0]["at"].as_i64().unwrap(), 600_000);
 }
+

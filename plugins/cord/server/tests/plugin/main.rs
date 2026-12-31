@@ -8,7 +8,6 @@ mod notifications;
 mod offline;
 mod privacy;
 mod random;
-mod threads;
 mod unread;
 
 use async_trait::async_trait;
@@ -132,9 +131,6 @@ impl T {
     async fn say(&self, who: &str, chat: Id<ChatRow>, text: &str) -> MessageRow {
         self.who(who).call(send(message(chat, who, text))).await.unwrap().message
     }
-    async fn reply(&self, who: &str, top: &MessageRow, text: &str) -> MessageRow {
-        self.who(who).call(send(MessageRow { thread_id: Some(top.id), ..message(top.chat_id, who, text) })).await.unwrap().message
-    }
     async fn info(&self, who: &str, chat: Id<ChatRow>) -> ChatInfo {
         self.who(who).call(GetChat { id: chat }).await.unwrap()
     }
@@ -146,8 +142,7 @@ impl T {
     }
     async fn one(&self, who: &str, id: Id<MessageRow>) -> MessageInfo {
         let chat = self.rows(&format!("SELECT chat_id FROM cord__message WHERE id = '{id}'")).await[0].parse().unwrap();
-        let thread = self.rows(&format!("SELECT coalesce(thread_id, id) FROM cord__message WHERE id = '{id}'")).await[0].parse().unwrap();
-        self.who(who).call(ListMessages { thread: Some(thread), around: Some(id), ..list(chat) }).await.unwrap().messages.into_iter().find(|m| m.message.id == id).unwrap()
+        self.who(who).call(ListMessages { around: Some(id), ..list(chat) }).await.unwrap().messages.into_iter().find(|m| m.message.id == id).unwrap()
     }
     async fn sql(&self, sql: &str) {
         let text = sql.to_string();
@@ -215,7 +210,7 @@ impl T {
 
 fn message(chat: Id<ChatRow>, who: &str, text: &str) -> MessageRow {
     MessageRow {
-        id: Id::new(), chat_id: chat, number: None, thread_id: None, also_in_chat: false, quote_id: None, sender_id: user(who), kind: "text".into(), text: text.into(), call_id: None, notice: Json(None),
+        id: Id::new(), chat_id: chat, number: None, quote_id: None, sender_id: user(who), kind: "text".into(), text: text.into(), call_id: None, notice: Json(None),
         forwarded: false, via: None, sent_at: now(), edited_at: None, deleted_at: None,
     }
 }
@@ -229,7 +224,7 @@ fn attachment(m: &MessageRow, kind: &str, size: i64) -> AttachmentRow {
     }
 }
 fn list(chat: Id<ChatRow>) -> ListMessages {
-    ListMessages { chat, thread: None, before: None, after: None, around: None, count: 0 }
+    ListMessages { chat, before: None, after: None, around: None, count: 0 }
 }
 fn find(text: &str) -> Search {
     Search { text: text.into(), chat: None, sender: None, after: None, count: 0 }

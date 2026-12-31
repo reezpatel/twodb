@@ -13,6 +13,7 @@ import { byPlace, freeName, shownColumns, toShown } from "../lib/views.ts";
 import { count, daysLeft, list } from "../lib/words.ts";
 import { put } from "../lib/tree.ts";
 import { useFolio } from "../parts/context.tsx";
+import { scoped } from "../parts/data.ts";
 import { FormulaField, RelationFields, RollupFields, type Links, type Rolls } from "./calculated.tsx";
 import { nextColor, useDb } from "./context.tsx";
 import { columnIcon, kindIcon } from "./icons.tsx";
@@ -52,13 +53,13 @@ export function lostText(p: ColumnPreview, step: ColumnStep, column: ColumnInfo)
 }
 /** Says what a change does to the values, and does it only after the user has agreed. If more would be lost by then, it asks again. */
 function Changing({ column, step, before, onClose, onDone }: { column: ColumnInfo; step: ColumnStep; /** Done first, such as another name. */ before?: () => Promise<unknown>; onClose: () => void; onDone: () => void }) {
-  const { host, pages } = useFolio();
+  const { host, pages, space } = useFolio();
   const { again, table, ask } = useDb();
   const { toast } = useToasts();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   // What was just written counts too.
-  const preview = useQuery({ queryKey: ["preview", column.id, step], queryFn: async () => (await table.flush(), host.call("folio.column.preview", { id: column.id, step })), gcTime: 0, staleTime: 0 });
+  const preview = useQuery({ queryKey: scoped(space.id, ["preview", column.id, step]), queryFn: async () => (await table.flush(), host.call("folio.column.preview", { id: column.id, step })), gcTime: 0, staleTime: 0 });
   const p = preview.data;
   const { id } = column;
   const undo = () =>
@@ -353,9 +354,9 @@ function ChoicesEditor({ choices, onChange }: { choices: ChoiceInfo[]; onChange:
 }
 /** Choices have no undo on the server, so this says how many rows have them. */
 function GoneChoices({ column, gone, onAgree, onClose, busy, error }: { column: ColumnInfo; gone: ChoiceInfo[]; onAgree: () => Promise<void>; onClose: () => void; busy: boolean; error?: string }) {
-  const { host } = useFolio();
+  const { host, space } = useFolio();
   const { id } = useDb();
-  const groups = useQuery({ queryKey: ["preview", "choices", column.id], gcTime: 0, queryFn: () => host.call("folio.row.groups", { database: id, filter: null, group: { column: column.id, by: null, hide_empty: true }, totals: [], today: today() }) });
+  const groups = useQuery({ queryKey: scoped(space.id, ["preview", "choices", column.id]), gcTime: 0, queryFn: () => host.call("folio.row.groups", { database: id, filter: null, group: { column: column.id, by: null, hide_empty: true }, totals: [], today: today() }) });
   const rows = (c: ChoiceInfo) => groups.data?.find((g) => idsIn(g.value)[0] === c.id)?.rows ?? 0;
   const all = gone.reduce((n, c) => n + rows(c), 0);
   return (

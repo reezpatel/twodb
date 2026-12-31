@@ -35,8 +35,8 @@ class NotifierTest {
     private val chat = f.chat(title = "Garden")
     private val shown get() = app.getSystemService(NotificationManager::class.java).activeNotifications.associate { it.tag to it.notification }
     private val tag = Notifier.tag(f.home.id, Place(chat))
-    private fun news(number: Long = 5, fresh: Boolean = true, text: String = "Hi", thread: String? = null, silent: Boolean = false, open: Boolean = true) =
-        News(chat, thread, "Garden", true, fresh, silent, open = open, lines = listOf(NewsLine(BEN, "Ben Cho", "first", NOON), NewsLine(BEN, "Ben Cho", text, NOON)), number = number)
+    private fun news(number: Long = 5, fresh: Boolean = true, text: String = "Hi", silent: Boolean = false, open: Boolean = true) =
+        News(chat, "Garden", true, fresh, silent, open = open, lines = listOf(NewsLine(BEN, "Ben Cho", "first", NOON), NewsLine(BEN, "Ben Cho", text, NOON)), number = number)
     private fun update(looking: Place? = null) = runBlocking { app.notifier.update(f, looking) }
 
     @Before fun allow() { shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS); app.bridge.all += f; WorkManagerTestInitHelper.initializeTestWorkManager(app) }
@@ -45,11 +45,7 @@ class NotifierTest {
     @Test fun quietHours() {
         f.news = listOf(news(silent = true)); update()
         assertTrue(silent(shown[tag]!!))
-        // Both have been shown, so all of the chat up to the newest one is told.
-        f.news = listOf(news(9, thread = BEN), news(7)); update()
-        assertEquals("""{"chats":{"$chat":9}}""", f.of("cord.device.told").last().toString())
-        f.news = listOf(news(10), news(12, thread = BEN)); update()
-        assertEquals("""{"chats":{"$chat":12}}""", f.of("cord.device.told").last().toString())
+        assertEquals("""{"chats":{"$chat":5}}""", f.of("cord.device.told").last().toString())
     }
     @Test fun aConversation() {
         f.news = listOf(news())
@@ -85,20 +81,20 @@ class NotifierTest {
         f.news = listOf(news(6)); update(); assertEquals(1, shown.size)
         f.news = emptyList(); update(); assertEquals(0, shown.size)
     }
-    @Test fun threadsAndOtherWorkspacesAreOnTheirOwn() {
-        f.news = listOf(news(), news(thread = BEN)); update()
-        assertEquals(setOf(tag, Notifier.tag(f.home.id, Place(chat, BEN))), shown.keys)
+    @Test fun otherWorkspacesAreOnTheirOwn() {
+        f.news = listOf(news()); update()
+        assertEquals(setOf(tag), shown.keys)
         val other = FakeCord("home-2").apply { this.news = listOf(News("c", title = "Cleo", group = false, fresh = true, silent = false, lines = listOf(NewsLine(CLEO, "Cleo", "x", NOON)), number = 1)) }
         runBlocking { app.notifier.update(other) }
-        assertEquals(3, shown.size)
+        assertEquals(2, shown.size)
         f.news = emptyList(); update()
         assertEquals("those of the other one stay", setOf("home-2 c"), shown.keys)
         app.notifier.forget("home-2"); assertEquals(0, shown.size)
     }
     @Test fun whatIsHiddenAndWhatIsLookedAt() {
-        f.news = listOf(news(open = false, text = "New message")); update(Place(chat, BEN))
+        f.news = listOf(news(open = false, text = "New message")); update(Place(chat))
         assertNull("neither names nor buttons", shown[tag]!!.actions)
-        assertEquals(chat to BEN, f.of("cord.device.news").last().let { of(it, "chat") to of(it, "thread") })
+        assertEquals(chat, of(f.of("cord.device.news").last(), "chat"))
     }
     @Test fun ifNoneAreAllowedNothingIsKeptForLater() {
         shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)

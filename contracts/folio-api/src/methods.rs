@@ -122,6 +122,11 @@ gives!(CreatePage => PageInfo, ChangePage => PageInfo, PreviewMove => MovePrevie
 /// page: `id` and `page.id` have to be equal. Rows are added with `folio.row.save`.
 #[method("folio.database.create", public)]
 pub struct CreateDatabase { pub id: Id<Database>, pub page: CreatePage, pub columns: Vec<NewColumn> }
+/// Permanently makes an ordinary page a database, with its title, icon, place, parent and incoming links unchanged. Its text, files,
+/// history and safely transferable "All pages" properties move into the first row. `first_row` is the id of that new page; `columns` are
+/// added after "Name". A database or a row of another database cannot be converted, and there is no way back.
+#[method("folio.database.convert", public)]
+pub struct ConvertDatabase { pub id: Id<Page>, pub first_row: Id<Page>, pub columns: Vec<NewColumn> }
 #[data]
 pub struct NewColumn { /** The caller chooses it. */ pub id: Id<Column>, pub name: String, pub settings: ColumnKind, /** Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them. */ pub place: String }
 /// A database without its rows: columns with their types and choices, views, templates and the number of rows. Needed before
@@ -182,7 +187,7 @@ pub struct SaveView { pub database: Id<Database>, pub view: ViewInfo }
 /// Deletes a view of a database. The rows stay. The last view cannot be deleted.
 #[method("folio.view.delete", public)]
 pub struct DeleteView { pub id: Id<View> }
-gives!(CreateDatabase => DatabaseInfo, GetDatabase => DatabaseInfo, ChangeDatabase => (), AddColumn => ColumnInfo, ChangeColumn => ColumnInfo, PreviewColumn => ColumnPreview, ConvertColumn => ColumnInfo, DeleteColumn => (), UndoColumn => ColumnInfo, SaveChoices => ColumnInfo, SaveView => (), DeleteView => ());
+gives!(CreateDatabase => DatabaseInfo, ConvertDatabase => DatabaseInfo, GetDatabase => DatabaseInfo, ChangeDatabase => (), AddColumn => ColumnInfo, ChangeColumn => ColumnInfo, PreviewColumn => ColumnPreview, ConvertColumn => ColumnInfo, DeleteColumn => (), UndoColumn => ColumnInfo, SaveChoices => ColumnInfo, SaveView => (), DeleteView => ());
 
 //== Rows
 /// Lists rows of a database with their cells, filtered and sorted. The columns are explained by `folio.database.get`.

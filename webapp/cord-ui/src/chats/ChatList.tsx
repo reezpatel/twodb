@@ -104,7 +104,7 @@ const Entry = memo(function Entry({ chat, unread, active, onClear }: { chat: Cha
   const [menu, setMenu] = useState(false);
   const typing = useStore((s) => s.typing.get(id));
   const draft = useStore((s) => s.drafts.get(id));
-  const waiting = useStore((s) => s.waiting.findLast((w) => w.message.chat_id === id && (!w.message.thread_id || w.message.also_in_chat)));
+  const waiting = useStore((s) => s.waiting.findLast((w) => w.message.chat_id === id));
   const { title, other } = describe(chat, me.user, all);
   const last = chat.last;
   const m = waiting?.message ?? last?.message;

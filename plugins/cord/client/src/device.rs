@@ -20,13 +20,11 @@ type Told = BTreeMap<Id<ChatRow>, i64>;
 
 /// Where the user is looking now. Nothing is told about it.
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct AskNews { #[serde(default)] pub chat: Option<Id<ChatRow>>, #[serde(default)] pub thread: Option<Id<MessageRow>> }
+pub struct AskNews { #[serde(default)] pub chat: Option<Id<ChatRow>> }
 /// A notification that should be there now. Those of other places should go away.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct News {
     pub chat: Id<ChatRow>,
-    /// The messages are only in this thread.
-    pub thread: Option<Id<MessageRow>>,
     pub title: String,
     pub group: bool,
     /// Something is new since [`Cord::told`]. Otherwise it is there already, and must not make a sound again.
@@ -67,40 +65,37 @@ impl Cord {
             let mut all = vec![];
             for chat in s.all(ChatRow::query())? {
                 let mine = s.get::<MyChatRow>(&(me, chat.id))?;
-                let hidden = mine.as_ref().map_or(0, |m| m.cleared);
+                let read = mine.as_ref().map_or(0, |m| m.read.max(m.cleared));
                 let known = told.get(&chat.id).copied().unwrap_or(0);
-                // Threads have their own number, so what was read in the chat does not count here.
-                let q = MessageRow::query().filter(MessageRow::CHAT_ID.eq(chat.id)).filter(MessageRow::NUMBER.gt(hidden)).filter(MessageRow::SENDER_ID.ne(me)).filter(MessageRow::DELETED_AT.is_null());
+                let q = MessageRow::query().filter(MessageRow::CHAT_ID.eq(chat.id)).filter(MessageRow::NUMBER.gt(read)).filter(MessageRow::SENDER_ID.ne(me)).filter(MessageRow::DELETED_AT.is_null());
                 let mut some = s.all(q.order(MessageRow::NUMBER.desc()).limit(MOST_READ))?;
                 some.reverse();
                 let members = s.all(MemberRow::query().filter(MemberRow::CHAT_ID.eq(chat.id)))?;
                 let by_all = |m: &MessageRow| mentions_all(&m.text) && chat.kind == "group" && (members.len() <= cord_core::ALL_BY_ANYBODY || members.iter().any(|x| x.user_id == m.sender_id && x.admin));
-                let mut places: BTreeMap<Option<Id<MessageRow>>, News> = BTreeMap::new();
+                let mut place: Option<News> = None;
                 for m in &some {
-                    let only_in = m.thread_id.filter(|_| !m.also_in_chat);
-                    let looks = looking.chat == Some(chat.id) && looking.thread == only_in;
-                    let thread = m.thread_id.map_or(Ok(None), |t| s.get::<MyThreadRow>(&(me, t)))?;
-                    let reader = Reader { user: me, preference: preference.clone(), mine: mine.clone(), thread, looking: looks };
+                    let looks = looking.chat == Some(chat.id);
+                    let reader = Reader { user: me, preference: preference.clone(), mine: mine.clone(), looking: looks };
                     let files: Vec<_> = s.all(AttachmentRow::query().filter(AttachmentRow::MESSAGE_ID.eq(m.id)))?.into_iter().map(|a| (a.kind, a.name)).collect();
                     let new = New { message: m, chat: &chat, files: &files, all: by_all(m) };
                     let Some(n) = notify::message(&new, &[reader], now(), |u| people.get(&u).cloned()).pop() else { continue };
                     let name = people.get(&m.sender_id).cloned().unwrap_or_else(|| "Somebody".into());
                     let open = preference.as_ref().is_none_or(|p| p.preview == "all");
                     let number = m.number.unwrap_or(0);
-                    let place = places.entry(n.thread).or_insert_with(|| News { chat: chat.id, thread: n.thread, title: n.title.clone(), group: chat.kind == "group", fresh: false, silent: true, mentioned: false, open, lines: vec![], number });
+                    let news = place.get_or_insert_with(|| News { chat: chat.id, title: n.title.clone(), group: chat.kind == "group", fresh: false, silent: true, mentioned: false, open, lines: vec![], number });
                     if number > known {
-                        place.silent = n.silent;
-                        place.fresh = true;
+                        news.silent = n.silent;
+                        news.fresh = true;
                     }
-                    place.mentioned |= n.kind == Kind::Mention;
-                    place.number = number;
+                    news.mentioned |= n.kind == Kind::Mention;
+                    news.number = number;
                     let text = n.text.strip_prefix(&format!("{name}: ")).unwrap_or(&n.text).to_string();
-                    place.lines.push(Line { sender: m.sender_id, name, text, at: m.sent_at });
+                    news.lines.push(Line { sender: m.sender_id, name, text, at: m.sent_at });
                 }
-                all.extend(places.into_values().map(|mut p| {
+                if let Some(mut p) = place {
                     p.lines.drain(..p.lines.len().saturating_sub(MOST_LINES));
-                    p
-                }));
+                    all.push(p);
+                }
             }
             Ok(all)
         })
@@ -123,7 +118,7 @@ impl Cord {
             tx.set_note(TOLD, Some(&serde_json::to_string(&all).map_err(Error::internal)?))
         })
     }
-    /// By the chat, or `chat/thread`. Encrypted like the messages.
+    /// By the chat. Encrypted like the messages.
     pub fn drafts(&self) -> Result<BTreeMap<String, String>> {
         self.workspace().read(|r| Ok(r.note(DRAFTS)?.and_then(|n| serde_json::from_str(&n).ok()).unwrap_or_default()))
     }

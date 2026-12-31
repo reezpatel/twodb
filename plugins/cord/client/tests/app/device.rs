@@ -18,49 +18,36 @@ async fn what_to_tell() {
     let nowhere = AskNews::default();
     assert_eq!(d.news(&nowhere).unwrap().iter().filter(|n| n.fresh).count(), 0, "nothing old is told after signing in");
 
-    let first = s.say(&p[0], g, "**hello** Ben").await;
+    s.say(&p[0], g, "**hello** Ben").await;
     s.say(&p[2], g, "me too").await;
     s.web(&p[1], write(p[1].id, g, "from the web")).await.unwrap();
     d.sync().await;
     let all = d.news(&nowhere).unwrap();
     let [n] = &all[..] else { panic!("{all:?}") };
-    assert_eq!((&*n.title, n.group, n.fresh, n.silent, n.mentioned, n.open, n.thread), ("Home", true, true, false, false, true, None));
+    assert_eq!((&*n.title, n.group, n.fresh, n.silent, n.mentioned, n.open), ("Home", true, true, false, false, true));
     assert_eq!(lines(n)[lines(n).len() - 2..], [("Asha Rao", "hello Ben"), ("Cleo Ray", "me too")]);
     // Told once. It stays until it is read, without a sound.
     d.call_json("cord.device.told", json!({ "chats": { g.to_string(): n.number } })).await.unwrap();
     assert!(d.news(&nowhere).unwrap().iter().all(|n| !n.fresh));
     d.told(Some([(g, 1)].into())).unwrap();
     assert!(d.news(&nowhere).unwrap().iter().all(|n| !n.fresh), "a number never goes back");
-    // Whoever looks at it needs no notification. In another chat, it is needed.
-    assert_eq!(d.news(&AskNews { chat: Some(g), thread: None }).unwrap(), []);
-    assert_eq!(d.news(&AskNews { chat: Some(g), thread: Some(first.id) }).unwrap().len(), 1);
+    // Whoever looks at it needs no notification.
+    assert_eq!(d.news(&AskNews { chat: Some(g) }).unwrap(), []);
 
-    // A thread that the user does not follow says nothing, one that is followed has a notification of its own.
-    s.web(&p[2], reply(p[2].id, &first, "in the thread")).await.unwrap();
-    d.sync().await;
-    assert_eq!(d.news(&nowhere).unwrap().len(), 1);
-    d.follow_thread(FollowThread { message: first.id, on: true }).await.unwrap();
-    s.web(&p[2], reply(p[2].id, &first, &format!("<@{}> and here", p[1].id))).await.unwrap();
-    d.sync().await;
-    let all = d.news(&nowhere).unwrap();
-    let t = all.iter().find(|n| n.thread == Some(first.id)).expect("the thread");
-    assert!(t.fresh && t.mentioned && lines(t).last() == Some(&("Cleo Ray", "@Ben Cho and here")), "{t:?}");
-
-    // Read here: it goes away. The one of the thread stays.
-    d.mark_read(MarkRead { chat: g, thread: None, number: t.number }).await.unwrap();
-    let all = d.news(&nowhere).unwrap();
-    assert_eq!(all.iter().map(|n| n.thread).collect::<Vec<_>>(), [Some(first.id)]);
+    // Read here: it goes away.
+    d.mark_read(MarkRead { chat: g, number: n.number }).await.unwrap();
+    assert_eq!(d.news(&nowhere).unwrap(), []);
 
     // Muted, except for being named. And as little as the user wants to show.
     d.save_mine(SaveMine { mine: MyChatRow { muted_until: Some(i64::MAX / 2), mentions: true, ..mine(p[1].id, g) } }).await.unwrap();
     s.say(&p[0], g, "quiet").await;
     d.sync().await;
-    assert!(d.news(&nowhere).unwrap().iter().all(|n| n.thread.is_some()));
+    assert_eq!(d.news(&nowhere).unwrap(), []);
     s.say(&p[0], g, "<@all> dinner").await;
     d.save_preference(SavePreference { preference: PreferenceRow { preview: "name".into(), ..cord_core::people::standard(p[1].id) } }).await.unwrap();
     d.sync().await;
     let all = d.news(&nowhere).unwrap();
-    let n = all.iter().find(|n| n.thread.is_none()).expect("named");
+    let [n] = &all[..] else { panic!("{all:?}") };
     assert!(n.mentioned && !n.open && lines(n) == [("Asha Rao", "New message")], "{n:?}");
     // Quiet hours all day.
     d.save_preference(SavePreference { preference: PreferenceRow { quiet_from: Some("00:00".into()), quiet_to: Some("23:59".into()), time_zone: "UTC".into(), ..cord_core::people::standard(p[1].id) } }).await.unwrap();
@@ -72,7 +59,7 @@ async fn what_to_tell() {
     for i in 0..12 { s.say(&p[0], g, &format!("<@all> {i}")).await; }
     d.sync().await;
     let all = d.news(&nowhere).unwrap();
-    let n = all.iter().find(|n| n.thread.is_none()).unwrap();
+    let [n] = &all[..] else { panic!("{all:?}") };
     assert_eq!((n.lines.len(), &*n.lines[7].text), (8, "@all 11"));
 }
 

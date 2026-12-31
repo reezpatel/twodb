@@ -1,7 +1,8 @@
+import { useNavigate } from "../parts/router.ts";
 import { codeOf, messageOf, type SpaceId } from "@twodb/app-kit";
 import { Field, FormDialog, Input, Select } from "@twodb/blocks";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+
 import { suggestPrefix } from "../lib/words.ts";
 import { useTacktick } from "../parts/context.tsx";
 import { useAction } from "../parts/data.ts";

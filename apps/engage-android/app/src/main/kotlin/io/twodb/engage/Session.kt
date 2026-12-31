@@ -19,7 +19,7 @@ sealed interface Route {
     data class Days(val view: View? = null, val date: LocalDate? = null) : Route
     data object Contacts : Route
     data class Person(val id: String) : Route
-    data class SmsList(val view: String = "inbox") : Route
+    data class SmsList(val view: String = "inbox", val label: String? = null) : Route
     data class SmsTalk(val id: String) : Route
     data class SmsNew(val to: String = "", val text: String = "") : Route
     data class Search(val text: String = "", val kind: String = "mail") : Route
@@ -34,7 +34,7 @@ sealed interface Route {
         is Days -> "/calendar" + (view?.let { "/${it.name.lowercase()}" } ?: "") + (if (view != null && date != null) "/$date" else "")
         Contacts -> "/contacts"
         is Person -> "/contacts/$id"
-        is SmsList -> "/sms" + query("view" to view.takeIf { it != "inbox" })
+        is SmsList -> "/sms" + query("view" to view.takeIf { it != "inbox" }, "label" to label)
         is SmsTalk -> "/sms/$id"
         is SmsNew -> "/sms/new" + query("to" to to.ifEmpty { null }, "text" to text.ifEmpty { null })
         is Search -> "/search" + query("q" to text.ifEmpty { null }, "in" to kind.takeIf { it != "mail" })
@@ -58,7 +58,7 @@ sealed interface Route {
                 "write" -> if (two == null) id(one)?.let(::Write) else null
                 "calendar" -> if (one == null) Days() else View.entries.firstOrNull { it.name.equals(one, true) }?.let { Days(it, dayOf(two)) }
                 "contacts" -> if (one == null) Contacts else if (two == null) id(one)?.let(::Person) else null
-                "sms" -> if (two != null) null else if (one == null) SmsList(query("view")?.takeIf { it in SMS_VIEWS } ?: "inbox") else if (one == "new") SmsNew(query("to").orEmpty().take(500), query("text").orEmpty().take(MOST_SMS)) else id(one)?.let(::SmsTalk)
+                "sms" -> if (two != null) null else if (one == null) SmsList(query("view")?.takeIf { it in SMS_VIEWS } ?: "inbox", id(query("label"))) else if (one == "new") SmsNew(query("to").orEmpty().take(500), query("text").orEmpty().take(MOST_SMS)) else id(one)?.let(::SmsTalk)
                 "search" -> if (one != null) null else Search(query("q").orEmpty().take(200), query("in")?.takeIf { it in KINDS } ?: "mail")
                 "settings" -> if (one == null) Settings() else if (two == null && one in PAGES) Settings(one) else null
                 "server" -> AddServer.takeIf { one == null }
@@ -77,7 +77,7 @@ val SMS_VIEWS = linkedMapOf("inbox" to "Inbox", "codes" to "Codes", "archive" to
 val KINDS = linkedMapOf("mail" to "Mail", "events" to "Events", "contacts" to "Contacts", "sms" to "SMS")
 const val MOST_SMS = 5000
 /** Those of the bar at the bottom. */
-val Route.main get() = this is Route.Mail || this is Route.Days || this == Route.Contacts || this is Route.SmsList
+val Route.main get() = this is Route.Mail || this is Route.Days || this == Route.Contacts || (this is Route.SmsList && view == "inbox" && label == null)
 
 /** The screens one above the other. */
 class Nav {
@@ -184,7 +184,7 @@ class EngageSession(val app: Context, val kit: Kit, val w: WorkspaceBridge) {
     fun mute(all: List<ThreadInfo>, muted: Boolean) = change(all, Patch(muted = muted), "${many(all.size)} ${if (muted) "muted" else "no longer muted"}")
     fun snooze(all: List<ThreadInfo>, at: Long?, shown: String = "") = change(all, Patch(snooze = at ?: 0), if (at == null) "${many(all.size)} back in the inbox" else "${many(all.size)} snoozed until $shown")
 
-    fun changeSms(id: String, place: String? = null, read: Boolean? = null, muted: Boolean? = null, done: String? = null) = act(done) { tell("engage.sms.change", "ids" to js(listOf(id)), "place" to js(place), "read" to js(read), "starred" to js(null as Boolean?), "muted" to js(muted)) }
+    fun changeSms(id: String, place: String? = null, read: Boolean? = null, muted: Boolean? = null, add: List<String> = emptyList(), remove: List<String> = emptyList(), done: String? = null) = act(done) { tell("engage.sms.change", "ids" to js(listOf(id)), "place" to js(place), "read" to js(read), "starred" to js(null as Boolean?), "muted" to js(muted), "add_labels" to js(add), "remove_labels" to js(remove)) }
 
     fun end() { scope.launch { saveAll(); scope.cancel() }; pictures.forget() }
 }

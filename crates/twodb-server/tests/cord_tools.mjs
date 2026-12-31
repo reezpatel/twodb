@@ -9,9 +9,9 @@ export function cordTools(b) {
   const field = `document.querySelector("[data-pane=main] textarea, [data-pane=side] textarea")`;
   /** The last bubble with this text. Its own text counts first, as a quote may say the same. */
   const bubble = (text, pane = "main") =>
-    `(() => { const all = [...document.querySelectorAll('[data-pane=${pane}] [data-slot=message-bubble]')]; return all.findLast((m) => m.querySelector("[data-slot=bubble] > div > [data-slot=markdown]")?.innerText.includes(${js(text)})) ?? all.findLast((m) => m.innerText.includes(${js(text)})); })()`;
+    `(() => { const all = [...document.querySelectorAll('[data-pane=${pane}] [data-slot=chat-message]')]; return all.findLast((m) => m.querySelector("[data-slot=chat-message-caption] [data-slot=markdown]")?.innerText.includes(${js(text)})) ?? all.findLast((m) => m.innerText.includes(${js(text)})); })()`;
   /** The texts of all messages that are drawn, from old to new. */
-  const texts = (pane = "main") => run(`[...document.querySelectorAll('[data-pane=${pane}] [data-slot=message-bubble]')].map((m) => m.querySelector("[data-slot=markdown]")?.innerText ?? m.querySelector("[data-slot=bubble]").innerText.split("\\n")[0])`);
+  const texts = (pane = "main") => run(`[...document.querySelectorAll('[data-pane=${pane}] [data-slot=chat-message]')].map((m) => m.querySelector("[data-slot=markdown]")?.innerText ?? m.querySelector("[data-slot=chat-message-bubble]").innerText.split("\\n")[0])`);
   const sees = (text, pane) => until(`the message "${text}"`, bubble(text, pane));
   /** `Sent`, `Read` .. of a message. */
   const ticks = (text, pane) => run(`${bubble(text, pane)}?.querySelector("[data-slot=sent-ticks]")?.getAttribute("aria-label")`);
@@ -34,7 +34,7 @@ export function cordTools(b) {
     await until(`the message "${text}"`, bubble(text, pane));
     const button = `${bubble(text, pane)}?.querySelector('[data-slot=message-tools] [aria-label=${js(name)}]')`;
     for (let i = 0; i < 40; i++) {
-      const at = await point(`${bubble(text, pane)}.querySelector("[data-slot=bubble]")`);
+      const at = await point(`${bubble(text, pane)}.querySelector("[data-slot=chat-message-bubble]")`);
       await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x - 3, y: at.y });
       await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
       await wait(80);

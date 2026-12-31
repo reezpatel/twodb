@@ -89,7 +89,7 @@ private fun PhonePage() {
             }
             else -> { Text("They go into “${names[home] ?: "another workspace"}”."); TextButton("Use this workspace instead", { app.useSms(c, c.store.usualSpace()); turn++ }, kind = Kind.Secondary) }
         }
-        Hint("Picture messages are received and shown. Engage cannot send them yet.")
+        Hint("JPEG, PNG and GIF pictures can be sent from this phone with its SIM, up to 1 MiB in one message. Mobile data and carrier support are required.")
     }
     Section("Contacts") {
         var on by remember { mutableStateOf(app.phonebook.wanted(c.w.home.id)) }

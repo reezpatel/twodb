@@ -89,7 +89,7 @@ export function Ask({ chat, card, host, draft, onStop }: { chat: string; card: Q
       }
     >
       {card.text && card.text !== fields[0]?.text ? <Markdown>{card.text}</Markdown> : null}
-      {card.url ? <Text variant="mono" wrap="anywhere">{card.url}</Text> : null}
+      {card.url ? <Text wrap="anywhere">{card.url}</Text> : null}
       {f ? (
         <OptionList
           key={f.id}

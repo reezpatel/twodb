@@ -75,7 +75,7 @@ export function TaskRow({ title, variant = "task", name, icon, done, onDone, com
       )}
       <span role="presentation" className={variant === "plain" ? "pointer-events-none relative flex min-w-0 flex-1 items-center gap-2" : "pointer-events-none relative flex min-w-0 flex-1 flex-col gap-0.5"}>
         {variant === "plain" ? <>{icon}{name ? <span className="typ-caption shrink-0">{name}</span> : null}</> : null}
-        <span role="presentation" className={variant === "plain" ? "flex min-w-0 flex-1 items-center gap-2" : "flex min-w-0 items-center gap-2"}>
+        <span role="presentation" className={cn(variant === "plain" ? "flex min-w-0 flex-1 items-center gap-2" : "flex min-w-0 items-center gap-2", titleContent && "pointer-events-auto relative z-10")}>
           <span className={cn("typ-body min-w-0 flex-1 leading-5", !titleContent && "truncate", done ? "typ-hint line-through" : "typ-body")}>{titleContent ?? title}</span>
           <span className="typ-caption flex shrink-0 items-center gap-1.5 ">{when}</span>
         </span>

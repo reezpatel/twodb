@@ -1,6 +1,6 @@
 import { Mic, Smile } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
-import { ChatComposer, Checkbox, EmojiPicker, IconButton, Label, Popover, PopoverContent, PopoverTrigger, Stack, Text, VoiceRecording } from "../../src";
+import { ChatComposer, EmojiPicker, IconButton, Popover, PopoverContent, PopoverTrigger, VoiceRecording } from "../../src";
 import { QUICK } from "./Message";
 import { loudness, ME, pictures } from "./mock";
 import { nameOf, oneLine, youOr } from "./show";
@@ -12,26 +12,25 @@ export const asAttachments = (list: File[]): Attachment[] =>
   list.map((f) => ({ id: `file-${++count}`, name: f.name, kind: f.type || "application/octet-stream", size: f.size, ...(f.type.startsWith("image/") && { src: URL.createObjectURL(f) }) }));
 
 /** Where messages are written. What was begun stays, also in another chat. */
-export function Composer({ chat, thread, field, onSent }: { chat: Chat; thread?: string; field: RefObject<HTMLTextAreaElement | null>; onSent: () => void }) {
+export function Composer({ chat, field, onSent }: { chat: Chat; field: RefObject<HTMLTextAreaElement | null>; onSent: () => void }) {
   const { draft: save, send, change, query, setQuery, offline } = useCord();
-  const key = thread ? `${chat.id}/${thread}` : chat.id;
+  const key = chat.id;
   const draft = useDraft(key);
   const [emoji, setEmoji] = useState(false);
   const [millis, setMillis] = useState(0);
-  // Belongs to the chat, not to the thread beside it, unless only the thread was asked for.
   const [spot, setSpot] = useState<"voice" | null>(null);
-  const compose = thread ? spot : (query.get("compose") ?? spot);
+  const compose = query.get("compose") ?? spot;
   const recording = compose === "voice";
   const stopRecording = () => {
     setSpot(null);
     if (query.get("compose")) setQuery({ compose: null });
   };
 
-  const own = (m: Message) => m.by === ME && !!m.text && !m.deleted && m.thread === thread;
+  const own = (m: Message) => m.by === ME && !!m.text && !m.deleted;
   const edit = (m: Message | undefined) => m && save(key, { editing: m.id, kept: draft.editing ? draft.kept : draft.text, text: withNames(m.text!), quote: undefined });
   // What a screen of the particle begins with.
   useEffect(() => {
-    if (compose === "quote") save(key, { quote: chat.messages.findLast((m) => m.by !== ME && !m.thread && m.text)?.id, text: "On it.", files: [], editing: undefined });
+    if (compose === "quote") save(key, { quote: chat.messages.findLast((m) => m.by !== ME && m.text)?.id, text: "On it.", files: [], editing: undefined });
     else if (compose === "edit") edit(chat.messages.findLast((m) => own(m) && m.text!.length > 4));
     else if (compose === "files") save(key, { files: [pictures.dawn, { id: "contract", name: "Printer contract.pdf", kind: "application/pdf", size: 820_000 }], text: "", quote: undefined, editing: undefined });
     else if (compose === "emoji") setEmoji(true);
@@ -44,7 +43,7 @@ export function Composer({ chat, thread, field, onSent }: { chat: Chat; thread?:
   }, [recording]);
 
   const post = (part: Partial<Message>) => {
-    send(chat.id, { quote: draft.quote, thread, also: thread ? draft.also : undefined, ...part }, offline);
+    send(chat.id, { quote: draft.quote, ...part }, offline);
     onSent();
   };
   if (recording)
@@ -89,8 +88,8 @@ export function Composer({ chat, thread, field, onSent }: { chat: Chat; thread?:
   return (
     <ChatComposer
       inputRef={field}
-      label={thread ? "Reply in this thread" : "Write a message"}
-      placeholder={draft.editing ? "Change the message" : thread ? "Reply…" : "Message"}
+      label="Write a message"
+      placeholder={draft.editing ? "Change the message" : "Message"}
       value={draft.text}
       onChange={(text) => save(key, { text })}
       onSend={submit}
@@ -111,14 +110,6 @@ export function Composer({ chat, thread, field, onSent }: { chat: Chat; thread?:
         </Popover>
       }
       idleAction={<IconButton label="Record a voice message" onClick={() => setSpot("voice")}><Mic /></IconButton>}
-      below={
-        thread && !draft.editing ? (
-          <Stack direction="row" gap="sm" align="center">
-            <Checkbox id="also" checked={!!draft.also} onCheckedChange={(on) => save(key, { also: on === true })} />
-            <Label htmlFor="also"><Text as="span" variant="caption">Also send to the chat</Text></Label>
-          </Stack>
-        ) : undefined
-      }
     />
   );
 }

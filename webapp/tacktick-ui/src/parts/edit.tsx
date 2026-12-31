@@ -58,19 +58,19 @@ interface EditProps {
   /** An empty text is taken back instead of saved. */
   required?: boolean;
 }
-export function EditText({ label, value, onSave, required, ...rest }: EditProps & Omit<InputProps, keyof EditProps | "onChange" | "onBlur" | "onKeyDown">) {
+export function EditText({ label, value, onSave, required, onFocus, ...rest }: EditProps & Omit<InputProps, keyof EditProps | "onChange" | "onBlur" | "onKeyDown">) {
   const { field, wrong } = useText(value, onSave, required);
   return (
     <Stack grow>
-      <Input aria-label={label} maxLength={500} {...rest} {...field} />
+      <Input aria-label={label} maxLength={500} {...rest} {...field} onFocus={onFocus} />
       {wrong ? <Text as="span" variant="danger" role="alert">{wrong}</Text> : null}
     </Stack>
   );
 }
 /** The same for a title, which can need more than one line of the screen. */
-export function EditTitle({ label, value, onSave, disabled }: EditProps & Pick<TextareaProps, "disabled">) {
+export function EditTitle({ label, value, onSave, disabled, font = "title" }: EditProps & Pick<TextareaProps, "disabled" | "font">) {
   const { field } = useText(value, (t) => onSave(t.replace(/\s*\n\s*/g, " ")), true);
-  return <Textarea aria-label={label} rows={1} font="title" height="content" appearance="bare" resize="none" maxLength={500} disabled={disabled} {...field} />;
+  return <Textarea aria-label={label} rows={1} font={font} height="content" appearance="bare" resize="none" maxLength={500} disabled={disabled} minLines={1} maxLines={3} {...field} />;
 }
 /** A day, or none. */
 export function EditDay({ label, value, onSave, disabled }: { label: string; value: string | null; onSave: (day: string | null) => void; disabled?: boolean }) {

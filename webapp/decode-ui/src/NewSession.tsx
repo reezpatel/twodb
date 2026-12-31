@@ -217,7 +217,7 @@ export function HowToAdd() {
         <Row media={<Laptop />} title="On a Mac" description="Install the Decode app and choose “Set up”." />
         <Row media={<Laptop />} title="On Linux" description="Start twodb-worker, then sign it in with the command below." />
       </Rows>
-      <CopyField label="Command" value={`twodb-worker login ${server ?? "app.twodb.io"}`} />
+      <CopyField font="mono" label="Command" value={`twodb-worker login ${server ?? "app.twodb.io"}`} />
     </Stack>
   );
 }
@@ -282,7 +282,7 @@ function BrowseFolders({ worker, home, start, onPick, onClose }: { worker: Worke
       <Stack direction="row" gap="sm" align="center">
         <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void open("~")}><House /> Home</Button>
         <Button type="button" size="sm" variant="secondary" disabled={busy || !here?.parent} onClick={() => void open(here!.parent!)}><ArrowUp /> Up</Button>
-        {here ? <Text variant="mono" truncate>{shortPath(here.path, home)}</Text> : null}
+        {here ? <Text truncate>{shortPath(here.path, home)}</Text> : null}
       </Stack>
       {busy ? (
         <Text variant="muted" role="status">Loading…</Text>

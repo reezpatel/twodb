@@ -17,6 +17,7 @@ pub(crate) struct Tables {
 pub(crate) struct Table {
     pub name: String,
     pub columns: Vec<Column>,
+    pub storage: Vec<Column>,
     /// Which table says in which spaces a row is, and by which column.
     pub links: Option<(String, &'static str)>,
     pub spaces: bool,
@@ -69,7 +70,18 @@ impl Tables {
                 empty: Json::Null,
             };
             let name = format!("kernel__{name}");
-            all.insert(name.clone(), Table { name, columns: columns.iter().map(column).collect(), links: None, spaces: false, owner: None, writable: false });
+            all.insert(
+                name.clone(),
+                Table {
+                    name,
+                    columns: columns.iter().map(column).collect(),
+                    storage: vec![],
+                    links: None,
+                    spaces: false,
+                    owner: None,
+                    writable: false,
+                },
+            );
         }
         for t in contracts.iter().flat_map(|c| c.1).map(|t| t()) {
             if t.plugin == "kernel" {
@@ -80,17 +92,23 @@ impl Tables {
             let definitions = Json::Object(g.take_definitions(true));
             let name = schema.get("$ref").and_then(Json::as_str).and_then(|r| r.rsplit('/').next()).unwrap_or_default();
             let row = if name.is_empty() { schema.as_value() } else { &definitions[name] };
-            let columns = t.columns.iter().map(|c| {
-                let schema = &row["properties"][c.name];
+            let column = |c: &twodb_contract::ColumnInfo| {
+                let retired = t.storage.iter().any(|old| old.name == c.name);
+                let schema = if retired { &Json::Null } else { &row["properties"][c.name] };
                 let empty = if schema["type"] == "array" { Json::Array(vec![]) } else { Json::Null };
                 Column { name: c.name, nullable: c.nullable, id: c.id, merge: c.merge, file: c.file, shape: shape(c.kind, schema), empty }
-            });
+            };
+            let (public, storage): (Vec<_>, Vec<_>) =
+                Self::all_columns(&t).map(column).partition(|column| !t.storage.iter().any(|old| old.name == column.name));
             let links = match t.visible {
                 _ if t.spaces => Some((t.space_table(), "id")),
                 Visible::Parent { parent, own } if parent().spaces => Some((parent().space_table(), own)),
                 _ => None,
             };
-            all.insert(t.full_name(), Table { name: t.full_name(), columns: columns.collect(), links, spaces: t.spaces, owner: t.owner, writable: true });
+            all.insert(
+                t.full_name(),
+                Table { name: t.full_name(), columns: public, storage, links, spaces: t.spaces, owner: t.owner, writable: true },
+            );
         }
         if let Some(s) = searches.iter().find(|s| s.columns.is_empty() || !all.contains_key(&s.table.full_name())) {
             return Err(Error::internal(format!("the search of {} has no columns, or its contract is missing", s.table.full_name())));
@@ -99,6 +117,9 @@ impl Tables {
     }
     pub fn schema(&self) -> Schema {
         app_schema(&self.contracts)
+    }
+    fn all_columns(t: &TableInfo) -> impl Iterator<Item = &twodb_contract::ColumnInfo> {
+        t.columns.iter().chain(t.storage)
     }
     pub fn get(&self, name: &str) -> Result<&Table> {
         self.all.get(name).ok_or_else(|| unknown_table(name))
@@ -150,7 +171,10 @@ impl Tables {
                 index(&t.space_table(), &["space", "item"])?;
             }
         }
-        let old: Vec<String> = c.prepare("SELECT name FROM sqlite_schema WHERE type = 'index' AND name GLOB '_client_*'")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let old: Vec<String> = c
+            .prepare("SELECT name FROM sqlite_schema WHERE type = 'index' AND name GLOB '_client_*'")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
         for name in old.iter().filter(|n| !wanted.contains(*n)) {
             c.execute_batch(&format!("DROP INDEX {name}"))?;
         }
@@ -182,7 +206,10 @@ fn shape(kind: Kind, schema: &Json) -> Shape {
 
 impl Table {
     pub fn column(&self, name: &str) -> Result<&Column> {
-        self.columns.iter().find(|c| c.name == name).ok_or_else(|| unknown_column(self, name))
+        self.columns.iter().chain(&self.storage).find(|c| c.name == name).ok_or_else(|| unknown_column(self, name))
+    }
+    pub fn is_storage(&self, name: &str) -> bool {
+        self.storage.iter().any(|c| c.name == name)
     }
     pub fn ids(&self) -> impl Iterator<Item = &Column> {
         self.columns.iter().filter(|c| c.id)
@@ -208,7 +235,11 @@ impl Table {
     }
     pub fn check_key(&self, key: &[Value]) -> Result<()> {
         let good = |v: &Value| matches!(v, Value::Text(s) if !s.is_empty() && !s.contains('\u{1f}'));
-        if key.len() == self.ids().count() && key.iter().all(good) { Ok(()) } else { Err(Error::new("invalid_id", "This is not a valid id.")) }
+        if key.len() == self.ids().count() && key.iter().all(good) {
+            Ok(())
+        } else {
+            Err(Error::new("invalid_id", "This is not a valid id."))
+        }
     }
 }
 

@@ -61,8 +61,6 @@ class WordsTest {
         assertEquals(Sent.Sent, state(Receipt(id, BEN, 1, 1)))
         assertEquals("everybody counts", Sent.Arrived, state(Receipt(id, BEN, 1, 1), Receipt(id, CLEO, 1, 0)))
         assertEquals(Sent.Read, state(Receipt(id, BEN, 1, 1), Receipt(id, CLEO, 5, 5)))
-        assertEquals("nobody says who has read a thread", Sent.Arrived, state(Receipt(id, BEN, 9, 9), Receipt(id, CLEO, 9, 9), m1 = m.copy(thread_id = "t")))
-        assertEquals(Sent.Read, state(Receipt(id, BEN, 9, 9), Receipt(id, CLEO, 9, 9), m1 = m.copy(thread_id = "t", also_in_chat = true)))
         val agents = people + (CLEO to people[CLEO]!!.copy(kind = "agent"))
         assertEquals(Sent.Read, sentState(m, f.info(id).copy(receipts = listOf(Receipt(id, BEN, 1, 1))), agents))
         assertEquals(Sent.Sent, sentState(m, f.info(f.chat(members = listOf(ME))), people))
@@ -119,17 +117,16 @@ class WordsTest {
     //== Addresses
     private val chat = "01MAJCHAT00000000000000000".replace('U', '0')
     @Test fun addressesOfScreens() {
-        val place = Place(chat); val thread = Place(chat, BEN)
-        for (r in listOf(Route.Chats, Route.Threads, Route.Settings, Route.Starred, Route.NewChat, Route.AddServer, Route.NewGroup(), Route.NewGroup(chat), Route.Search("a & b?ü", chat, BEN), Route.Search(), Route.Talk(place), Route.Talk(place, ME), Route.Talk(thread), Route.Talk(thread, ME), Route.Info(chat), Route.Who(BEN)))
+        val place = Place(chat)
+        for (r in listOf(Route.Chats, Route.Settings, Route.Starred, Route.NewChat, Route.AddServer, Route.NewGroup(), Route.NewGroup(chat), Route.Search("a & b?ü", chat, BEN), Route.Search(), Route.Talk(place), Route.Talk(place, ME), Route.Info(chat), Route.Who(BEN)))
             assertEquals(r.path, r, Route.of(r.path))
-        for (bad in listOf("", "x", "/x", "/chat", "/chat/x", "/chat/$chat/x", "/chat/$chat/thread", "/chat/$chat/thread/x", "/person/../x", "//evil.org/", "/chat/$chat/thread/$BEN/x")) assertNull(bad, Route.of(bad)?.takeIf { it != Route.Chats })
+        for (bad in listOf("", "x", "/x", "/threads", "/chat", "/chat/x", "/chat/$chat/x", "/chat/$chat/thread", "/chat/$chat/thread/$BEN", "/person/../x", "//evil.org/")) assertNull(bad, Route.of(bad)?.takeIf { it != Route.Chats })
         assertNull((Route.of("/chat/$chat?at=x") as Route.Talk).at)
         fun link(s: String) = Route.ofLink(Uri.parse(s))
         assertEquals(Route.Talk(place, ME), link("https://a.example.com/cord/chat/$chat?at=$ME"))
         assertEquals(Route.Chats, link("https://a.example.com/cord"))
         for (bad in listOf("https://a.example.com/engage/x", "https://a.example.com/cordial", "https://a.example.com/cord-x/chat/$chat", "https://a.example.com/cordthreads", "ftp://a/cord/", "https://a.example.com/")) assertNull(bad, link(bad))
-        assertEquals(Route.Talk(Place(chat, BEN), "m"), Route.to(Message("m", chat, thread_id = BEN, sender_id = ME, sent_at = 1)))
-        assertEquals(Route.Talk(place, "m"), Route.to(Message("m", chat, thread_id = BEN, also_in_chat = true, sender_id = ME, sent_at = 1)))
+        assertEquals(Route.Talk(place, "m"), Route.to(Message("m", chat, sender_id = ME, sent_at = 1)))
     }
     @Test fun screensAboveEachOther() {
         val n = Nav()

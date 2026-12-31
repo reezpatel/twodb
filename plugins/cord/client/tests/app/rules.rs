@@ -46,19 +46,17 @@ async fn messages_that_wait() {
     assert_eq!(d.search(find.clone()).await.unwrap().messages.len(), 1);
     // Changing one that waits is not an edit that others see.
     d.edit_message(EditMessage { id: two.message.id, text: "two!".into() }).await.unwrap();
-    // A thread on it, and one deleted for good.
-    d.send(reply(me, &two.message, "answer")).await.unwrap();
-    let thread = d.list_messages(ListMessages { thread: Some(two.message.id), ..list(g) }).await.unwrap();
-    assert_eq!(thread.messages.iter().map(|m| &*m.message.text).collect::<Vec<_>>(), ["answer", "two!"]);
-    let shown = d.list_messages(list(g)).await.unwrap().messages.remove(0);
-    assert_eq!(shown.thread.unwrap().replies, 1);
+    // A quote on it, and one deleted for good.
+    let mut quoted = write(me, g, "answer");
+    quoted.message.quote_id = Some(two.message.id);
+    d.send(quoted).await.unwrap();
     let wrong = write(me, g, "wrong chat");
     d.send(wrong.clone()).await.unwrap();
     d.star(Star { message: wrong.message.id, on: true }).await.unwrap();
     d.react(React { message: wrong.message.id, emoji: "👍".into(), on: true }).await.unwrap();
     d.delete_message(DeleteMessage { id: wrong.message.id }).await.unwrap();
-    assert_eq!(d.texts(g).await, ["first", "milk one", "two!"]);
-    // One with an answer has to be sent first.
+    assert_eq!(d.texts(g).await, ["first", "milk one", "two!", "answer"]);
+    // One with a quote on it has to be sent first.
     refused(d.delete_message(DeleteMessage { id: two.message.id }).await, "server.unreachable");
     // The app ends and comes back.
     drop(d);
@@ -66,13 +64,13 @@ async fn messages_that_wait() {
     s.net.set(Mode::Works);
     d.sync().await;
     assert_eq!(d.workspace().refused().unwrap(), []);
-    assert_eq!(d.texts(g).await, ["first", "milk one", "two!"]);
+    assert_eq!(d.texts(g).await, ["first", "milk one", "two!", "answer"]);
     let there = s.web(&p[1], ListMessages { count: 200, ..list(g) }).await.unwrap().messages;
-    assert_eq!(there.iter().map(|m| &*m.message.text).filter(|t| !t.is_empty()).collect::<Vec<_>>(), ["two!", "milk one", "first"]);
+    assert_eq!(there.iter().map(|m| &*m.message.text).filter(|t| !t.is_empty()).collect::<Vec<_>>(), ["answer", "two!", "milk one", "first"]);
     assert!(there.iter().all(|m| m.message.edited_at.is_none() && m.message.deleted_at.is_none()));
     d.delete_message(DeleteMessage { id: two.message.id }).await.unwrap();
     d.sync().await;
-    assert!(s.web(&p[1], list(g)).await.unwrap().messages[0].message.deleted_at.is_some());
+    assert!(s.web(&p[1], list(g)).await.unwrap().messages.iter().find(|m| m.message.id == two.message.id).unwrap().message.deleted_at.is_some());
 }
 
 /// The reply was lost, so the device thinks that it was never sent.
@@ -182,12 +180,10 @@ async fn removed_from_a_chat() {
     let g = s.group(&p[0], &[&p[1]]).await;
     let other = s.group(&p[1], &[&p[0]]).await;
     let secret = s.say(&p[0], g, "secret milk").await;
-    s.web(&p[0], reply(p[0].id, &secret, "hidden")).await.unwrap();
     s.say(&p[0], other, "milk").await;
     let d = Device::new(&s, &p[1]).await;
     d.star(Star { message: secret.id, on: true }).await.unwrap();
-    d.follow_thread(FollowThread { message: secret.id, on: true }).await.unwrap();
-    d.mark_read(MarkRead { chat: g, thread: None, number: 99 }).await.unwrap();
+    d.mark_read(MarkRead { chat: g, number: 99 }).await.unwrap();
     d.sync().await;
     s.net.set(Mode::Off);
     let lost = write(p[1].id, g, "what I wanted to say");
@@ -207,7 +203,6 @@ async fn removed_from_a_chat() {
     assert_eq!(found.iter().map(|m| &*m.message.text).collect::<Vec<_>>(), ["milk"]);
     assert_eq!(d.start(Start {}).await.unwrap().chats.len(), 1);
     refused(d.list_messages(list(g)).await, "cord.not_found");
-    refused(d.list_messages(ListMessages { thread: Some(secret.id), ..list(g) }).await, "cord.not_found");
     // The user learns only what matters, and can copy the text.
     let r = d.refused().unwrap();
     assert_eq!(r.len(), 1, "{r:?}");
@@ -255,7 +250,7 @@ async fn what_arrived_is_told() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert!(!d.workspace().state().unsent);
     // Reading: others see it, and nothing is unread.
-    d.mark_read(MarkRead { chat: g, thread: None, number: 1000 }).await.unwrap();
+    d.mark_read(MarkRead { chat: g, number: 1000 }).await.unwrap();
     assert_eq!(d.get_chat(GetChat { id: g }).await.unwrap().unread, 0);
     d.sync().await;
     assert!(s.web(&p[0], GetReceipts { message: m.id }).await.unwrap()[0].read >= m.number.unwrap());
@@ -303,26 +298,6 @@ async fn what_goes_to_the_server() {
     refused(d.call_json("cord.nothing", json!({})).await, "method_not_found");
     refused(d.call_json("cord.chat.get", json!({ "id": 5 })).await, "invalid_params");
     refused(d.call_json_with_files("cord.search", json!({}), vec![]).await, "invalid_params");
-}
-
-/// Whoever answers follows the thread again, on the device at once.
-#[tokio::test(flavor = "multi_thread")]
-async fn answering_follows_again() {
-    let s = start().await;
-    let p = s.people(&["Ben Cho"]).await;
-    let g = s.group(&p[0], &[&p[1]]).await;
-    let top = s.say(&p[1], g, "who brings milk?").await;
-    let d = Device::new(&s, &p[1]).await;
-    d.follow_thread(FollowThread { message: top.id, on: false }).await.unwrap();
-    d.sync().await;
-    s.net.set(Mode::Off);
-    let follows = |d: &Device| d.rows::<MyThreadRow>().iter().map(|t| t.follows).collect::<Vec<_>>();
-    assert_eq!(follows(&d), [false]);
-    d.send(reply(p[1].id, &top, "I do")).await.unwrap();
-    assert_eq!(follows(&d), [true]);
-    s.net.set(Mode::Works);
-    d.sync().await;
-    assert_eq!(follows(&d), [true]);
 }
 
 /// Somebody who may not write any more can still delete, but not take down a pin. It is not shown all the same.
@@ -375,33 +350,10 @@ async fn writing_into_a_cleared_chat() {
     let second = links(first.next, 10).await.unwrap();
     assert!(!second.messages.is_empty() && second.messages.iter().all(|m| m.message.id != new.id));
     d.save_mine(SaveMine { mine: MyChatRow { cleared: i64::MAX, ..mine(me, g) } }).await.unwrap();
-    d.follow_thread(FollowThread { message: new.id, on: true }).await.unwrap();
-    d.send(reply(me, &new, "in a thread")).await.unwrap();
     for chat in [None, Some(g)] { assert_eq!(find(chat).await.unwrap().messages.iter().map(|m| m.message.id).collect::<Vec<_>>(), [new.id]); }
     assert_eq!(links(None, 0).await.unwrap().messages.len(), 1);
-    assert_eq!(d.list_threads(ListThreads { unread: false, after: None, count: 0 }).await.unwrap().messages.len(), 1);
     d.star(Star { message: new.id, on: true }).await.unwrap();
     assert_eq!(d.starred(ListStarred { after: None, count: 0 }).await.unwrap().messages.len(), 1);
-}
-
-/// What was cleared is not new in its threads either, at once and as the server sees it.
-#[tokio::test(flavor = "multi_thread")]
-async fn clearing_a_chat_with_threads() {
-    let s = start().await;
-    let p = s.people(&["Ben Cho"]).await;
-    let g = s.group(&p[0], &[&p[1]]).await;
-    let top = s.say(&p[1], g, "who brings milk?").await;
-    let last = s.web(&p[0], reply(p[0].id, &top, "me")).await.unwrap().message.number.unwrap();
-    let d = Device::new(&s, &p[1]).await;
-    assert_eq!(d.start(Start {}).await.unwrap().threads, 1);
-    s.net.set(Mode::Off);
-    d.save_mine(SaveMine { mine: MyChatRow { cleared: i64::MAX, read: 99, ..mine(p[1].id, g) } }).await.unwrap();
-    let read = |d: &Device| d.rows::<MyThreadRow>().iter().map(|t| t.read).collect::<Vec<_>>();
-    assert_eq!((read(&d), d.rows::<MyChatRow>()[0].cleared, d.rows::<MyChatRow>()[0].read), (vec![last], last, last));
-    s.net.set(Mode::Works);
-    d.sync().await;
-    assert_eq!((read(&d), d.start(Start {}).await.unwrap().threads), (vec![last], 0));
-    assert_eq!(s.web(&p[1], Start {}).await.unwrap().threads, 0);
 }
 
 /// A new group that is refused is not on the device any more, but its name says which one it was.

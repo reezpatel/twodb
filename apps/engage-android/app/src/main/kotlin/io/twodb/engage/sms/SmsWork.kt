@@ -49,7 +49,14 @@ data class Out(val id: String, val home: String?, val at: Long, val to: List<To>
         else -> "sent"
     }
 }
+/** A picture message on its way out. It is persisted before Android gets its private copy. */
+@Serializable
+data class OutMms(val id: String, val home: String, val at: Long, val to: List<String>, val text: String, val sub: Int, val sent: Boolean = false, val report: String? = null, val problem: String? = null) {
+    val file get() = "out-$id-$at"
+}
 /** An MMS that waits at the phone company. */
+
+
 @Serializable data class Waiting(val row: Long, val sub: Int, val transaction: String, val location: String, val from: String?, val tries: Int = 0)
 
 /**
@@ -198,6 +205,9 @@ class SmsWork(private val context: Context, private val bridge: suspend () -> Ap
         }
         w.call("engage.device.sms.start", JsonObject(emptyMap()))
         begun += w.home.id
+        for (o in mmsOuts()) if (o.home == w.home.id && !o.sent && o.report == null) {
+            saveMms(o.copy(report = "unsure", problem = "It is not known whether Android sent it. Send again only if it did not arrive."))
+        }
         // Those are unsure now. In the phone they were not sent, unless Android still says so.
         for (o in outs()) if (o.home == w.home.id && o.result() == null) for (t in o.to) if (t.sent.size < o.parts) phone.became(t.row, android.provider.Telephony.Sms.MESSAGE_TYPE_FAILED)
         show(w)
@@ -260,6 +270,56 @@ class SmsWork(private val context: Context, private val bridge: suspend () -> Ap
     private fun need() { if (!hasRole(context)) throw BridgeException("sms.no_role", "Engage is not the app for SMS on this phone, so it cannot send.") }
     private fun ask(id: String, line: String, numbers: List<String>, body: String) = buildJsonObject { put("id", id); put("line", line); put("numbers", js(numbers)); put("body", body) }
 
+    /** Text and pictures, first in the encrypted store and then in the private PDU handed to Android. */
+    suspend fun sendMms(id: String, lineId: String, numbers: List<String>, body: String, pictures: List<Uri>): String? = line.withLock {
+        val w = workspace() ?: throw BridgeException("sms.no_workspace", "Choose the workspace of this phone first.")
+        val sub = simOf(w, lineId) ?: throw BridgeException("sms.mms_here", "Picture messages have to be written on the phone with this SIM.")
+        if (!synced(w)) throw BridgeException("engage.not_ready", "Wait for the first sync before sending a picture message.")
+        need(); begin(w)
+        val real = if (sub >= 0) sub else lines(w).sims.firstOrNull()?.sub ?: -1
+        val row = w.call("engage.device.sms.send", ask(id, lineId, numbers, body))
+        if (row !is JsonObject) return@withLock null
+        val sms = KitJson.decodeFromJsonElement<Sms>(row)
+        val copies = pictures.map { Files(context).take(it, MmsSend.LARGEST) }
+        try {
+            if (copies.any { it.kind !in MmsSend.KINDS }) throw NoFile("MMS supports JPEG, PNG and GIF pictures.")
+            if (copies.sumOf { it.size } + body.toByteArray().size > MmsSend.LARGEST) throw NoFile("An MMS can have up to 1 MiB of text and pictures.")
+            // The row exists now. A failure after this point is visible and can be retried with the same id.
+            copies.forEachIndexed { i, f -> w.call("engage.device.sms.file", buildJsonObject { put("sms", sms.id); put("position", i); put("kind", f.kind) }, listOf(FileToSend("", f.path))) }
+            handMms(OutMms(sms.id, w.home.id, sms.at, sms.number.split(','), sms.body, real), copies.map { MmsPart(it.path, it.kind) })
+            settle(w)
+            sms.thread_id
+        } finally { copies.forEach { File(it.path).delete() } }
+    }
+    /** One queued message, with its attachments fetched into private temporary files. */
+    private suspend fun prepared(w: WorkspaceBridge, s: Sms): Triple<OutMms, List<MmsPart>, List<SmsFile>> {
+        val page = KitJson.decodeFromJsonElement<SmsPage>(w.call("engage.sms.list", buildJsonObject { put("thread", s.thread_id); put("after", JsonNull); put("count", 200) }))
+        val files = page.files.filter { it.sms_id == s.id }
+        val copies = files.map { f ->
+            val path = File(Files(context).exchange, "part-${Ids.new()}").path
+            w.openFile("engage__sms_file", listOf(f.sms_id, f.id), f.file, "original").use { from -> File(path).outputStream().use { to -> var at = 0L; while (true) { val b = from.read(at, 1 shl 20); if (b.isEmpty()) break; to.write(b); at += b.size } } }
+            MmsPart(path, f.kind)
+        }
+        return Triple(OutMms(s.id, w.home.id, s.at, s.number.split(','), s.body, -1), copies, files)
+    }
+
+    /** For a failed message whose attachments are already in Engage. */
+    suspend fun sendMmsAgain(id: String, old: Sms): String? = line.withLock {
+        val w = workspace() ?: throw BridgeException("sms.no_workspace", "Choose the workspace of this phone first.")
+        val sub = simOf(w, old.line_id) ?: throw BridgeException("sms.mms_here", "Picture messages have to be sent by the phone with this SIM.")
+        val (o, copies, files) = prepared(w, old)
+        if (files.isEmpty()) return@withLock sendMms(id, old.line_id, old.number.split(','), old.body, emptyList())
+        try {
+            val row = w.call("engage.device.sms.send", ask(id, old.line_id, old.number.split(','), old.body))
+            if (row !is JsonObject) return@withLock null
+            val sms = KitJson.decodeFromJsonElement<Sms>(row)
+            copies.forEachIndexed { i, f -> w.call("engage.device.sms.file", buildJsonObject { put("sms", sms.id); put("position", i); put("kind", f.kind) }, listOf(FileToSend("", f.path))) }
+            handMms(o.copy(id = sms.id, at = sms.at, sub = sub), copies)
+            settle(w)
+            sms.thread_id
+        } finally { copies.forEach { File(it.path).delete() } }
+    }
+
     /** What was written on the web. Asks the server, and so needs the network, only if something waits. */
     suspend fun sendWaiting() = line.withLock {
         val w = workspace() ?: return@withLock
@@ -269,7 +329,12 @@ class SmsWork(private val context: Context, private val bridge: suspend () -> Ap
         val mine = lines(w).let { l -> l.sims.associate { l.of(it.sub) to it.sub } }
         if (mine.isEmpty()) return@withLock
         val all: List<Sms> = KitJson.decodeFromJsonElement(w.call("engage.device.sms.waiting", buildJsonObject { put("lines", js(mine.keys.toList())) }))
-        for (s in all) hand(Out(s.id, w.home.id, s.at, s.number.split(',').map { Out.To(it, 0) }, 0), mine[s.line_id] ?: -1, s.body)
+        for (s in all) {
+            val (mms, parts, files) = prepared(w, s)
+            try { if (files.isEmpty()) hand(Out(s.id, w.home.id, s.at, s.number.split(',').map { Out.To(it, 0) }, 0), mine[s.line_id] ?: -1, s.body) else handMms(mms.copy(sub = mine[s.line_id] ?: -1), parts) }
+            catch (e: BridgeException) { Log.w(LOG, "MMS attachment: $e"); w.call("engage.device.sms.report", buildJsonObject { put("id", s.id); put("state", "failed"); put("problem", e.reason) }) }
+            finally { parts.forEach { File(it.path).delete() } }
+        }
         settle(w)
     }
     /** Gives it to the phone. Never twice with the same id and time. */
@@ -326,13 +391,51 @@ class SmsWork(private val context: Context, private val bridge: suspend () -> Ap
     private suspend fun settle(w: WorkspaceBridge) {
         for (o in outs()) {
             val r = o.report ?: continue
-            if (o.home != w.home.id) { if (o.home == null) save(o.copy(report = null)); continue }
-            try { w.call("engage.device.sms.report", buildJsonObject { put("id", o.id); put("state", r); put("problem", if (r == "failed") o.problem else null) }) } catch (e: BridgeException) {
-                if (!e.code.startsWith("engage.")) { Log.i(LOG, "report: $e"); continue }
-                Log.w(LOG, "report: $e")
-            }
-            synchronized(this) { outs().firstOrNull { it.id == o.id && it.report == r }?.let { save(it.copy(report = null)) } }
+            report(w, o.id, r, o.problem, o.home)
         }
+        for (o in mmsOuts()) {
+            val r = o.report ?: continue
+            report(w, o.id, r, o.problem, o.home)
+        }
+    }
+    private suspend fun report(w: WorkspaceBridge, id: String, r: String, problem: String?, home: String?) {
+        val o = outs().firstOrNull { it.id == id && it.report == r }
+        val m = mmsOuts().firstOrNull { it.id == id && it.report == r }
+        if (o == null && m == null) return
+        if (home != w.home.id) { if (home == null) o?.let { save(it.copy(report = null)) }; return }
+        try { w.call("engage.device.sms.report", buildJsonObject { put("id", id); put("state", r); put("problem", if (r == "failed") problem else null) }) } catch (e: BridgeException) {
+            if (!e.code.startsWith("engage.")) { Log.i(LOG, "report: $e"); return }
+            Log.w(LOG, "report: $e")
+        }
+        synchronized(this) {
+            outs().firstOrNull { it.id == id && it.report == r }?.let { save(it.copy(report = null)) }
+            mmsOuts().firstOrNull { it.id == id && it.report == r }?.let { saveMms(it.copy(report = null)) }
+        }
+    }
+
+    //== MMS
+    private fun mmsOuts(): List<OutMms> = kept.all.filterKeys { it.startsWith("mms out ") }.values.mapNotNull { try { KitJson.decodeFromString<OutMms>(it as String) } catch (_: IllegalArgumentException) { null } }
+    private fun saveMms(o: OutMms) = kept.edit(commit = true) { putString("mms out ${o.id}", KitJson.encodeToString(o)) }
+    private fun handMms(o: OutMms, parts: List<MmsPart>) {
+        if (mmsOuts().any { it.id == o.id && (it.at == o.at || it.report != null) }) return
+        val pdu = MmsSend(o.id, o.at, o.to, o.text, parts).pdu()
+        val file = File(Files(context).exchange, o.file).apply { parentFile!!.mkdirs(); writeBytes(pdu) }
+        // Persisted before Android sees it. A restart marks an unanswered send unsure, never repeats it automatically.
+        saveMms(o)
+        val uri = Files(context).uriOf(file)
+        for (p in listOf("com.android.phone", "com.android.mms.service")) try { context.grantUriPermission(p, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: RuntimeException) { Log.i(LOG, "$e") }
+        val back = PendingIntent.getBroadcast(context, 0, Intent(context, ResultReceiver::class.java).setAction(MMS_SENT).setData(Uri.fromParts("engage-mms-out", "${o.id}/${o.at}", null)), PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+        try { manager(o.sub).sendMultimediaMessage(context, uri, null, null, back) }
+        catch (e: RuntimeException) { Log.w(LOG, "mms: $e"); saveMms(o.copy(report = "failed", problem = "The phone could not send it.")) }
+    }
+    /** One callback for the whole multimedia message, not one for every SMS part. */
+    suspend fun mmsResult(at: Uri, code: Int) {
+        val (id, time) = at.schemeSpecificPart.split('/').takeIf { it.size == 2 } ?: return
+        val o = mmsOuts().firstOrNull { it.id == id && it.at == time.toLongOrNull() } ?: return
+        val result = if (code == Activity.RESULT_OK) "sent" else "failed"
+        saveMms(o.copy(sent = code == Activity.RESULT_OK, report = result, problem = if (result == "failed") whyMms(code) else null))
+        File(Files(context).exchange, o.file).delete()
+        line.withLock { workspace()?.let { settle(it) } }
     }
 
     //== MMS
@@ -381,6 +484,7 @@ class SmsWork(private val context: Context, private val bridge: suspend () -> Ap
         const val SENT = "sent"
         const val DELIVERED = "delivered"
         const val FETCHED = "fetched"
+        const val MMS_SENT = "mms-sent"
         private const val LONGEST = 20_000
         private const val KEEP = 7 * 24 * 3_600_000L
         private const val TRIES = 5
@@ -391,6 +495,13 @@ class SmsWork(private val context: Context, private val bridge: suspend () -> Ap
         fun canHave(context: Context) = context.getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_SMS) ?: false
         /** What the phone company says about one part, or null. */
         fun statusOf(pdu: ByteArray?, format: String?): Int? = try { pdu?.let { SmsMessage.createFromPdu(it, format ?: SmsMessage.FORMAT_3GPP)?.status } } catch (e: RuntimeException) { Log.i(LOG, "report: $e"); null }
+        fun whyMms(code: Int): String = when (code) {
+            SmsManager.MMS_ERROR_IO_ERROR, SmsManager.MMS_ERROR_UNABLE_CONNECT_MMS -> "The phone cannot reach the multimedia-message service."
+            SmsManager.MMS_ERROR_RETRY -> "The phone will try the multimedia message again."
+            SmsManager.MMS_ERROR_INVALID_SUBSCRIPTION_ID -> "This SIM is no longer available."
+            SmsManager.MMS_ERROR_NO_DATA_NETWORK -> "Mobile data is needed to send an MMS."
+            else -> "The network did not take the multimedia message."
+        }
         fun why(code: Int): String = when (code) {
             SmsManager.RESULT_ERROR_RADIO_OFF, SmsManager.RESULT_ERROR_NO_SERVICE, SmsManager.RESULT_NETWORK_ERROR, SmsManager.RESULT_RADIO_NOT_AVAILABLE -> "The phone has no connection to its network."
             SmsManager.RESULT_ERROR_LIMIT_EXCEEDED -> "The phone was not allowed to send so many messages."

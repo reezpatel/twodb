@@ -6,13 +6,6 @@ import { again, line } from "./again.ts";
 export type ChatId = Id<"ChatRow">;
 export type MessageId = Id<"MessageRow">;
 
-/** A chat, or one of its threads. */
-export interface Place {
-  chat: ChatId;
-  thread: MessageId | null;
-}
-export const keyOf = (p: Place) => (p.thread ? `${p.chat}/${p.thread}` : p.chat);
-
 /** The part of a chat that is in memory, from old to new, without holes. */
 export interface Part {
   messages: MessageInfo[];
@@ -20,8 +13,6 @@ export interface Part {
   after: boolean;
   loading: boolean;
   error?: string;
-  /** Of a thread: the message it hangs on, also if it is not in `messages`. */
-  top?: MessageInfo;
 }
 /** A file that a message will have. */
 export interface NewFile {
@@ -59,9 +50,8 @@ export interface Draft {
   editing: MessageInfo | null;
   /** What was being written before something was edited. */
   kept: string;
-  also: boolean;
 }
-export const NO_DRAFT: Draft = { text: "", files: [], quote: null, editing: null, kept: "", also: false };
+export const NO_DRAFT: Draft = { text: "", files: [], quote: null, editing: null, kept: "" };
 
 export interface State {
   overview?: Omit<Overview, "chats" | "people">;
@@ -71,7 +61,7 @@ export interface State {
   waiting: Waiting[];
   uploads: Map<string, Upload>;
   drafts: Map<string, Draft>;
-  /** Until when somebody is typing, by the key of the place. */
+  /** Until when somebody is typing, by chat. */
   typing: Map<string, Map<string, number>>;
   presence: Map<string, { online: boolean; lastSeen: number | null }>;
   /** How far the user has read here, which the server may not know yet. */
@@ -135,7 +125,7 @@ export class Store {
   private cut = () => {};
   private readers = new Map<string, () => Promise<void>>();
   private lines = new Map<string, ReturnType<typeof line>>();
-  private looking: Place | null = null;
+  private looking: ChatId | null = null;
   private visible = true;
   private lastTyped = 0;
   private arrived = new Set<ChatId>();
@@ -231,8 +221,7 @@ export class Store {
     if (piece === "Missed") return void this.loadAll();
     if (piece === "ChangedElsewhere") return void this.loadOverview();
     if ("Changed" in piece) {
-      const { chat, message } = piece.Changed;
-      void this.chatChanged(chat, message);
+      void this.chatChanged(piece.Changed.chat);
     } else if ("Receipt" in piece) this.receipt(piece.Receipt.receipt);
     else if ("Typing" in piece) this.typed(piece.Typing);
     else if ("Presence" in piece) this.put("presence", piece.Presence.user, { online: piece.Presence.online, lastSeen: piece.Presence.last_seen });
@@ -252,7 +241,7 @@ export class Store {
   /** Everything that is shown. Afterwards nothing was missed, however long there was no connection. */
   private async loadAll() {
     await Promise.all([this.loadOverview(), ...[...this.state.parts.keys()].map((k) => this.refresh(k))]);
-    this.options.onNews?.(["threads", "starred", "calls", "media", "search"]);
+    this.options.onNews?.(["starred", "calls", "media", "search"]);
   }
   private loadOverview() {
     return this.reader("start", async () => {
@@ -282,41 +271,23 @@ export class Store {
   }
   /** The user is not in this chat any more, or it is deleted. */
   private forget(chat: ChatId) {
-    const ours = (key: string) => key === chat || key.startsWith(chat + "/");
-    const without = <V,>(m: Map<string, V>) => new Map([...m].filter(([k]) => !ours(k)));
+    const without = <V,>(m: Map<string, V>) => new Map([...m].filter(([k]) => k !== chat));
     this.set({ chats: without(this.state.chats), parts: without(this.state.parts), drafts: without(this.state.drafts), read: without(this.state.read), waiting: this.state.waiting.filter((w) => w.message.chat_id !== chat) });
   }
-  private async chatChanged(chat: ChatId, message: MessageId | null) {
+  private async chatChanged(chat: ChatId) {
     this.arrivedAt(chat);
-    const parts = [...this.state.parts.keys()].filter((k) => k === chat || k.startsWith(chat + "/"));
-    await Promise.all([this.loadChat(chat), ...parts.map((k) => this.refresh(k))]);
-    const news: Area[] = ["starred", "media"];
-    // A message that is not the last one of the chat may be a reply in a thread.
-    if (!message || this.state.chats.get(chat)?.last?.message.id !== message) news.push("threads"), this.countThreads();
-    this.options.onNews?.(news);
-  }
-  /** How many threads have something new. */
-  private countThreads() {
-    this.soon("threads", 400, () =>
-      void this.reader("threads", async () => {
-        const page = await this.host.call("cord.thread.list", { unread: true, count: 100 });
-        if (this.state.overview) this.set({ overview: { ...this.state.overview, threads: page.messages.length } });
-      }),
-    );
+    await Promise.all([this.loadChat(chat), ...(this.state.parts.has(chat) ? [this.refresh(chat)] : [])]);
+    this.options.onNews?.(["starred", "media"]);
   }
 
-  //== One place
+  //== One chat
   private inLine<T>(key: string, work: () => Promise<T>): Promise<T> {
     let l = this.lines.get(key);
     if (!l) this.lines.set(key, (l = line()));
     return l(work);
   }
-  private place(key: string): Place {
-    const [chat, thread] = key.split("/") as [string, string?];
-    return { chat, thread: thread ?? null };
-  }
-  private list(key: string, more: { before?: number; after?: number; around?: MessageId; count: number }): Promise<MessagePage> {
-    return this.host.call("cord.message.list", { ...this.place(key), ...more });
+  private list(chat: ChatId, more: { before?: number; after?: number; around?: MessageId; count: number }): Promise<MessagePage> {
+    return this.host.call("cord.message.list", { chat, ...more });
   }
   /** What comes for a chat that is gone meanwhile is left out. */
   private show(key: string, part: Partial<Part>) {
@@ -324,118 +295,95 @@ export class Store {
     if (old) this.put("parts", key, { ...old, ...part });
   }
   /**
-   * Opens a chat or thread: at a message, at the first one that was not read, or at the end. Gives where to go. Fails if this
+   * Opens a chat: at a message, at the first one that was not read, or at the end. Gives where to go. Fails if this
    * message does not exist.
    */
-  open(place: Place, at?: MessageId | "end"): Promise<{ key: string; after?: number }> {
-    const key = keyOf(place);
-    const chat = this.state.chats.get(place.chat);
-    const old = this.state.parts.get(key);
-    if (!old || old.error) this.put("parts", key, { ...EMPTY, ...old, loading: true, error: undefined });
-    return this.inLine(key, async () => {
+  open(chat: ChatId, at?: MessageId | "end"): Promise<{ key: string; after?: number }> {
+    const info = this.state.chats.get(chat);
+    const old = this.state.parts.get(chat);
+    if (!old || old.error) this.put("parts", chat, { ...EMPTY, ...old, loading: true, error: undefined });
+    return this.inLine(chat, async () => {
       try {
-        const now = this.state.parts.get(key);
+        const now = this.state.parts.get(chat);
         if (at === "end") {
-          if (!now || now.after || now.error) this.take(key, await this.list(key, { count: PAGE }));
+          if (!now || now.after || now.error) this.take(chat, await this.list(chat, { count: PAGE }));
           return { key: "end" };
         }
         if (at) {
-          if (!now?.messages.some((m) => m.message.id === at)) this.take(key, await this.list(key, { around: at, count: PAGE }));
-          else void this.refresh(key);
+          if (!now?.messages.some((m) => m.message.id === at)) this.take(chat, await this.list(chat, { around: at, count: PAGE }));
+          else void this.refresh(chat);
           return { key: at };
         }
-        const read = Math.max(this.state.read.get(key) ?? 0, chat?.mine?.read ?? 0, chat?.mine?.cleared ?? 0);
-        const unread = place.thread ? 0 : this.unreadOf(place.chat);
+        const read = Math.max(this.state.read.get(chat) ?? 0, info?.mine?.read ?? 0, info?.mine?.cleared ?? 0);
+        const unread = this.unreadOf(chat);
         if (unread > PAGE - 10) {
           // Too far up for one page, so from there on in both directions.
-          const [newer, older] = [await this.list(key, { after: read, count: PAGE }), await this.list(key, { before: read + 1, count: 20 })];
-          this.take(key, { ...older, messages: [...newer.messages, ...older.messages], more_after: newer.more_after });
+          const [newer, older] = [await this.list(chat, { after: read, count: PAGE }), await this.list(chat, { before: read + 1, count: 20 })];
+          this.take(chat, { ...older, messages: [...newer.messages, ...older.messages], more_after: newer.more_after });
           return { key: "new", after: read };
         }
-        if (now && !now.after && now.messages.length && !place.thread) void this.refresh(key);
-        else this.take(key, await this.list(key, { count: PAGE }));
-        if (place.thread) {
-          // Only how many are new is known here, not from where on.
-          const { messages, top } = this.state.parts.get(key) ?? EMPTY;
-          const news = top?.thread?.unread ?? 0;
-          const old = news ? messages.filter((m) => m.message.sender_id !== this.me && !m.message.deleted_at && m.message.id !== place.thread).at(-news) : undefined;
-          return old ? { key: "new", after: number(old) - 1 } : { key: "end" };
-        }
+        if (now && !now.after && now.messages.length) void this.refresh(chat);
+        else this.take(chat, await this.list(chat, { count: PAGE }));
         return unread ? { key: "new", after: read } : { key: "end" };
       } catch (e) {
         // A message that is not there leaves what was shown.
-        if (at && codeOf(e) === "cord.not_found" && this.state.parts.get(key)?.messages.length) this.show(key, { loading: false });
-        else this.show(key, { loading: false, error: messageOf(e) });
+        if (at && codeOf(e) === "cord.not_found" && this.state.parts.get(chat)?.messages.length) this.show(chat, { loading: false });
+        else this.show(chat, { loading: false, error: messageOf(e) });
         throw e;
       }
     });
   }
-  private take(key: string, page: MessagePage) {
+  private take(chat: ChatId, page: MessagePage) {
     const messages = page.messages.toReversed();
-    this.show(key, { messages, before: page.more_before, after: page.more_after, loading: false, error: undefined, ...this.topOf(key, messages) });
-    void this.needTop(key);
-  }
-  private topOf(key: string, messages: MessageInfo[]): Pick<Part, "top"> {
-    const { thread } = this.place(key);
-    const top = thread && messages.find((m) => m.message.id === thread);
-    return top ? { top } : {};
-  }
-  /** In a long thread, its first message is not on the last page. */
-  private async needTop(key: string) {
-    const { thread } = this.place(key);
-    const part = this.state.parts.get(key);
-    if (!thread || !part || part.messages.some((m) => m.message.id === thread)) return;
-    const page = await this.list(key, { around: thread, count: 1 }).catch(() => undefined);
-    if (page?.messages[0]) this.show(key, { top: page.messages[0] });
+    this.show(chat, { messages, before: page.more_before, after: page.more_after, loading: false, error: undefined });
   }
   /** Loads what is shown again, and what is new at the end. */
-  refresh(key: string): Promise<void> {
-    return this.reader("part " + key, () =>
-      this.inLine(key, async () => {
-        const part = this.state.parts.get(key);
+  refresh(chat: ChatId): Promise<void> {
+    return this.reader("part " + chat, () =>
+      this.inLine(chat, async () => {
+        const part = this.state.parts.get(chat);
         if (!part || part.error) return;
         const from = number(part.messages[0]);
         let messages: MessageInfo[] = [];
         let page: MessagePage | undefined;
         let before = part.after && part.messages.length ? number(part.messages.at(-1)) + 1 : undefined;
         do {
-          page = await this.list(key, { ...(before === undefined ? {} : { before }), count: 100 });
+          page = await this.list(chat, { ...(before === undefined ? {} : { before }), count: 100 });
           messages = [...page.messages.toReversed(), ...messages];
           before = number(messages[0]);
         } while (page.more_before && before > from && messages.length < MOST + 100);
         const kept = part.messages.length >= PAGE - 1 ? messages.filter((m) => number(m) >= from) : messages;
-        this.show(key, { messages: sameAs(this.state.parts.get(key)?.messages ?? [], kept), before: page.more_before || kept.length < messages.length, loading: false, ...this.topOf(key, messages) });
-        void this.needTop(key);
-        this.noLongerTyping(key, kept.at(-1));
+        this.show(chat, { messages: sameAs(this.state.parts.get(chat)?.messages ?? [], kept), before: page.more_before || kept.length < messages.length, loading: false });
+        this.noLongerTyping(chat, kept.at(-1));
       }).catch((e) => {
-        // Such as a thread whose chat is gone. `loadChat` takes care of it.
+        // Such as a chat that is gone. `loadChat` takes care of it.
         if (codeOf(e) !== "cord.not_found") throw e;
       }), 150);
   }
-  older(key: string) {
-    return this.more(key, "before");
+  older(chat: ChatId) {
+    return this.more(chat, "before");
   }
-  newer(key: string) {
-    return this.more(key, "after");
+  newer(chat: ChatId) {
+    return this.more(chat, "after");
   }
-  private more(key: string, side: "before" | "after"): Promise<void> {
-    const part = this.state.parts.get(key);
+  private more(chat: ChatId, side: "before" | "after"): Promise<void> {
+    const part = this.state.parts.get(chat);
     if (!part?.[side] || part.loading) return Promise.resolve();
-    this.show(key, { loading: true });
-    return this.inLine(key, async () => {
-      const now = this.state.parts.get(key);
-      if (!now?.[side]) return this.show(key, { loading: false });
+    this.show(chat, { loading: true });
+    return this.inLine(chat, async () => {
+      const now = this.state.parts.get(chat);
+      if (!now?.[side]) return this.show(chat, { loading: false });
       try {
         const edge = number(side === "before" ? now.messages[0] : now.messages.at(-1));
-        const page = await this.list(key, { [side]: edge, count: PAGE });
+        const page = await this.list(chat, { [side]: edge, count: PAGE });
         const news = page.messages.toReversed();
         const messages = side === "before" ? [...news, ...now.messages] : [...now.messages, ...news];
         const extra = messages.length - MOST;
         // What is far away on the other side is loaded again when it is needed.
         const kept = extra > 0 ? (side === "before" ? messages.slice(0, MOST) : messages.slice(extra)) : messages;
-        this.show(key, { messages: kept, loading: false, before: side === "before" ? page.more_before : now.before || extra > 0, after: side === "after" ? page.more_after : now.after || extra > 0, ...this.topOf(key, kept) });
+        this.show(chat, { messages: kept, loading: false, before: side === "before" ? page.more_before : now.before || extra > 0, after: side === "after" ? page.more_after : now.after || extra > 0 });
       } catch (e) {
-        this.show(key, { loading: false });
+        this.show(chat, { loading: false });
         this.options.onError?.(e);
         // Otherwise it would be asked again at once, as the edge is still near.
         await new Promise((ok) => setTimeout(ok, this.options.retry ?? 1000));
@@ -443,16 +391,16 @@ export class Store {
     });
   }
   /** While the newest ones are seen, the oldest are not needed any more. */
-  trim(key: string) {
-    const part = this.state.parts.get(key);
-    if (part && !part.after && !part.loading && part.messages.length > MOST - PAGE) this.show(key, { messages: part.messages.slice(-2 * PAGE), before: true });
+  trim(chat: ChatId) {
+    const part = this.state.parts.get(chat);
+    if (part && !part.after && !part.loading && part.messages.length > MOST - PAGE) this.show(chat, { messages: part.messages.slice(-2 * PAGE), before: true });
   }
 
   //== What the user has seen
   /** What the user looks at, or nothing. */
-  look(place: Place | null) {
-    if ((place && keyOf(place)) === (this.looking && keyOf(this.looking))) return;
-    this.looking = place;
+  look(chat: ChatId | null) {
+    if (chat === this.looking) return;
+    this.looking = chat;
     this.tellLooking();
   }
   setVisible(visible: boolean) {
@@ -464,34 +412,31 @@ export class Store {
   private tellLooking() {
     this.soon("looking", 50, () => {
       if (!this.state.online) return;
-      const place = this.visible ? this.looking : null;
-      void this.host.call("cord.live.looking", { device: this.device, chat: place?.chat ?? null, thread: place?.thread ?? null, hidden: !this.visible }).catch(() => {});
+      const chat = this.visible ? this.looking : null;
+      void this.host.call("cord.live.looking", { device: this.device, chat, hidden: !this.visible }).catch(() => {});
     });
   }
   /** Everything up to this number was on the screen. */
-  seen(place: Place, upTo: number) {
-    const key = keyOf(place);
-    const before = this.state.read.get(key) ?? 0;
-    const mine = this.state.chats.get(place.chat)?.mine;
-    if (!this.visible || (upTo <= before && !(mine?.unread_mark && !place.thread))) return;
-    if (upTo > before) this.put("read", key, upTo);
-    this.host.onRead?.(place, upTo);
-    this.soon("read " + key, 250, () => void this.tellRead(place));
+  seen(chat: ChatId, upTo: number) {
+    const before = this.state.read.get(chat) ?? 0;
+    const mine = this.state.chats.get(chat)?.mine;
+    if (!this.visible || (upTo <= before && !mine?.unread_mark)) return;
+    if (upTo > before) this.put("read", chat, upTo);
+    this.host.onRead?.(chat, upTo);
+    this.soon("read " + chat, 250, () => void this.tellRead(chat));
   }
-  private async tellRead(place: Place) {
-    const key = keyOf(place);
-    const upTo = this.state.read.get(key) ?? 0;
-    const chat = this.state.chats.get(place.chat);
-    if (!place.thread && chat && upTo <= (chat.mine?.read ?? 0) && !chat.mine?.unread_mark) return;
+  private async tellRead(chat: ChatId) {
+    const upTo = this.state.read.get(chat) ?? 0;
+    const info = this.state.chats.get(chat);
+    if (info && upTo <= (info.mine?.read ?? 0) && !info.mine?.unread_mark) return;
     try {
-      await this.host.call("cord.message.read", { ...place, number: upTo });
+      await this.host.call("cord.message.read", { chat, number: upTo });
     } catch (e) {
       // It is told again with the next message, or after connecting again.
       if (codeOf(e) !== "offline") this.options.onError?.(e);
       return;
     }
-    if (place.thread) this.countThreads(), this.options.onNews?.(["threads"]), void this.refresh(place.chat);
-    else void this.loadChat(place.chat);
+    void this.loadChat(chat);
   }
   /** How many messages are new in a chat, with what this page knows better than the server. */
   unreadOf(chat: ChatId): number {
@@ -519,52 +464,51 @@ export class Store {
   }
 
   //== Typing
-  typing(place: Place) {
+  typing(chat: ChatId) {
     if (Date.now() - this.lastTyped < 3000 || !this.state.online) return;
     this.lastTyped = Date.now();
-    void this.host.call("cord.live.typing", { ...place }).catch(() => {});
+    void this.host.call("cord.live.typing", { chat }).catch(() => {});
   }
-  private typed({ chat, thread, user }: { chat: ChatId; thread: MessageId | null; user: string }) {
+  private typed({ chat, user }: { chat: ChatId; user: string }) {
     if (user === this.me) return;
-    const key = keyOf({ chat, thread });
-    this.put("typing", key, new Map(this.state.typing.get(key)).set(user, Date.now() + TYPING_FOR));
+    this.put("typing", chat, new Map(this.state.typing.get(chat)).set(user, Date.now() + TYPING_FOR));
     setTimeout(() => {
-      const now = this.state.typing.get(key);
+      const now = this.state.typing.get(chat);
       if (!now) return;
       const left = new Map([...now].filter(([, until]) => until > Date.now()));
-      if (left.size < now.size) this.put("typing", key, left.size ? left : undefined);
+      if (left.size < now.size) this.put("typing", chat, left.size ? left : undefined);
     }, TYPING_FOR + 20);
   }
-  private noLongerTyping(key: string, last: MessageInfo | undefined) {
-    const now = this.state.typing.get(key);
+  private noLongerTyping(chat: ChatId, last: MessageInfo | undefined) {
+    const now = this.state.typing.get(chat);
     if (!last || !now?.has(last.message.sender_id)) return;
     const left = new Map(now);
     left.delete(last.message.sender_id);
-    this.put("typing", key, left.size ? left : undefined);
+    this.put("typing", chat, left.size ? left : undefined);
   }
 
   //== Writing
-  draft(key: string): Draft {
-    return this.state.drafts.get(key) ?? NO_DRAFT;
+  draft(chat: ChatId): Draft {
+    return this.state.drafts.get(chat) ?? NO_DRAFT;
   }
-  setDraft(key: string, part: Partial<Draft>) {
-    const next = { ...this.draft(key), ...part };
-    this.put("drafts", key, next.text || next.files.length || next.quote || next.editing || next.also ? next : undefined);
+  setDraft(chat: ChatId, part: Partial<Draft>) {
+    const next = { ...this.draft(chat), ...part };
+    this.put("drafts", chat, next.text || next.files.length || next.quote || next.editing ? next : undefined);
   }
   /** Something would be lost if the page went away. */
   hasUnsaved(): boolean {
     return this.state.waiting.length > 0 || [...this.state.uploads.values()].some((u) => !u.done && !u.error) || [...this.state.drafts.values()].some((d) => d.text.trim() || d.files.length);
   }
   /** Shown at once, and sent as soon as possible. Gives its id. */
-  send(place: Place, what: { text: string; files?: NewFile[]; quote?: MessageInfo | null; also?: boolean; voice?: boolean }): MessageId {
+  send(chat: ChatId, what: { text: string; files?: NewFile[]; quote?: MessageInfo | null; voice?: boolean }): MessageId {
     const id = newId<"MessageRow">();
     const q = what.quote?.message;
     const message: MessageRow = {
-      id, chat_id: place.chat, thread_id: place.thread, also_in_chat: !!place.thread && !!what.also, quote_id: q?.id ?? null, sender_id: this.me, kind: what.voice ? "voice" : "text", text: what.text,
+      id, chat_id: chat, quote_id: q?.id ?? null, sender_id: this.me, kind: what.voice ? "voice" : "text", text: what.text,
       number: null, call_id: null, notice: null, forwarded: false, via: null, sent_at: Date.now(), edited_at: null, deleted_at: null,
     };
     const files = what.files ?? [];
-    const attachments = files.map((f, i): AttachmentRow => ({ id: f.id, chat_id: place.chat, message_id: id, file: newId<"File">(), name: f.name, kind: f.kind, size: f.data.size, width: f.width, height: f.height, millis: f.millis, preview: f.preview, place: String.fromCharCode(97 + i / 26, 97 + (i % 26)), arrived: false }));
+    const attachments = files.map((f, i): AttachmentRow => ({ id: f.id, chat_id: chat, message_id: id, file: newId<"File">(), name: f.name, kind: f.kind, size: f.data.size, width: f.width, height: f.height, millis: f.millis, preview: f.preview, place: String.fromCharCode(97 + i / 26, 97 + (i % 26)), arrived: false }));
     const uploads = new Map(this.state.uploads);
     attachments.forEach((row, i) => uploads.set(row.id, { file: files[i]!, row, progress: 0 }));
     this.set({ uploads, waiting: [...this.state.waiting, { message, attachments, quote: q ? { id: q.id, sender: q.sender_id, kind: q.kind, text: q.text, deleted: false } : null }] });
@@ -599,16 +543,11 @@ export class Store {
   /** Puts the answer into the chat before the waiting one goes away, so nothing jumps. */
   private async sent(info: MessageInfo) {
     const m = info.message;
-    const keys = [...(!m.thread_id || m.also_in_chat ? [m.chat_id] : []), ...(m.thread_id ? [`${m.chat_id}/${m.thread_id}`] : [])];
-    await Promise.all(
-      keys.map((key) =>
-        this.inLine(key, async () => {
-          const part = this.state.parts.get(key);
-          if (!part || part.after || part.error || part.messages.some((x) => x.message.id === m.id)) return;
-          this.show(key, { messages: [...part.messages, info].sort((a, b) => number(a) - number(b)) });
-        }),
-      ),
-    );
+    await this.inLine(m.chat_id, async () => {
+      const part = this.state.parts.get(m.chat_id);
+      if (!part || part.after || part.error || part.messages.some((x) => x.message.id === m.id)) return;
+      this.show(m.chat_id, { messages: [...part.messages, info].sort((a, b) => number(a) - number(b)) });
+    });
     this.set({ waiting: this.state.waiting.filter((w) => w.message.id !== m.id) });
   }
   sendAgain(id: MessageId) {
@@ -659,7 +598,7 @@ export class Store {
   private message<T>(m: MessageInfo, info: (m: MessageInfo) => MessageInfo, work: () => Promise<T>, news: Area[] = []): Promise<T> {
     const { id, chat_id: chat } = m.message;
     return this.change([{ message: id, info }], work, async () => {
-      await Promise.all([this.loadChat(chat), ...[...this.state.parts.keys()].filter((k) => k.startsWith(chat)).map((k) => this.refresh(k))]);
+      await Promise.all([this.loadChat(chat), ...(this.state.parts.has(chat) ? [this.refresh(chat)] : [])]);
       if (news.length) this.options.onNews?.(news);
     });
   }
@@ -685,10 +624,6 @@ export class Store {
   pin(chat: ChatId, message: MessageId, on: boolean) {
     return this.host.call("cord.message.pin", { message, on }).then(() => this.loadChat(chat));
   }
-  follow(m: MessageInfo, on: boolean) {
-    const info = (x: MessageInfo) => ({ ...x, thread: { replies: 0, last_at: 0, people: [], unread: 0, ...x.thread, follows: on } });
-    return this.message(m, info, () => this.host.call("cord.thread.follow", { message: m.message.id, on }), ["threads"]);
-  }
   /** Pinned, archived, muted and so on. */
   saveMine(chat: ChatId, part: Partial<MyChatRow>) {
     const old = (c: ChatInfo): MyChatRow => c.mine ?? { user_id: this.me, chat_id: chat, read: 0, cleared: 0, unread_mark: false, pinned: false, archived: false, muted_until: null, mentions: true };
@@ -696,14 +631,14 @@ export class Store {
     if (!c) return Promise.resolve();
     const about = (c: ChatInfo) => ({ ...c, mine: { ...old(c), ...part } });
     return this.change([{ chat, about }], () => this.host.call("cord.chat.save_mine", { mine: { ...old(this.shownChat(c)), ...part } }), async () => {
-      await Promise.all([this.loadChat(chat), ...(part.cleared ? [...this.state.parts.keys()].filter((k) => k.startsWith(chat)).map((k) => this.refresh(k)) : [])]);
+      await Promise.all([this.loadChat(chat), ...(part.cleared && this.state.parts.has(chat) ? [this.refresh(chat)] : [])]);
     });
   }
   /** Without opening it. */
   async readAll(chat: ChatId) {
     const last = number(this.state.chats.get(chat)?.last ?? undefined);
     this.put("read", chat, Math.max(last, this.state.read.get(chat) ?? 0));
-    await this.host.call("cord.message.read", { chat, thread: null, number: last });
+    await this.host.call("cord.message.read", { chat, number: last });
     await this.loadChat(chat);
   }
   /** Hides everything that is there now. */
@@ -739,16 +674,16 @@ export class Store {
   }
 }
 
-/** The messages of a place with those that wait, as they are drawn. */
-export function shownMessages(s: State, place: Place): MessageInfo[] {
-  const part = s.parts.get(keyOf(place));
+/** The messages of a chat with those that wait, as they are drawn. */
+export function shownMessages(s: State, chat: ChatId): MessageInfo[] {
+  const part = s.parts.get(chat);
   if (!part) return [];
   const changes = s.changes.filter((c) => c.info);
   const there = changes.length ? part.messages.map((m) => changes.reduce((x, c) => (c.message === m.message.id ? c.info!(x) : x), m)) : part.messages;
   if (part.after) return there;
   const known = new Set(there.map((m) => m.message.id));
-  const waiting = s.waiting.filter((w) => !known.has(w.message.id) && w.message.chat_id === place.chat && (place.thread ? w.message.thread_id === place.thread : !w.message.thread_id || w.message.also_in_chat));
-  return waiting.length ? [...there, ...waiting.map((w): MessageInfo => ({ message: w.message, attachments: w.attachments, quote: w.quote, reactions: [], thread: null, call: null, starred: false }))] : there;
+  const waiting = s.waiting.filter((w) => !known.has(w.message.id) && w.message.chat_id === chat);
+  return waiting.length ? [...there, ...waiting.map((w): MessageInfo => ({ message: w.message, attachments: w.attachments, quote: w.quote, reactions: [], call: null, starred: false }))] : there;
 }
 
 /** How far a message of the user is. */
@@ -758,6 +693,6 @@ export function sentState(m: MessageRow, chat: ChatInfo | undefined, people: Map
   const others = chat?.members.filter((x) => x.user_id !== m.sender_id && people.get(x.user_id)?.kind !== "agent") ?? [];
   if (!chat || !others.length) return "sent";
   const all = (what: "read" | "delivered") => others.every((o) => (chat.receipts.find((r) => r.user_id === o.user_id)?.[what] ?? 0) >= m.number!);
-  if (all("read") && (!m.thread_id || m.also_in_chat)) return "read";
+  if (all("read")) return "read";
   return all("delivered") ? "arrived" : "sent";
 }

@@ -164,6 +164,13 @@ export class OpenPages {
   subscribe = (tell: () => void) => (this.listeners.add(tell), () => void this.listeners.delete(tell));
   get = () => this.state;
 
+  /** Ends every writer of this space. Safe to call once, after its live connection has stopped. */
+  dispose = () => {
+    if (this.live) return;
+    this.pages.forEach((p) => p.end());
+    this.pages.clear();
+    this.tables.end();
+  };
   /** Gives a function that ends it. After that, it can be started again at once. */
   start(): () => void {
     const live = listen(this.o.host, { tell: (n) => this.news(n), online: (online) => this.set({ online }), onError: this.o.onError, retry: this.o.times?.retry, silence: this.o.times?.silence });
@@ -173,10 +180,7 @@ export class OpenPages {
       if (this.live === live) this.live = undefined;
       // What is not saved now is given up; the user was asked before.
       setTimeout(() => {
-        if (this.live) return;
-        this.pages.forEach((p) => p.end());
-        this.pages.clear();
-        this.tables.end();
+        this.dispose();
       });
     };
   }

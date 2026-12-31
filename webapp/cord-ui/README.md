@@ -1,6 +1,6 @@
 # @twodb/cord-ui
 
-All screens of Cord: chats, threads, calls, settings. What the browser can do besides showing pages comes through the `Host` in [`src/host.ts`](src/host.ts).
+All screens of Cord: chats, calls, settings. What the browser can do besides showing pages comes through the `Host` in [`src/host.ts`](src/host.ts).
 
 ```tsx
 <QueryClientProvider client={client}>

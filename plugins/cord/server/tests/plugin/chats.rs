@@ -97,7 +97,6 @@ async fn only_admins_write() {
     let chat = t.info("asha", g).await.chat;
     t.who("asha").call(SaveChat { chat: ChatRow { who_writes: "admins".into(), ..chat } }).await.unwrap();
     refused(t.who("ben").call(send(message(g, "ben", "x"))).await, "cord.only_admins_write");
-    refused(t.who("ben").call(send(MessageRow { thread_id: Some(m.id), ..message(g, "ben", "x") })).await, "cord.only_admins_write");
     refused(t.who("ben").call(Pin { message: m.id, on: true }).await, "cord.only_admins_write");
     t.who("ben").call(React { message: m.id, emoji: "👍".into(), on: true }).await.unwrap();
     t.say("asha", g, "x").await;
@@ -130,11 +129,10 @@ async fn a_deleted_group() {
     let g = t.group(&["asha", "ben"]).await;
     let other = t.group(&["asha", "ben"]).await;
     let m = t.say("ben", g, "secret").await;
-    t.reply("asha", &m, "in a thread").await;
     for (who, r) in [("asha", "👍"), ("ben", "🎉")] {
         t.who(who).call(React { message: m.id, emoji: r.into(), on: true }).await.unwrap();
         t.who(who).call(Star { message: m.id, on: true }).await.unwrap();
-        t.who(who).call(MarkRead { chat: g, thread: None, number: 9 }).await.unwrap();
+        t.who(who).call(MarkRead { chat: g, number: 9 }).await.unwrap();
     }
     t.who("ben").call(Pin { message: m.id, on: true }).await.unwrap();
     for i in 0..300 {
@@ -161,7 +159,7 @@ async fn a_deleted_group() {
         assert_eq!(codes(&phone.sync().await), ["chat cord.not_found", "member cord.not_found"]);
         t.work().await;
     }
-    for table in ["message", "reaction", "attachment", "pin", "receipt", "my_chat", "my_thread", "star", "member", "mention"] {
+    for table in ["message", "reaction", "attachment", "pin", "receipt", "my_chat", "star", "member", "mention"] {
         assert_eq!(t.count(&format!("{table} WHERE chat_id = '{g}'")).await, 0, "{table}");
     }
     assert_eq!(t.chat("asha", other).await.last().unwrap(), "ben: stays");

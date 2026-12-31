@@ -6,14 +6,14 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, Mail, MessageSquare, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { Contact, ContactGroupRow } from "../api/engage.ts";
 import { ThreadLine } from "../mail/ThreadList.tsx";
 import { useThreadActions } from "../mail/data.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useQuickAction, useRead } from "../parts/data.ts";
 import { usePhoto } from "../parts/names.ts";
-import { useGo } from "../parts/nav.tsx";
+import { useGo } from "../parts/nav.ts";
 import { PartWarnings, useGoogle } from "../settings/connect.tsx";
 import { useWrite } from "../write/open.tsx";
 import { EditContact } from "./EditContact.tsx";
@@ -28,10 +28,9 @@ const STARRED = "starred";
 export function ContactsPage() {
   const { host, start, me } = useEngage();
   const { id } = useParams();
-  const { search } = useLocation();
-  const routeLabel = new URLSearchParams(search).get("label");
   const go = useGo();
   const [text, setText] = useState("");
+  const [group, setGroup] = useState("");
   const [picked, setPicked] = useState<ReadonlyMap<string, Contact>>(new Map());
   const [create, setCreate] = useState(false);
   const [newGroup, setNewGroup] = useState<ContactGroupRow | "new">();
@@ -39,13 +38,13 @@ export function ContactsPage() {
   const [dropGroup, setDropGroup] = useState(false);
   const words = useSettled(text.trim());
   const list = useInfiniteQuery({
-    queryKey: ["contacts", "list", words, routeLabel ?? ""],
+    queryKey: ["contacts", "list", words, group],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => host.call("engage.contact.list", { text: words || null, group: (routeLabel && routeLabel !== STARRED ? routeLabel : null) as Id<"ContactGroupRow"> | null, starred_only: routeLabel === STARRED, after: pageParam, count: 100 }),
+    queryFn: ({ pageParam }) => host.call("engage.contact.list", { text: words || null, group: (group && group !== STARRED ? group : null) as Id<"ContactGroupRow"> | null, starred_only: group === STARRED, after: pageParam, count: 100 }),
     getNextPageParam: (p) => p.next,
   });
   const all = useMemo(() => list.data?.pages.flatMap((p) => p.contacts) ?? [], [list.data]);
-  const here = start.groups.find((g) => g.id === routeLabel);
+  const here = start.groups.find((g) => g.id === group);
   const chosen = [...picked.values()];
   const google = useGoogle();
   const from = start.accounts.find((a) => a.provider === "gmail" && !a.contacts && a.state !== "removing");
@@ -80,7 +79,7 @@ export function ContactsPage() {
               )}
             </Toolbar>
             <Toolbar label="Groups">
-              <Select aria-label="Group" size="sm" value={routeLabel ?? ""} onValueChange={(value) => go(value ? `/contacts?label=${encodeURIComponent(value)}` : "/contacts")} options={[{ value: "", label: "All contacts" }, { value: STARRED, label: "Favourites" }, ...start.groups.map((g) => ({ value: g.id, label: g.name }))]} />
+              <Select aria-label="Group" size="sm" value={group} onValueChange={setGroup} options={[{ value: "", label: "All contacts" }, { value: STARRED, label: "Favourites" }, ...start.groups.map((g) => ({ value: g.id, label: g.name }))]} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <IconButton label="Options for groups">
@@ -123,7 +122,7 @@ export function ContactsPage() {
                     }}
                   </VirtualList>
                 ) : (
-                  <EmptyState size="fill" icon={<Users />} title={words ? "Nobody found" : "No contacts yet"} action={from && !words && !routeLabel ? <Button onClick={() => google.run({ account: from, contacts: true })}>Use those of {from.address}</Button> : undefined} />
+                  <EmptyState size="fill" icon={<Users />} title={words ? "Nobody found" : "No contacts yet"} action={from && !words && !group ? <Button onClick={() => google.run({ account: from, contacts: true })}>Use those of {from.address}</Button> : undefined} />
                 )
               }
             </Loaded>
@@ -145,7 +144,7 @@ export function ContactsPage() {
         />
       ) : null}
       {dropGroup && here ? (
-        <AskDialog title={`Delete “${here.name}”?`} submit="Delete" areas={["contacts"]} onClose={() => setDropGroup(false)} onDone={() => go("/contacts")} run={() => host.call("engage.contact.delete_group", { id: here.id })}>
+        <AskDialog title={`Delete “${here.name}”?`} submit="Delete" areas={["contacts"]} onClose={() => setDropGroup(false)} onDone={() => setGroup("")} run={() => host.call("engage.contact.delete_group", { id: here.id })}>
           The people in it stay.
         </AskDialog>
       ) : null}

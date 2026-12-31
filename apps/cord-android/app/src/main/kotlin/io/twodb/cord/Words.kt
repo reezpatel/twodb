@@ -60,7 +60,6 @@ fun seenLine(p: Presence?, show: Shows, now: Long = System.currentTimeMillis()):
     return if (minutes < 1) "last seen just now" else if (minutes < 60) "last seen $minutes min ago" else "last seen ${show.short(at, now)}"
 }
 fun typingText(names: List<String>) = when (names.size) { 1 -> "${names[0]} is typing…"; 2 -> "${names[0]} and ${names[1]} are typing…"; else -> "${names.size} people are typing…" }
-fun repliesText(n: Int) = if (n == 0) "No replies yet" else if (n == 1) "1 reply" else "$n replies"
 /** `1:05` */
 fun clock(millis: Long): String = (millis.coerceAtLeast(0) / 1000).let { s -> if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
 fun sizeText(bytes: Long): String = when { bytes < 1000 -> "$bytes B"; bytes < 1_000_000 -> "${bytes / 1000} KB"; else -> "%.1f MB".format(bytes / 1e6) }
@@ -94,7 +93,7 @@ fun sentState(m: Message, c: ChatInfo, people: Map<String, Person>): Sent {
     val others = c.members.filter { it.user_id != m.sender_id && people[it.user_id]?.kind != "agent" }
     if (others.isEmpty()) return Sent.Sent
     fun all(far: (Receipt) -> Long) = others.all { o -> (c.receipts.firstOrNull { it.user_id == o.user_id }?.let(far) ?: 0) >= number }
-    if (all(Receipt::read) && (m.thread_id == null || m.also_in_chat)) return Sent.Read
+    if (all(Receipt::read)) return Sent.Read
     return if (all(Receipt::delivered)) Sent.Arrived else Sent.Sent
 }
 

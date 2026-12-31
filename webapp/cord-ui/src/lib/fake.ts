@@ -33,12 +33,12 @@ export class Fake {
     return id;
   }
   row(chat: string, sender: string, text: string, more: Partial<MessageRow> = {}): MessageRow {
-    return { id: newId(), chat_id: chat, number: null, thread_id: null, also_in_chat: false, quote_id: null, sender_id: sender, kind: "text", text, call_id: null, notice: null, forwarded: false, via: null, sent_at: 1_750_000_000_000 + this.last * 1000, edited_at: null, deleted_at: null, ...more };
+    return { id: newId(), chat_id: chat, number: null, quote_id: null, sender_id: sender, kind: "text", text, call_id: null, notice: null, forwarded: false, via: null, sent_at: 1_750_000_000_000 + this.last * 1000, edited_at: null, deleted_at: null, ...more };
   }
   add(m: MessageRow, tell = true): MessageInfo {
     const old = this.messages.find((x) => x.message.id === m.id);
     if (old) return old;
-    const info: MessageInfo = { message: { ...m, number: ++this.last }, attachments: [], reactions: [], quote: null, thread: null, call: null, starred: false };
+    const info: MessageInfo = { message: { ...m, number: ++this.last }, attachments: [], reactions: [], quote: null, call: null, starred: false };
     this.messages.push(info);
     if (tell) this.changed(m.chat_id, m.id);
     return info;
@@ -60,12 +60,11 @@ export class Fake {
     this.offline = offline;
     this.ears.splice(0).forEach((e) => e.end(new HostError("offline", "The connection was lost.")));
   }
-  private inChat = (m: MessageInfo, chat: string) => m.message.chat_id === chat && (!m.message.thread_id || m.message.also_in_chat);
   info(id: string): ChatInfo {
     const c = this.chats.get(id);
     if (!c) throw new HostError("cord.not_found", "It does not exist any more.");
     const read = Math.max(c.mine!.read, c.mine!.cleared);
-    const all = this.messages.filter((m) => this.inChat(m, id) && m.message.number! > c.mine!.cleared);
+    const all = this.messages.filter((m) => m.message.chat_id === id && m.message.number! > c.mine!.cleared);
     return { ...c, mine: { ...c.mine! }, last: this.copy(all.at(-1)) ?? null, unread: all.filter((m) => m.message.number! > read && m.message.sender_id !== ME && !m.message.deleted_at).length };
   }
   private copy<T>(x: T): T {
@@ -76,11 +75,11 @@ export class Fake {
     const done = (m: MessageInfo) => (this.changed(m.message.chat_id, m.message.id), null);
     switch (method) {
       case "cord.start":
-        return { people: [ME, BEN, CLEO].map((id) => ({ id, kind: "person", name: id === ME ? "Asha" : id === BEN ? "Ben" : "Cleo", about: "", picture: null, active: true, made_by: null })), chats: [...this.chats.keys()].map((c) => this.info(c)), preference: null, threads: 0, calls: false };
+        return { people: [ME, BEN, CLEO].map((id) => ({ id, kind: "person", name: id === ME ? "Asha" : id === BEN ? "Ben" : "Cleo", about: "", picture: null, active: true, made_by: null })), chats: [...this.chats.keys()].map((c) => this.info(c)), preference: null, calls: false };
       case "cord.chat.get":
         return this.info(p.id);
       case "cord.message.list": {
-        const all = this.messages.filter((m) => (p.thread ? m.message.thread_id === p.thread || m.message.id === p.thread : this.inChat(m, p.chat)) && (m.message.number! > this.info(p.chat).mine!.cleared || m.message.id === p.thread));
+        const all = this.messages.filter((m) => m.message.chat_id === p.chat && m.message.number! > this.info(p.chat).mine!.cleared);
         const n = (m: MessageInfo) => m.message.number!;
         let found: MessageInfo[];
         if (p.around) {
@@ -110,15 +109,13 @@ export class Fake {
       }
       case "cord.message.read": {
         const mine = this.info(p.chat).mine!;
-        if (!p.thread) this.chats.get(p.chat)!.mine = { ...mine, read: Math.max(mine.read, p.number), unread_mark: false };
+        this.chats.get(p.chat)!.mine = { ...mine, read: Math.max(mine.read, p.number), unread_mark: false };
         return null;
       }
       case "cord.chat.save_mine":
         this.chats.get(p.mine.chat_id)!.mine = p.mine;
         this.tell("ChangedElsewhere");
         return null;
-      case "cord.thread.list":
-        return { messages: [], more_before: false, more_after: false, next: null };
       case "kernel.file.upload_link":
         return { url: "x", headers: [] };
       default:

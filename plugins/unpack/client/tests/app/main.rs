@@ -207,6 +207,20 @@ async fn old_archived_data_is_purged_on_the_device_and_the_hub() {
     workspace.edit(|tx| tx.send_file(&new_file, &photo)).unwrap();
     device.workspace().sync_now().await.unwrap();
     workspace.sync_for(std::time::Duration::from_secs(20)).await.unwrap();
+    workspace
+        .screen_edit(&[
+            twodb_client::ScreenEdit::Update {
+                table: "unpack__location".into(),
+                key: vec![room.id.to_string()],
+                values: serde_json::from_value(serde_json::json!({"archived": true})).unwrap(),
+            },
+            twodb_client::ScreenEdit::Update {
+                table: "unpack__item".into(),
+                key: vec![old.id.to_string()],
+                values: serde_json::from_value(serde_json::json!({"archived": true})).unwrap(),
+            },
+        ])
+        .unwrap();
     let path = phone.folder.path().join(workspace.home().id.to_string()).join("files").join(file.to_string());
     assert!(path.exists(), "the legacy file is encrypted and queued on the device");
     let id = workspace.home().id;
@@ -214,15 +228,7 @@ async fn old_archived_data_is_purged_on_the_device_and_the_hub() {
     drop(workspace);
     client.close();
     // An old version wrote this archive state before native migrations existed.
-    phone
-        .make_legacy(
-            id,
-            format!(
-                "UPDATE unpack__location SET archived = 1 WHERE id = '{}'; UPDATE unpack__item SET archived = 1 WHERE id = '{}'",
-                room.id, old.id
-            ),
-        )
-        .await;
+    phone.forget_migration(id).await;
     phone
         .with_database(id, |db| {
             assert_eq!(db.query_row("SELECT count(*) FROM unpack__location WHERE archived", [], |row| row.get::<_, i64>(0)).unwrap(), 1);
@@ -261,17 +267,16 @@ async fn old_archived_data_is_purged_on_the_device_and_the_hub() {
         .await;
     after.change_quantity(ChangeQuantity { item: keep.id, delta_milli: 12_250, reason: "After upgrade".into() }).await.unwrap();
     let keep_id = keep.id;
-    phone.make_legacy(id, format!("UPDATE unpack__item SET quantity = 20 WHERE id = '{keep_id}'")).await;
-    phone
-        .with_database(id, move |db| {
-            let (whole, fraction): (i64, i64) = db
-                .query_row("SELECT quantity, quantity_milli FROM unpack__item WHERE id = ?1", [keep_id.to_string()], |row| {
-                    Ok((row.get(0)?, row.get(1)?))
-                })
-                .unwrap();
-            assert_eq!(whole * 1000 + fraction, 20_500, "a legacy whole-unit edit retains the fractional stock");
-        })
-        .await;
+    after
+        .workspace()
+        .screen_edit(&[twodb_client::ScreenEdit::Update {
+            table: "unpack__item".into(),
+            key: vec![keep_id.to_string()],
+            values: serde_json::from_value(serde_json::json!({"quantity": 20})).unwrap(),
+        }])
+        .unwrap();
+    let quantity_after_legacy = after.inventory(Inventory {}).await.unwrap();
+    assert_eq!(quantity(quantity_after_legacy.items.iter().find(|row| row.id == keep.id).unwrap()), 20_500);
     after.sync().await;
     let remote: InventoryRows = s.web(&s.asha, &[], Inventory {}).await.unwrap();
     assert_eq!(remote.locations.iter().map(|row| row.id).collect::<Vec<_>>(), [surviving_place.id]);

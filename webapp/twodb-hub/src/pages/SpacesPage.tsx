@@ -32,7 +32,7 @@ export function SpacesPage() {
                   key={s.id}
                   media={<Boxes />}
                   title={s.name}
-                  description={<Text as="span" variant="mono">{s.id}</Text>}
+                  description={<Text as="span">{s.id}</Text>}
                   actions={
                     me.is_owner ? (
                       <>

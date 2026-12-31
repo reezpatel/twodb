@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import type { Area, Methods } from "../host.ts";
 import { useHost } from "./data.ts";
 
-type Listed = "cord.thread.list" | "cord.message.starred" | "cord.call.list" | "cord.search" | "cord.chat.media";
+type Listed = "cord.message.starred" | "cord.call.list" | "cord.search" | "cord.chat.media";
 
 /** A long list, a page at a time. */
 export function usePages<K extends Listed>(area: Area, method: K, params: Omit<Methods[K]["params"], "after" | "count">, enabled = true) {

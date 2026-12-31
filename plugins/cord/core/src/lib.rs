@@ -7,7 +7,6 @@ pub mod notify;
 pub mod people;
 pub mod store;
 pub mod text;
-pub mod threads;
 
 use std::{borrow::Cow, time::SystemTime};
 use twodb_contract::prelude::*;

@@ -1,5 +1,5 @@
 import { newId } from "@twodb/app-kit";
-import { Button, Checkbox, ColorDot, Field, Grid, IconButton, MultiSelect, PALETTE, safeLink, Select, Stack, Tag, Text, type SelectOption } from "@twodb/blocks";
+import { Button, Checkbox, ColorDot, IconButton, Grid, KVField, PALETTE, safeLink, MultiSelect, Select, Stack, Tag, Text, type SelectOption } from "@twodb/blocks";
 import { ExternalLink, Repeat, X } from "lucide-react";
 import { useState } from "react";
 import type { BoardSetup, FieldRow, FieldValue, TicketDetails, Values } from "../api/tacktick.ts";
@@ -39,50 +39,50 @@ export function Properties({ of: d, setup, fixed }: { of: TicketDetails; setup: 
   };
   const labels = setup.labels.filter((l) => t.labels.includes(l.id));
   return (
-    <Grid columns="auto-lg" gap="none">
+    <Grid columns={1} gap="md" padding="y" divider="both">
       {task ? (
-        <Field label="Status" layout="property">
+        <KVField control name="Status" value={<>
           <Select aria-label="Status" size="compact" disabled={fixed} value={row.status_id} onValueChange={(status) => set({ status })} options={statusOptions(setup)} />
-        </Field>
+        </>} />
       ) : null}
-      <Field label="Assignee" layout="property">
+      <KVField control name="Assignee" value={<>
         <Select aria-label="Assignee" size="compact" searchable={people.length > 8} disabled={fixed} value={row.assignee_id ?? ""} onValueChange={(v) => or("assignee", v)} options={withNow([{ value: "", label: "Nobody" }, ...people], row.assignee_id, () => person(row.assignee_id!))} />
-      </Field>
-      <Field label="Priority" layout="property">
+      </>} />
+      <KVField control name="Priority" value={<>
         <Select aria-label="Priority" size="compact" disabled={fixed} value={row.priority ?? ""} onValueChange={(v) => or("priority", v)} options={[NONE, ...priorityOptions]} />
-      </Field>
+      </>} />
       {setup.types.length ? (
-        <Field label="Type" layout="property">
+        <KVField control name="Type" value={<>
           <Select aria-label="Type" size="compact" disabled={fixed} value={row.type_id ?? ""} onValueChange={(v) => or("ticket_type", v)} options={[NONE, ...typeOptions(setup)]} />
-        </Field>
+        </>} />
       ) : null}
-      <Field label="Labels" layout="property">
+      <KVField control name="Labels" value={<>
         <MultiSelect label="Labels" width="full" disabled={fixed} options={labelOptions(setup)} values={t.labels} onToggle={(id, on) => set(on ? { add_labels: [id] } : { remove_labels: [id] })} onCreate={(name) => void create(name)}>
           <Stack direction="row" gap="xs" grow scroll="hidden">
             {labels.length ? labels.map((l) => <Tag key={l.id} color={l.color}>{l.name}</Tag>) : <Text as="span" variant="muted">None</Text>}
           </Stack>
         </MultiSelect>
-      </Field>
+      </>} />
       {task ? (
-        <Field label="Start" layout="property">
+        <KVField control name="Start" value={<>
           <EditDay label="Start" disabled={fixed} value={row.starts_on} onSave={(v) => or("starts_on", v)} />
-        </Field>
+        </>} />
       ) : null}
-      <Field label="Due" layout="property">
+      <KVField control name="Due" value={<>
         <EditDay label="Due" disabled={fixed} value={row.due_on} onSave={(v) => or("due_on", v)} />
-      </Field>
+      </>} />
       {row.due_on ? (
-        <Field label="Time" layout="property">
+        <KVField control name="Time" value={<>
           <EditTime label="Time" disabled={fixed} value={row.due_time} onSave={(v) => or("due_time", v)} />
-        </Field>
+        </>} />
       ) : null}
-      <Field label="Repeats" layout="property">
+      <KVField control name="Repeats" value={<>
         <Button variant="control" size="compact" width="full" align="start" disabled={fixed} aria-label={`Repeats: ${row.repeats ? showRepeat(row.repeats, show.shortDay) : "never"}`} onClick={() => setRepeat(true)}>
           <Repeat /> <Text as="span" truncate>{row.repeats ? showRepeat(row.repeats, show.shortDay) : "Never"}</Text>
         </Button>
-      </Field>
+      </>} />
       {task && points ? (
-        <Field label="Points" layout="property">
+        <KVField control name="Points" value={<>
           <EditText
             label="Points" size="compact" inputMode="decimal" placeholder="None" disabled={fixed} value={row.points === null ? "" : String(row.points)}
             onSave={(v) => {
@@ -92,10 +92,10 @@ export function Properties({ of: d, setup, fixed }: { of: TicketDetails; setup: 
               set({ points: n });
             }}
           />
-        </Field>
+        </>} />
       ) : null}
       {task && times ? (
-        <Field label="Estimate" layout="property">
+        <KVField control name="Estimate" value={<>
           <EditText
             label="Estimate" size="compact" placeholder="Such as 2h 30m" disabled={fixed} value={row.minutes === null ? "" : showMinutes(row.minutes)}
             onSave={(v) => {
@@ -105,23 +105,23 @@ export function Properties({ of: d, setup, fixed }: { of: TicketDetails; setup: 
               set({ minutes: n });
             }}
           />
-        </Field>
+        </>} />
       ) : null}
       {task && sizes ? (
-        <Field label="Size" layout="property">
+        <KVField control name="Size" value={<>
           <Select aria-label="Size" size="compact" disabled={fixed} value={row.size ?? ""} onValueChange={(v) => or("size", v)} options={[NONE, ...sizeOptions]} />
-        </Field>
+        </>} />
       ) : null}
       {setup.fields.map((f) => (
-        <Field key={f.id} label={f.name} layout="property">
+        <KVField control key={f.id} name={f.name} value={<>
           <OwnField
             field={f} setup={setup} disabled={fixed} value={t.fields.find((x) => x.field_id === f.id)?.value ?? null}
             onSave={(value) => set(value ? { fields: [{ field: f.id, value }] } : { clear: [`fields.${f.id}`] })}
           />
-        </Field>
+        </>} />
       ))}
       {(task || d.parent) && !t.subtickets ? (
-        <Field label="Part of" layout="property">
+        <KVField control name="Part of" value={<>
           {d.parent ? (
             <Stack direction="row" gap="xs" align="center">
               <Button variant="control" size="compact" width="full" align="start" onClick={() => open(nameOf(d.parent!))}>
@@ -138,7 +138,7 @@ export function Properties({ of: d, setup, fixed }: { of: TicketDetails; setup: 
               <Text as="span" variant="muted">No other ticket</Text>
             </Button>
           )}
-        </Field>
+        </>} />
       ) : null}
       {repeat ? <RepeatDialog rule={row.repeats} from={row.repeats_from} due={row.due_on} onClose={() => setRepeat(false)} onSave={(repeats, repeats_from) => set(repeats ? { repeats, repeats_from } : { clear: ["repeats"] })} /> : null}
       {pick ? <PickTicket title="Part of which ticket?" about="This one becomes a sub-ticket of it." board={row.board_id} fits={(x) => x.ticket.id !== row.id && !x.ticket.parent_id} onPick={(x) => set({ parent: x.ticket.id })} onClose={() => setPick(false)} /> : null}

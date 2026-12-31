@@ -187,7 +187,7 @@ async fn a_file_through_the_bridge() {
     let row = json!({ "id": id, "chat_id": chat, "message_id": m.id, "file": null, "name": "mine.bin", "kind": "application/octet-stream", "size": bytes.len(), "width": null, "height": null, "millis": null, "preview": "", "place": "a", "arrived": false });
     w.call_with_files("cord.message.send".into(), json!({ "message": m, "attachments": [row] }).to_string(), vec![FileFor { of: id.to_string(), path: path.to_str().unwrap().into() }]).await.unwrap();
     std::fs::remove_file(&path).unwrap();
-    let there = call(&w, "cord.message.list", json!({ "chat": chat, "thread": null, "before": null, "after": null, "around": null, "count": 1 })).await;
+    let there = call(&w, "cord.message.list", json!({ "chat": chat, "before": null, "after": null, "around": null, "count": 1 })).await;
     let file = there["messages"][0]["attachments"][0]["file"].as_str().unwrap().to_string();
     let uploads: Json = serde_json::from_str(&w.uploads().await.unwrap()).unwrap();
     assert_eq!(uploads[0]["file"], json!(file));

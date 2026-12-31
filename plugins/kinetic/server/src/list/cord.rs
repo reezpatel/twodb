@@ -42,7 +42,7 @@ pub fn actions() -> Vec<Action> {
         .safe()
         .choices("chat", chats),
         action("cord.message.list", "Get messages", "The last ones of a chat", async |cx: Cx, i: LastMessages, _| {
-            Ok(cx.call(api::ListMessages { chat: i.chat, thread: None, before: None, after: None, around: None, count: i.count.unwrap_or(50) }).await?)
+            Ok(cx.call(api::ListMessages { chat: i.chat, before: None, after: None, around: None, count: i.count.unwrap_or(50) }).await?)
         })
         .reads_only()
         .choices("chat", chats),

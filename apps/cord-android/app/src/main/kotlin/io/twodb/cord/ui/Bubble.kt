@@ -36,12 +36,12 @@ val QUICK = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
 /** What can be done with a message. The same object as long as the chat is open. */
 class Actions(
-    val menu: (MessageInfo) -> Unit, val react: (MessageInfo, String) -> Unit, val quote: (MessageInfo) -> Unit, val thread: (MessageInfo) -> Unit, val jump: (String) -> Unit, val view: (Attachment) -> Unit, val person: (String) -> Unit,
+    val menu: (MessageInfo) -> Unit, val react: (MessageInfo, String) -> Unit, val quote: (MessageInfo) -> Unit, val jump: (String) -> Unit, val view: (Attachment) -> Unit, val person: (String) -> Unit,
     val select: (MessageInfo) -> Unit,
 )
 /** What the chat says about its messages. */
 @Immutable
-data class Around(val group: Boolean, val inThread: Boolean, val writes: Boolean)
+data class Around(val group: Boolean, val writes: Boolean)
 
 /** One message with everything around it. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -62,10 +62,7 @@ fun Bubble(info: MessageInfo, first: Boolean, around: Around, state: Sent?, pinn
     var moved by remember { mutableFloatStateOf(0f) }
     val back by animateColorAsState(if (marked || selected) look.ionDeep.copy(alpha = .18f) else Color.Transparent, tween(400), label = "marked")
     val custom = buildList {
-        if (there && !selecting) {
-            if (around.writes) add(CustomAccessibilityAction("Quote") { actions.quote(info); true })
-            if (!around.inThread) add(CustomAccessibilityAction("Reply in thread") { actions.thread(info); true })
-        }
+        if (there && !selecting && around.writes) add(CustomAccessibilityAction("Quote") { actions.quote(info); true })
     }
     val press = when {
         selecting -> Modifier.clickable(there && written, onClickLabel = if (selected) "Do not select" else "Select") { actions.select(info) }
@@ -98,7 +95,6 @@ fun Bubble(info: MessageInfo, first: Boolean, around: Around, state: Sent?, pinn
                     AgentTag(people[m.sender_id])
                 }
                 if (m.forwarded && there) Hint("Forwarded", Icons.Forward, side)
-                if (m.thread_id != null && !around.inThread) Hint("In a thread", Icons.MessagesSquare, Modifier.clickable(!selecting) { actions.thread(info) }.then(side))
                 val q = info.quote
                 if (q != null && there) QuoteBox(if (q.sender == store.me) "You" else nameOf(q.sender), oneLine(q, nameOf), toneOf(q.sender), Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).clickable(!selecting, onClickLabel = "Go to this message") { actions.jump(q.id) })
                 if (there && m.kind == "text" && info.attachments.isNotEmpty()) Attachments(info, mine) { if (!selecting) actions.view(it) }
@@ -128,13 +124,6 @@ fun Bubble(info: MessageInfo, first: Boolean, around: Around, state: Sent?, pinn
                         Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
                     ) { Text(emoji, style = MaterialTheme.typography.bodyMedium); if (all.size > 1) Text(all.size.toString(), style = MaterialTheme.typography.labelMedium) }
                 }
-            }
-            val t = info.thread
-            if (t != null && t.replies > 0 && !around.inThread && m.thread_id == null) Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(!selecting, onClickLabel = "Open the thread") { actions.thread(info) }.heightIn(min = 40.dp).padding(horizontal = 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) { for (p in t.people) Face(p, 20.dp) }
-                Text(repliesText(t.replies), color = look.ionDeep, style = MaterialTheme.typography.labelMedium)
-                Text(show.short(t.last_at), color = look.muted, style = MaterialTheme.typography.labelSmall)
-                if (t.unread > 0) Tag("${t.unread} new", strong = true)
             }
         }
     }

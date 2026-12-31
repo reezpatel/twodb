@@ -1,14 +1,14 @@
-import { ArrowLeftRight, Calculator, CircleUser, Eye, EyeOff, Goal, Landmark, LayoutDashboard, ListFilter, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards, CalendarRange } from "lucide-react";
+import { ArrowLeftRight, Calculator, CircleUser, Eye, EyeOff, Goal, Landmark, LayoutDashboard, ListFilter, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { Alert, Fab, IconButton, Page, Select, SidebarShell, Stack } from "@twodb/blocks";
+import { Alert, Fab, IconButton, MenuButton, Page, Select, SidebarShell, Stack } from "@twodb/blocks";
 import { useFincal } from "./context.tsx";
-import { PERIODS } from "./lib/period.ts";
+import { PERIODS, periodShortLabel } from "./lib/period.ts";
 
 const groups = [
   { id: "everyday", label: "Everyday", items: [
-    { path: "/home", label: "Home", icon: <LayoutDashboard /> },
-    { path: "", label: "This month", icon: <LayoutDashboard /> },
+    { path: "", label: "Home", icon: <LayoutDashboard /> },
+    { path: "/month", label: "This month", icon: <LayoutDashboard /> },
     { path: "/transactions", label: "Transactions", icon: <ArrowLeftRight /> },
     { path: "/suggestions", label: "Review", icon: <ReceiptText /> },
     { path: "/accounts", label: "Accounts", icon: <WalletCards /> },
@@ -37,7 +37,7 @@ export function Shell({ suffix, above, notice, links, hidden, onHidden, onAdd, c
   const { base, start, members, person, setPerson, openAccount, offline, period, setPeriod } = useFincal();
   const navigate = useNavigate();
   const first = suffix.split("/").filter(Boolean)[0] ?? "";
-  const title = labels[first] ?? "This month";
+  const title = labels[first] ?? "Home";
   useEffect(() => { document.title = `${title} · Fincal`; }, [title]);
   const sections = groups.map((g) => ({ ...g, items: g.items.map((item) => ({ ...item, id: item.path || "/", badge: item.path === "/suggestions" && start.waiting ? start.waiting : undefined })) }));
   const active = sections.flatMap((g) => g.items).filter((item) => item.id !== "/" && suffix.startsWith(item.id)).sort((a, b) => b.id.length - a.id.length)[0]?.id ?? "/";
@@ -55,7 +55,7 @@ export function Shell({ suffix, above, notice, links, hidden, onHidden, onAdd, c
       onSelect: (item) => item.id.startsWith("account:") ? links?.find((l) => `account:${l.id}` === item.id)?.onSelect() : item.id === "account" ? openAccount?.() : go(item.id),
     }}
     way={[{ label: "Fincal", href: base || "/", onOpen: () => go("/") }, { label: title }]}
-    actions={<><Select aria-label="Financial period" value={period} onValueChange={(value) => setPeriod(value as typeof period)} options={PERIODS.map((item) => ({ value: item.value, label: item.label, icon: <CalendarRange /> }))} span="sm" /><IconButton label={hidden ? "Show amounts" : "Hide amounts"} onClick={onHidden}>{hidden ? <EyeOff /> : <Eye />}</IconButton></>}
+    actions={<><MenuButton label="Financial period" variant="ghost" size="sm" items={PERIODS.map((item) => ({ id: item.value, label: periodShortLabel(item.value), onSelect: () => setPeriod(item.value) }))}>{periodShortLabel(period)}</MenuButton><IconButton label={hidden ? "Show amounts" : "Hide amounts"} onClick={onHidden}>{hidden ? <EyeOff /> : <Eye />}</IconButton></>}
   >
     <Stack gap="md">
       {above}

@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router";
 import { useEngage } from "../parts/context.tsx";
-import { useGo } from "../parts/nav.tsx";
+import { useGo } from "../parts/nav.ts";
 import { useThreadActions } from "./data.ts";
 import { ThreadLine } from "./ThreadList.tsx";
 

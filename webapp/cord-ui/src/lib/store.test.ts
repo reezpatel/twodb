@@ -4,11 +4,11 @@ import { HostError } from "@twodb/app-kit/lib";
 import type { MessageInfo } from "../api/cord.ts";
 import { again } from "./again.ts";
 import { BEN, CLEO, Fake, ME } from "./fake.ts";
-import { keyOf, sentState, shownMessages, Store, type NewFile, type Place } from "./store.ts";
+import { sentState, shownMessages, Store, type NewFile } from "./store.ts";
 
 const CHAT = "01MAJCHAT00000000000000001";
 const OTHER = "01MAJCHAT00000000000000002";
-const here: Place = { chat: CHAT, thread: null };
+const here = CHAT;
 const until = async (what: string, is: () => boolean) => {
   for (const end = Date.now() + 3000; !is(); ) {
     if (Date.now() > end) throw new Error(what + " did not happen");
@@ -27,7 +27,7 @@ async function begin(t: TestContext, prepare: (f: Fake) => void = () => {}, more
   s.start();
   await until("the start", () => !!s.state.overview);
   const texts = (p = here) => shownMessages(s.state, p).map((m) => m.message.text);
-  return { f, s, errors, news, texts, part: (p = here) => s.state.parts.get(keyOf(p))! };
+  return { f, s, errors, news, texts, part: (p = here) => s.state.parts.get(p)! };
 }
 
 test("a question while it is being answered is answered once more, and not oftener", async () => {
@@ -159,7 +159,7 @@ test("what was missed without a connection is there afterwards", async (t) => {
   f.offline = false;
   await until("everything", () => texts().length === 2 && s.unreadOf(OTHER) === 1);
   assert.deepEqual(texts(), ["a, changed", "b"]);
-  assert.ok(news.includes("threads"));
+  assert.ok(news.includes("starred"));
   // The server had too much to tell.
   f.add(f.row(CHAT, BEN, "d"), false);
   f.tell("Missed");
@@ -240,27 +240,6 @@ test("also with a mark set by hand, what is further up does not make the others 
   assert.equal(f.of("cord.message.read")[0].number, 5);
 });
 
-test("threads are places of their own", async (t) => {
-  const { f, s, texts, news } = await begin(t);
-  const top = f.write(CHAT, BEN, "top");
-  const thread: Place = { chat: CHAT, thread: top.message.id };
-  await s.open(here);
-  await s.open(thread);
-  s.send(thread, { text: "only there" });
-  s.send(thread, { text: "in both", also: true });
-  assert.deepEqual([texts(), texts(thread)], [["top", "in both"], ["top", "only there", "in both"]]);
-  await until("sending", () => !s.state.waiting.length);
-  await wait(200);
-  assert.deepEqual([texts(), texts(thread)], [["top", "in both"], ["top", "only there", "in both"]]);
-  assert.ok(news.includes("threads"));
-  // The first message is there even if it is far away.
-  for (let i = 0; i < 120; i++) f.add(f.row(CHAT, CLEO, "r" + i, { thread_id: top.message.id }), false);
-  s.state.parts.delete(keyOf(thread));
-  await s.open(thread);
-  await until("the first one", () => s.state.parts.get(keyOf(thread))?.top?.message.text === "top");
-  assert.notEqual(texts(thread)[0], "top");
-});
-
 test("a chat that is gone takes everything of it away", async (t) => {
   const { f, s } = await begin(t);
   await s.open(here);
@@ -275,9 +254,9 @@ test("typing ends by itself, or with the message", async (t) => {
   const { f, s } = await begin(t);
   await s.open(here);
   const who = () => [...(s.state.typing.get(CHAT)?.keys() ?? [])];
-  f.tell({ Typing: { chat: CHAT, thread: null, user: BEN } });
-  f.tell({ Typing: { chat: CHAT, thread: null, user: CLEO } });
-  f.tell({ Typing: { chat: CHAT, thread: null, user: ME } });
+  f.tell({ Typing: { chat: CHAT, user: BEN } });
+  f.tell({ Typing: { chat: CHAT, user: CLEO } });
+  f.tell({ Typing: { chat: CHAT, user: ME } });
   assert.deepEqual(who(), [BEN, CLEO]);
   f.write(CHAT, BEN, "done");
   await until("Ben being done", () => who().join() === CLEO);
@@ -351,7 +330,7 @@ test("a hidden page looks at nothing, and says so, also after connecting again",
   const { f, s } = await begin(t);
   s.look(here);
   const last = () => JSON.stringify(f.of("cord.live.looking").at(-1));
-  const said = (chat: string | null, hidden: boolean) => JSON.stringify({ device: s.device, chat, thread: null, hidden });
+  const said = (chat: string | null, hidden: boolean) => JSON.stringify({ device: s.device, chat, hidden });
   await until("the chat", () => last() === said(CHAT, false));
   s.setVisible(false);
   await until("hidden", () => last() === said(null, true));

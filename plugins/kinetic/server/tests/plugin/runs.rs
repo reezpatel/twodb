@@ -307,7 +307,7 @@ async fn failures_are_told() {
     let told = || t.k.kernel().pushed().into_iter().filter(|p| p.plugin == "kinetic" && p.user == user("ben")).count();
     // Once in an hour.
     assert_eq!(told(), 1);
-    let all = t.who("ben").call(cord_api::ListMessages { chat, thread: None, before: None, after: None, around: None, count: 10 }).await.unwrap().messages;
+    let all = t.who("ben").call(cord_api::ListMessages { chat, before: None, after: None, around: None, count: 10 }).await.unwrap().messages;
     assert_eq!((all.len(), all[0].message.sender_id, all[0].message.text.contains("broken")), (1, user("asha"), true));
     // The 20th switches it off.
     t.start(id, Value::Null).await;

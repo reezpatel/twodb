@@ -168,16 +168,16 @@ function WebhookForm({ workflow, trigger, on, address, onAddress, onChange }: { 
       {s ? (
         <>
           <Field label="Header" error={wrong.error} hint="HMAC with SHA-256 over the body, in hex. GitHub uses X-Hub-Signature-256.">
-            <Input font="mono" value={s.header} disabled={readOnly} onChange={(e) => onChange({ ...on, signed: { ...s, header: e.target.value } })} />
+            <Input value={s.header} disabled={readOnly} onChange={(e) => onChange({ ...on, signed: { ...s, header: e.target.value } })} />
           </Field>
           <Field label="In front of the signature">
-            <Input font="mono" value={s.prefix} disabled={readOnly} onChange={(e) => onChange({ ...on, signed: { ...s, prefix: e.target.value } })} />
+            <Input value={s.prefix} disabled={readOnly} onChange={(e) => onChange({ ...on, signed: { ...s, prefix: e.target.value } })} />
           </Field>
           <CredentialSelect label="Secret" plain value={s.credential} onChange={(id) => onChange({ ...on, signed: { ...s, credential: (id ?? NO_ID) as never } })} hint="The other service has the same one." />
         </>
       ) : null}
       <Field label="Header with the number of a delivery" hint="Optional. If the same number comes twice, only the first one starts a run. GitHub uses X-GitHub-Delivery.">
-        <Input font="mono" value={on.once_by ?? ""} disabled={readOnly} onChange={(e) => onChange({ ...on, once_by: e.target.value || null })} />
+        <Input value={on.once_by ?? ""} disabled={readOnly} onChange={(e) => onChange({ ...on, once_by: e.target.value || null })} />
       </Field>
       {asking ? (
         <AskDialog title="Make a new address?" submit="New address" areas={[]} onDone={onAddress} run={() => host.call("kinetic.webhook.new_address", { workflow: workflow as never, trigger: trigger.id })} onClose={() => setAsking(false)}>

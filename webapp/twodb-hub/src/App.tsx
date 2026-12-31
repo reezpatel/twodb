@@ -3,6 +3,7 @@ import { JobPage } from "./dispatch/JobPage.tsx";
 import { JobsPage } from "./dispatch/JobsPage.tsx";
 import { SignInPage } from "./pages/SignInPage.tsx";
 import { Frame } from "./parts/Frame.tsx";
+import { EngageConnected } from "./parts/EngageConnected.tsx";
 import { PluginPage } from "./parts/PluginPage.tsx";
 import { Shell, Workspace } from "./parts/Shell.tsx";
 import { dialogTabOf } from "./parts/settings.tsx";
@@ -13,6 +14,7 @@ export function App() {
       <Route path="/sign-in" element={<SignInPage />} />
       <Route element={<Shell />}>
         {/* Under a workspace: an app inside the hub (its own routes follow), or one of the hub's old pages, which is the Home with the Settings dialog open. */}
+        <Route path="engage/connected" element={<EngageConnected />} />
         <Route path="w/:workspace/:plugin/*" element={<InWorkspace />} />
         <Route path="w/:workspace" element={<Navigate to="/" replace />} />
         {/* Dispatch is a page of the hub, under the workspace. Ranked above the rest by its fixed segment. */}

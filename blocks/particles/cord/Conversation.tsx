@@ -1,4 +1,4 @@
-import { Bell, BellOff, Ellipsis, Forward, MessageSquareOff, MessagesSquare, Phone, Pin, Star, Trash2, Video, X } from "lucide-react";
+import { BellOff, Ellipsis, Forward, MessageSquareOff, MessagesSquare, Phone, Pin, Star, Trash2, Video, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Banner, Button, ChatThread, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropZone, EmptyState, IconButton, PaneHead, Spacer, Stack, Text, type ChatMessage } from "../../src";
 import { ChatMenu } from "./ChatMenu";
@@ -37,22 +37,6 @@ export function ChatPane({ chat }: { chat: Chat }) {
   return <Conversation key={chat.id} chat={chat} header={header} />;
 }
 
-export function ThreadPane({ chat, thread }: { chat: Chat; thread: string }) {
-  const { toChat, save, toast } = useCord();
-  const follows = !chat.unfollowed?.includes(thread);
-  const close = () => toChat(chat.id);
-  const follow = () => {
-    save(chat.id, { unfollowed: follows ? [...(chat.unfollowed ?? []), thread] : chat.unfollowed?.filter((t) => t !== thread) });
-    toast(follows ? "You are not told about new replies any more" : "You are told about new replies");
-  };
-  const header = (
-    <PaneHead title="Thread" about={chat.title} onBack={close} onClose={close}>
-      <IconButton label={follows ? "Do not follow this thread" : "Follow this thread"} size="lg" onClick={follow}>{follows ? <Bell /> : <BellOff />}</IconButton>
-    </PaneHead>
-  );
-  return <Conversation key={thread} chat={chat} thread={thread} header={header} />;
-}
-
 /** Messages that are only there in one state of the particle. */
 function extra(state: string | null): MessageData[] {
   const mine = { by: ME, day: "Today", time: "09:31" };
@@ -65,18 +49,18 @@ function extra(state: string | null): MessageData[] {
   return [];
 }
 
-/** The messages of a chat or of one of its threads, and the field to write. */
-function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; header: ReactNode }) {
+/** The messages of a chat, and the field to write. */
+function Conversation({ chat, header }: { chat: Chat; header: ReactNode }) {
   const cord = useCord();
-  const { go, react, state, query, setQuery, save, change, draft: saveDraft, toast, toChat } = cord;
-  const key = thread ? `${chat.id}/${thread}` : chat.id;
+  const { go, react, state, query, setQuery, save, change, draft: saveDraft, toast } = cord;
+  const key = chat.id;
   const draft = useDraft(key);
   const field = useRef<HTMLTextAreaElement>(null);
-  const place = thread ? null : state;
+  const place = state;
   const at = query.get("at");
-  const chosenAtFirst = thread ? null : query.get("select");
+  const chosenAtFirst = query.get("select");
   // Where the news began when it was opened.
-  const [opened] = useState(() => (!thread && chat.unread ? chat.newFrom : undefined));
+  const [opened] = useState(() => (chat.unread ? chat.newFrom : undefined));
   const newFrom = place === "unread" ? chat.newFrom : opened;
   const [goTo, setGoTo] = useState<{ key: string; where: "center" | "top"; turn: number }>({ key: newFrom ? "new" : "end", where: "top", turn: 1 });
   const [marked, setMarked] = useState<string>();
@@ -86,7 +70,7 @@ function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; h
   const move = (to: string, where: "center" | "top") => setGoTo((old) => ({ key: to, where, turn: old.turn + 1 }));
 
   // It is seen now.
-  useEffect(() => save(chat.id, (c) => (thread ? { threadNews: { ...c.threadNews, [thread]: 0 } } : { unread: 0, marked: false, mentioned: false })), [chat.id, thread, save]);
+  useEffect(() => save(chat.id, () => ({ unread: 0, marked: false, mentioned: false })), [chat.id, save]);
   useEffect(() => {
     if (place === "unread") move("new", "top");
     else if (place === "failed" || place === "uploading") move("end", "top");
@@ -100,8 +84,6 @@ function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; h
   const jump = (id: string) => {
     const m = chat.messages.find((x) => x.id === id);
     if (!m) return toast("This message is not there any more.", "error");
-    // A thread can quote something from the chat.
-    if (thread && id !== thread && m.thread !== thread) return toChat(chat.id, `?at=${id}`);
     move(id, "center");
     setMarked(id);
   };
@@ -109,8 +91,8 @@ function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; h
     if (at) jump(at);
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each address
 
-  const messages = [...chat.messages.filter((m) => (thread ? m.id === thread || m.thread === thread : !m.thread || m.also)), ...extra(place)];
-  const pins = thread ? [] : chat.messages.filter((m) => m.pinned && !m.deleted);
+  const messages = [...chat.messages, ...extra(place)];
+  const pins = chat.messages.filter((m) => m.pinned && !m.deleted);
   const thisPin = pins[pin % Math.max(1, pins.length)];
   const writeNot = mayNotWrite(chat);
   const chosen = chat.messages.filter((m) => selected.includes(m.id));
@@ -129,11 +111,9 @@ function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; h
   };
   const rows = messages.flatMap((m): ChatMessage[] => {
     const line = (id: string, body: string, notice: true | "new"): ChatMessage => ({ id, authorId: "", time: "", date: m.day, notice, body });
-    const replies = messages.length - 1;
     return [
       ...(m.id === newFrom ? [line("new", "New messages", "new")] : []),
-      shown(cord, chat, m, !!thread),
-      ...(m.id === thread ? [line("replies", !replies ? "No replies yet" : replies === 1 ? "1 reply" : `${replies} replies`, true)] : []),
+      shown(cord, chat, m),
     ];
   });
   const star = () => {
@@ -174,7 +154,7 @@ function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; h
   ) : writeNot ? (
     <Stack align="center" padding="md" divider="top"><Text variant="muted">{writeNot}</Text></Stack>
   ) : (
-    <Composer chat={chat} thread={thread} field={field} onSent={() => move("end", "top")} />
+    <Composer chat={chat} field={field} onSent={() => move("end", "top")} />
   );
   return (
     <DropZone onFiles={(f) => !writeNot && saveDraft(key, { files: [...draft.files, ...asAttachments(f)] })}>
@@ -183,16 +163,16 @@ function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; h
         viewerId={ME}
         conversation={{
           id: key,
-          title: thread ? `the thread in ${chat.title}` : chat.title,
+          title: chat.title,
           members: [...new Set([...chat.members, ...messages.map((m) => m.by)])].map((id) => ({ id, name: nameOf(id), badge: personOf(id)?.agent ? <AgentBadge id={id} /> : undefined })),
           messages: rows,
-          typing: !thread && chat.typing ? typingText(chat.typing.map(firstName)) : undefined,
+          typing: chat.typing ? typingText(chat.typing.map(firstName)) : undefined,
         }}
         header={header}
         banner={banner}
         content={content}
         composer={composer}
-        authors={chat.kind === "group" || !!thread}
+        authors={chat.kind === "group"}
         onMember={(id) => go(`${root}/person/${id}`)}
         goTo={goTo}
         onJump={jump}
@@ -204,7 +184,7 @@ function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; h
         messageTools={(row) => {
           const m = byId(row.id);
           if (!m || !isThere(m)) return null;
-          return <MessageTools cord={cord} chat={chat} m={m} inThread={!!thread} menu={menu === m.id} onMenu={(open) => setMenu(open ? m.id : undefined)} onSelect={() => select(m.id)} onQuote={() => quote(m)} onEdit={() => edit(m)} />;
+          return <MessageTools cord={cord} chat={chat} m={m} menu={menu === m.id} onMenu={(open) => setMenu(open ? m.id : undefined)} onSelect={() => select(m.id)} onQuote={() => quote(m)} onEdit={() => edit(m)} />;
         }}
         onMessageMenu={(id) => {
           const m = byId(id);
@@ -221,7 +201,6 @@ function Conversation({ chat, thread, header }: { chat: Chat; thread?: string; h
 
 export function NothingOpen({ area }: { area: Area }) {
   const { setQuery } = useCord();
-  if (area === "threads") return <EmptyState size="fill" icon={<MessagesSquare />} title="Choose a thread" description="It opens beside its chat." />;
   if (area === "calls") return <EmptyState size="fill" icon={<Phone />} title="Choose a call" description="The chat with this person opens here." />;
   return <EmptyState size="fill" icon={<MessagesSquare />} title="Choose a chat" description="Or write to somebody new." action={<Button variant="secondary" onClick={() => setQuery({ dialog: "new-chat" })}>New chat</Button>} />;
 }

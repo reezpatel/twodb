@@ -301,7 +301,7 @@ fn settings(r: &mut Registrar<Engage>) {
         }
         w.signing_in = Some((q.account, cx.scope().spaces[0]));
         // Not Google, but it comes back the same way.
-        Ok(Begun { id: "state-1".into(), url: format!("{}/google?state=state-1", TRAP.get().unwrap()) })
+        Ok(Begun { id: "state-1".into(), url: format!("{}/google?state=state-1", TRAP.get().unwrap()), app_url: None })
     });
     r.method(async |cx: Cx<Engage>, q: FinishAccount| {
         let mut w = open(&cx)?;

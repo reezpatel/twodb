@@ -88,12 +88,12 @@ await browser(async (b) => {
   await b.cdp("Input.insertText", { text: "- see **this**" });
   await asha.keys("Enter");
   await ben.until("a mention in the list", `/mentions you/.test(${ben.row("Garden plan")}.innerHTML)`);
-  same("saved with the id", (await cleo("cord.message.list", { chat: group, thread: null, count: 1 })).messages[0].message.text, `Hi <@${users.ben}> - see **this**`);
+  same("saved with the id", (await cleo("cord.message.list", { chat: group, count: 1 })).messages[0].message.text, `Hi <@${users.ben}> - see **this**`);
   await ben.openChat("Garden plan");
   await ben.sees("Hi @Ben Okri - see this");
   await ben.write("@all come");
   await asha.sees("@all come");
-  same("everybody", (await cleo("cord.message.list", { chat: group, thread: null, count: 1 })).messages[0].message.text, "<@all> come");
+  same("everybody", (await cleo("cord.message.list", { chat: group, count: 1 })).messages[0].message.text, "<@all> come");
   // A person by the name.
   const name = `${asha.bubble("Hi @Ben Okri")}.querySelector("[data-slot=mention]")`;
   await b.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await asha.point(name)) });
@@ -276,7 +276,7 @@ await browser(async (b) => {
   await asha.untilSame("it is shown", notices, [["Ben", "One", `chat/${direct}`]]);
   await push({ title: "Ben", body: "Two", workspace, chat: direct, number: 901 });
   await asha.untilSame("a newer one takes its place", notices, [["Ben", "Two", `chat/${direct}`]]);
-  await push({ title: "Garden", body: "Three", workspace, chat: group, thread: "01MAJTHREAD000000000000000", number: 7 });
+  await push({ title: "Garden", body: "Three", workspace, chat: group, number: 7 });
   await push({ title: "Ben", body: "Incoming call", workspace, chat: direct, call: "01MAJCALL00000000000000000", ringing: true });
   await asha.untilSame("three", async () => (await notices()).length, 3);
   await push({ done: true, chat: direct, number: 900 });
@@ -286,7 +286,7 @@ await browser(async (b) => {
   await asha.untilSame("it rings no more", async () => (await notices()).map((n) => n[1]), ["Three", "Two"].sort((x, y) => (x === "Two" ? -1 : 1)));
   await push({ done: true, chat: direct, number: 901 });
   await asha.untilSame("the read one goes", async () => (await notices()).map((n) => n[1]), ["Three"]);
-  await push({ done: true, chat: group, thread: "01MAJTHREAD000000000000000", number: 7 });
+  await push({ done: true, chat: group, number: 7 });
   await asha.untilSame("none", notices, []);
   // What cannot be understood is still shown, or the browser takes the permission away.
   await push("not JSON");

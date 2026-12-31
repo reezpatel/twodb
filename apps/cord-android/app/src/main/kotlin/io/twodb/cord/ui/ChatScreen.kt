@@ -35,7 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-/** `/chat/:id` and `/chat/:id/thread/:thread` */
+/** `/chat/:id` */
 @Composable
 fun ChatScreen(route: Route.Talk) {
     val c = cord
@@ -50,7 +50,7 @@ fun ChatScreen(route: Route.Talk) {
     }
     val talk = remember(route.place) { c.talk(route.place) }
     val toasts = LocalToasts.current
-    SideEffect { talk.say = toasts::say; talk.elsewhere = c.nav::go }
+    SideEffect { talk.say = toasts::say }
     LaunchedEffect(talk, route.at) {
         talk.open(route.at)
         // Done once, so coming back to this screen does not jump again.
@@ -93,7 +93,6 @@ private fun Conversation(talk: Talk, chat: ChatInfo, onOver: (Over) -> Unit) {
             menu = { ask = Ask(menu = it) },
             react = { m, e -> Emojis.used(context, e); talk.change { react(m, e) } },
             quote = talk::quote,
-            thread = { c.nav.go(Route.Talk(Place(it.message.chat_id, it.message.thread_id ?: it.message.id))) },
             jump = talk::jump,
             view = { a -> onOver(Over.View(a, nowPart.messages.flatMap { m -> m.attachments.filter { it.isMedia }.map { it to m.message } })) },
             person = { c.nav.go(Route.Who(it)) },
@@ -103,9 +102,8 @@ private fun Conversation(talk: Talk, chat: ChatInfo, onOver: (Over) -> Unit) {
     val chosen = part.messages.filter { it.message.id in s.selected }
     BackHandler(s.selected.isNotEmpty()) { talk.selectNothing() }
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-        if (place.thread == null) ChatHead(chat, known) else ThreadHead(chat, known, part.top, talk)
-        if (place.thread == null) Pins(chat, talk, nameOf, writeNot == null)
-        else if (part.top != null && part.before) Line(Icons.MessagesSquare, "${nameOf(part.top.message.sender_id)}: ${oneLine(part.top, nameOf).ifEmpty { "File" }}", "Go to the first message", { talk.jump(place.thread) })
+        ChatHead(chat, known)
+        Pins(chat, talk, nameOf, writeNot == null)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 part.error != null -> Empty(part.error, icon = Icons.CircleAlert) { TextButton("Try again", talk::toEnd) }
@@ -158,17 +156,6 @@ private fun ChatHead(chat: ChatInfo, known: Known) {
         }
     }
     if (clearing) ClearDialog(chat.id) { clearing = false }
-}
-@Composable
-private fun ThreadHead(chat: ChatInfo, known: Known, top: MessageInfo?, talk: Talk) {
-    val c = cord
-    val doing = rememberDoing()
-    val follows = top?.thread?.follows == true
-    Head("Thread", about = title(chat, c.store.me, known), onBack = { c.nav.back() }) {
-        if (top != null) IconButton(if (follows) "Do not follow this thread" else "Follow this thread", if (follows) Icons.Bell else Icons.BellOff, {
-            doing.run(if (follows) "You are not told about new replies any more" else "You are told about new replies") { followThread(talk.place.thread!!, !follows) }
-        })
-    }
 }
 
 /** One line above the messages that leads somewhere. */
@@ -269,7 +256,7 @@ private fun Messages(talk: Talk, chat: ChatInfo, known: Known, part: Loaded, s: 
     }
 
     val pinned = remember(chat.pins) { chat.pins.map { it.id }.toSet() }
-    val around = remember(chat.group, place.thread, writes) { Around(chat.group || place.thread != null, place.thread != null, writes) }
+    val around = remember(chat.group, writes) { Around(chat.group, writes) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().semantics { contentDescription = "Messages" }, state, PaddingValues(vertical = 8.dp), reverseLayout = true) {
             itemsIndexed(list, { _, e -> e.key }, { _, e -> e::class }) { _, e ->
@@ -277,19 +264,18 @@ private fun Messages(talk: Talk, chat: ChatInfo, known: Known, part: Loaded, s: 
                     is DayEntry -> Divider(show.day(e.day))
                     NewEntry -> Divider("New messages", new = true)
                     is NoticeEntry -> Divider(noticeText(e.info.message, store.me, store::nameOf))
-                    is MessageEntry -> Column {
+                    is MessageEntry -> {
                         val m = e.info.message
                         Bubble(e.info, e.first, around, if (m.sender_id == store.me) sentState(m, chat, known.people) else null, m.id in pinned, s.marked == m.id, s.selected.isNotEmpty(), m.id in s.selected, show, actions)
-                        if (m.id == place.thread) Divider(repliesText(e.info.thread?.replies ?: 0))
                     }
                 }
             }
         }
-        val low = if (place.thread == null) (chat.mine?.cleared ?: 0) + 1 else part.top?.message?.number ?: 1
+        val low = (chat.mine?.cleared ?: 0) + 1
         val high = maxOf(chat.last?.message?.number ?: 0, part.messages.lastOrNull { it.message.number != null }?.message?.number ?: 0)
         if (high - low > 100) ScrollBar(state, { i -> numberFrom(nowList, i) }, low, high, { n -> nowPart.messages.lastOrNull { (it.message.number ?: Long.MAX_VALUE) <= n }?.let { show.short(it.message.sent_at) }.orEmpty() }, talk::pull, Modifier.align(Alignment.CenterEnd))
         val away by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 3 || nowPart.after } }
-        val news = if (place.thread == null) chat.unread else part.top?.thread?.unread ?: 0
+        val news = chat.unread
         androidx.compose.animation.AnimatedVisibility(away, Modifier.align(Alignment.BottomEnd).padding(12.dp), fadeIn(), fadeOut()) {
             Box {
                 IconButton(if (news > 0) "To the newest message, $news new" else "To the newest message", Icons.ArrowDown, { if (part.after) talk.toEnd() else scope.launch { if (state.firstVisibleItemIndex > 40) state.scrollToItem(40); state.animateScrollToItem(0) } }, Modifier.background(look.level4, CircleShape).border(1.dp, look.outline, CircleShape))

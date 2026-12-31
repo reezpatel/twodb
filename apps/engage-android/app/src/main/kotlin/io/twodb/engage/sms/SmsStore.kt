@@ -73,7 +73,12 @@ class SmsStore(private val context: Context) {
         for (id in ids) all.update(ContentUris.withAppendedId(Sms.CONTENT_URI, id), ContentValues().apply { put(Sms.READ, 1); put(Sms.SEEN, 1) }, null, null)
     }
     /** The one that was taken over with this time and text. */
-    fun delete(incoming: Boolean, at: Long, body: String) {
+    fun delete(incoming: Boolean, at: Long, body: String, multimedia: Boolean = false) {
+        if (multimedia) {
+            val box = if (incoming) "${Mms.MESSAGE_BOX} = ${Mms.MESSAGE_BOX_INBOX}" else "${Mms.MESSAGE_BOX} <> ${Mms.MESSAGE_BOX_INBOX}"
+            all.delete(Mms.CONTENT_URI, "${Mms.DATE} = ? AND $box", arrayOf("${at / 1000}"))
+            return
+        }
         val types = if (incoming) "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX}" else "${Sms.TYPE} <> ${Sms.MESSAGE_TYPE_INBOX}"
         all.delete(Sms.CONTENT_URI, "${Sms.DATE} = ? AND ${Sms.BODY} = ? AND $types", arrayOf("$at", body))
     }

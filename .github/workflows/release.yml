@@ -2,7 +2,7 @@ name: Release
 
 # A push to main tests what it affects. A tag vX.Y.Z tests and builds what has changed since the last release, and publishes
 # - ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z, always. If nothing of it has changed, it is the image of that release.
-# - only if they have changed, beside the release: decode-X.Y.Z.apk, fincal-X.Y.Z.apk, twodrive-X.Y.Z.apk, membrain-X.Y.Z.apk, keeper-X.Y.Z.apk, unpack-X.Y.Z.apk (all signed, ARM64),
+# - only if they have changed, beside the release: decode-X.Y.Z.apk, engage-X.Y.Z.apk, cord-X.Y.Z.apk, fincal-X.Y.Z.apk, twodrive-X.Y.Z.apk, membrain-X.Y.Z.apk, keeper-X.Y.Z.apk, unpack-X.Y.Z.apk (all signed, ARM64),
 #   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac, decode-X.Y.Z-aarch64-darwin.zip (the app for the Mac, with its worker).
 # `affected.py` says what a change affects. It is built while the tests run, but published only after they passed.
 # Started by hand, it tests everything and publishes nothing.
@@ -37,6 +37,7 @@ jobs:
     outputs:
       tests: ${{ steps.plan.outputs.tests }}
       build: ${{ steps.plan.outputs.build }}
+      checks: ${{ steps.plan.outputs.checks }}
       images: ${{ steps.plan.outputs.images }}
       last: ${{ steps.plan.outputs.last }}
       mac: ${{ steps.plan.outputs.mac }}
@@ -79,10 +80,15 @@ jobs:
           python3 .github/affected.py HEAD $release > build.json
           python3 .github/affected.py HEAD $worker > worker.json
           python3 .github/affected.py HEAD $mac > mac.json
-          build='[]'; if [ "$GITHUB_REF_TYPE" = tag ] && [ "$EVENT" = push ]; then build=$(jq -c --slurpfile w worker.json '.build + [$w[0].build[] | select(. == "worker")] | unique' build.json); fi
+          build='[]'; checks='[]'
+          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$EVENT" = push ]; then
+            checks=$(jq -c '.build | map(select(. == "engage" or . == "cord"))' tests.json)
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$EVENT" = push ]; then build=$(jq -c --slurpfile w worker.json '.build + [$w[0].build[] | select(. == "worker")] | unique' build.json); fi
           {
             echo "tests=$(jq -c .tests tests.json)"
             echo "build=$build"
+            echo "checks=$checks"
             echo "images=$(jq -c '[{ part: "server", file: "Dockerfile" }, { part: "worker", file: "crates/twodb-worker/docker/Dockerfile" }] | map(select(.part | IN($b[])))' --argjson b "$build" -n)"
             echo "last=${version#v}"
             # The app has the worker in it.
@@ -546,7 +552,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-
   # Fincal uses the same Tauri toolchain and signing key, but has its own release artifact.
   fincal-android:
     needs: plan
@@ -605,8 +610,258 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  engage-android:
+    # Native Kotlin/Compose, not the Tauri apps. Main runs only its checks; a tag also builds and signs.
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.build), 'engage') || contains(fromJSON(needs.plan.outputs.checks), 'engage')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;30.0.16248370"
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/engage-android/rust
+          shared-key: engage-android
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Check Kotlin and Compose
+        working-directory: apps/engage-android
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+      - name: Derive the Android version
+        if: github.ref_type == 'tag'
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re
+
+          tag = os.environ["TAG"]
+          match = re.fullmatch(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", tag)
+          if not match:
+              raise SystemExit(f"Engage requires a plain vMAJOR.MINOR.PATCH tag, got {tag!r}")
+          major, minor, patch = map(int, match.groups())
+          # Multiplication before addition makes this strictly increase with semver.
+          # Python integers cannot overflow; reject what Android itself cannot install.
+          code = major * 1_000_000 + minor * 1_000 + patch
+          if not 1 <= code <= 2_099_999_999 or minor > 999 or patch > 999:
+              raise SystemExit(f"{tag} has no monotonic Android versionCode in the supported range")
+          print(f"name={major}.{minor}.{patch}")
+          print(f"code={code}")
+          PY
+      - name: Prepare the signing key
+        if: github.ref_type == 'tag'
+        id: signing
+        env:
+          ENGAGE_SSH_KEY: ${{ secrets.ENGAGE_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ENGAGE_SSH_KEY:?The existing Engage signing identity is required}"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends age
+          work="$RUNNER_TEMP/engage-signing"
+          identity="$RUNNER_TEMP/engage-signing-identity"
+          mkdir -m 700 "$work"
+          trap 'rm -rf "$work" "$identity" "$RUNNER_TEMP/engage-signing.tar"' EXIT
+          printf '%s\n' "$ENGAGE_SSH_KEY" > "$identity"
+          age -d -i "$identity" archived-v3/apps/engage-android/signing/engage-signing.tar.age > "$RUNNER_TEMP/engage-signing.tar"
+          python3 apps/engage-android/scripts/prepare-signing.py "$RUNNER_TEMP/engage-signing.tar" "$work" "$GITHUB_ENV"
+          keytool -list -keystore "$work/engage.jks" -storepass "$ENGAGE_KEYSTORE_PASSWORD" -alias "$ENGAGE_KEY_ALIAS" >/dev/null
+          keytool -list -v -keystore "$work/engage.jks" -storepass "$ENGAGE_KEYSTORE_PASSWORD" -alias "$ENGAGE_KEY_ALIAS" > "$RUNNER_TEMP/engage-certificate.txt"
+          expected=$(sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' "$RUNNER_TEMP/engage-certificate.txt" | head -n 1)
+          test -n "$expected"
+          echo "certificate=$(tr -d ':' <<< "$expected" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - name: Build the signed ARM64 release
+        if: github.ref_type == 'tag'
+        working-directory: apps/engage-android
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          : "${ENGAGE_KEYSTORE:?Engage signing was not prepared}"
+          : "${ENGAGE_KEYSTORE_PASSWORD:?Engage signing was not prepared}"
+          : "${ENGAGE_KEY_ALIAS:?Engage signing was not prepared}"
+          : "${ENGAGE_KEY_PASSWORD:?Engage signing was not prepared}"
+          ./gradlew --no-daemon assembleRelease "-PversionName=$VERSION_NAME" "-PversionCode=$VERSION_CODE"
+      - name: Verify and name the APK
+        if: github.ref_type == 'tag'
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          EXPECTED_CERTIFICATE: ${{ steps.signing.outputs.certificate }}
+        run: |
+          set -euo pipefail
+          built="apps/engage-android/app/build/outputs/apk/release/app-release.apk"
+          out="engage-$VERSION_NAME.apk"
+          test -f "$built"
+          test ! -e "$out"
+          cp "$built" "$out"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/zipalign" -c -P 16 4 "$out"
+          "$tools/apksigner" verify --verbose --print-certs "$out" > "$RUNNER_TEMP/engage-signature.txt"
+          signer=$(sed -n "s/^Signer #1 certificate SHA-256 digest: //p" "$RUNNER_TEMP/engage-signature.txt")
+          test -n "$signer"
+          if [ "$signer" != "$EXPECTED_CERTIFICATE" ]; then
+            echo "::error title=Engage signing::The APK signer does not match ENGAGE_KEY_ALIAS"
+            exit 1
+          fi
+          echo "Verified Engage signing certificate: SHA-256 $signer"
+          "$tools/aapt" dump badging "$out" > "$RUNNER_TEMP/engage-badging.txt"
+          head -n 1 "$RUNNER_TEMP/engage-badging.txt"
+          head -n 1 "$RUNNER_TEMP/engage-badging.txt" | grep -F "package: name='io.twodb.engage' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          libraries=$(unzip -Z1 "$out" | grep '^lib/' || true)
+          test -n "$libraries"
+          printf '%s\n' "$libraries"
+          if ! grep -Fxq 'lib/arm64-v8a/libtwodb_engage.so' <<< "$libraries" || grep -Ev '^lib/arm64-v8a/' <<< "$libraries"; then
+            echo "::error title=Engage APK::The APK must contain only the ARM64 Engage native bridge"
+            exit 1
+          fi
+          native="$RUNNER_TEMP/engage-native"
+          mkdir -m 700 "$native"
+          unzip -q "$out" 'lib/arm64-v8a/libtwodb_engage.so' -d "$native"
+          test -s "$native/lib/arm64-v8a/libtwodb_engage.so"
+          file "$native/lib/arm64-v8a/libtwodb_engage.so" | grep -E 'ELF 64-bit.*ARM aarch64'
+          trap 'rm -rf "$native"' EXIT
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: release-engage
+          path: engage-*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  cord-android:
+    # Native Kotlin/Compose, not the Tauri apps. Main runs only its checks; a tag also builds and signs.
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.build), 'cord') || contains(fromJSON(needs.plan.outputs.checks), 'cord')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;30.0.16248370"
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/cord-android/rust
+          shared-key: cord-android
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Check Kotlin and Compose
+        working-directory: apps/cord-android
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+      - name: Derive the Android version
+        if: github.ref_type == 'tag'
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re
+
+          tag = os.environ["TAG"]
+          match = re.fullmatch(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", tag)
+          if not match:
+              raise SystemExit(f"Cord requires a plain vMAJOR.MINOR.PATCH tag, got {tag!r}")
+          major, minor, patch = map(int, match.groups())
+          code = major * 1_000_000 + minor * 1_000 + patch
+          if not 1 <= code <= 2_099_999_999 or minor > 999 or patch > 999:
+              raise SystemExit(f"{tag} has no monotonic Android versionCode in the supported range")
+          print(f"name={major}.{minor}.{patch}")
+          print(f"code={code}")
+          PY
+      - name: Build the signed ARM64 release
+        if: github.ref_type == 'tag'
+        working-directory: apps/cord-android
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CORD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CORD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CORD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE:?The Android keystore is required}"
+          : "${CORD_KEYSTORE_PASSWORD:?The Android keystore password is required}"
+          : "${CORD_KEY_PASSWORD:?The Android key password is required}"
+          : "${CORD_KEY_ALIAS:?The Android key alias is required}"
+          key="$RUNNER_TEMP/cord-release.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          export CORD_KEYSTORE="$key"
+          ./gradlew --no-daemon assembleRelease "-PversionName=$VERSION_NAME" "-PversionCode=$VERSION_CODE"
+      - name: Verify and name the APK
+        if: github.ref_type == 'tag'
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          built="apps/cord-android/app/build/outputs/apk/release/app-release.apk"
+          out="cord-$VERSION_NAME.apk"
+          test -f "$built"
+          test ! -e "$out"
+          cp "$built" "$out"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/zipalign" -c -P 16 4 "$out"
+          "$tools/apksigner" verify --verbose --print-certs "$out"
+          "$tools/aapt" dump badging "$out" > "$RUNNER_TEMP/cord-badging.txt"
+          head -n 1 "$RUNNER_TEMP/cord-badging.txt"
+          head -n 1 "$RUNNER_TEMP/cord-badging.txt" | grep -F "package: name='io.twodb.cord' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          libraries=$(unzip -Z1 "$out" | grep '^lib/' || true)
+          test -n "$libraries"
+          printf '%s\n' "$libraries"
+          if ! grep -Fxq 'lib/arm64-v8a/libtwodb_cord.so' <<< "$libraries" || grep -Ev '^lib/arm64-v8a/' <<< "$libraries"; then
+            echo "::error title=Cord APK::The APK must contain only the ARM64 Cord native bridge"
+            exit 1
+          fi
+          native="$RUNNER_TEMP/cord-native"
+          mkdir -m 700 "$native"
+          trap 'rm -rf "$native"' EXIT
+          unzip -q "$out" 'lib/arm64-v8a/libtwodb_cord.so' -d "$native"
+          test -s "$native/lib/arm64-v8a/libtwodb_cord.so"
+          file "$native/lib/arm64-v8a/libtwodb_cord.so" | grep -E 'ELF 64-bit.*ARM aarch64'
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: release-cord
+          path: cord-*.apk
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: [plan, test, image, worker, unpack-android, keeper-android, android, fincal-android, twodrive-android, membrain-android]
+    needs: [plan, test, image, worker, unpack-android, keeper-android, android, fincal-android, twodrive-android, membrain-android, engage-android, cord-android]
     # What had nothing to do was skipped.
     if: github.ref_type == 'tag' && github.event_name == 'push' && !failure() && !cancelled()
     runs-on: ubuntu-latest

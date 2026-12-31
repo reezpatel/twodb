@@ -63,6 +63,7 @@ class ResultReceiver : BroadcastReceiver() {
                 val status = if (intent.action == SmsWork.DELIVERED) SmsWork.statusOf(intent.getByteArrayExtra("pdu"), intent.getStringExtra("format")) else null
                 work(context) { app -> app.sms.result(intent.action!!, data, code, status); Background.send(app) }
             }
+            SmsWork.MMS_SENT -> work(context) { app -> app.sms.mmsResult(data, code); Background.send(app) }
             SmsWork.FETCHED -> work(context) { app -> if (app.sms.fetched(data.schemeSpecificPart.toLongOrNull() ?: 0, code)) app.smsCame(null, "", System.currentTimeMillis()) else app.notifier.mmsWaits() }
         }
     }

@@ -255,6 +255,8 @@ export type BeginAccount = {
 };
 
 export type Begun = {
+  /** The signed-in callback to open directly when `from_app` is true. It contains no credentials. */
+  app_url: string | null;
   id: string;
   url: string;
 };

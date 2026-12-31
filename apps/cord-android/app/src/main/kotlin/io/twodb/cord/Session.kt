@@ -10,10 +10,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 
-/** Which screen, with the addresses of the web app, such as `/chat/01K8../thread/01K9..`. */
+/** Which screen, with the addresses of the web app, such as `/chat/01K8..`. */
 sealed interface Route {
     data object Chats : Route
-    data object Threads : Route
     data object Settings : Route
     data object Starred : Route
     data class Search(val text: String = "", val chat: String? = null, val by: String? = null) : Route
@@ -27,14 +26,13 @@ sealed interface Route {
 
     val path: String get() = when (this) {
         Chats -> "/"
-        Threads -> "/threads"
         Settings -> "/settings"
         Starred -> "/starred"
         NewChat -> "/new"
         AddServer -> "/server"
         is NewGroup -> if (chat == null) "/group" else "/chat/$chat/add"
         is Search -> "/search?text=${Uri.encode(text)}" + (chat?.let { "&chat=$it" } ?: "") + (by?.let { "&by=$it" } ?: "")
-        is Talk -> "/chat/${place.chat}" + (place.thread?.let { "/thread/$it" } ?: "") + (at?.let { "?at=$it" } ?: "")
+        is Talk -> "/chat/${place.chat}" + (at?.let { "?at=$it" } ?: "")
         is Info -> "/chat/$chat/info"
         is Who -> "/person/$id"
     }
@@ -47,7 +45,6 @@ sealed interface Route {
             val p = u.pathSegments
             return when {
                 p.isEmpty() -> Chats
-                p == listOf("threads") -> Threads
                 p == listOf("settings") -> Settings
                 p == listOf("starred") -> Starred
                 p == listOf("new") -> NewChat
@@ -61,7 +58,6 @@ sealed interface Route {
                         p.size == 2 -> Talk(Place(chat), id(query("at")))
                         p.size == 3 && p[2] == "info" -> Info(chat)
                         p.size == 3 && p[2] == "add" -> NewGroup(chat)
-                        p.size == 4 && p[2] == "thread" -> id(p[3])?.let { Talk(Place(chat, it), id(query("at"))) }
                         else -> null
                     }
                 }
@@ -74,8 +70,8 @@ sealed interface Route {
             if (link.scheme != "https" && link.scheme != "http" || path != "/cord" && !path.startsWith("/cord/")) return null
             return of(path.removePrefix("/cord").ifEmpty { "/" } + (link.encodedQuery?.let { "?$it" } ?: ""))
         }
-        /** Where a message is to be seen: in the chat, or in its thread. */
-        fun to(m: Message) = Talk(Place(m.chat_id, m.thread_id.takeIf { !m.also_in_chat }), m.id)
+        /** Where a message is to be seen. */
+        fun to(m: Message) = Talk(Place(m.chat_id), m.id)
     }
 }
 
@@ -86,7 +82,7 @@ class Nav {
     fun go(r: Route) = stack.update { s ->
         when {
             // The main places have nothing below them.
-            r is Route.Chats || r is Route.Threads || r is Route.Settings -> if (r == Route.Chats) listOf(r) else listOf(Route.Chats, r)
+            r is Route.Chats || r is Route.Settings -> if (r == Route.Chats) listOf(r) else listOf(Route.Chats, r)
             // The same place again, e.g. from a quote: only somewhere else in it.
             r is Route.Talk && (s.last() as? Route.Talk)?.place == r.place -> s.dropLast(1) + r
             else -> s + r

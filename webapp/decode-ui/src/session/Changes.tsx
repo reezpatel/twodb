@@ -46,7 +46,7 @@ export function ChangesPanel({ worker, session }: PanelProps) {
   return (
     <Panel>
       <Stack direction="row" gap="sm" align="center">
-        <Text variant="mono" truncate>{d.branch ?? "No branch"}</Text>
+        <Text truncate>{d.branch ?? "No branch"}</Text>
         {d.ahead ? <Chip readOnly size="sm">{d.ahead === 1 ? "1 commit" : `${d.ahead} commits`} not pushed</Chip> : null}
         {d.behind ? <Chip readOnly size="sm" tone="warning">{d.behind} behind</Chip> : null}
         <Spacer />
@@ -63,7 +63,7 @@ export function ChangesPanel({ worker, session }: PanelProps) {
                 {commands ? <Checkbox aria-label={`Commit ${f.path}`} checked={!out.has(f.path)} onCheckedChange={(on) => setOut((o) => { const n = new Set(o); if (on) n.delete(f.path); else n.add(f.path); return n; })} /> : null}
                 <Stack grow>
                   <Button variant="subtle" size="field" width="full" align="start" title={f.path} aria-label={f.path} aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? undefined : f.path)}>
-                    <Text as="span" variant="mono" truncate>{nameOf(f.path)}</Text>
+                    <Text as="span" truncate>{nameOf(f.path)}</Text>
                     <Text as="span" variant="hint" truncate>{f.from ? `before ${f.from}` : f.path.split("/").slice(0, -1).join("/")}</Text>
                   </Button>
                 </Stack>

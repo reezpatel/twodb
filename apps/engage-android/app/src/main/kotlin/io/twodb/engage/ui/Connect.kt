@@ -24,8 +24,8 @@ fun rememberGoogle(): (Account?, String?, Boolean?, Boolean?) -> Unit {
             busy = true
             c.act {
                 try {
-                    val begun = askIn<Begun>(space ?: usualSpace(), "engage.account.begin", "provider" to js("gmail"), "account" to js(account?.id), "from_app" to js(false), "calendars" to js(calendars), "contacts" to js(contacts))
-                    c.say(if (openBrowser(context, begun.url)) "Go on in your browser, where you have to be signed in to TwoDB as well. The account then comes here by itself." else "This phone has no browser.")
+                    val begun = askIn<Begun>(space ?: usualSpace(), "engage.account.begin", "provider" to js("gmail"), "account" to js(account?.id), "from_app" to js(true), "calendars" to js(calendars), "contacts" to js(contacts))
+                    c.say(if (openBrowser(context, begun.app_url ?: begun.url)) "Go on in your browser, where you have to be signed in to TwoDB as well. The account then comes here by itself." else "This phone has no browser.")
                 } finally { busy = false }
             }
         }

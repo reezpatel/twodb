@@ -59,15 +59,13 @@ impl Known {
         let here: Vec<_> = self.messages.iter().filter(|m| m.chat_id == chat).collect();
         let mut r = write(self.me, chat, &self.text(dice, n));
         if !here.is_empty() {
-            r.message.thread_id = dice.some(3, |d| { let m = d.one(&here); m.thread_id.unwrap_or(m.id) });
-            r.message.also_in_chat = r.message.thread_id.is_some() && dice.roll(3) == 0;
             r.message.quote_id = dice.some(5, |d| d.one(&here).id);
         }
         r
     }
     /// Something that a person could do, in an app or on the web.
     pub fn edit(&self, dice: &mut Dice, n: &str) -> (&'static str, Json) {
-        match dice.roll(32) {
+        match dice.roll(30) {
             0 => call(CreateGroup { id: Id::new(), title: format!("Group {n}"), members: vec![self.person(dice), self.person(dice)] }),
             1 => call(OpenDirect { user: self.person(dice) }),
             2 if !self.chats.is_empty() => {
@@ -94,13 +92,9 @@ impl Known {
             25 => call(Forward { key: n.into(), messages: vec![self.message(dice), self.message(dice)], to: vec![self.chat(dice)] }),
             26 | 27 => {
                 let number = dice.roll(60) as i64;
-                match self.messages.iter().find(|m| m.thread_id.is_some()).filter(|_| dice.roll(3) == 0) {
-                    Some(m) => call(MarkRead { chat: m.chat_id, thread: m.thread_id, number }),
-                    None => call(MarkRead { chat: self.chat(dice), thread: None, number }),
-                }
+                call(MarkRead { chat: self.chat(dice), number })
             }
-            28 | 29 => call(FollowThread { message: self.message(dice), on: dice.roll(3) > 0 }),
-            30 => call(SavePerson { about: format!("about {n}"), picture: None }),
+            28 => call(SavePerson { about: format!("about {n}"), picture: None }),
             _ => {
                 let quiet = dice.some(3, |_| "22:00".to_string());
                 call(SavePreference { preference: PreferenceRow { receipts: dice.roll(4) > 0, quiet_to: quiet.as_ref().map(|_| "07:00".into()), quiet_from: quiet, ..cord_core::people::standard(self.me) } })
@@ -110,14 +104,12 @@ impl Known {
     fn question(&self, dice: &mut Dice) -> (&'static str, Json) {
         let count = *dice.one(&[0, 1, 3, 10, 200]);
         let number = |dice: &mut Dice| dice.some(3, |d| d.roll(60) as i64);
-        match dice.roll(14) {
+        match dice.roll(13) {
             0 => call(Start {}),
             1 => call(GetChat { id: self.chat(dice) }),
             2..=6 => {
                 let chat = self.chat(dice);
-                let m = self.messages.iter().filter(|m| m.chat_id == chat).collect::<Vec<_>>();
-                let thread = if m.is_empty() { None } else { dice.some(3, |d| { let m = d.one(&m); m.thread_id.unwrap_or(m.id) }) };
-                call(ListMessages { chat, thread, before: number(dice), after: number(dice), around: dice.some(4, |d| self.message(d)), count })
+                call(ListMessages { chat, before: number(dice), after: number(dice), around: dice.some(4, |d| self.message(d)), count })
             }
             7 => call(ListMedia { chat: self.chat(dice), kind: dice.one(&["links", "pictures", "files", "all"]).to_string(), after: None, count }),
             8 => call(ListStarred { after: None, count }),
@@ -125,8 +117,7 @@ impl Known {
                 let text = dice.one(&["milk", "hoher", "red wi*", "", "a.example", "nothing", "bread"]).to_string();
                 call(Search { text, chat: dice.some(3, |d| self.chat(d)), sender: dice.some(3, |d| self.person(d)), after: None, count })
             }
-            11 => call(ListThreads { unread: dice.roll(2) == 0, after: None, count }),
-            12 => call(GetReceipts { message: self.message(dice) }),
+            11 => call(GetReceipts { message: self.message(dice) }),
             _ => call(ListCalls { missed: false, after: None, count }),
         }
     }

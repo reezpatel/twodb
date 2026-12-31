@@ -163,13 +163,16 @@ class WordsTest {
         val to = readMailto("MAILTO:a+1@x.com,b%40x.com,nobody?subject=Hi%20you&cc=c@x.com&body=1%0D%0A2&to=%ZZ&attach=/etc/passwd")
         assertEquals(Start(listOf(p("a+1@x.com"), p("b@x.com")), listOf(p("c@x.com")), emptyList(), "Hi you", "1\n2"), to)
     }
-    private fun wish(i: Intent) = wishOf(i, "io.twodb.engage") { it.scheme == "twodb-engage" }
+    private fun wish(i: Intent) = wishOf(i, "io.twodb.engage") { it.scheme == "twodb-engage" && it.host == "signed-in" }
     @Test fun whatOtherAppsAskFor() {
         fun view(u: String, a: String = Intent.ACTION_VIEW) = Intent(a, Uri.parse(u))
         assertEquals("a@x.com", (wish(view("mailto:a@x.com?subject=Hi", Intent.ACTION_SENDTO)) as Wish.Write).what.start.recipients.single().address)
         assertEquals(Wish.Open(null, Route.SmsNew("+49170, 0171", "Hi you")), wish(view("smsto:+49 170;0171?body=Hi%20you", Intent.ACTION_SENDTO)))
         assertEquals("Later", (wish(view("sms:123").putExtra("sms_body", "Later")) as Wish.Open).route.let { (it as Route.SmsNew).text })
         assertTrue(wish(view("twodb-engage://signed-in?code=1")) is Wish.SignedIn); assertTrue(wish(view("https://a.example/engage/mail/inbox")) is Wish.Link); assertNull(wish(view("https://a.example/cord/x"))); assertNull(wish(view("file:///data/x")))
+        assertEquals(Wish.GmailConnected(MAIL_ACCOUNT), wish(view("twodb-engage://gmail-connected?account=$MAIL_ACCOUNT")))
+        assertNull(wish(view("twodb-engage://gmail-connected?account=javascript%3Aalert(1)")))
+        assertNull(wish(view("twodb-engage://gmail-connected?account=$MAIL_ACCOUNT&code=secret")))
         val own = Uri.parse("content://io.twodb.engage.files/x"); val other = Uri.parse("content://media/1"); val hidden = Uri.parse("content://0@io.twodb.engage.files/x")
         val send = Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(own, other, hidden, Uri.parse("file:///data/data/io.twodb.engage/x"))).putExtra(Intent.EXTRA_TEXT, "See").putExtra(Intent.EXTRA_SUBJECT, "S").putExtra(Intent.EXTRA_EMAIL, arrayOf("a@x.com", "x"))
         val w = (wish(send) as Wish.Write).what

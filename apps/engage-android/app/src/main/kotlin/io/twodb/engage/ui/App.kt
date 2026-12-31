@@ -165,16 +165,24 @@ private fun SideMenu(top: Route, onClose: () -> Unit) {
         Text(names[c.w.home.id] ?: "Engage", Modifier.padding(12.dp, 10.dp), style = MaterialTheme.typography.titleLarge)
         if (top is Route.Days) CalendarMenu() else {
             val now = top as? Route.Mail
-            for ((v, name) in VIEWS) MenuRow(name, VIEW_ICONS[v], now?.view == v && now.label == null, if (v == "inbox") start.unreadMail(now?.account) else 0) { to(Route.Mail(v, now?.account)) }
-            if (start.accounts.size > 1) {
-                MenuTitle("Accounts")
-                val view = now?.view?.takeIf { it != "drafts" } ?: "inbox"
-                MenuRow("All accounts", Icons.Mails, now != null && now.account == null && now.view != "drafts") { to(Route.Mail(view, null, now?.label)) }
-                for (a in start.accounts) MenuRow(a.name, null, now?.account == a.id, start.unreadMail(a.id), a.color) { to(Route.Mail(view, a.id, now?.label)) }
+            val sms = top as? Route.SmsList
+            if (sms != null) {
+                MenuTitle("My messages")
+                for ((v, name) in SMS_VIEWS) MenuRow(name, null, sms.view == v && sms.label == null) { to(Route.SmsList(v, sms.label)) }
+            } else {
+                for ((v, name) in VIEWS) MenuRow(name, VIEW_ICONS[v], now?.view == v && now.label == null, if (v == "inbox") start.unreadMail(now?.account) else 0) { to(Route.Mail(v, now?.account)) }
+                if (start.accounts.size > 1) {
+                    MenuTitle("Accounts")
+                    val view = now?.view?.takeIf { it != "drafts" } ?: "inbox"
+                    MenuRow("All accounts", Icons.Mails, now != null && now.account == null && now.view != "drafts") { to(Route.Mail(view, null, now?.label)) }
+                    for (a in start.accounts) MenuRow(a.name, null, now?.account == a.id, start.unreadMail(a.id), a.color) { to(Route.Mail(view, a.id, now?.label)) }
+                }
             }
             if (start.labels.isNotEmpty()) {
                 MenuTitle("Labels")
-                for ((l, depth) in remember(start.labels) { tree(start.labels) }) MenuRow(l.name, null, now?.label == l.id, 0, l.color, depth) { to(Route.Mail("all", now?.account, l.id)) }
+                for ((l, depth) in remember(start.labels) { tree(start.labels) }) MenuRow(l.name, null, if (sms != null) sms.label == l.id else now?.label == l.id, 0, l.color, depth) {
+                    to(if (sms != null) Route.SmsList(sms.view, l.id) else Route.Mail("all", now?.account, l.id))
+                }
             }
         }
         if (known.spaces.size > 1) SpacesMenu(known)

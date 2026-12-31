@@ -47,5 +47,5 @@ pub fn register(r: &mut Registrar<Cord>) {
             $(r.check(|tx, c: &Change<$row>| <$row>::check(&Store(tx), c.old.as_ref(), c.new.as_ref()));)*
         };
     }
-    check! { PersonRow ChatRow MemberRow MessageRow ReactionRow AttachmentRow PinRow ReceiptRow MyChatRow MyThreadRow StarRow PreferenceRow CallRow }
+    check! { PersonRow ChatRow MemberRow MessageRow ReactionRow AttachmentRow PinRow ReceiptRow MyChatRow StarRow PreferenceRow CallRow }
 }

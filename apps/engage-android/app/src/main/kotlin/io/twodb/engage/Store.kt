@@ -16,7 +16,7 @@ val TABLES: Map<String, Area> = mapOf(
     Area.Mail to listOf("thread", "thread_label", "message", "message_body", "attachment", "draft", "draft_file"),
     Area.Calendar to listOf("calendar", "calendar_member", "event"),
     Area.Contacts to listOf("contact", "contact_value", "contact_group", "contact_in_group"),
-    Area.Sms to listOf("sms_line", "sms_thread", "sms", "sms_file"),
+    Area.Sms to listOf("sms_line", "sms_thread", "sms_thread_label", "sms", "sms_file"),
     Area.Settings to listOf("account", "identity", "label", "rule", "sender", "preference"),
 ).flatMap { (a, all) -> all.map { "engage__$it" to a } }.toMap()
 
@@ -75,6 +75,9 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
     fun again() { scope.launch { overview(); syncNow() } }
     /** Something that no table says has changed, such as the selected spaces. */
     fun changedAll() { scope.launch { changed(Area.entries.toSet()) } }
+
+    /** A read receipt is a local edit too; a notification must work without a network. */
+    suspend fun readSms(thread: String) = tell("engage.sms.change", "ids" to js(listOf(thread)), "place" to js(null as String?), "read" to js(true), "starred" to js(null as Boolean?), "muted" to js(null as Boolean?), "add_labels" to js(emptyList()), "remove_labels" to js(emptyList()))
 
     /** Asked for several times while one runs, it runs once more. */
     private val wanted = Channel<Unit>(Channel.CONFLATED)

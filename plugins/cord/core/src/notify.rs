@@ -17,7 +17,6 @@ pub struct Notification {
     pub title: String,
     pub text: String,
     pub chat: Id<ChatRow>,
-    pub thread: Option<Id<MessageRow>>,
     /// Several of a chat become one, with the newest text. It goes away once the user has read up to here.
     pub number: Option<i64>,
     pub call: Option<Id<CallRow>>,
@@ -29,8 +28,6 @@ pub enum Kind {
     Message,
     /// The user is named in it.
     Mention,
-    /// In a thread the user follows, and not in the chat.
-    Reply,
     /// It is urgent: the device has to ring.
     Ringing,
     /// Stops ringing. It has no text.
@@ -44,9 +41,7 @@ pub struct Reader {
     pub user: UserId,
     pub preference: Option<PreferenceRow>,
     pub mine: Option<MyChatRow>,
-    /// What is known about the thread of the message.
-    pub thread: Option<MyThreadRow>,
-    /// An app shows the chat, or the thread if it is a reply that is only there.
+    /// An app shows the chat.
     pub looking: bool,
 }
 impl Reader {
@@ -75,7 +70,6 @@ fn is_quiet(p: &PreferenceRow, now: i64) -> bool {
 pub fn message(new: &New, readers: &[Reader], now: i64, name: impl Fn(UserId) -> Option<String>) -> Vec<Notification> {
     let m = new.message;
     let Some(number) = m.number.filter(|_| m.deleted_at.is_none() && ["text", "voice"].contains(&&*m.kind)) else { return vec![] };
-    let in_chat = m.thread_id.is_none() || m.also_in_chat;
     let named = if m.forwarded { vec![] } else { mentions(&m.text) };
     let sender = name(m.sender_id).unwrap_or_else(|| "Somebody".into());
     let (group, mut content) = (new.chat.kind == "group", content(m, new.files, &name));
@@ -84,10 +78,9 @@ pub fn message(new: &New, readers: &[Reader], now: i64, name: impl Fn(UserId) ->
     }
     let one = |r: &Reader| {
         let mentioned = new.all && !m.forwarded || named.contains(&r.user);
-        let follows = r.thread.as_ref().is_some_and(|t| t.follows);
         let muted = r.mine.as_ref().is_some_and(|c| c.muted_until.is_some_and(|t| t > now) && !(mentioned && c.mentions));
-        let read = if in_chat { r.mine.as_ref().map(|c| c.read) } else { r.thread.as_ref().map(|t| t.read) }.unwrap_or(0) >= number;
-        if r.user == m.sender_id || r.looking || muted || read || !in_chat && !follows {
+        let read = r.mine.as_ref().map(|c| c.read).unwrap_or(0) >= number;
+        if r.user == m.sender_id || r.looking || muted || read {
             return None;
         }
         let p = r.preference();
@@ -96,8 +89,8 @@ pub fn message(new: &New, readers: &[Reader], now: i64, name: impl Fn(UserId) ->
             "name" => (if group { new.chat.title.clone() } else { sender.clone() }, "New message".into()),
             _ => (if group { new.chat.title.clone() } else { sender.clone() }, content.clone()),
         };
-        let kind = if mentioned { Kind::Mention } else if in_chat { Kind::Message } else { Kind::Reply };
-        Some(Notification { user: r.user, kind, title, text, chat: m.chat_id, thread: m.thread_id.filter(|_| !in_chat), number: Some(number), call: None, silent: is_quiet(&p, now) })
+        let kind = if mentioned { Kind::Mention } else { Kind::Message };
+        Some(Notification { user: r.user, kind, title, text, chat: m.chat_id, number: Some(number), call: None, silent: is_quiet(&p, now) })
     };
     readers.iter().filter_map(one).collect()
 }
@@ -134,7 +127,7 @@ pub fn call(call: &CallRow, reader: &Reader, name: Option<String>) -> Option<Not
         "missed" | "cancelled" | "busy" => (Kind::MissedCall, title, format!("Missed {what}"), is_quiet(&p, call.ended_at.unwrap_or(call.started_at))),
         _ => (Kind::RingingOver, String::new(), String::new(), true),
     };
-    Some(Notification { user: reader.user, kind, title, text, chat: call.chat_id, thread: None, number: None, call: Some(call.id), silent })
+    Some(Notification { user: reader.user, kind, title, text, chat: call.chat_id, number: None, call: Some(call.id), silent })
 }
 
 #[cfg(test)]
@@ -154,12 +147,12 @@ mod tests {
     }
     fn text(text: &str) -> MessageRow {
         MessageRow {
-            id: Id::derived("t", "m"), chat_id: Id::derived("t", "chat"), number: Some(7), thread_id: None, also_in_chat: false, quote_id: None, sender_id: who(1), kind: "text".into(), text: text.into(),
+            id: Id::derived("t", "m"), chat_id: Id::derived("t", "chat"), number: Some(7), quote_id: None, sender_id: who(1), kind: "text".into(), text: text.into(),
             call_id: None, notice: Json(None), forwarded: false, via: None, sent_at: 0, edited_at: None, deleted_at: None,
         }
     }
     fn reader(n: u8) -> Reader {
-        Reader { user: who(n), preference: None, mine: None, thread: None, looking: false }
+        Reader { user: who(n), preference: None, mine: None, looking: false }
     }
     /// Who is told, and how.
     fn told(m: &MessageRow, readers: &[Reader]) -> Vec<(u8, Kind)> {
@@ -211,22 +204,6 @@ mod tests {
         }
         assert_eq!(told(&MessageRow { forwarded: true, ..named }, &[reader(2)]), [(2, Kind::Message)]);
         assert_eq!(told(&MessageRow { forwarded: true, ..all }, &[reader(2)]), [(2, Kind::Message)]);
-    }
-    #[test]
-    fn threads() {
-        let reply = MessageRow { thread_id: Some(Id::derived("t", "top")), ..text("yes") };
-        let with = |follows, read| Reader { thread: Some(MyThreadRow { user_id: who(2), message_id: Id::derived("t", "top"), chat_id: reply.chat_id, follows, read }), ..reader(2) };
-        assert_eq!(told(&reply, &[with(true, 0), reader(3)]), [(2, Kind::Reply)]);
-        assert_eq!(told(&reply, &[with(false, 0)]), []);
-        assert_eq!(told(&reply, &[with(true, 7)]), []);
-        let both = MessageRow { also_in_chat: true, ..reply.clone() };
-        assert_eq!(told(&both, &[with(false, 0), reader(3)]), [(2, Kind::Message), (3, Kind::Message)]);
-        let place = |m| message(&New { message: m, chat: &chat("group"), files: &[], all: false }, &[with(true, 0)], NOW, name)[0].thread;
-        assert_eq!((place(&reply), place(&both)), (reply.thread_id, None));
-        let read_in_chat = Reader { mine: Some(new_mine(who(2), reply.chat_id, 9)), ..with(true, 0) };
-        assert_eq!(told(&reply, std::slice::from_ref(&read_in_chat)), [(2, Kind::Reply)]);
-        let muted = Reader { mine: Some(MyChatRow { muted_until: Some(i64::MAX), ..new_mine(who(2), reply.chat_id, 0) }), ..with(true, 0) };
-        assert_eq!(told(&reply, &[muted]), []);
     }
     #[test]
     fn what_it_says() {

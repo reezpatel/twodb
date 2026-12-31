@@ -17,8 +17,6 @@ class Talk(private val store: Store, val place: Place, private val scope: Corout
     val state = MutableStateFlow(State())
     /** For the user, such as `This message is not there any more.` */
     var say: (String) -> Unit = {}
-    /** The message is not in this place, but in the chat of this thread. */
-    var elsewhere: (Route) -> Unit = {}
     /** Which message was at the bottom when the screen was left, and how far. */
     var left: Pair<String, Int>? = null
     /** The last [GoTo] that was done. Before the first one, nothing counts as seen. */
@@ -44,8 +42,7 @@ class Talk(private val store: Store, val place: Place, private val scope: Corout
     fun jump(id: String) = go {
         try { store.open(place, id) } catch (e: BridgeException) { say(if (e.code == "cord.not_found") "This message is not there any more." else e.reason); return@go }
         if (store.places.value[place.key]?.messages?.any { it.message.id == id } != true) {
-            // A thread can quote something from the chat, and the other way round.
-            if (place.thread != null) elsewhere(Route.Talk(Place(place.chat), id)) else say("This message is in a thread.")
+            say("This message is not there any more.")
             return@go
         }
         move(id, true)
@@ -85,18 +82,18 @@ class Talk(private val store: Store, val place: Place, private val scope: Corout
             if (text != d.editing.message.text) go { store.edit(d.editing.message.id, text) }
             return
         }
-        store.setDraft(key) { Draft(also = it.also) }
-        sending(d) { store.send(place, text, d.files, d.quote?.message?.id, d.also) }
+        store.setDraft(key) { Draft() }
+        sending(d) { store.send(place, text, d.files, d.quote?.message?.id) }
     }
     fun sendVoice(f: NewFile) {
         val d = store.draft(key)
         dropQuote()
-        sending(Draft(quote = d.quote)) { store.send(place, "", listOf(f), d.quote?.message?.id, d.also, voice = true) }
+        sending(Draft(quote = d.quote)) { store.send(place, "", listOf(f), d.quote?.message?.id, voice = true) }
     }
     /** Also when the screen is left at once. */
     private fun sending(d: Draft, send: suspend () -> Unit) = scope.launchCatching({ e ->
         say(e.words)
-        store.setDraft(key) { now -> if (now.text.isEmpty() && now.files.isEmpty()) d.copy(also = now.also) else now }
+        store.setDraft(key) { now -> if (now.text.isEmpty() && now.files.isEmpty()) d else now }
     }) {
         send()
         if (store.places.value[key]?.after == true) store.open(place, end = true)

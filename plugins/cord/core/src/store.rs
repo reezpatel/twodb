@@ -24,7 +24,7 @@ pub trait Rows {
     fn count<R: Table>(&self, q: Query<R>) -> Result<u64>;
     /// Whether there was a group with this id that was deleted.
     fn is_gone(&self, chat: Id<ChatRow>) -> Result<bool>;
-    /// Whether a message of the chat above this number mentions the user. Not what is only in a thread.
+    /// Whether a message of the chat above this number mentions the user.
     fn is_mentioned(&self, chat: Id<ChatRow>, above: i64) -> Result<bool>;
 }
 

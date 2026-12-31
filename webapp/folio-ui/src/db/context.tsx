@@ -9,7 +9,7 @@ import { today } from "../lib/rows.ts";
 import type { Change, Table } from "../lib/table.ts";
 import { byPlace } from "../lib/views.ts";
 import { useFolio } from "../parts/context.tsx";
-import { changed, useRead } from "../parts/data.ts";
+import { scoped, useRead } from "../parts/data.ts";
 import { ColumnDialogs, type Asking } from "./columns.tsx";
 
 export interface Db {
@@ -53,7 +53,7 @@ export interface DbProviderProps {
   children: ReactNode;
 }
 export function DbProvider({ id, gone, loading, children }: DbProviderProps) {
-  const { host, pages, people, home } = useFolio();
+  const { host, pages, people, home, space } = useFolio();
   const client = useQueryClient();
   const { toast } = useToasts();
   const read = useRead("database", "folio.database.get", { id });
@@ -68,7 +68,7 @@ export function DbProvider({ id, gone, loading, children }: DbProviderProps) {
     return { person: (i) => by.get(i) ?? "Somebody who has left", people: people.map((p) => ({ id: p.user, name: p.name })), file: (i) => table.titles[i] ?? "File", row: (i) => (table.titles[i] === undefined ? "Row" : table.titles[i].trim() || "Untitled") };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the names of files and linked rows are in the table
   }, [people, table, table.titles]);
-  const again = useCallback(() => changed(client, "database", "rows"), [client]);
+  const again = useCallback(() => Promise.all(["database", "rows"].map((area) => client.invalidateQueries({ queryKey: ["folio-space", space.id, area] }))).then(() => undefined), [client, space.id]);
   const tried = useCallback(
     async <T,>(run: () => Promise<T>): Promise<T | undefined> => {
       try {
@@ -117,7 +117,7 @@ export function DbProvider({ id, gone, loading, children }: DbProviderProps) {
           return ids;
         }),
     };
-  }, [id, info, home, columns, views, table, names, again, tried, saver, host, toast]);
+  }, [id, info, home, columns, views, table, names, again, tried, saver, host, toast, space.id]);
 
   if (!value)
     return read.error ? (
@@ -141,10 +141,10 @@ export function DbProvider({ id, gone, loading, children }: DbProviderProps) {
 
 /** Numbers and totals of a database. What was there stays until the new ones are. */
 export function useGroups(ask: { filter?: Filter | null; group?: Group | null; totals: readonly ShownColumn[] }, enabled = true) {
-  const { host } = useFolio();
+  const { host, space } = useFolio();
   const { id } = useDb();
   const params = { database: id, filter: ask.filter ?? null, group: ask.group ?? null, totals: ask.totals.filter((t) => t.total), today: today() };
-  return useQuery({ queryKey: ["rows", "folio.row.groups", params], queryFn: (): Promise<RowGroup[]> => host.call("folio.row.groups", params), enabled, placeholderData: keepPreviousData });
+  return useQuery({ queryKey: scoped(space.id, ["rows", "folio.row.groups", params]), queryFn: (): Promise<RowGroup[]> => host.call("folio.row.groups", params), enabled, placeholderData: keepPreviousData });
 }
 
 /** What a new row has so that it fits a filter, as far as that is clear. */

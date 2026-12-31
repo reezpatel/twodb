@@ -108,8 +108,9 @@ function Frame({ me, base = "", above, notice, links, phone, offline, openAccoun
   return <FincalProvider {...ctx}>
     <Shell suffix={suffix} above={above} notice={notice} links={links} hidden={hidden} onHidden={() => setHidden(!hidden)} onAdd={() => openDialog("transaction")}>
       <Routes>
-        <Route index element={<MonthPage />} />
+        <Route index element={<HomePage />} />
         <Route path="home" element={<HomePage />} />
+        <Route path="month" element={<MonthPage />} />
         <Route path="transactions" element={<TransactionsPage />} />
         <Route path="transactions/:id" element={<TransactionsPage />} />
         <Route path="accounts" element={<AccountsPage />} />

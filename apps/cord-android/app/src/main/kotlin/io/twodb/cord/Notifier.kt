@@ -33,9 +33,9 @@ class Notifier(private val context: Context) {
 
     /** Shows what is new and hides what is not new any more. [looking] is the place on the screen. */
     suspend fun update(w: WorkspaceBridge, looking: Place? = null) = line.withLock {
-        val news: List<News> = KitJson.decodeFromJsonElement(w.call("cord.device.news", buildJsonObject { put("chat", looking?.chat); put("thread", looking?.thread) }))
+        val news: List<News> = KitJson.decodeFromJsonElement(w.call("cord.device.news", buildJsonObject { put("chat", looking?.chat) }))
         val shown = Notices.shown(context)
-        val due = news.associateBy { tag(w.home.id, Place(it.chat, it.thread)) }
+        val due = news.associateBy { tag(w.home.id, Place(it.chat)) }
         for (t in shown) if (t.startsWith(w.home.id) && t !in due) Notices.hide(context, t)
         for ((t, n) in due) {
             // Not fresh and not there: the user has wiped it away. The same once more would only cut the sound of the first one short.
@@ -62,7 +62,7 @@ class Notifier(private val context: Context) {
     }
 
     private suspend fun draw(w: WorkspaceBridge, tag: String, n: News): android.app.Notification {
-        val place = Place(n.chat, n.thread)
+        val place = Place(n.chat)
         val route = Route.Talk(place)
         val open = PendingIntent.getActivity(context, tag.hashCode(), openIntent(context, w.home.id, route), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_message).setContentIntent(open).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -87,7 +87,7 @@ class Notifier(private val context: Context) {
             .build()
     }
     private fun dark() = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
-    private fun answer(home: String, p: Place, number: Long, what: String) = Intent(context, AnswerReceiver::class.java).setAction(what).putExtra("home", home).putExtra("chat", p.chat).putExtra("thread", p.thread).putExtra("number", number)
+    private fun answer(home: String, p: Place, number: Long, what: String) = Intent(context, AnswerReceiver::class.java).setAction(what).putExtra("home", home).putExtra("chat", p.chat).putExtra("number", number)
 
     /** Makes it a conversation, with its own settings in Android, and an aim for sharing. */
     private fun shortcut(w: WorkspaceBridge, n: News, face: IconCompat?): ShortcutInfoCompat? = try {
@@ -131,7 +131,7 @@ class AnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as CordApp
         val home = intent.getStringExtra("home") ?: return
-        val place = Place(intent.getStringExtra("chat") ?: return, intent.getStringExtra("thread"))
+        val place = Place(intent.getStringExtra("chat") ?: return)
         val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.REPLY)?.toString()?.trim().orEmpty()
         val pending = goAsync()
         app.kit.scope.launch { try { app.answered(home, place, intent.getLongExtra("number", 0), text.takeIf { intent.action == "reply" }.orEmpty()) } finally { pending.finish() } }

@@ -253,11 +253,11 @@ class ScreensTest {
     private fun tour() {
         val top = f.say(ben, text = "Lunch at **one**? <@all>").message.id
         f.say(ben, ME, "A longer text that needs more than one line on any phone, whatever its size is"); f.say(ben, text = "```\nlet x = 1;\n```\n- [x] done")
-        f.edit(top) { it.copy(reactions = listOf(Reaction(top, BEN, "👍", ben, 1)), thread = ThreadInfo(2, NOON, listOf(BEN), true, 1), attachments = listOf(Attachment("a", ben, top, "f", "report.pdf", "application/pdf", 9))) }
+        f.edit(top) { it.copy(reactions = listOf(Reaction(top, BEN, "👍", ben, 1)), attachments = listOf(Attachment("a", ben, top, "f", "report.pdf", "application/pdf", 9))) }
         f.say(garden, kind("voice")); f.people += Person("01MAJAGENT0000000000000000", "agent", "Helper")
         start(); see("Chats")
         val nav = app.session.value!!.nav
-        for (r in listOf(Route.Chats, Route.Threads, Route.Settings, Route.Starred, Route.Search("x"), Route.NewChat, Route.NewGroup(), Route.NewGroup(garden), Route.Info(garden), Route.Info(ben), Route.Who(BEN), Route.Talk(Place(garden)), Route.Talk(Place(ben, top)), Route.Talk(Place(ben)), Route.AddServer)) {
+        for (r in listOf(Route.Chats, Route.Settings, Route.Starred, Route.Search("x"), Route.NewChat, Route.NewGroup(), Route.NewGroup(garden), Route.Info(garden), Route.Info(ben), Route.Who(BEN), Route.Talk(Place(garden)), Route.Talk(Place(ben)), Route.AddServer)) {
             ui.runOnUiThread { nav.start(r) }; ui.waitForIdle(); Thread.sleep(60); ui.waitForIdle()
             val nodes = ui.onAllNodes(hasClickAction()).fetchSemanticsNodes()
             assertTrue("$r", nodes.isNotEmpty())

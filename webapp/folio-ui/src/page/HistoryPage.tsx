@@ -32,7 +32,7 @@ export function HistoryPage({ id }: { id: PageId }) {
               all.length ? (
                 <OpenRows label="Versions">
                   {all.map((v) => (
-                    <OpenRow key={v.id} title={when(v.at)} description={v.by.length ? list(v.by.map(person)) : undefined} active={v.id === chosen} onOpen={() => setQuery({ version: v.id }, { replace: !!chosen })} />
+                    <OpenRow key={v.id} title={when(v.at)} description={v.by.length ? list(v.by.map(person)) : undefined} active={v.id === chosen} onOpen={() => setQuery((query) => { query.set("version", v.id); return query; }, { replace: !!chosen })} />
                   ))}
                 </OpenRows>
               ) : (

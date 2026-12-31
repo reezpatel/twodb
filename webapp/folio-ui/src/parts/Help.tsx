@@ -45,7 +45,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           </Section>
           {KEYS.map(([title, keys]) => (
             <Section key={title} title={title} level={2}>
-              <Rows>{keys.map(([key, about]) => <Row key={key} title={about} actions={<Badge size="sm" font="mono">{key}</Badge>} />)}</Rows>
+              <Rows>{keys.map(([key, about]) => <Row key={key} title={about} actions={<Badge size="sm">{key}</Badge>} />)}</Rows>
             </Section>
           ))}
         </Stack>

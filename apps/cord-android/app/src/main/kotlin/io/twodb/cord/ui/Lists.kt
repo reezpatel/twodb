@@ -1,7 +1,6 @@
 package io.twodb.cord.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -10,36 +9,6 @@ import androidx.compose.ui.unit.dp
 import io.twodb.cord.*
 import io.twodb.kit.*
 import kotlinx.coroutines.delay
-
-/** `/threads`: all threads the user follows. */
-@Composable
-fun ThreadsScreen() {
-    val c = cord
-    val known by c.store.known.collectAsState()
-    var unread by rememberSaveable { mutableStateOf(false) }
-    val pages = rememberPages(unread) { after, count -> threads(unread, after, count) }
-    val show = rememberShows()
-    val now = rememberNow()
-    fun name(id: String?) = if (id == c.store.me) "you" else c.store.nameOf(id.orEmpty())
-    Column(Modifier.fillMaxSize()) {
-        Head("Threads")
-        Chips("Which threads", listOf(false to "All I follow", true to "Unread"), unread, { unread = it }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-        PagesList(pages, Modifier.weight(1f), empty = { if (unread) Empty("Everything is read") else Empty("No threads yet", icon = Icons.MessagesSquare, text = "Those you begin, write in or are mentioned in are here.") }) { messages ->
-            // The unread ones first; the latest is first already.
-            items(messages.sortedByDescending { (it.thread?.unread ?: 0) > 0 }, { it.message.id }) { m ->
-                val chat = known.chats[m.message.chat_id]
-                val t = m.thread
-                val where = chat?.let { title(it, c.store.me, known) }
-                OpenRow(
-                    (if (m.message.sender_id == c.store.me) "You" else c.store.nameOf(m.message.sender_id)) + ": " + oneLine(m, c.store::nameOf), { c.nav.go(Route.Talk(Place(m.message.chat_id, m.message.id))) },
-                    text = listOfNotNull(where, if (t != null && t.replies > 0) "${repliesText(t.replies)}, last from ${name(t.people.firstOrNull())}" else "No replies yet").joinToString(" · "),
-                    media = chat?.let { { ChatFace(it, 40.dp) } }, time = show.short(t?.last_at?.takeIf { it > 0 } ?: m.message.sent_at, now), isNew = (t?.unread ?: 0) > 0,
-                    actions = t?.unread?.takeIf { it > 0 }?.let { { Tag("$it new", strong = true) } },
-                )
-            }
-        }
-    }
-}
 
 /** `/starred` */
 @Composable

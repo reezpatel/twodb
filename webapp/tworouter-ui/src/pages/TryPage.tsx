@@ -177,7 +177,7 @@ function Api({ groups, model, onModel }: Pick) {
     <Section title="In scripts and other apps" description={<>Enter this address where an app asks for the base URL of OpenAI. As key, use an <Link to={keysPage}>API key</Link> of this workspace.</>}>
       <CopyField label="Address" value={url} />
       <ModelPicker label="Model of the example" groups={groups} value={model} onChange={onModel} />
-      <CopyField label="Example" value={example} />
+      <CopyField font="mono" label="Example" value={example} />
     </Section>
   );
 }

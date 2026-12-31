@@ -1,4 +1,4 @@
-import { Bookmark, CalendarDays, Contact, FileText, Folder, Globe2, LayoutDashboard, Mail, MessagesSquare, Repeat, Server, Sparkles, SquareKanban } from "lucide-react";
+import { Bookmark, CalendarDays, Contact, Folder, Globe2, LayoutDashboard, Mail, MessagesSquare, Server, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -41,13 +41,6 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     ],
   },
   {
-    id: "folio",
-    label: "Folio",
-    about: "Pages for notes and documents",
-    icon: <FileText />,
-    pages: [{ path: "", site: "/folio", label: "Pages", about: "Written alone or together, space by space", icon: <FileText /> }],
-  },
-  {
     id: "keeper",
     label: "Keeper",
     about: "Private bookmarks and shared pin boards",
@@ -74,16 +67,7 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     icon: <Globe2 />,
     pages: [{ path: "/publish", label: "Websites", about: "Deployments, previews, domains and analytics", icon: <Globe2 /> }],
   },
-  {
-    id: "tacktick",
-    label: "Tacktick",
-    about: "Boards, tickets, todo lists and habits",
-    icon: <SquareKanban />,
-    pages: [
-      { path: "", site: "/tacktick/today", label: "Today", about: "What is due on all your boards", icon: <SquareKanban /> },
-      { path: "", site: "/tacktick/habits", label: "Habits", about: "What you do again and again", icon: <Repeat /> },
-    ],
-  },
+  // Tacktick is supplied by inHub below; /tacktick remains available for its standalone links.
   // Unpack is supplied by inHub below; the standalone /unpack site only forwards old links.
   {
     id: "twodrive",

@@ -35,7 +35,7 @@ export function AdminLog() {
                     <TableCell>{time(e.at)}</TableCell>
                     <TableCell>{e.by === null ? "Command line" : named(e.by)}</TableCell>
                     <TableCell>
-                      <Text as="span" variant="mono">{e.what}</Text>
+                      <Text as="span">{e.what}</Text>
                     </TableCell>
                     <TableCell>{named(e.about)}</TableCell>
                   </TableRow>

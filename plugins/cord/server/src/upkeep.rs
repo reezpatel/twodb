@@ -113,7 +113,6 @@ fn clear_some(tx: &Tx, chat: Id<ChatRow>) -> Result<bool> {
             AttachmentRow: MESSAGE_ID = m.id;
             ReactionRow: MESSAGE_ID = m.id;
             StarRow: MESSAGE_ID = m.id;
-            MyThreadRow: MESSAGE_ID = m.id;
             MentionRow: MESSAGE_ID = m.id;
         }
         tx.delete::<MessageRow>(&m.id)?;

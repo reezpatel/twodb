@@ -55,7 +55,17 @@ class FakeMessages : FakeProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor { val f = File(context!!.cacheDir, "part-${uri.id()}"); return ParcelFileDescriptor.open(f, ParcelFileDescriptor.parseMode(mode)) }
 }
 
-/** The contacts of a phone, with the marks for sync adapters. */
+/** A chosen attachment, with the metadata that another app's document provider supplies. */
+class FakeAttachment : ContentProvider() {
+    override fun onCreate() = true
+    override fun getType(uri: Uri) = "image/jpeg"
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): Cursor = android.database.MatrixCursor(arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE)).apply { addRow(arrayOf<Any?>("picture.jpg", 3L)) }
+    override fun insert(uri: Uri, values: ContentValues?) = null
+    override fun delete(uri: Uri, selection: String?, args: Array<String>?) = 0
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?) = 0
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = ParcelFileDescriptor.open(File(context!!.cacheDir, "picture"), ParcelFileDescriptor.MODE_READ_ONLY)
+}
+
 class FakePhonebook : FakeProvider() {
     /** As some phones do: numbers lose their spaces when they are written. */
     var tidy = false

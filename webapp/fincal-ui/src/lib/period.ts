@@ -30,6 +30,10 @@ export function writePeriod(period: Period) {
   try { localStorage.setItem(PERIOD_KEY, period); } catch { /* Keep the in-memory setting. */ }
 }
 
+export function shortMonth(month: string) {
+  return new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+}
+
 export interface PeriodBounds {
   period: Period;
   /** Monthly APIs use the end of the selected range. */
@@ -53,6 +57,9 @@ export function periodBounds(period: Period, earliest?: string): PeriodBounds {
 
 export function periodLabel(period: Period): string {
   return PERIODS.find((item) => item.value === period)?.label ?? "Current month";
+}
+export function periodShortLabel(period: Period): string {
+  return period === "current" || period === "last" ? shortMonth(periodBounds(period).month) : periodLabel(period);
 }
 
 /** Existing month links retain their meaning; a new range replaces them. */

@@ -176,6 +176,18 @@ test("one that never was there says so", async () => {
   assert.equal(page.state.gone, false);
   stop();
 });
+test("closing a space saves its pages before ending their writers", async () => {
+  const { server, s, pages, stop } = open();
+  const page = pages.open(server.info);
+  await until(() => page.store);
+  write(page.store!, "b0", "written before leaving");
+  stop();
+  assert.equal(await pages.save(), true, JSON.stringify({ page: page.state, unsaved: pages.hasUnsaved() }));
+  pages.dispose();
+  assert.equal(pages.find(PAGE), undefined);
+  assert.deepEqual(server.texts(), ["written before leaving"]);
+  assert.equal(s.streams, 1);
+});
 test("ending gives up what is left, but not when it starts again at once", async () => {
   const { server, pages, stop } = open();
   const page = pages.open(server.info);

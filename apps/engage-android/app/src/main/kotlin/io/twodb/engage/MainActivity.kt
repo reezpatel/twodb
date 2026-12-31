@@ -21,6 +21,8 @@ sealed interface Wish {
     data class Link(val link: Uri) : Wish
     data class Write(val what: Shared) : Wish
     data class SignedIn(val link: Uri) : Wish
+    /** Gmail is already connected on the server; this id is only a hint to refresh its account. */
+    data class GmailConnected(val account: String) : Wish
 }
 private val WRITES = setOf("sms", "smsto", "mms", "mmsto")
 /** Every other app can send such an intent, so nothing of it is trusted, and nothing is sent without the user. */
@@ -38,6 +40,7 @@ fun wishOf(i: Intent, own: String, isReturn: (Uri) -> Boolean): Wish? {
         Intent.ACTION_VIEW, Intent.ACTION_SENDTO -> when {
             data == null -> null
             isReturn(data) -> Wish.SignedIn(data)
+            scheme == "twodb-engage" && data.host == "gmail-connected" -> data.takeIf { it.queryParameterNames == setOf("account") }?.getQueryParameter("account")?.takeIf(Ids::good)?.let(Wish::GmailConnected)
             scheme == "mailto" -> mail(readMailto(data.toString()))
             scheme in WRITES -> {
                 val body = data.schemeSpecificPart.substringAfter('?', "").split('&').firstOrNull { it.startsWith("body=", ignoreCase = true) }?.substring(5).orEmpty()
@@ -78,6 +81,12 @@ suspend fun EngageApp.fulfil(w: Wish) {
     }
     when (w) {
         is Wish.SignedIn -> kit.finishSignIn(w.link)
+        is Wish.GmailConnected -> {
+            val s = inHome(null)
+            s.store.syncNow()
+            s.nav.go(Route.Settings("accounts"))
+            s.say("Google connected the account. Its mail is being read.")
+        }
         // Messages belong to the workspace of the phone.
         is Wish.Open -> inHome(w.home ?: Choices(this).smsHome.takeIf { w.route is Route.SmsNew || w.route is Route.SmsList }).nav.start(w.route)
         is Wish.Link -> {

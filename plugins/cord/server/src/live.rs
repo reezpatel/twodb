@@ -2,7 +2,7 @@
 //! there last.
 use crate::{Cord, Cx, Tx, calls, follow::{contacts, members, shows_presence}, methods::run, tables::SeenRow};
 use cord_api::*;
-use cord_core::{checks::{chat_of, message_of}, not_found, now};
+use cord_core::{checks::chat_of, not_found, now};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     sync::{LazyLock, Mutex, MutexGuard, PoisonError},
@@ -36,7 +36,6 @@ pub fn register(r: &mut Registrar<Cord>) {
 struct App {
     number: u64,
     chat: Option<Id<ChatRow>>,
-    thread: Option<Id<MessageRow>>,
     /// Open, but nobody sees it, e.g. behind another tab.
     hidden: bool,
 }
@@ -51,9 +50,9 @@ static APPS: LazyLock<Mutex<Apps>> = LazyLock::new(Mutex::default);
 fn apps() -> MutexGuard<'static, Apps> {
     APPS.lock().unwrap_or_else(PoisonError::into_inner)
 }
-/// Whether an app of the user shows this chat, and also this thread if there is one.
-pub fn is_looking(workspace: WorkspaceId, user: UserId, chat: Id<ChatRow>, thread: Option<Id<MessageRow>>) -> bool {
-    apps().open.iter().any(|(d, a)| (d.0, d.1) == (workspace, user) && !a.hidden && a.chat == Some(chat) && (thread.is_none() || a.thread == thread))
+/// Whether an app of the user shows this chat.
+pub fn is_looking(workspace: WorkspaceId, user: UserId, chat: Id<ChatRow>) -> bool {
+    apps().open.iter().any(|(d, a)| (d.0, d.1) == (workspace, user) && !a.hidden && a.chat == Some(chat))
 }
 
 /// Who has an app on the screen.
@@ -74,8 +73,8 @@ impl Open {
         all.last += 1;
         let number = all.last;
         // It connects again before the server noticed that the old connection is broken.
-        let (chat, thread, hidden) = all.open.get(&device).map_or((None, None, false), |a| (a.chat, a.thread, a.hidden));
-        all.open.insert(device.clone(), App { number, chat, thread, hidden });
+        let (chat, hidden) = all.open.get(&device).map_or((None, false), |a| (a.chat, a.hidden));
+        all.open.insert(device.clone(), App { number, chat, hidden });
         Ok(Open { cx: cx.clone(), device, number })
     }
 }
@@ -191,26 +190,19 @@ fn changes(old: &BTreeMap<UserId, Presence>, new: &BTreeMap<UserId, Presence>) -
     new.iter().map(|(u, p)| (*u, *p)).chain(gone).filter(|(u, p)| old.get(u).unwrap_or(&nothing) != p).collect()
 }
 
-/// The chat, and the thread in it, if the user may see them.
-async fn may_see(cx: &Cx, chat: Id<ChatRow>, thread: Option<Id<MessageRow>>) -> Result<()> {
-    run(cx, move |s| {
-        chat_of(s, chat)?;
-        match thread {
-            Some(top) if message_of(s, top)?.chat_id != chat => Err(not_found()),
-            _ => Ok(()),
-        }
-    })
-    .await
+/// The chat, if the user may see it.
+async fn may_see(cx: &Cx, chat: Id<ChatRow>) -> Result<()> {
+    run(cx, move |s| chat_of(s, chat).map(drop)).await
 }
 async fn looking(cx: Cx, r: Looking) -> Result<()> {
     if let Some(chat) = r.chat {
-        may_see(&cx, chat, r.thread).await?;
+        may_see(&cx, chat).await?;
     }
     // Without `cord.live` nobody would notice when it ends.
     let me = cx.user()?;
     let before = match apps().open.get_mut(&(cx.scope().workspace, me, r.device)) {
         Some(a) => {
-            (a.chat, a.thread) = (r.chat, r.thread.filter(|_| r.chat.is_some()));
+            a.chat = r.chat;
             std::mem::replace(&mut a.hidden, r.hidden)
         }
         None => return Ok(()),
@@ -223,7 +215,7 @@ async fn looking(cx: Cx, r: Looking) -> Result<()> {
     Ok(())
 }
 async fn typing(cx: Cx, r: Typing) -> Result<()> {
-    may_see(&cx, r.chat, r.thread).await?;
+    may_see(&cx, r.chat).await?;
     let me = cx.user()?;
     {
         let mut all = apps();
@@ -241,7 +233,7 @@ async fn typing(cx: Cx, r: Typing) -> Result<()> {
             }
             for m in members(tx, r.chat)? {
                 if m.user_id != me && shows_presence(tx, m.user_id)? {
-                    tx.tell([m.user_id], Told::News(Happened::Typing { chat: r.chat, thread: r.thread, user: me }));
+                    tx.tell([m.user_id], Told::News(Happened::Typing { chat: r.chat, user: me }));
                 }
             }
             Ok(())

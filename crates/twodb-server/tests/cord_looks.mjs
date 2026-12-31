@@ -15,7 +15,7 @@ await browser(async (b) => {
   const group = id();
   await call("cord.chat.group", { id: group, title: long.slice(0, 100), members: [users.ben, cleo.user] });
   const send = async (as, by, text, more = {}) => {
-    const m = { id: id(), chat_id: group, sender_id: by, kind: "text", text, thread_id: null, also_in_chat: false, quote_id: null, forwarded: false, via: null, call_id: null, notice: null, sent_at: Date.now(), edited_at: null, deleted_at: null, number: null, ...more };
+    const m = { id: id(), chat_id: group, sender_id: by, kind: "text", text, quote_id: null, forwarded: false, via: null, call_id: null, notice: null, sent_at: Date.now(), edited_at: null, deleted_at: null, number: null, ...more };
     await as("cord.message.send", { attachments: [], message: m });
     return m.id;
   };
@@ -28,9 +28,7 @@ await browser(async (b) => {
   await A("averylongwordwithoutanyspaces".repeat(8), { quote_id: asked });
   await B("🎉🎉");
   for (const [as, e] of [[call, "👍"], [ben.call, "👍"], [cleo, "👍"], [ben.call, "❤️"], [cleo, "🎉"], [cleo, "😂"], [ben.call, "😮"]]) await as("cord.message.react", { message: asked, emoji: e, on: true });
-  await B("Yes, of course", { thread_id: asked });
-  await A("I bring the rake", { thread_id: asked });
-  await C("Me too", { thread_id: asked, also_in_chat: true });
+  await C("Me too");
   await call("cord.message.pin", { message: first, on: true }).catch(() => call("cord.message.pin", { chat: group, message: first, on: true }));
   await call("cord.message.star", { message: asked, on: true });
   const wrong = await B("Oops");
@@ -60,12 +58,11 @@ await browser(async (b) => {
   const text = (words) => () => see(words);
   const chat = () => until("the messages", `!!${asha.bubble("Many")}`);
   const top = async () => { await chat(); await run(`document.querySelector("[data-pane=main] [role=log]").scrollTop = 0`); await sees("Hi @Asha Rao"); };
-  const thread = () => until("the thread", `!!${asha.bubble("Yes, of course", "side")}`);
   const pages = [
-    ["chats", "/", text("Donaudampf")], ["chat", `/chat/${group}`, chat], ["chat-top", `/chat/${group}`, top], ["direct", `/chat/${direct}`, text("Short")], ["thread", `/chat/${group}/thread/${asked}`, thread],
+    ["chats", "/", text("Donaudampf")], ["chat", `/chat/${group}`, chat], ["chat-top", `/chat/${group}`, top], ["direct", `/chat/${direct}`, text("Short")],
     ["info", `/chat/${group}/info`, () => until("the members", `document.querySelector("[data-pane=side]")?.innerText.includes("3 members") && document.querySelectorAll("[data-pane=side] [data-slot=media-tile]").length > 3`)],
     ["info-direct", `/chat/${direct}/info`, text("Clear for me")], ["person", `/person/${cleo.user}`, text("Groups with both of you")], ["gone", `/chat/${id()}`, text("This chat is not there")], ["nobody", `/person/${id()}`, text("Nobody has this address")],
-    ["threads", "/threads", () => until("a thread", `document.querySelectorAll("[data-pane=main] [data-slot=open-row]").length === 1`)], ["starred", "/starred", () => until("a star", `document.querySelectorAll("[data-pane=main] [data-slot=open-row]").length === 1`)],
+    ["starred", "/starred", () => until("a star", `document.querySelectorAll("[data-pane=main] [data-slot=open-row]").length === 1`)],
     ["calls", "/calls", () => until("a call", `!!document.querySelector("[data-pane=main] [data-slot=open-row], [data-pane=main] [data-slot=empty-state]")`)], ["search-empty", "/search", text("Search all messages")], ["search", "/search?text=everybody", () => until("found", `!!document.querySelector("[data-pane=main] [data-slot=open-row]")`)],
     ["search-nothing", "/search?text=zzzz", text("Nothing found")], ["settings", "/settings", text("Quiet hours")],
   ];
@@ -134,7 +131,7 @@ await browser(async (b) => {
   await until("the people", `!!document.querySelector("[role=listbox]")`);
   await look("wide-mention");
   await keys(["Escape", "Backspace", "Escape"]);
-  await until("nothing above the field", `!document.querySelector("[data-slot=message-input] [data-slot=quote-box], [role=listbox]")`);
+  await until("nothing above the field", `!document.querySelector("[data-slot=composer] [data-slot=quote-box], [role=listbox]")`);
   await menu("One picture", "Select");
   await see("1 selected");
   await look("wide-selected");
@@ -158,7 +155,7 @@ await browser(async (b) => {
   await all("small");
   await size(390, 800);
 
-  // On a phone, one thing after the other: list, chat, thread, and back.
+  // On a phone, one thing after the other: list, chat, and back.
   await open("/cord/");
   await see("Donaudampf");
   same("only the list", await run(`[...document.querySelectorAll("[data-pane]")].filter((p) => p.checkVisibility()).map((p) => p.dataset.pane)`), ["list"]);
@@ -178,19 +175,15 @@ await browser(async (b) => {
   await until("the menu", `!!document.querySelector("[role=menu]")`);
   await look("phone-menu");
   await tap("a heart", `byName("[role=menuitem]", "React with ❤️")`);
-  await until("the heart", `!!${asha.bubble("Many")}.querySelector("[data-slot=reaction-chip]")`);
+  await until("the heart", `!!${asha.bubble("Many")}.querySelector("[data-slot=chip]")`);
   // Swiping to the right quotes.
   const at = await asha.point(`${asha.bubble("Many")}.querySelector("[data-slot=markdown]")`);
   await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
   for (let i = 1; i <= 8; i++) await cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x + i * 11, y: at.y }] }), await wait(16);
   await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await until("the quote above the field", `document.querySelector("[data-slot=message-input] [data-slot=quote-box]")?.innerText.includes("Many")`);
-  await tap("the thread", `${asha.bubble("Can everybody come")}?.querySelector("[data-slot=thread-link]")`);
-  await thread();
-  await tap("back", `byName("[data-pane=side] button", "Back")`);
-  await until("the chat again", `document.querySelector("[data-pane=main]").checkVisibility()`);
+  await until("the quote above the field", `document.querySelector("[data-slot=composer] [data-slot=quote-box]")?.innerText.includes("Many")`);
   await tap("back", `byName("[data-pane=main] button", "Back")`);
   await until("the list again", `document.querySelector("[data-pane=list]").checkVisibility()`);
-  same("a press below goes to the threads", (await tap("threads", `[...document.querySelectorAll("[data-slot=bottom-bar] button")][1]`), await until("the threads", `location.pathname === "/cord/threads"`), true), true);
+  same("a press below goes to settings", (await tap("settings", `byName("[data-slot=bottom-bar] button", "Settings")`), await until("settings", `location.pathname === "/cord/settings"`), true), true);
   void js;
 }, { width: 1440, strict: true, ...LIKE_A_COMPUTER });

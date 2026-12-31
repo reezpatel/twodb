@@ -32,7 +32,7 @@ pub struct Refused {
 /// in any more.
 fn is_silent(r: &RefusedEdit) -> bool {
     let what = r.at.table.strip_prefix("cord__");
-    was_sent_after_all(r) || what.is_none_or(|w| ["reaction", "star", "receipt", "my_chat", "my_thread", "pin"].contains(&w) && ["cord.deleted", "cord.not_found", "not_found", "forbidden"].contains(&&*r.code))
+    was_sent_after_all(r) || what.is_none_or(|w| ["reaction", "star", "receipt", "my_chat", "pin"].contains(&w) && ["cord.deleted", "cord.not_found", "not_found", "forbidden"].contains(&&*r.code))
 }
 /// The user deleted a message that seemed not to be sent.
 pub(crate) fn was_sent_after_all(r: &RefusedEdit) -> bool {

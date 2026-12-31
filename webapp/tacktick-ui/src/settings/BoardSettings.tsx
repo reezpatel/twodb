@@ -1,8 +1,10 @@
+import { useNavigate } from "../parts/router.ts";
+import { atBase, useBase } from "../parts/base.ts";
 import { messageOf, type SpaceId } from "@twodb/app-kit";
 import { Alert, Button, ColorPicker, Field, FormDialog, IconButton, Input, Label, Page, PageHeader, Section, Select, Stack, Switch, Text, Toolbar } from "@twodb/blocks";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 import type { BoardSetup } from "../api/tacktick.ts";
 import { NoBoard } from "../boards/BoardPage.tsx";
 import { boardPath } from "../boards/path.ts";
@@ -22,7 +24,7 @@ export function BoardSettings() {
   const setup = useSetup(prefix);
   if (setup === undefined) return <Stack padding="md"><Text variant="muted">Loading…</Text></Stack>;
   if (setup === null) return <NoBoard prefix={prefix!} />;
-  if (!Object.hasOwn(PAGES, page)) return <Navigate to={`/board/${setup.board.prefix}/settings/general`} replace />;
+  if (!Object.hasOwn(PAGES, page)) return <Navigate to={atBase(useBase(), `/board/${setup.board.prefix}/settings/general`)} replace />;
   return (
     <Stack grow fill>
       <Toolbar label="Settings of the board" wrap>

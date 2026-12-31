@@ -11,7 +11,8 @@ import { OpenPages, setNow, type PagesState } from "../lib/pages.ts";
 import { nameOf, put, Tree, type PageId, type Target } from "../lib/tree.ts";
 import { list } from "../lib/words.ts";
 import { Uploads } from "../lib/uploads.ts";
-import { changed, START, useHost } from "./data.ts";
+import { changedInSpace as changed, scoped, startKey, useHost } from "./data.ts";
+import { withSection } from "../hub/routes.ts";
 
 /** What is done to pages from any place. */
 export interface PageActions {
@@ -72,12 +73,12 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
 
   /** Changes of the menu that are on their way. Until they are there, it is not read again, as they would jump back. */
   const [changes] = useState(() => ({ open: 0, missed: false }));
-  const readStart = useCallback(() => (changes.open ? void (changes.missed = true) : void changed(client, "start")), [client, changes]);
-  const patch = useCallback((edit: (o: Overview) => Overview) => client.setQueryData<Overview>(START, (o) => o && edit(o)), [client]);
+  const readStart = useCallback(() => (changes.open ? void (changes.missed = true) : void client.invalidateQueries({ queryKey: startKey(space.id) })), [client, changes, space.id]);
+  const patch = useCallback((edit: (o: Overview) => Overview) => client.setQueryData<Overview>(startKey(space.id), (o) => o && edit(o)), [client, space.id]);
   const change = useCallback(
     async <T,>(edit: ((o: Overview) => Overview) | undefined, call: () => Promise<T>): Promise<T | undefined> => {
       changes.open++;
-      await client.cancelQueries({ queryKey: START });
+      await client.cancelQueries({ queryKey: startKey(space.id) });
       if (edit) patch(edit);
       try {
         return await call();
@@ -90,7 +91,7 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
         if (!changes.open && changes.missed) (changes.missed = false), readStart();
       }
     },
-    [changes, client, patch, onError, toast, readStart],
+    [changes, client, patch, onError, toast, readStart, space.id],
   );
 
   const [pages] = useState(
@@ -100,12 +101,12 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
         onNews: (areas: Area[]) => {
           if (areas.includes("start")) readStart();
           const others = areas.filter((a) => a !== "start");
-          for (const a of others) void client.invalidateQueries({ queryKey: [a] });
+          for (const a of others) void client.invalidateQueries({ queryKey: ["folio-space", space.id, a] });
         },
         onNamed: (p) => patch((o) => ({ ...o, pages: o.pages.map((x) => (x.id === p.id ? p : x)) })),
         onError,
         onNotice: (text, wrong) => toast(text, wrong ? { tone: "error" } : undefined),
-        onSavedView: (id, view) => client.setQueryData<DatabaseInfo>(["database", "folio.database.get", { id }], (d) => d && { ...d, views: d.views.map((v) => (v.id === view.id ? view : v)) }),
+        onSavedView: (id, view) => client.setQueryData<DatabaseInfo>(scoped(space.id, ["database", "folio.database.get", { id }]), (d) => d && { ...d, views: d.views.map((v) => (v.id === view.id ? view : v)) }),
       }),
   );
   const [uploads] = useState(() => new Uploads(host, (on) => pages.setBusy("files", on)));
@@ -123,6 +124,8 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
       removeEventListener("beforeunload", leave);
       removeEventListener("online", pages.tryNow);
       document.removeEventListener("visibilitychange", look);
+      // A provider that is closed for good must not keep writes or streams of its old space alive.
+      void pages.save().then(() => pages.dispose(), () => pages.dispose());
     };
   }, [pages]);
   const state = useSyncExternalStore(pages.subscribe, pages.get);
@@ -136,8 +139,16 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
   const stars = useMemo(() => start.favorites.toSorted((a, b) => compare(a.place, b.place) || compare(a.page, b.page)).filter((f) => tree.byId.has(f.page)), [start.favorites, tree]);
   const favorites = useMemo(() => stars.map((f) => tree.byId.get(f.page)!), [stars, tree]);
 
-  const go = useCallback((path: string, options?: { replace?: boolean; state?: unknown }) => void navigate(base + path, options), [navigate, base]);
-  const addressOf = useCallback((page: PageId) => host.addressOf(`p/${page}`), [host]);
+  const go = useCallback((path: string, options?: { replace?: boolean; state?: unknown }) => {
+    const section = new URLSearchParams(location.search).get("section");
+    void navigate(withSection(base, path, section), options);
+  }, [navigate, base]);
+  const addressOf = useCallback((page: PageId) => {
+    const address = new URL(host.addressOf(`p/${page}`));
+    const section = new URLSearchParams(location.search).get("section");
+    if (section) address.searchParams.set("section", section);
+    return address.toString();
+  }, [host]);
   const openPage = useCallback((page: PageId, newTab?: boolean) => (newTab ? void window.open(addressOf(page), "_blank", "noopener") : go(`/p/${page}`)), [addressOf, go]);
 
   const actions = useMemo((): PageActions => {
@@ -187,7 +198,7 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
         // Rows of a database are not in the menu.
         if (!isDatabase(parent)) patch(with_(page));
         else known.titles.set(page.id, page.title);
-        void changed(client, "start");
+        void changed(client, space.id, "start");
         return page;
       },
       move(id, to) {
@@ -213,13 +224,13 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
             () => host.call("folio.page.trash", { ids: [id] }).then(() => true),
           );
           if (!done) return;
-          void client.invalidateQueries({ queryKey: ["trash"] });
+          void client.invalidateQueries({ queryKey: ["folio-space", space.id, "trash"] });
           toast(`“${nameOf(page)}” is in the trash.`, {
             action: {
               label: "Undo",
               run: () =>
                 void host.call("folio.page.restore", { ids: [id] }).then(
-                  () => changed(client, "start", "trash"),
+                  () => changed(client, space.id, "start", "trash"),
                   (e) => toast(messageOf(e), { tone: "error" }),
                 ),
             },
@@ -229,7 +240,7 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
       favorite: (id, on) => (on ? starred(id) : void change((o) => ({ ...o, favorites: o.favorites.filter((f) => f.page !== id) }), () => host.call("folio.favorite.set", { page: id }))),
       moveFavorite: starred,
     };
-  }, [host, client, tree, stars, change, patch, pages, toast, known]);
+  }, [host, client, tree, stars, change, patch, pages, toast, known, space.id]);
 
   const person = useCallback((id: string | undefined) => (id === me.user ? "You" : (people.find((p) => p.user === id)?.name ?? "Somebody")), [people, me.user]);
   const value = useMemo((): Folio => ({ host, me, space, tree, favorites, pages, state, uploads, actions, reading, person, people, home: start.home, known, go, addressOf, openPage }), [host, me, space, tree, favorites, pages, state, uploads, actions, reading, person, people, start.home, known, go, addressOf, openPage]);

@@ -203,6 +203,20 @@ class ScreensTest {
         tap("Inbox"); tapPart("Your code"); until("seen") { !f.texts.getValue(m.thread_id).unread }; write("Message", "Thanks"); tap("Send"); see("Thanks"); assertEquals("Thanks", f.sms.last().body)
         tap("More"); tap("Block"); see("Block +9198?"); tap("Block", last = true); until("spam") { f.texts.values.single().place == "spam" && f.senders.single().blocked }; see("No messages here")
     }
+    @Test fun smsLabelsAndDirectLinks() {
+        simHere()
+        val first = f.text("+9198", "One", line = LINE)
+        val second = f.text("+49151", "Two", line = LINE)
+        f.start = f.start.copy(labels = listOf(Label("label-work", ME, name = "Work", color = "#2f8f9d"), Label("label-later", ME, name = "Later", color = "#b4791f", inside = "label-work")))
+        f.smsLabels += SmsThreadLabel(first.thread_id, "label-work")
+        f.smsLabels += SmsThreadLabel(second.thread_id, "label-later")
+        start(open("/sms/${second.thread_id}")); see("Two")
+        until("the direct lookup was used") { f.of("engage.sms.thread").isNotEmpty() }
+        tap("Message labels"); tap("Work"); until("the label is removed") { f.smsLabels.none { it.thread_id == second.thread_id && it.label_id == "label-work" } }
+        tap("Menu"); tap("Work"); see("One"); gone("Two")
+        tap("Later"); see("Two"); gone("One")
+        until("the label filter is in the address") { Route.SmsList("inbox", "label-later").path == "/sms?label=label-later" }
+    }
     @Test fun aBankCannotBeAnswered() { simHere(); val m = f.text("BANK", "Hello"); start(open("/sms/${m.thread_id}")); see("Hello"); see("This sender cannot be answered."); assertEquals(0, ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size) }
     @Test fun whatWasPerhapsSent() { simHere(); val m = f.text("+9198", "Hi", mine = true, state = "unsure"); start(open("/sms/${m.thread_id}")); seePart("Maybe not sent"); assertEquals("never again by itself", 0, f.of("engage.sms.send").size + f.of("engage.device.sms.send").size); f.sms[0] = f.sms[0].copy(state = "delivered"); f.tell("sms"); seePart("Delivered") }
     @Test fun fromAnotherAppToSms() { simHere(); start(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:+9198?body=Hi"))); see("New message"); assertEquals("Hi", field("Message").fetchSemanticsNode().config[SemanticsProperties.EditableText].text); assertTrue("only by the user", f.sms.isEmpty()) }

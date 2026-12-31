@@ -1,12 +1,13 @@
 import { messageOf, useToasts } from "@twodb/app-kit";
 import {
-  Alert, BlockProblem, Button, DocumentPage, EmptyState, OpenRow, OpenRows, OtherVersion, PageEditor, PageIcon, PageTitle, Section, Stack, TableOfContents, Text,
+  Alert, BlockProblem, Button, DocumentPage, EmptyState, FormDialog, OpenRow, OpenRows, OtherVersion, PageEditor, PageIcon, PageTitle, Section, Stack, TableOfContents, Text,
   type Heading, type PageEditorHandle, type MoreBlock, type PageLinks,
 } from "@twodb/blocks";
 import { DatabaseZap, FileQuestion, Table2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useLocation } from "react-router";
 import { newId } from "@twodb/app-kit";
+import { useQueryClient } from "@tanstack/react-query";
 import { DbProvider } from "../db/context.tsx";
 import { DatabaseScreen, NoDatabase, PickDatabase } from "../db/DatabaseScreen.tsx";
 import { Properties } from "../db/Properties.tsx";
@@ -16,7 +17,7 @@ import type { OpenPage } from "../lib/pages.ts";
 import { nameOf, type PageId } from "../lib/tree.ts";
 import { MOST_BYTES } from "../lib/uploads.ts";
 import { useFolio } from "../parts/context.tsx";
-import { useRead } from "../parts/data.ts";
+import { useRead, changedInSpace } from "../parts/data.ts";
 import { drawBlock } from "./draw.tsx";
 import { SqlDialog, type OwnSql } from "./SqlBlock.tsx";
 
@@ -137,7 +138,7 @@ export function useLinks(parent: PageId, titles?: Record<string, string>): PageL
 }
 
 function Written({ page, store }: { page: OpenPage; store: PageStore }) {
-  const { space, tree, uploads, person } = useFolio();
+  const { space, tree, uploads, person, home } = useFolio();
   const { toast } = useToasts();
   const { title, icon, row, page: info } = useSyncExternalStore(page.subscribe, page.get);
   const { conflicts, refused, titles } = useSyncExternalStore(store.subscribe, store.get);
@@ -152,20 +153,24 @@ function Written({ page, store }: { page: OpenPage; store: PageStore }) {
   useFresh(field);
   const [picking, setPicking] = useState<{ give: (id?: string) => void }>();
   const [asking, setAsking] = useState<{ give: (own?: OwnSql) => void }>();
+  const [converting, setConverting] = useState<{ give: () => void }>();
   const more = useMemo(
     (): MoreBlock[] => [
       {
-        id: "database", label: "Database", words: "table board calendar rows", icon: <Table2 />,
+        id: "inline database", label: "Inline database", words: "database table board calendar list gallery linked embed rows", icon: <Table2 />,
         make: () => new Promise((give) => setPicking({ give: (d) => (setPicking(undefined), give(d ? { kind: "database", content: { database: d } } : undefined)) })),
       },
+      ...((!info?.database || info.database === home) && info?.kind === "page" && !readOnly ? [{
+        id: "database", label: "Convert page to database", words: "database convert table permanent structured properties rows", icon: <Table2 />,
+        make: () => new Promise<undefined>((give) => setConverting({ give: () => (setConverting(undefined), give(undefined)) })),
+      }] : []),
       {
         id: "sql", label: "Query", words: "sql select own result report", icon: <DatabaseZap />,
         make: () => new Promise((give) => setAsking({ give: (own) => (setAsking(undefined), give(own ? { kind: "sql", content: { ...own } } : undefined)) })),
       },
     ],
-    [],
+    [info?.database, info?.kind, home, readOnly, row],
   );
-
   const notes = useMemo(() => {
     const all = new Map<string, ReactNode>();
     refused.forEach((why, b) => all.set(b, <BlockProblem>{why}</BlockProblem>));
@@ -231,9 +236,47 @@ function Written({ page, store }: { page: OpenPage; store: PageStore }) {
         <LinkedFrom id={id} />
       </Stack>
       {picking ? <PickDatabase page={id} onPick={picking.give} onClose={() => picking.give()} /> : null}
+      {converting ? <ConvertDatabase page={page} onDone={converting.give} onClose={converting.give} /> : null}
       {asking ? <SqlDialog start={{ sql: "", title: "" }} onSave={asking.give} onClose={() => asking.give()} /> : null}
     </DocumentPage>
   );
+}
+
+/** `/database`: the existing page keeps its identity, while its text moves into the first row. */
+function ConvertDatabase({ page, onDone, onClose }: { page: OpenPage; onDone: () => void; onClose: () => void }) {
+  const { host, pages, space, go } = useFolio();
+  const client = useQueryClient();
+  const { toast } = useToasts();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [firstRow] = useState(() => newId<"Page">());
+  const convert = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      // The editor's pending text and title belong in the new first row, not in a later write to the database page.
+      if (!await pages.save()) throw new Error("Save the page before converting it, then try again.");
+      await host.call("folio.database.convert", { id: page.id, first_row: firstRow, columns: [] });
+      await changedInSpace(client, space.id, "start", "database", "rows", "links", "versions", "found");
+      onDone();
+      go(`/p/${page.id}`, { replace: true });
+      toast("Page converted. Its original content is in the first row.");
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <FormDialog open onOpenChange={(open) => !open && !busy && onClose()} title="Convert this page to a table?" description="Keep the page’s title, icon and place in the sidebar, and give it structured rows and properties." submitLabel="Convert to table" submitVariant="danger" busy={busy} error={error || undefined} onSubmit={() => void convert()}>
+    <Alert tone="warning" title="This cannot be undone">A table cannot be converted back into a page. The text and attachments of this page move into its first row, where nothing is lost.</Alert>
+    <Stack gap="sm">
+      <Text type="body-bold">After conversion</Text>
+      <Text variant="caption">• The original page becomes the database.</Text>
+      <Text variant="caption">• Its existing content becomes the first row.</Text>
+      <Text variant="caption">• New rows start as empty pages with the table’s properties.</Text>
+      <Text variant="caption">• Existing links still open the same page, now as a table.</Text>
+    </Stack>
+  </FormDialog>;
 }
 
 function LinkedFrom({ id }: { id: PageId }) {

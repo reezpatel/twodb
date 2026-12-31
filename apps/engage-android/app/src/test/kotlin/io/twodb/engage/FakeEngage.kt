@@ -28,6 +28,7 @@ class FakeEngage(id: String = "home-1", server: String = "https://twodb.example.
     val occurrences = mutableListOf<Occurrence>()
     val contacts = linkedMapOf<String, Contact>()
     val texts = linkedMapOf<String, SmsThread>()
+    val smsLabels = mutableSetOf<SmsThreadLabel>()
     val sms = mutableListOf<Sms>()
     val smsFiles = mutableListOf<SmsFile>()
     val rules = mutableListOf<Rule>()
@@ -147,11 +148,15 @@ class FakeEngage(id: String = "home-1", server: String = "https://twodb.example.
                 threads.values.map { it.info }.filter { "mail" in k && t in "${it.thread.subject} ${it.thread.people} ${it.thread.snippet}".lowercase() }, occurrences.map { it.event }.filter { "events" in k && t in it.title.lowercase() },
                 contacts.values.filter { "contacts" in k && t in it.contact.name.lowercase() }.map { it.contact }, sms.filter { "sms" in k && t in it.body.lowercase() },
             )) }
-            "sms.threads" -> { val v = p.word("view")!!; val lines = read<List<String>>(p, "lines"); val codes = sms.filter { it.code != null }.groupBy { it.thread_id }.mapValues { it.value.last() }
-                page(texts.values.filter { (if (v == "codes") it.id in codes else it.place == v) && (lines.isEmpty() || it.line_id in lines) }.sortedByDescending { it.last_at }, p) { l, n -> json(SmsThreadPage(l, if (v == "codes") l.map { codes.getValue(it.id) } else emptyList(), n)) } }
+            "sms.threads" -> { val v = p.word("view")!!; val lines = read<List<String>>(p, "lines"); val label = p.word("label"); val codes = sms.filter { it.code != null }.groupBy { it.thread_id }.mapValues { it.value.last() }
+                val wanted = texts.values.filter { (label != null || if (v == "codes") it.id in codes else it.place == v) && (lines.isEmpty() || it.line_id in lines) && (label == null || smsLabels.any { l -> l.thread_id == it.id && l.label_id == label }) }.sortedByDescending { it.last_at }
+                page(wanted, p) { l, n -> json(SmsThreadPage(l, smsLabels.filter { a -> l.any { it.id == a.thread_id } }, if (v == "codes") l.map { codes.getValue(it.id) } else emptyList(), n)) } }
+            "sms.thread" -> texts[id()]?.let { json(SmsThreadDetails(it, smsLabels.filter { l -> l.thread_id == it.id })) } ?: throw wrong("engage.not_found", "It does not exist any more.")
             "device.sms.thread" -> json(texts[id()])
             "sms.list" -> page(sms.filter { it.thread_id == p.word("thread") }.sortedByDescending { it.at }, p) { l, n -> json(SmsPage(l, smsFiles.filter { f -> l.any { it.id == f.sms_id } }, n)) }
-            "sms.change" -> { for (i in read<List<String>>(p, "ids")) texts[i]?.let { t -> texts[i] = t.copy(place = p.word("place") ?: t.place, muted = p.yes("muted") ?: t.muted, seen_at = when (p.yes("read")) { true -> t.last_in_at; false -> 0; null -> t.seen_at }) }; tell("sms_thread"); JsonNull }
+            "sms.change" -> { for (i in read<List<String>>(p, "ids")) texts[i]?.let { t -> texts[i] = t.copy(place = p.word("place") ?: t.place, muted = p.yes("muted") ?: t.muted, seen_at = when (p.yes("read")) { true -> t.last_in_at; false -> 0; null -> t.seen_at })
+                for (label in read<List<String>>(p, "remove_labels")) smsLabels.removeIf { it.thread_id == i && it.label_id == label }
+                for (label in read<List<String>>(p, "add_labels")) smsLabels += SmsThreadLabel(i, label) }; tell("sms_thread"); JsonNull }
             "sms.send" -> json(sent(p, "queued"))
             "sms.delete" -> { sms.removeIf { it.id == id() }; tell("sms"); JsonNull }
             "device.sms.send" -> if (sms.any { it.id == id() }) JsonNull else json(sent(p, "sending"))

@@ -58,8 +58,6 @@ async fn everything_that_changes_is_heard() {
     hears!([(g, Some(m.id))], React { message: m.id, emoji: "👍".into(), on: false });
     asha.call(Pin { message: m.id, on: true }).await.unwrap();
     assert!(ben.changed().await.contains(&(g, None)));
-    let r = t.reply("asha", &m, "r").await;
-    assert_eq!(ben.changed().await, [(g, Some(r.id)), (g, Some(m.id))]);
     let f = message(g, "asha", "");
     let a = attachment(&f, "image/png", 3);
     asha.call(SendMessage { message: f.clone(), attachments: vec![a.clone()] }).await.unwrap();
@@ -71,7 +69,7 @@ async fn everything_that_changes_is_heard() {
     assert_eq!(ben.changed().await, [(g, None)]);
     asha.call(SavePerson { about: "x".into(), picture: None }).await.unwrap();
     assert_eq!(ben.all().await, [Happened::ChangedElsewhere]);
-    asha.call(MarkRead { chat: g, thread: None, number: 999 }).await.unwrap();
+    asha.call(MarkRead { chat: g, number: 999 }).await.unwrap();
     assert!(matches!(&ben.all().await[..], [Happened::Receipt { receipt }] if receipt.read == receipt.delivered && receipt.read > 0 && receipt.user_id == user("asha")));
     // From an app that was offline too.
     let mut phone = t.phone("asha").await;
@@ -83,10 +81,9 @@ async fn everything_that_changes_is_heard() {
     ben.all().await;
     asha.call(Star { message: m.id, on: true }).await.unwrap();
     asha.call(SaveMine { mine: MyChatRow { pinned: true, ..mine(g, "asha") } }).await.unwrap();
-    asha.call(FollowThread { message: m.id, on: true }).await.unwrap();
     asha.call(SavePreference { preference: wants("asha") }).await.unwrap();
     assert_eq!(ben.all().await, []);
-    asha.call(MarkRead { chat: g, thread: None, number: 999 }).await.unwrap();
+    asha.call(MarkRead { chat: g, number: 999 }).await.unwrap();
     assert!(matches!(ben.all().await[..], [Happened::Receipt { .. }]));
     asha.call(DeleteMessage { id: m.id }).await.unwrap();
     assert_eq!(ben.changed().await, [(g, Some(m.id))]);
@@ -108,9 +105,9 @@ async fn receipts_that_are_not_shown() {
     let receipt = |all: Vec<Happened>| all.into_iter().filter_map(|h| match h { Happened::Receipt { receipt: r } => Some((name_of(r.user_id), r.delivered, r.read)), _ => None }).collect::<Vec<_>>();
     asha.all().await;
     cleo.all().await;
-    t.who("ben").call(MarkRead { chat: g, thread: None, number: n }).await.unwrap();
+    t.who("ben").call(MarkRead { chat: g, number: n }).await.unwrap();
     assert_eq!((receipt(asha.all().await), receipt(cleo.all().await)), (vec![("ben", n, n)], vec![("ben", n, 0)]));
-    t.who("cleo").call(MarkRead { chat: g, thread: None, number: n }).await.unwrap();
+    t.who("cleo").call(MarkRead { chat: g, number: n }).await.unwrap();
     assert_eq!(receipt(asha.all().await), [("cleo", n, 0)]);
     set("ben", false).await;
     assert_eq!(receipt(asha.all().await), [("ben", n, 0)]);
@@ -128,8 +125,6 @@ async fn ones_own_devices() {
     assert_eq!(other.changed().await, [(g, Some(m.id))]);
     asha.call(SaveMine { mine: MyChatRow { pinned: true, ..mine(g, "asha") } }).await.unwrap();
     assert_eq!(other.changed().await, [(g, None)]);
-    asha.call(FollowThread { message: m.id, on: true }).await.unwrap();
-    assert_eq!(other.changed().await, [(g, Some(m.id))]);
     asha.call(SavePreference { preference: wants("asha") }).await.unwrap();
     assert_eq!(other.all().await, [Happened::ChangedElsewhere]);
 }
@@ -145,7 +140,7 @@ async fn added_and_removed() {
     t.who("asha").call(RemoveMember { chat: g, user: user("cleo") }).await.unwrap();
     assert_eq!(cleo.changed().await, [(g, None)]);
     t.say("asha", g, "x").await;
-    t.who("asha").call(Typing { chat: g, thread: None }).await.unwrap();
+    t.who("asha").call(Typing { chat: g }).await.unwrap();
     assert_eq!(cleo.all().await, []);
     t.who("asha").call(DeleteChat { chat: g }).await.unwrap();
     assert_eq!(cleo.all().await, []);
@@ -155,21 +150,20 @@ async fn added_and_removed() {
 async fn typing() {
     let t = T::start().await;
     let g = t.group(&["asha", "ben", "cleo"]).await;
-    let m = t.say("asha", g, "x").await;
+    t.say("asha", g, "x").await;
     t.who("cleo").call(SavePreference { preference: PreferenceRow { presence: false, ..wants("cleo") } }).await.unwrap();
     let (mut asha, mut ben, mut cleo) = (Ear::new(&t, "asha").await, Ear::new(&t, "ben").await, Ear::new(&t, "cleo").await);
     for e in [&mut asha, &mut ben, &mut cleo] { e.all().await; }
-    let type_it = |thread| Typing { chat: g, thread };
-    for _ in 0..3 { t.who("asha").call(type_it(Some(m.id))).await.unwrap(); }
-    assert_eq!(ben.all().await, [Happened::Typing { chat: g, thread: Some(m.id), user: user("asha") }]);
+    let type_it = || Typing { chat: g };
+    for _ in 0..3 { t.who("asha").call(type_it()).await.unwrap(); }
+    assert_eq!(ben.all().await, [Happened::Typing { chat: g, user: user("asha") }]);
     assert_eq!((asha.all().await, cleo.all().await), (vec![], vec![]), "neither oneself nor who does not show it");
-    t.who("cleo").call(type_it(None)).await.unwrap();
+    t.who("cleo").call(type_it()).await.unwrap();
     assert_eq!(ben.all().await, []);
     tokio::time::sleep(Duration::from_secs(3)).await;
-    t.who("asha").call(type_it(None)).await.unwrap();
+    t.who("asha").call(type_it()).await.unwrap();
     assert_eq!(ben.all().await.len(), 1);
-    refused(t.who("dan").call(type_it(None)).await, "cord.not_found");
-    refused(t.who("asha").call(type_it(Some(Id::new()))).await, "cord.not_found");
+    refused(t.who("dan").call(type_it()).await, "cord.not_found");
 }
 
 #[tokio::test]
@@ -214,7 +208,7 @@ async fn behind_another_tab() {
     let mut asha = Ear::new(&t, "asha").await;
     let mut ben = Ear::new(&t, "ben").await;
     asha.all().await;
-    let look = |hidden| Looking { device: "web".into(), chat: Some(g), thread: None, hidden };
+    let look = |hidden| Looking { device: "web".into(), chat: Some(g), hidden };
     let tell = async |hidden| t.who("ben").call(look(hidden)).await.unwrap();
     tell(false).await;
     t.sent().await;

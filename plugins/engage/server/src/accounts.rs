@@ -1,5 +1,5 @@
 //! Accounts: signing in, settings, removing. And what the menus need.
-use crate::{Cx, Engage, calendar, failed, fetch::NEEDS_PERMISSION, google_calendar, google_contacts, my_account, needs_permission, providers::{self, GoogleKeys, Keys, Way, google_keys, google_setup, own_google_keys, place, read_keys}, store::Store, tables::CursorRow, told};
+use crate::{Cx, Engage, calendar, failed, fetch::NEEDS_PERMISSION, google_calendar, google_contacts, my_account, needs_permission, providers::{self, GoogleKeys, Keys, Way, back, google_keys, google_setup, own_google_keys, place, read_keys}, store::Store, tables::CursorRow, told};
 use engage_api::{Security, *};
 use engage_core::rules::{DAY, MINUTE, accounts as rules, error, invalid, is_address, not_found, now, plain};
 use engage_core::provider::{ProviderError, google::{Scope, Started}, imap::{self, CheckFailed, ImapAccount, Server}};
@@ -69,6 +69,8 @@ async fn begin(cx: Cx, r: BeginAccount) -> Result<Begun> {
     scopes.extend(r.contacts.unwrap_or(old.as_ref().is_some_and(|a| a.contacts)).then_some(Scope::Contacts));
     let started = setup.start(&scopes, old.as_ref().map(|a| &*a.address)).map_err(told)?;
     let (place, url) = (waiting_place(&started.state), started.url.clone());
+    // Android opens this signed-in page directly. Google returns to it, where `app=1` selects the account-only deep link.
+    let app_url = r.from_app.then(|| format!("{}/connected?app=1", back()));
     let id = place.clone();
     cx.db()
         .tx(move |tx| {
@@ -81,7 +83,7 @@ async fn begin(cx: Cx, r: BeginAccount) -> Result<Begun> {
             kv.set(&place, &Waiting { user, space, account: r.account, started, at: now() })
         })
         .await?;
-    Ok(Begun { id, url })
+    Ok(Begun { id, url, app_url })
 }
 
 async fn finish(cx: Cx, r: FinishAccount) -> Result<AccountRow> {

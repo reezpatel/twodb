@@ -230,7 +230,7 @@ function Pair({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <Field label="Code" hint="Shown by the app on the other device">
-            <Input value={code} onChange={(e) => setCode(e.target.value)} font="mono" autoComplete="off" autoFocus />
+            <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoFocus />
           </Field>
           <Field label="Workspace">
             <Select value={workspace} onValueChange={setWorkspace} options={workspaces.map((w) => ({ value: w.id, label: w.name }))} />

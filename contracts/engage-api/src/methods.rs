@@ -89,6 +89,8 @@ impl Returns for BeginAccount {
 pub struct Begun {
     pub id: String,
     pub url: String,
+    /** The signed-in callback to open directly when `from_app` is true. It contains no credentials. */
+    pub app_url: Option<String>,
 }
 
 /// Only by the user who began it.

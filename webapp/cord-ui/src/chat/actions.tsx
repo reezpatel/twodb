@@ -5,7 +5,6 @@ import type { AttachmentRow, MessageInfo } from "../api/cord.ts";
 export interface Actions {
   react: (m: MessageInfo, emoji: string) => void;
   quote: (m: MessageInfo) => void;
-  thread: (m: MessageInfo) => void;
   edit: (m: MessageInfo) => void;
   copy: (m: MessageInfo) => void;
   star: (m: MessageInfo) => void;

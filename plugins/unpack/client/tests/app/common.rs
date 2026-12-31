@@ -229,27 +229,18 @@ impl Phone {
         settings.timing.waits = never();
         Client::open(settings).await.unwrap()
     }
-    pub async fn make_legacy(&self, id: HomeId, sql: String) {
-        let key = self.secrets.get(&format!("twodb.{id}.database")).unwrap().unwrap();
-        let path = self.folder.path().join(id.to_string()).join("data.db");
-        tokio::task::spawn_blocking(move || {
-            let db = rusqlite::Connection::open(path).unwrap();
-            db.execute_batch(&format!("PRAGMA key = \"x'{key}'\"; PRAGMA busy_timeout = 10000")).unwrap();
-            // Use the same db-sync connection functions as the old native client. It does not know
-            // about the application's newer migration marker; this fixture drops it afterwards.
-            let schema = twodb_workspace::app_schema(&[(Contract::VERSION, Contract::TABLES)]);
-            let db = db_sync::Device::open_with_clock(db, schema, twodb_client::system_clock()).unwrap().into_conn();
-            db.execute_batch(&format!("DROP TABLE _client_migration; {sql}")).unwrap();
+    pub async fn forget_migration(&self, id: HomeId) {
+        self.with_database(id, |db| {
+            db.execute_batch("DROP TABLE _client_migration").unwrap();
         })
-        .await
-        .unwrap();
+        .await;
     }
     pub async fn with_database(&self, id: HomeId, run: impl FnOnce(&rusqlite::Connection) + Send + 'static) {
         let key = self.secrets.get(&format!("twodb.{id}.database")).unwrap().unwrap();
         let path = self.folder.path().join(id.to_string()).join("data.db");
         tokio::task::spawn_blocking(move || {
             let db = rusqlite::Connection::open(path).unwrap();
-            db.execute_batch(&format!("PRAGMA key = \"x'{key}'\"; PRAGMA busy_timeout = 10000; PRAGMA query_only = ON")).unwrap();
+            db.execute_batch(&format!("PRAGMA key = \"x'{key}'\"; PRAGMA busy_timeout = 10000")).unwrap();
             run(&db);
         })
         .await

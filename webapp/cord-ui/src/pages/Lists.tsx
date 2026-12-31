@@ -1,11 +1,10 @@
 import { useSettled } from "@twodb/app-kit";
-import { Badge, Button, ChoiceChips, EmptyState, IconButton, Input, OpenRow, OpenRows, Select, Stack } from "@twodb/blocks";
-import { MessagesSquare, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Search, Star, StarOff, Video } from "lucide-react";
+import { Button, ChoiceChips, EmptyState, IconButton, Input, OpenRow, OpenRows, Select, Stack } from "@twodb/blocks";
+import { Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Search, Star, StarOff, Video } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { ChatInfo, MessageInfo } from "../api/cord.ts";
-import { describe, oneLine, useCord, usePeople, useRun, useShows, useStore } from "../parts/context.tsx";
-import { ChatFace } from "../parts/Face.tsx";
+import { describe, useCord, usePeople, useRun, useShows, useStore } from "../parts/context.tsx";
 import { Head } from "../parts/Head.tsx";
 import { Listing } from "../parts/Listing.tsx";
 import { MessageRows } from "../parts/MessageRows.tsx";
@@ -15,51 +14,6 @@ import { callText } from "../parts/words.ts";
 import { byTime } from "../chats/order.ts";
 
 const messagesOf = (q: { data?: { pages: { messages: MessageInfo[] }[] } }) => q.data?.pages.flatMap((p) => p.messages) ?? [];
-
-/** All threads the user follows. */
-export function ThreadsPage() {
-  const go = useGo();
-  const { me } = useCord();
-  const { all } = usePeople();
-  const chats = useStore((s) => s.chats);
-  const show = useShows();
-  const [only, setOnly] = useState<"all" | "unread">("all");
-  const list = usePages("threads", "cord.thread.list", { unread: only === "unread" });
-  // The unread ones first; the server gives the latest first.
-  const messages = messagesOf(list).toSorted((a, b) => Number(!!b.thread?.unread) - Number(!!a.thread?.unread));
-  const { nameOf } = usePeople();
-  return (
-    <>
-      <Head title="Threads" level={1} />
-      <Stack padding="sm">
-        <ChoiceChips label="Which threads" value={only} onChange={setOnly} options={[{ value: "all", label: "All I follow" }, { value: "unread", label: "Unread" }]} />
-      </Stack>
-      <Stack grow scroll="y">
-        <Listing of={list} isEmpty={!messages.length} empty={only === "unread" ? <EmptyState title="Everything is read" /> : <EmptyState icon={<MessagesSquare />} title="No threads yet" description="Those you begin, write in or are mentioned in are here." />}>
-          <OpenRows label="Threads">
-            {messages.map((m) => {
-              const chat = chats.get(m.message.chat_id);
-              const t = m.thread;
-              return (
-                <OpenRow
-                  key={m.message.id}
-                  title={`${m.message.sender_id === me.user ? "You" : nameOf(m.message.sender_id)}: ${textOf(m, nameOf)}`}
-                  description={[chat && describe(chat, me.user, all).title, t?.replies ? `${t.replies} ${t.replies === 1 ? "reply" : "replies"}, last from ${t.people[0] === me.user ? "you" : nameOf(t.people[0] ?? "")}` : "No replies yet"].filter(Boolean).join(" · ")}
-                  media={chat ? <ChatFace chat={chat} /> : undefined}
-                  time={show.short(t?.last_at || m.message.sent_at)}
-                  unread={!!t?.unread}
-                  actions={t?.unread ? <Badge size="sm" tone="info">{t.unread} new</Badge> : undefined}
-                  onOpen={() => go.thread(m.message.chat_id, m.message.id)}
-                />
-              );
-            })}
-          </OpenRows>
-        </Listing>
-      </Stack>
-    </>
-  );
-}
-const textOf = (m: MessageInfo, nameOf: (id: string) => string) => oneLine(m.message, nameOf, m.attachments);
 
 export function StarredPage() {
   const { store } = useCord();

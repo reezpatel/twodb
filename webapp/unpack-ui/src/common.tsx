@@ -68,7 +68,7 @@ export function StockButton({ item, delta, label, disabled }: { item: ItemRow; d
   return <Button variant="control" size="compact" disabled={disabled || (delta < 0 && millstock(item) + delta < 0)} loading={busy} onClick={async () => { setBusy(true); try { await run(() => adjust(item, delta, "stepper").then(() => undefined)) } finally { setBusy(false) } }}>{label}</Button>;
 }
 export function LabelPreview({ code, title, className }: { code: string; title?: string; className?: string }) {
-  return <Card className={cn("flex items-center gap-4 bg-white p-4 text-black", className)}><QrSvg text={code} className="size-24 shrink-0" /><div className="min-w-0"><div className="font-mono text-lg font-bold tracking-widest">{displayCode(code)}</div>{title ? <div className="mt-1 truncate text-sm font-semibold">{title}</div> : null}<div className="mt-1 flex items-center gap-1 text-xs opacity-60"><QrCode className="size-3" /> Unpack label</div></div></Card>;
+  return <Card className={cn("flex items-center gap-4 bg-white p-4 text-black", className)}><QrSvg text={code} className="size-24 shrink-0" /><div className="min-w-0"><div className="text-lg font-bold tracking-widest">{displayCode(code)}</div>{title ? <div className="mt-1 truncate text-sm font-semibold">{title}</div> : null}<div className="mt-1 flex items-center gap-1 text-xs opacity-60"><QrCode className="size-3" /> Unpack label</div></div></Card>;
 }
 export function Activity({ entries, compact = false }: { entries: import("./types.ts").ActivityRow[]; compact?: boolean }) {
   const { go } = useUnpack();

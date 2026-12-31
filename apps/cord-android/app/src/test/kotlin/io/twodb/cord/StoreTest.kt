@@ -155,20 +155,6 @@ class StoreTest {
             assertEquals(f.messages.size, s.texts().toSet().size.let { s.texts().size })
         }
     }
-    @Test fun threadsArePlacesOfTheirOwn() {
-        val top = f.say(chat, text = "top").message.id
-        repeat(5) { f.say(chat, text = "r$it") { m -> m.copy(thread_id = top) } }
-        f.say(chat, text = "chat")
-        test { s ->
-            val t = Place(chat, top)
-            f.edit(top) { it.copy(thread = ThreadInfo(5, 1, unread = 2)) }
-            assertEquals(Opened("new", f.messages[4].message.number!! - 1), s.open(t))
-            assertEquals(listOf("top", "r0", "r1", "r2", "r3", "r4") to top, s.texts(t) to s.at(t).top?.message?.id)
-            s.open(place, end = true)
-            assertEquals(listOf("top", "chat"), s.texts())
-        }
-    }
-
     //== Writing
     @Test fun sendingEditingAndReacting() = test { s ->
         s.open(place)
@@ -184,8 +170,6 @@ class StoreTest {
         f.fails = { wrong("cord.not_allowed", "No.") }
         assertEquals("cord.not_allowed", code { s.edit(id, "y") })
         f.fails = { null }
-        s.send(place, "only in the chat", also = true); wait(100)
-        assertFalse("there is no thread that it could also be in", s.at().messages.last().message.also_in_chat)
     }
     @Test fun manyFilesStayInOrder() = test { s ->
         val files = List(30) { NewFile(Ids.new(), "/none/$it", "$it", "x", 1) }
@@ -292,11 +276,11 @@ class StoreTest {
         assertEquals("one that the server has closed", 3, f.streamsOpened)
     }
     @Test fun othersTypeAndAreThere() = test { s ->
-        f.hear("""{"Typing":{"chat":"$chat","thread":null,"user":"$BEN"}}"""); f.hear("""{"Typing":{"chat":"$chat","thread":null,"user":"$ME"}}""")
+        f.hear("""{"Typing":{"chat":"$chat","user":"$BEN"}}"""); f.hear("""{"Typing":{"chat":"$chat","user":"$ME"}}""")
         f.hear("""{"Presence":{"user":"$BEN","online":true,"last_seen":null}}"""); f.hear("""{"Presence":{"user":"$CLEO","online":false,"last_seen":5}}"""); wait(10)
         assertEquals(mapOf(chat to setOf(BEN)), s.typing.value)
         assertEquals(mapOf(BEN to Presence(true, null), CLEO to Presence(false, 5)), s.presence.value)
-        wait(5000); f.hear("""{"Typing":{"chat":"$chat","thread":null,"user":"$BEN"}}"""); wait(5000)
+        wait(5000); f.hear("""{"Typing":{"chat":"$chat","user":"$BEN"}}"""); wait(5000)
         assertEquals(1, s.typing.value.size)
         wait(1100)
         assertEquals(0, s.typing.value.size)
@@ -419,8 +403,6 @@ class StoreTest {
     }
     @Test fun jumpingInAChat() {
         f.many(chat, 300)
-        val top = f.messages[0].message.id
-        val reply = f.say(chat, text = "reply", tell = false) { it.copy(thread_id = top) }.message.id
         test { s ->
             val said = mutableListOf<String>()
             val t = Talk(s, place, backgroundScope).apply { say = { said += it } }
@@ -434,11 +416,8 @@ class StoreTest {
             assertNotEquals("the same place can be asked for again", first.turn, t.state.value.goTo!!.turn)
             wait(2300)
             assertNull(t.state.value.marked)
-            t.jump(Ids.new()); wait(50); t.jump(reply); wait(50)
-            assertEquals(listOf("This message is not there any more.", "This message is in a thread."), said)
-            var to: Route? = null
-            Talk(s, Place(chat, top), backgroundScope).apply { elsewhere = { to = it }; open(); wait(50); jump(id); wait(50) }
-            assertEquals(Route.Talk(place, id), to)
+            t.jump(Ids.new()); wait(50)
+            assertEquals(listOf("This message is not there any more."), said)
             t.select("a"); t.select("b"); t.select("a")
             assertEquals(setOf("b"), t.state.value.selected)
             t.close(); val calls = f.calls.size; t.toEnd(); wait(50)

@@ -9,15 +9,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 
-/** The part of a place that is in memory, from old to new, without holes. */
+/** The part of a chat that is in memory, from old to new, without holes. */
 data class Loaded(
     val messages: List<MessageInfo> = emptyList(), val before: Boolean = false, val after: Boolean = false, val loading: Boolean = true, val error: String? = null,
-    /** Of a thread: the message it hangs on, also if it is not in [messages]. */
-    val top: MessageInfo? = null,
 )
 /** What the lists show. */
 data class Known(
-    val people: Map<String, Person> = emptyMap(), val chats: Map<String, ChatInfo> = emptyMap(), val preference: Preference? = null, val threads: Int = 0, val ready: Boolean = false, val error: String? = null,
+    val people: Map<String, Person> = emptyMap(), val chats: Map<String, ChatInfo> = emptyMap(), val preference: Preference? = null, val ready: Boolean = false, val error: String? = null,
 ) {
     /** The others who can be written to: people first, then agents. */
     fun others(me: String) = people.values.filter { it.active && it.id != me }.sortedWith(compareByDescending<Person> { it.kind }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
@@ -30,7 +28,7 @@ data class NewFile(val id: String, val path: String, val name: String, val kind:
 data class Draft(
     val text: String = "", val files: List<NewFile> = emptyList(), val quote: MessageInfo? = null, val editing: MessageInfo? = null,
     /** What was being written before something was edited. */
-    val kept: String = "", val also: Boolean = false,
+    val kept: String = "",
 )
 
 /** Everything the screens of one workspace show, and all that they change. The copy on the phone answers nearly all of it, so what is changed is there at once. */
@@ -92,7 +90,7 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
     }
     private suspend fun overview() = try {
         val o = ask<Overview>("cord.start")
-        known.value = Known(o.people.associateBy { it.id }, o.chats.associateBy { it.id }, o.preference, o.threads, true)
+        known.value = Known(o.people.associateBy { it.id }, o.chats.associateBy { it.id }, o.preference, true)
     } catch (e: BridgeException) {
         Log.w(LOG, "the chats cannot be read: $e")
         known.update { it.copy(error = if (it.ready) null else e.reason) }
@@ -140,7 +138,7 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
         val m = more.jsonObject
         fun text(name: String) = m[name]?.jsonPrimitive?.contentOrNull
         when (what) {
-            "Typing" -> typed(Place(text("chat")!!, text("thread")).key, text("user")!!)
+            "Typing" -> typed(text("chat")!!, text("user")!!)
             "Presence" -> presence.update { it + (text("user")!! to Presence(m["online"]?.jsonPrimitive?.boolean == true, m["last_seen"]?.jsonPrimitive?.longOrNull)) }
             // How far others have read is not urgent.
             "Receipt" -> if (receipts?.isActive != true) receipts = scope.launch { delay(1500); syncNow() }
@@ -168,19 +166,19 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
     private suspend fun tellLooking(l: Look) {
         if (!live.value) return
         val p = l.place.takeIf { !l.hidden }
-        quietly("looking") { tell("cord.live.looking", "device" to js(device), "chat" to js(p?.chat), "thread" to js(p?.thread), "hidden" to js(l.hidden)) }
+        quietly("looking") { tell("cord.live.looking", "device" to js(device), "chat" to js(p?.chat), "hidden" to js(l.hidden)) }
     }
     private var lastTyped = 0L
     fun typing(place: Place, now: Long = System.currentTimeMillis()) {
         if (!live.value || now - lastTyped in 0..2999) return
         lastTyped = now
-        scope.launch { quietly("typing") { tell("cord.live.typing", "chat" to js(place.chat), "thread" to js(place.thread)) } }
+        scope.launch { quietly("typing") { tell("cord.live.typing", "chat" to js(place.chat)) } }
     }
     private val reads = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Everything up to this number was on the screen. */
     fun seen(place: Place, number: Long) {
         val mine = known.value.chats[place.chat]?.mine
-        if (!onScreen.value || number <= (reads[place.key] ?: 0) && !(mine?.unread_mark == true && place.thread == null)) return
+        if (!onScreen.value || number <= (reads[place.key] ?: 0) && mine?.unread_mark != true) return
         // While scrolling, only the last one matters.
         val first = reads.put(place.key + " wait", number) == null
         reads.merge(place.key, number, ::maxOf)
@@ -190,10 +188,10 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
             quietly("read") { read(place, upTo) }
         }
     }
-    suspend fun read(place: Place, number: Long) = tell("cord.message.read", "chat" to js(place.chat), "thread" to js(place.thread), "number" to js(number))
+    suspend fun read(place: Place, number: Long) = tell("cord.message.read", "chat" to js(place.chat), "number" to js(number))
     suspend fun readAll(chat: String) = read(Place(chat), known.value.chats[chat]?.last?.message?.number ?: 0)
 
-    //== One place
+    //== One chat
     /** Those that are on the screen or below another screen. They are kept up to date. */
     private val open = java.util.concurrent.CopyOnWriteArrayList<Place>()
     private val lines = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
@@ -202,13 +200,12 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
     private fun put(p: Place, l: Loaded) { if (p in open) places.update { it + (p.key to l) } }
 
     private suspend fun list(p: Place, count: Int, before: Long? = null, after: Long? = null, around: String? = null): Page {
-        val page = ask<Page>("cord.message.list", "chat" to js(p.chat), "thread" to js(p.thread), "before" to js(before), "after" to js(after), "around" to js(around), "count" to JsonPrimitive(count))
+        val page = ask<Page>("cord.message.list", "chat" to js(p.chat), "before" to js(before), "after" to js(after), "around" to js(around), "count" to JsonPrimitive(count))
         return page.copy(messages = page.messages.asReversed())
     }
-    private suspend fun shown(p: Place, page: Page) = Loaded(page.messages, page.more_before, page.more_after, false, top = topOf(p, page.messages))
-    private suspend fun topOf(p: Place, messages: List<MessageInfo>): MessageInfo? = p.thread?.let { t -> messages.firstOrNull { it.message.id == t } ?: list(p, 1, around = t).messages.firstOrNull { it.message.id == t } }
+    private fun shown(page: Page) = Loaded(page.messages, page.more_before, page.more_after, false)
 
-    /** Loads a place, or another part of it: around the message [at], or the end. Without it, where the unread ones begin. */
+    /** Loads a chat, or another part of it: around the message [at], or the end. Without it, where the unread ones begin. */
     suspend fun open(p: Place, at: String? = null, end: Boolean = false): Opened {
         if (p !in open) open += p
         places.update { if (p.key in it) it else it + (p.key to Loaded()) }
@@ -216,8 +213,8 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
             val now = places.value[p.key]
             try {
                 when {
-                    end -> { if (now == null || now.after || now.error != null || now.loading) put(p, shown(p, list(p, PAGE))); Opened("end") }
-                    at != null -> { if (now?.messages?.any { it.message.id == at } != true) put(p, shown(p, list(p, PAGE, around = at))); Opened(at) }
+                    end -> { if (now == null || now.after || now.error != null || now.loading) put(p, shown(list(p, PAGE))); Opened("end") }
+                    at != null -> { if (now?.messages?.any { it.message.id == at } != true) put(p, shown(list(p, PAGE, around = at))); Opened(at) }
                     else -> openUnread(p)
                 }
             } catch (e: BridgeException) {
@@ -231,21 +228,13 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
     private suspend fun openUnread(p: Place): Opened {
         val chat = ask<ChatInfo>("cord.chat.get", "id" to js(p.chat))
         known.update { it.copy(chats = it.chats + (p.chat to chat)) }
-        if (p.thread != null) {
-            val page = shown(p, list(p, PAGE))
-            put(p, page)
-            // Only how many are new is known here, not from where on.
-            val news = page.top?.thread?.unread ?: 0
-            val first = page.messages.filter { it.message.sender_id != me && !it.message.deleted && it.message.id != p.thread }.takeLast(news).firstOrNull()
-            return if (news > 0 && first?.message?.number != null) Opened("new", first.message.number - 1) else Opened("end")
-        }
         val read = maxOf(chat.mine?.read ?: 0, chat.mine?.cleared ?: 0, reads[p.key] ?: 0)
         if (chat.unread > PAGE - 10) {
             // Too far up for one page, so from there on in both directions.
             val newer = list(p, PAGE, after = read)
             val older = list(p, 20, before = read + 1)
             put(p, Loaded(older.messages + newer.messages, older.more_before, newer.more_after, false))
-        } else put(p, shown(p, list(p, PAGE)))
+        } else put(p, shown(list(p, PAGE)))
         return if (chat.unread > 0) Opened("new", read) else Opened("end")
     }
     /** The same part again, with what has changed in it. */
@@ -253,7 +242,7 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
         val now = places.value[p.key] ?: return
         if (now.loading || now.error != null) return
         val numbers = now.messages.mapNotNull { it.message.number }
-        if (numbers.isEmpty()) return put(p, shown(p, list(p, PAGE)))
+        if (numbers.isEmpty()) return put(p, shown(list(p, PAGE)))
         val all = ArrayList<MessageInfo>()
         var from = numbers.min() - 1
         var after: Boolean
@@ -263,9 +252,9 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
             after = page.more_after
             from = page.messages.lastOrNull { it.message.number != null }?.message?.number ?: break
         } while (after && (!now.after || from < numbers.max()) && all.size < 2 * MOST)
-        // Cleared here or elsewhere, or a thread that has only its first message left.
-        if (all.isEmpty()) return put(p, shown(p, list(p, PAGE)))
-        put(p, Loaded(all, now.before && list(p, 1, before = numbers.min()).messages.isNotEmpty(), now.after || after, false, top = topOf(p, all)))
+        // Cleared here or elsewhere.
+        if (all.isEmpty()) return put(p, shown(list(p, PAGE)))
+        put(p, Loaded(all, now.before && list(p, 1, before = numbers.min()).messages.isNotEmpty(), now.after || after, false))
     }
     suspend fun older(p: Place) = more(p, true)
     suspend fun newer(p: Place) = more(p, false)
@@ -294,7 +283,7 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
             val older = list(p, PAGE / 2, before = number + 1)
             val newer = list(p, PAGE / 2, after = number)
             val all = older.messages + newer.messages
-            if (all.isEmpty()) null else { put(p, Loaded(all, older.more_before, newer.more_after, false, top = now.top)); nearest(all) }
+            if (all.isEmpty()) null else { put(p, Loaded(all, older.more_before, newer.more_after, false)); nearest(all) }
         } catch (e: BridgeException) { Log.i(LOG, "at $number: $e"); null }
     }
 
@@ -317,8 +306,8 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
     }
 
     /** It is on the phone when this returns, and goes to the server as soon as there is a network. */
-    suspend fun send(p: Place, text: String, files: List<NewFile> = emptyList(), quote: String? = null, also: Boolean = false, voice: Boolean = false): String {
-        val m = Message(Ids.new(), p.chat, null, p.thread, p.thread != null && also, quote, me, if (voice) "voice" else "text", text, sent_at = System.currentTimeMillis())
+    suspend fun send(p: Place, text: String, files: List<NewFile> = emptyList(), quote: String? = null, voice: Boolean = false): String {
+        val m = Message(Ids.new(), p.chat, null, quote, me, if (voice) "voice" else "text", text, sent_at = System.currentTimeMillis())
         val rows = files.mapIndexed { i, f -> Attachment(f.id, p.chat, m.id, null, f.name, f.kind, f.size, f.width, f.height, f.millis, f.preview, "${'a' + i / 26}${'a' + i % 26}") }
         tell("cord.message.send", "message" to row(m), "attachments" to row(rows), files = files.map { FileToSend(it.id, it.path) })
         files.forEach { java.io.File(it.path).delete() }
@@ -329,7 +318,6 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
     suspend fun react(m: MessageInfo, emoji: String) = tell("cord.message.react", "message" to js(m.message.id), "emoji" to js(emoji), "on" to js(m.reactions.none { it.user_id == me && it.emoji == emoji }))
     suspend fun star(id: String, on: Boolean) = tell("cord.message.star", "message" to js(id), "on" to js(on))
     suspend fun pin(id: String, on: Boolean) = tell("cord.message.pin", "message" to js(id), "on" to js(on))
-    suspend fun followThread(id: String, on: Boolean) = tell("cord.thread.follow", "message" to js(id), "on" to js(on))
     suspend fun receipts(id: String): List<Receipt> = ask("cord.message.receipts", "message" to js(id))
     /** [to] are chats. */
     suspend fun forward(key: String, messages: List<String>, to: List<String>) = tell("cord.message.forward", "key" to js(key), "messages" to js(messages), "to" to js(to))
@@ -361,7 +349,6 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
 
     //== Lists
     suspend fun search(text: String, chat: String?, by: String?, after: String?, count: Int): Page = ask("cord.search", "text" to js(text), "chat" to js(chat), "sender" to js(by), "after" to js(after), "count" to JsonPrimitive(count))
-    suspend fun threads(unread: Boolean, after: String?, count: Int): Page = ask("cord.thread.list", "unread" to js(unread), "after" to js(after), "count" to JsonPrimitive(count))
     suspend fun starred(after: String?, count: Int): Page = ask("cord.message.starred", "after" to js(after), "count" to JsonPrimitive(count))
     suspend fun media(chat: String, kind: String, after: String?, count: Int): Page = ask("cord.chat.media", "chat" to js(chat), "kind" to js(kind), "after" to js(after), "count" to JsonPrimitive(count))
 
@@ -384,7 +371,7 @@ class Store(val w: WorkspaceBridge, private val scope: CoroutineScope, private v
         private const val MOST_AT_ONCE = 200
         /** The server says something at least every 30 seconds. */
         private const val SILENCE = 45_000L
-        val TABLES = listOf("person", "chat", "member", "message", "reaction", "attachment", "pin", "receipt", "my_chat", "my_thread", "star", "preference", "call").map { "cord__$it" }
+        val TABLES = listOf("person", "chat", "member", "message", "reaction", "attachment", "pin", "receipt", "my_chat", "star", "preference", "call").map { "cord__$it" }
     }
 }
 

@@ -130,7 +130,7 @@ function Jobs({ of, onClose }: { of: WorkspaceSummary; onClose: () => void }) {
                 {all.map((j) => (
                   <Row
                     key={j.id}
-                    title={<Text as="span" variant="mono">{j.name}</Text>}
+                    title={<Text as="span">{j.name}</Text>}
                     description={`${time(j.ended)}, ${j.tries} tries: ${j.error}`}
                     actions={
                       <>

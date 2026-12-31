@@ -1,5 +1,5 @@
 import { codeOf, type Kernel } from "@twodb/app-kit/lib";
-import type { Place, Push } from "@twodb/cord-ui";
+import type { ChatId, Push } from "@twodb/cord-ui";
 
 type State = Awaited<ReturnType<Push["state"]>>;
 type Methods = Pick<Kernel.Methods, "kernel.push.key" | "kernel.push.add" | "kernel.push.remove">;
@@ -30,12 +30,12 @@ export function onOpen(workspace: string, go: (page: string) => void) {
 }
 
 /** What was read here needs no notification any more. */
-export async function removeNotices(place: Place, upTo: number) {
+export async function removeNotices(chat: ChatId, upTo: number) {
   try {
     const r = await worker()?.getRegistration("/cord/");
     for (const n of (await r?.getNotifications?.()) ?? []) {
-      const d = n.data as { chat?: string; thread?: string; number?: number; call?: string } | null;
-      if (d?.chat === place.chat && (d.thread ?? null) === place.thread && !d.call && (d.number ?? 0) <= upTo) n.close();
+      const d = n.data as { chat?: string; number?: number; call?: string } | null;
+      if (d?.chat === chat && !d.call && (d.number ?? 0) <= upTo) n.close();
     }
   } catch {
     // Notifications are not possible here.

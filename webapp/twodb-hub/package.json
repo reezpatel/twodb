@@ -21,10 +21,12 @@
     "react-router": "^8.5.5",
     "@twodb/publish-ui": "workspace:*",
     "@twodb/fincal-ui": "workspace:*",
+    "@twodb/folio-ui": "workspace:*",
     "@twodb/kinetic-ui": "workspace:*",
     "@twodb/layers-ui": "workspace:*",
     "@twodb/unpack-ui": "workspace:*",
-    "@twodb/engage-ui": "workspace:*"
+    "@twodb/engage-ui": "workspace:*",
+    "@twodb/tacktick-ui": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

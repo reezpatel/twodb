@@ -1,5 +1,6 @@
+import { useNavigate } from "../parts/router.ts";
 import { Button, Field, Label, Page, PageHeader, Row, Rows, Section, Select, Stack, Switch, ColorDot } from "@twodb/blocks";
-import { useNavigate } from "react-router";
+
 import type { PreferenceRow } from "../api/tacktick.ts";
 import { firstPreference, useTacktick } from "../parts/context.tsx";
 import { EditTime } from "../parts/edit.tsx";

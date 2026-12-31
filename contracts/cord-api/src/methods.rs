@@ -13,8 +13,6 @@ pub struct Overview {
     pub people: Vec<PersonRow>,
     pub chats: Vec<ChatInfo>,
     pub preference: Option<PreferenceRow>,
-    /// Threads the user follows with something new.
-    pub threads: u32,
     /// Whether this server can do calls.
     pub calls: bool,
 }
@@ -38,23 +36,12 @@ pub struct MessageInfo {
     pub attachments: Vec<AttachmentRow>,
     pub reactions: Vec<ReactionRow>,
     pub quote: Option<Quote>,
-    pub thread: Option<ThreadInfo>,
     pub call: Option<CallRow>,
     pub starred: bool,
 }
 /// Enough to show it, without loading the message.
 #[data]
 pub struct Quote { pub id: Id<MessageRow>, pub sender: UserId, pub kind: String, pub text: String, pub deleted: bool }
-#[data]
-pub struct ThreadInfo {
-    pub replies: u32,
-    pub last_at: i64,
-    /// Up to 3 who wrote in it, the latest first.
-    pub people: Vec<UserId>,
-    /// Whether the user follows it. `unread` is 0 if not.
-    pub follows: bool,
-    pub unread: u32,
-}
 
 //== Chats
 /// Gives the direct chat with this person, and makes it if there is none. The ids of people come from `cord.start`.
@@ -98,13 +85,10 @@ pub struct ListMedia { pub chat: Id<ChatRow>, /** pictures, files, links */ pub 
 impl Returns for ListMedia { type Output = MessagePage; type Error = Error; }
 
 //== Messages
-/// Messages of a chat or of one thread, the newest first. With `around`, this message is in the middle, e.g. after a search. The
-/// oldest message of a thread is the one it hangs on.
+/// Messages of a chat, the newest first. With `around`, this message is in the middle, e.g. after a search.
 #[method("cord.message.list", public, tool = "read")]
 pub struct ListMessages {
     pub chat: Id<ChatRow>,
-    /// The message the thread hangs on.
-    pub thread: Option<Id<MessageRow>>,
     /// Only those with a smaller `number`.
     pub before: Option<i64>,
     /// Only those with a larger `number`, beginning with the next ones.
@@ -144,7 +128,7 @@ pub struct Pin { pub message: Id<MessageRow>, pub on: bool }
 /// chooses the `key`: the same one again does nothing.
 #[method("cord.message.forward", public)]
 pub struct Forward { pub key: String, pub messages: Vec<Id<MessageRow>>, pub to: Vec<Id<ChatRow>> }
-/// Who got and who read one of the user's own messages. Of a reply that is only in a thread, `read` is always 0: it is not known.
+/// Who got and who read one of the user's own messages.
 #[method("cord.message.receipts", public, tool = "read")]
 pub struct GetReceipts { pub message: Id<MessageRow> }
 impl Returns for GetReceipts { type Output = Vec<ReceiptRow>; type Error = Error; }
@@ -152,9 +136,9 @@ impl Returns for GetReceipts { type Output = Vec<ReceiptRow>; type Error = Error
 #[method("cord.message.starred", public, tool = "read")]
 pub struct ListStarred { /** `next` of the last page */ pub after: Option<String>, /** At most 200. 0: 50 */ pub count: u32 }
 impl Returns for ListStarred { type Output = MessagePage; type Error = Error; }
-/// Marks everything up to this message as read by the user. With `thread`, it counts for the thread only. Others can see it.
+/// Marks everything up to this message as read by the user. Others can see it.
 #[method("cord.message.read", public)]
-pub struct MarkRead { pub chat: Id<ChatRow>, pub thread: Option<Id<MessageRow>>, /** `number` of the message */ pub number: i64 }
+pub struct MarkRead { pub chat: Id<ChatRow>, /** `number` of the message */ pub number: i64 }
 /// For apps: these chats are on this device up to here. Those who wrote it see two ticks.
 #[method("cord.message.arrived", public, tool = false)]
 pub struct MarkArrived { pub chats: Vec<Arrived> }
@@ -164,15 +148,6 @@ pub struct Arrived { pub chat: Id<ChatRow>, pub number: i64 }
 #[method("cord.search", public, tool = "read")]
 pub struct Search { pub text: String, pub chat: Option<Id<ChatRow>>, pub sender: Option<UserId>, /** `next` of the last page */ pub after: Option<String>, /** At most 200. 0: 50 */ pub count: u32 }
 impl Returns for Search { type Output = MessagePage; type Error = Error; }
-
-//== Threads
-/// The messages whose threads the user follows, the thread with the latest reply first.
-#[method("cord.thread.list", public, tool = "read")]
-pub struct ListThreads { /** Only those with something new */ pub unread: bool, /** `next` of the last page */ pub after: Option<String>, /** At most 200. 0: 50 */ pub count: u32 }
-impl Returns for ListThreads { type Output = MessagePage; type Error = Error; }
-/// Follows a thread, so the user hears of new replies, or stops following it. `message` is the one the thread hangs on.
-#[method("cord.thread.follow", public)]
-pub struct FollowThread { pub message: Id<MessageRow>, pub on: bool }
 
 //== People
 /// Saves the line about the user and their picture, which everybody sees. Replaces both: without a picture, the old one is taken
@@ -199,7 +174,7 @@ pub enum Happened {
     Receipt { receipt: ReceiptRow },
     /// Something else changed: people, one's own settings.
     ChangedElsewhere,
-    Typing { chat: Id<ChatRow>, thread: Option<Id<MessageRow>>, user: UserId },
+    Typing { chat: Id<ChatRow>, user: UserId },
     /// Only of people one has a chat with. Somebody who does not want it to be seen is never online and has no `last_seen`.
     Presence { user: UserId, online: bool, last_seen: Option<i64> },
     Ringing { call: CallRow },
@@ -209,14 +184,14 @@ pub enum Happened {
     /// Every 30 seconds, so a broken connection is noticed.
     Still,
 }
-/// For apps: which chat and which thread the user sees on this device, so there is no notification for them. Lasts until the next
+/// For apps: which chat the user sees on this device, so there is no notification for it. Lasts until the next
 /// one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online
 /// because of it.
 #[method("cord.live.looking", public, tool = false)]
-pub struct Looking { pub device: String, pub chat: Option<Id<ChatRow>>, pub thread: Option<Id<MessageRow>>, #[serde(default)] pub hidden: bool }
+pub struct Looking { pub device: String, pub chat: Option<Id<ChatRow>>, #[serde(default)] pub hidden: bool }
 /// For apps, while the user types. What comes within 3 seconds after the last one is left out.
 #[method("cord.live.typing", public, tool = false)]
-pub struct Typing { pub chat: Id<ChatRow>, pub thread: Option<Id<MessageRow>> }
+pub struct Typing { pub chat: Id<ChatRow> }
 
 //== Calls
 /// Calls the other person of a direct chat. If they are calling at this moment, it takes their call.
@@ -240,7 +215,7 @@ impl Returns for ListCalls { type Output = CallPage; type Error = Error; }
 #[data]
 pub struct CallPage { pub calls: Vec<CallRow>, pub next: Option<String> }
 
-nothing!(Uploaded, MarkArrived, Looking, SaveChat, AddMembers, RemoveMember, SetAdmin, LeaveChat, DeleteChat, SaveMine, EditMessage, DeleteMessage, React, Star, Pin, Forward, MarkRead, FollowThread, SavePerson, SavePreference, Typing, EndCall);
+nothing!(Uploaded, MarkArrived, Looking, SaveChat, AddMembers, RemoveMember, SetAdmin, LeaveChat, DeleteChat, SaveMine, EditMessage, DeleteMessage, React, Star, Pin, Forward, MarkRead, SavePerson, SavePreference, Typing, EndCall);
 
 //== For other plugins
 /// Writes into a chat the user is in, e.g. "Ticket TT-42 is done". Shown as from the user, by this plugin.

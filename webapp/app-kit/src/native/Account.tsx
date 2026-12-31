@@ -116,7 +116,7 @@ export function RefusedDialog({ home, describe, onClose }: { home: string; descr
           <Stack key={r.id} gap="sm">
             <Text>{describe?.(r) ?? "A change"}, {time(r.time)}</Text>
             <Text variant="danger">{r.message}</Text>
-            {r.row ? <CopyField label="As it was" value={plain(r.row)} /> : null}
+            {r.row ? <CopyField font="mono" label="As it was" value={plain(r.row)} /> : null}
           </Stack>
         ))}
       </Stack>

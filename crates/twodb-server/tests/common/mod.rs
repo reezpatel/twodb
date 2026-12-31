@@ -12,7 +12,12 @@ use twodb_server::{Server, Settings};
 pub mod example_api {
     use std::collections::BTreeMap;
     use twodb_contract::prelude::*;
-    contract!("example", methods = [Create, Count, Where, Stopped, Owner, Admin, Hidden, Secret, Slow, Work], jobs = [Broken], tables = [NoteRow]);
+    contract!(
+        "example",
+        methods = [Create, Count, Where, Stopped, Owner, Admin, Hidden, Secret, Slow, Work],
+        jobs = [Broken],
+        tables = [NoteRow]
+    );
 
     /// Creates an item.
     /// Not twice.
@@ -141,7 +146,10 @@ pub mod example_api {
 }
 use example_api::{Admin, Broken, Count, Create, ExampleError, Hidden, Item, Owner, Slow, Work};
 
-twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\ncapabilities = ['db', 'http.api', 'http.inbound', 'push', 'queue']\nscope.spaces = 'none'");
+twodb_sdk::plugin!(
+    Example,
+    inline = "id = 'example'\nversion = '0.1.0'\ncapabilities = ['db', 'http.api', 'http.inbound', 'push', 'queue']\nscope.spaces = 'none'"
+);
 impl Plugin for Example {
     fn register(r: &mut Registrar<Self>) {
         r.method(create);
@@ -161,15 +169,26 @@ impl Plugin for Example {
         r.method(work);
         r.job(broken);
         r.http_api(web);
-        r.webhook(async |cx, r: HttpRequest| if r.path == "/wrong" { HttpReply::new(StatusCode::NOT_FOUND, "text/plain", "why") } else { web(cx, r).await });
+        r.webhook(
+            async |cx, r: HttpRequest| {
+                if r.path == "/wrong" { HttpReply::new(StatusCode::NOT_FOUND, "text/plain", "why") } else { web(cx, r).await }
+            },
+        );
     }
 }
 async fn create(cx: Cx<Example>, c: Create) -> Result<Item, ExampleError> {
     match c.title.len() {
         0 => Err(ExampleError::TitleEmpty),
         1..=20 => Ok(Item {
-            id: Id::new(), title: c.title, tags: c.tags, spaces: cx.scope().spaces.clone(), near: c.near, trip: c.trip,
-            counts: [("a".to_string(), 1)].into(), pair: ("b".into(), true), marks: vec![Some(1), None],
+            id: Id::new(),
+            title: c.title,
+            tags: c.tags,
+            spaces: cx.scope().spaces.clone(),
+            near: c.near,
+            trip: c.trip,
+            counts: [("a".to_string(), 1)].into(),
+            pair: ("b".into(), true),
+            marks: vec![Some(1), None],
         }),
         _ => Err(ExampleError::TitleTooLong { most: 20 }),
     }
@@ -215,7 +234,10 @@ async fn web(cx: Cx<Example>, r: HttpRequest) -> HttpReply {
     let by_key = matches!(cx.caller(), Principal::ApiKey { .. });
     let (method, path, query) = (r.method.to_string(), r.path.clone(), r.query.clone());
     let body = r.bytes(10).await.map_or_else(|e| e.code.to_string(), |b| String::from_utf8_lossy(&b).into_owned());
-    HttpReply::json(StatusCode::CREATED, &json!({ "method": method, "path": path, "query": query, "body": body, "secret": secret, "by_key": by_key, "user": cx.user().is_ok() }))
+    HttpReply::json(
+        StatusCode::CREATED,
+        &json!({ "method": method, "path": path, "query": query, "body": body, "secret": secret, "by_key": by_key, "user": cx.user().is_ok() }),
+    )
 }
 async fn slow(_: Cx<Example>, s: Slow) -> Result<u64> {
     let mut stop = Stop(true);

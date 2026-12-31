@@ -99,10 +99,10 @@ function One({ of: c, provider }: { of: Connection; provider: ProviderInfo }) {
           </div>
           <Section title="Details">
             <Facts label="Details">
-              <Fact name="Address" font="mono">
+              <Fact name="Address">
                 {c.base_url}
               </Fact>
-              <Fact name="Default model" font={c.default_model ? "mono" : "sans"}>
+              <Fact name="Default model">
                 {c.default_model ?? "None. Requests have to name a model."}
               </Fact>
               {provider.signs_in ? <Fact name="Access">Signed in with a subscription</Fact> : null}
@@ -225,7 +225,7 @@ function Models({ of: c }: { of: Connection }) {
             <IconButton size="sm" label={is ? `${m.id} is the default` : `Make ${m.id} the default`} aria-pressed={is} disabled={choose.busy} onClick={() => choose.run(is ? "" : m.id)}>
               <Star fill={is ? "currentColor" : "none"} />
             </IconButton>
-            <Text as="span" type="code">
+            <Text as="span" type="body">
               {m.id}
             </Text>
             {is ? <Badge size="sm" tone="neutral">Default</Badge> : null}

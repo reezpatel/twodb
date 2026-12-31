@@ -258,15 +258,10 @@ impl Device {
 
 pub fn write(by: UserId, chat: Id<ChatRow>, text: &str) -> SendMessage {
     let message = MessageRow {
-        id: Id::new(), chat_id: chat, number: None, thread_id: None, also_in_chat: false, quote_id: None, sender_id: by, kind: "text".into(), text: text.into(), call_id: None, notice: Json_(None),
+        id: Id::new(), chat_id: chat, number: None, quote_id: None, sender_id: by, kind: "text".into(), text: text.into(), call_id: None, notice: Json_(None),
         forwarded: false, via: None, sent_at: now(), edited_at: None, deleted_at: None,
     };
     SendMessage { message, attachments: vec![] }
-}
-pub fn reply(by: UserId, to: &MessageRow, text: &str) -> SendMessage {
-    let mut r = write(by, to.chat_id, text);
-    r.message.thread_id = Some(to.id);
-    r
 }
 pub fn attachment(m: &MessageRow, name: &str, kind: &str) -> AttachmentRow {
     AttachmentRow {
@@ -275,7 +270,7 @@ pub fn attachment(m: &MessageRow, name: &str, kind: &str) -> AttachmentRow {
     }
 }
 pub fn list(chat: Id<ChatRow>) -> ListMessages {
-    ListMessages { chat, thread: None, before: None, after: None, around: None, count: 0 }
+    ListMessages { chat, before: None, after: None, around: None, count: 0 }
 }
 pub fn mine(user: UserId, chat: Id<ChatRow>) -> MyChatRow {
     cord_core::chats::new_mine(user, chat, 0)

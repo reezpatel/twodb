@@ -49,17 +49,17 @@ export function FindPage({ onClose }: { onClose: () => void }) {
 
 /** `/search?text=..`: titles and texts of the space. */
 export function SearchPage() {
-  const { openPage } = useFolio();
+  const { openPage, space } = useFolio();
   const [query, setQuery] = useSearchParams();
   const asked = query.get("text") ?? "";
   const [text, setText] = useState(asked);
   const settled = useSettled(text.trim(), 300);
   useEffect(() => {
-    if (settled !== asked) setQuery(settled ? { text: settled } : {}, { replace: true });
+    if (settled !== asked) setQuery((query) => { if (settled) query.set("text", settled); else query.delete("text"); return query; }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- after typing
   }, [settled]);
   const client = useQueryClient();
-  useEffect(() => () => void client.removeQueries({ queryKey: ["found"], type: "inactive" }), [client]);
+  useEffect(() => () => void client.removeQueries({ queryKey: ["folio-space", space.id, "found"], type: "inactive" }), [client, space.id]);
   const found = useRead("found", "folio.search", { typed: asked, count: 100 }, !!asked);
   return (
     <Page as="div" width="narrow">

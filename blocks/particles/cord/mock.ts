@@ -43,17 +43,13 @@ const numbers: Attachment = { id: "numbers", name: "Beta numbers.csv", kind: "te
 export const chats: Chat[] = [
   {
     id: "launch", kind: "group", title: "Harbour launch", about: "Everything for the launch on the 14th.", pinned: true, unread: 3, mentioned: true, newFrom: "l12",
-    members: ["maya", "sofia", "jonas", "leo", "hanna", "nora"], admins: ["maya", "sofia"], threadNews: { l5: 2 },
+    members: ["maya", "sofia", "jonas", "leo", "hanna", "nora"], admins: ["maya", "sofia"],
     messages: [
       { id: "l1", by: "sofia", day: "Yesterday", time: "09:12", kind: "notice", text: "Sofia Marchetti added Hanna Virtanen" },
-      { id: "l2", by: "sofia", day: "Yesterday", time: "09:14", text: "Welcome Hanna! 👋 The brief is here, everything else is in the threads.", files: [brief], pinned: true, reactions: [{ emoji: "👋", by: ["hanna", "leo", "maya"] }] },
+      { id: "l2", by: "sofia", day: "Yesterday", time: "09:14", text: "Welcome Hanna! 👋 The brief is here.", files: [brief], pinned: true, reactions: [{ emoji: "👋", by: ["hanna", "leo", "maya"] }] },
       { id: "l3", by: "hanna", day: "Yesterday", time: "09:20", text: "Thanks! I will read it before the call." },
       { id: "l4", by: "leo", day: "Yesterday", time: "14:02", text: "The harbour from morning to night. Which of them do we want on the site?", files: [pictures.dawn, pictures.noon, pictures.dusk, pictures.night, pictures.mist], reactions: [{ emoji: "😍", by: ["sofia", "maya", "hanna"] }, { emoji: "🔥", by: ["jonas"] }] },
       { id: "l5", by: "leo", day: "Yesterday", time: "14:05", text: "And which one goes at the top of the page?" },
-      { id: "t1", by: "sofia", day: "Yesterday", time: "14:11", text: "Dawn. It leaves room for the headline.", thread: "l5" },
-      { id: "t2", by: "maya", day: "Yesterday", time: "14:16", text: "Agreed, and **dusk** for the dark theme.", thread: "l5", state: "read", reactions: [{ emoji: "👍", by: ["leo", "sofia"] }] },
-      { id: "t3", by: "jonas", day: "Today", time: "08:40", text: "Can we have both at 2400 px? The current ones are soft on a large screen.", thread: "l5" },
-      { id: "t4", by: "leo", day: "Today", time: "08:52", text: "Exporting them now.", thread: "l5" },
       { id: "l6", by: "maya", day: "Yesterday", time: "15:30", text: "I moved the sign-up button to the top. Please try it on a phone.", state: "read", reactions: [{ emoji: "👍", by: ["sofia"] }] },
       { id: "l7", by: "jonas", day: "Today", time: "08:31", text: "The beta ran well over night:\n\n- 1,204 sign-ups\n- slowest page `640 ms`\n- no errors since 23:00", files: [numbers], starred: true },
       { id: "l8", by: "maya", day: "Today", time: "08:36", text: "That is better than I hoped. Thank you!", quote: "l7", state: "read", reactions: [{ emoji: "❤️", by: ["jonas"] }] },

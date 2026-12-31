@@ -2,7 +2,7 @@
 use crate::*;
 use twodb_sdk::Method;
 
-const TABLES: [&str; 11] = ["chat", "member", "message", "reaction", "attachment", "pin", "receipt", "my_chat", "my_thread", "star", "call"];
+const TABLES: [&str; 10] = ["chat", "member", "message", "reaction", "attachment", "pin", "receipt", "my_chat", "star", "call"];
 
 struct Secret {
     chat: Id<ChatRow>,
@@ -16,11 +16,11 @@ async fn secret(t: &T, chat: Id<ChatRow>) -> Secret {
     let file = attachment(&m, "image/png", 3);
     t.who("asha").call(SendMessage { message: m.clone(), attachments: vec![file.clone()] }).await.unwrap();
     t.upload("asha", &file, b"abc").await;
-    t.reply("ben", &m, "secret reply").await;
+    t.who("ben").call(send(MessageRow { quote_id: Some(m.id), ..message(chat, "ben", "secret reply") })).await.unwrap();
     t.who("ben").call(React { message: m.id, emoji: "👍".into(), on: true }).await.unwrap();
     t.who("ben").call(Pin { message: m.id, on: true }).await.unwrap();
     t.who("ben").call(Star { message: m.id, on: true }).await.unwrap();
-    t.who("ben").call(MarkRead { chat, thread: None, number: 999 }).await.unwrap();
+    t.who("ben").call(MarkRead { chat, number: 999 }).await.unwrap();
     let row = CallRow { id: Id::new(), chat_id: chat, by: user("asha"), video: true, state: "ended".into(), started_at: now(), answered_at: None, ended_at: Some(now()) };
     t.sql(&format!("INSERT INTO cord__call(id, chat_id, by, video, state, started_at, ended_at) VALUES('{}', '{chat}', '{}', 1, 'ended', 1, 2)", row.id, row.by)).await;
     Secret { chat, message: m, file, call: row.id }
@@ -43,9 +43,7 @@ async fn sees_nothing(t: &T, who: &str, s: &Secret) {
         ListMedia { chat: s.chat, kind: "pictures".into(), after: None, count: 0 },
         ListMedia { chat: s.chat, kind: "links".into(), after: None, count: 0 },
         list(s.chat),
-        ListMessages { thread: Some(m.id), ..list(s.chat) },
         send(message(s.chat, who, "let me in")),
-        send(MessageRow { thread_id: Some(m.id), ..message(s.chat, who, "x") }),
         Uploaded { attachment: s.file.id },
         EditMessage { id: m.id, text: "x".into() },
         DeleteMessage { id: m.id },
@@ -55,12 +53,10 @@ async fn sees_nothing(t: &T, who: &str, s: &Secret) {
         Pin { message: m.id, on: true },
         Forward { key: "x".into(), messages: vec![m.id], to: vec![] },
         GetReceipts { message: m.id },
-        MarkRead { chat: s.chat, thread: None, number: 1 },
-        MarkRead { chat: s.chat, thread: Some(m.id), number: 1 },
+        MarkRead { chat: s.chat, number: 1 },
         Search { chat: Some(s.chat), ..find("secret") },
-        FollowThread { message: m.id, on: true },
-        Looking { device: "x".into(), chat: Some(s.chat), thread: None, hidden: false },
-        Typing { chat: s.chat, thread: None },
+        Looking { device: "x".into(), chat: Some(s.chat), hidden: false },
+        Typing { chat: s.chat },
         StartCall { chat: s.chat, video: false, device: "x".into() },
         AnswerCall { id: s.call, device: "x".into() },
         EndCall { id: s.call, why: "ended".into() },
@@ -71,21 +67,18 @@ async fn sees_nothing(t: &T, who: &str, s: &Secret) {
     let own = t.group(&[who]).await;
     let with = |m: MessageRow| c.call(send(m));
     refused(with(MessageRow { quote_id: Some(m.id), ..message(own, who, "x") }).await, "cord.not_found");
-    refused(with(MessageRow { thread_id: Some(m.id), ..message(own, who, "x") }).await, "cord.not_found");
     // The same id again says only that it is taken.
     refused(with(MessageRow { id: m.id, ..message(own, who, "x") }).await, "cord.invalid");
     refused(c.call(ListMessages { around: Some(m.id), ..list(own) }).await, "cord.not_found");
-    refused(c.call(Looking { device: "x".into(), chat: Some(own), thread: Some(m.id), hidden: false }).await, "cord.not_found");
     let mine = c.call(send(message(own, who, "my own"))).await.unwrap().message;
     refused(c.call(Forward { key: "x".into(), messages: vec![mine.id], to: vec![s.chat] }).await, "cord.not_found");
 
     let start = c.call(Start {}).await.unwrap();
-    assert!(start.chats.iter().all(|i| i.chat.id != s.chat) && start.threads == 0);
+    assert!(start.chats.iter().all(|i| i.chat.id != s.chat));
     let found = [
         c.call(find("secret")).await.unwrap(),
         c.call(Search { sender: Some(user("asha")), ..find("") }).await.unwrap(),
         c.call(ListStarred { after: None, count: 0 }).await.unwrap(),
-        c.call(ListThreads { unread: false, after: None, count: 0 }).await.unwrap(),
     ];
     assert!(found.iter().all(|p| p.messages.is_empty()));
     assert_eq!(c.call(ListCalls { missed: false, after: None, count: 0 }).await.unwrap().calls, []);
@@ -107,11 +100,10 @@ async fn sees_nothing(t: &T, who: &str, s: &Secret) {
     d.insert(&PinRow { chat_id: s.chat, message_id: m.id, by: user(who), at: 1 }, &[]);
     d.insert(&ReceiptRow { chat_id: s.chat, user_id: user(who), delivered: 1, read: 1 }, &[]);
     d.insert(&crate::mine(s.chat, who), &[]);
-    d.insert(&MyThreadRow { user_id: user(who), message_id: m.id, chat_id: s.chat, follows: true, read: 0 }, &[]);
     d.insert(&StarRow { user_id: user(who), message_id: m.id, chat_id: s.chat, at: 1 }, &[]);
     // With the own chat named instead.
     d.insert(&ReactionRow { message_id: m.id, user_id: user(who), emoji: "🎉".into(), chat_id: own, at: 1 }, &[]);
-    assert_eq!(d.sync().await.refused.len(), 11);
+    assert_eq!(d.sync().await.refused.len(), 10);
     assert_eq!(shown(&d), nothing);
     let after = everything(t).await;
     assert_eq!(before, after.into_iter().filter(|r| !r.contains(&own.to_string())).collect::<Vec<_>>(), "nothing has changed");
@@ -143,13 +135,12 @@ async fn removed_from_it() {
     let s = secret(&t, g).await;
     let mut phone = t.phone("cleo").await;
     assert_eq!(phone.get("SELECT count(*) FROM cord__message WHERE kind = 'text'"), "2");
-    t.who("cleo").call(MarkRead { chat: g, thread: None, number: 999 }).await.unwrap();
+    t.who("cleo").call(MarkRead { chat: g, number: 999 }).await.unwrap();
     t.who("cleo").call(Star { message: s.message.id, on: true }).await.unwrap();
-    t.who("cleo").call(FollowThread { message: s.message.id, on: true }).await.unwrap();
     t.say("asha", g, &format!("<@{}>", user("cleo"))).await;
     t.who("asha").call(RemoveMember { chat: g, user: user("cleo") }).await.unwrap();
     phone.sync().await;
-    assert_eq!(phone.get("SELECT (SELECT count(*) FROM cord__message) + (SELECT count(*) FROM cord__chat) + (SELECT count(*) FROM cord__my_chat) + (SELECT count(*) FROM cord__star) + (SELECT count(*) FROM cord__my_thread)"), "0");
+    assert_eq!(phone.get("SELECT (SELECT count(*) FROM cord__message) + (SELECT count(*) FROM cord__chat) + (SELECT count(*) FROM cord__my_chat) + (SELECT count(*) FROM cord__star)"), "0");
     sees_nothing(&t, "cleo", &s).await;
     // Whoever leaves by themselves too.
     t.who("ben").call(LeaveChat { chat: g }).await.unwrap();

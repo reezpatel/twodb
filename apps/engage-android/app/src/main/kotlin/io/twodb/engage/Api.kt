@@ -89,7 +89,9 @@ data class Sms(
     val id: String, val owner_id: String = "", val line_id: String, val thread_id: String, val direction: String, val number: String, val body: String, val at: Long, val state: String, val problem: String? = null, val code: String? = null,
 )
 @Serializable data class SmsFile(val sms_id: String, val id: String, val kind: String, val size: Long, val file: String)
-@Serializable data class SmsThreadPage(val threads: List<SmsThread>, val codes: List<Sms> = emptyList(), val next: String? = null)
+@Serializable data class SmsThreadLabel(val thread_id: String, val label_id: String)
+@Serializable data class SmsThreadPage(val threads: List<SmsThread>, val labels: List<SmsThreadLabel> = emptyList(), val codes: List<Sms> = emptyList(), val next: String? = null)
+@Serializable data class SmsThreadDetails(val thread: SmsThread, val labels: List<SmsThreadLabel> = emptyList())
 @Serializable data class SmsPage(val messages: List<Sms>, val files: List<SmsFile> = emptyList(), val next: String? = null)
 
 @Serializable
@@ -102,7 +104,7 @@ data class Preference(
 @Serializable data class Preset(val id: String, val label: String, val imap: MailServer, val smtp: MailServer, val hint: String = "")
 @Serializable data class Provider(val id: String, val label: String = "", val ready: Boolean = false, val presets: List<Preset> = emptyList())
 @Serializable data class ImapServers(val user: String, val imap: MailServer, val smtp: MailServer)
-@Serializable data class Begun(val id: String, val url: String)
+@Serializable data class Begun(val id: String, val url: String, val app_url: String? = null)
 @Serializable data class Member(val user: String, val name: String, val disabled: Boolean = false)
 @Serializable
 data class Overview(

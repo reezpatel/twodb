@@ -56,16 +56,12 @@ pub struct MemberRow {
 
 //== Messages
 /// Never deleted while the chat exists. A deleted message keeps its row, without text and files.
-#[table(sync, visible = "members(MemberRow, chat_id)", index = "chat_id, number", index = "thread_id, number", index = "sender_id, sent_at")]
+#[table(sync, visible = "members(MemberRow, chat_id)", index = "chat_id, number", index = "sender_id, sent_at")]
 pub struct MessageRow {
     pub id: Id<MessageRow>,
     pub chat_id: Id<ChatRow>,
-    /// The order in the chat, threads included. Server: a message that was not sent yet has none.
+    /// The order in the chat. Server: a message that was not sent yet has none.
     pub number: Option<i64>,
-    /// The message this thread hangs on. It cannot be in a thread itself.
-    pub thread_id: Option<Id<MessageRow>>,
-    /// A reply in a thread that is shown in the chat too.
-    pub also_in_chat: bool,
     /// Shown above the text. From the same chat.
     pub quote_id: Option<Id<MessageRow>>,
     pub sender_id: UserId,
@@ -155,7 +151,7 @@ pub struct ReceiptRow {
     /// `number` of the last message that is on one of their devices.
     #[merge(max)]
     pub delivered: i64,
-    /// In the chat, not in threads. Stays 0 for somebody who does not want others to know, see `PreferenceRow::receipts`. An app
+    /// Stays 0 for somebody who does not want others to know, see `PreferenceRow::receipts`. An app
     /// of such a person does not show those of others either.
     #[merge(max)]
     pub read: i64,
@@ -169,7 +165,7 @@ pub struct MyChatRow {
     #[id]
     #[index]
     pub chat_id: Id<ChatRow>,
-    /// `number` of the last message seen in the chat, threads not included.
+    /// `number` of the last message seen in the chat.
     #[merge(max)]
     pub read: i64,
     /// Everything up to here is hidden: "Clear chat".
@@ -182,20 +178,6 @@ pub struct MyChatRow {
     pub muted_until: Option<i64>,
     /// While it is muted, mentions still give a notification.
     pub mentions: bool,
-}
-
-/// A thread somebody follows: started it, wrote in it, was mentioned in it, or chose to.
-#[table(sync, visible = "owner", owner = "user_id")]
-pub struct MyThreadRow {
-    #[id]
-    pub user_id: UserId,
-    #[id]
-    #[index]
-    pub message_id: Id<MessageRow>,
-    pub chat_id: Id<ChatRow>,
-    pub follows: bool,
-    #[merge(max)]
-    pub read: i64,
 }
 
 #[table(sync, visible = "owner", owner = "user_id")]

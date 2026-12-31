@@ -16,7 +16,6 @@ class FakeCord(id: String = "home-1") : FakeWorkspace(id, ME) {
     val chats = linkedMapOf<String, ChatInfo>()
     val people = mutableListOf(Person(ME, name = "Asha Rao"), Person(BEN, name = "Ben Cho"), Person(CLEO, name = "Cleo Diaz"))
     var preference: Preference? = null
-    var threads = 0
     var drafts = mapOf<String, String>()
     var news = listOf<News>()
     /** Thrown instead of an answer. */
@@ -47,12 +46,11 @@ class FakeCord(id: String = "home-1") : FakeWorkspace(id, ME) {
     fun changed() { changes.tryEmit(setOf("cord__message")) }
     fun hear(text: String) = streams.forEach { it.trySend(Json.parseToJsonElement(text)) }
 
-    private fun inChat(m: Message, chat: String) = m.chat_id == chat && (m.thread_id == null || m.also_in_chat)
     /** Those without a number are the last ones. */
     private val MessageInfo.n get() = message.number ?: (Long.MAX_VALUE - 1)
     fun info(id: String): ChatInfo {
         val c = chats[id] ?: throw wrong("cord.not_found", "It does not exist any more, or you are not in this chat.")
-        val all = messages.filter { inChat(it.message, id) && it.n > c.mine!!.cleared }
+        val all = messages.filter { it.message.chat_id == id && it.n > c.mine!!.cleared }
         return c.copy(last = all.maxByOrNull { it.n }, unread = all.count { it.message.number != null && it.n > maxOf(c.mine!!.read, c.mine.cleared) && it.message.sender_id != ME && !it.message.deleted })
     }
     private fun page(l: List<MessageInfo>, before: Boolean = false, after: Boolean = false, next: String? = null) = KitJson.encodeToJsonElement(Page(l, before, after, next))
@@ -63,14 +61,13 @@ class FakeCord(id: String = "home-1") : FakeWorkspace(id, ME) {
         fun text(name: String) = p[name]?.jsonPrimitive?.contentOrNull
         fun number(name: String) = p[name]?.jsonPrimitive?.longOrNull
         return when (method) {
-            "cord.start" -> KitJson.encodeToJsonElement(Overview(people, chats.keys.map(::info), preference, threads))
+            "cord.start" -> KitJson.encodeToJsonElement(Overview(people, chats.keys.map(::info), preference))
             "cord.chat.get" -> KitJson.encodeToJsonElement(info(text("id")!!))
             "cord.message.list" -> {
-                val (chat, thread, count) = Triple(text("chat")!!, text("thread"), number("count")!!.toInt())
+                val (chat, count) = text("chat")!! to number("count")!!.toInt()
                 val cleared = info(chat).mine!!.cleared
-                val all = messages.filter { if (thread != null) it.message.thread_id == thread || it.message.id == thread else inChat(it.message, chat) && it.n > cleared }.sortedBy { it.n }
+                val all = messages.filter { it.message.chat_id == chat && it.n > cleared }.sortedBy { it.n }
                 val found = text("around")?.let { id ->
-                    // Also for one that is not shown here, such as an answer in a thread.
                     val at = (messages.firstOrNull { it.message.id == id && it.message.chat_id == chat } ?: throw wrong("cord.not_found")).n
                     all.filter { it.n <= at }.takeLast(count - count / 2) + all.filter { it.n > at }.take(count / 2)
                 } ?: number("after")?.let { a -> all.filter { it.n > a && it.n < (number("before") ?: Long.MAX_VALUE) }.take(count) } ?: all.filter { it.n < (number("before") ?: Long.MAX_VALUE) }.takeLast(count)
@@ -91,7 +88,7 @@ class FakeCord(id: String = "home-1") : FakeWorkspace(id, ME) {
                 val mine = Reaction(text("message")!!, ME, text("emoji")!!, "", 1)
                 edit(mine.message_id) { it.copy(reactions = it.reactions.filter { r -> r.user_id != ME || r.emoji != mine.emoji } + if (p["on"]!!.jsonPrimitive.boolean) listOf(mine) else emptyList()) }; JsonNull
             }
-            "cord.message.read" -> { if (text("thread") == null) change(text("chat")!!) { it.copy(mine = it.mine!!.copy(read = maxOf(it.mine.read, number("number")!!), unread_mark = false)) }; JsonNull }
+            "cord.message.read" -> { change(text("chat")!!) { it.copy(mine = it.mine!!.copy(read = maxOf(it.mine.read, number("number")!!), unread_mark = false)) }; JsonNull }
             "cord.message.receipts" -> KitJson.encodeToJsonElement(messages.first { it.message.id == text("message") }.let { m -> chats[m.message.chat_id]!!.receipts })
             "cord.chat.save_mine" -> { val m = KitJson.decodeFromJsonElement<Mine>(p["mine"]!!); change(m.chat_id) { it.copy(mine = m) }; JsonNull }
             "cord.chat.direct" -> KitJson.encodeToJsonElement(chats.values.firstOrNull { it.other(ME) == text("user") } ?: info(direct(text("user")!!)))
@@ -99,7 +96,7 @@ class FakeCord(id: String = "home-1") : FakeWorkspace(id, ME) {
             "cord.chat.leave", "cord.chat.delete" -> { chats.remove(text("chat")); changed(); JsonNull }
             "cord.preference.save" -> { preference = KitJson.decodeFromJsonElement(p["preference"]!!); changed(); JsonNull }
             "cord.search" -> page(messages.filter { text("text")!! in it.message.text }.asReversed())
-            "cord.thread.list", "cord.message.starred", "cord.chat.media" -> page(if (method == "cord.message.starred") messages.filter { it.starred } else emptyList())
+            "cord.message.starred", "cord.chat.media" -> page(if (method == "cord.message.starred") messages.filter { it.starred } else emptyList())
             "cord.device.drafts" -> KitJson.encodeToJsonElement(drafts)
             "cord.device.news" -> KitJson.encodeToJsonElement(news)
             "cord.device.told" -> { val told = p["chats"]!!.jsonObject.keys; news = news.map { if (it.chat in told) it.copy(fresh = false) else it }; JsonNull }

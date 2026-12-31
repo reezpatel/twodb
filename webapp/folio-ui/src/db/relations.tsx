@@ -9,6 +9,7 @@ import { between } from "../lib/order.ts";
 import { today } from "../lib/rows.ts";
 import { nameOf } from "../lib/tree.ts";
 import { useFolio } from "../parts/context.tsx";
+import { scoped } from "../parts/data.ts";
 import { useDb } from "./context.tsx";
 
 /** What a database is called, also one that is only known by its id. */
@@ -18,18 +19,18 @@ export function useDatabaseName() {
 }
 /** Another database of the space, as it is now. */
 export function useDatabase(id: string | undefined) {
-  const { host } = useFolio();
-  return useQuery({ queryKey: ["database", "folio.database.get", { id }], enabled: !!id, queryFn: (): Promise<DatabaseInfo> => host.call("folio.database.get", { id: id! }) });
+  const { host, space } = useFolio();
+  return useQuery({ queryKey: scoped(space.id, ["database", "folio.database.get", { id }]), enabled: !!id, queryFn: (): Promise<DatabaseInfo> => host.call("folio.database.get", { id: id! }) });
 }
 /** So many rows are offered at once. More are found by typing. */
 const OFFERED = 50;
 
 /** Rows of the other database, found by their title. */
 function useFound(database: string, typed: string) {
-  const { host } = useFolio();
+  const { host, space } = useFolio();
   const text = useSettled(typed, 200);
   const params = { database, filter: null, sort: [], group: null, typed: text || null, trashed: false, today: today(), after: null, count: OFFERED };
-  const found = useQuery({ queryKey: ["rows", "folio.row.list", "found", params], queryFn: () => host.call("folio.row.list", params), placeholderData: keepPreviousData });
+  const found = useQuery({ queryKey: scoped(space.id, ["rows", "folio.row.list", "found", params]), queryFn: () => host.call("folio.row.list", params), placeholderData: keepPreviousData });
   return { ...found, searching: found.isFetching || text !== typed };
 }
 export interface PickRowsProps {
@@ -96,14 +97,14 @@ export function LinkedRows({ row, column, typed, onDone }: { row: RowInfo; colum
 }
 /** The same for a value that belongs to no row, such as in a filter. */
 export function DraftRows({ column, value, onChange, label, many }: { column: ColumnInfo; value: Cell | undefined; onChange: (value: Cell | undefined) => void; label: string; many: boolean }) {
-  const { host } = useFolio();
+  const { host, space } = useFolio();
   const { id, names, table } = useDb();
   const [open, setOpen] = useState(false);
   const ids = idsIn(value);
   const unknown = ids.filter((i) => !(i in table.titles));
   // The server only names rows that are linked with one of the list, so it is asked for one of these.
   useQuery({
-    queryKey: ["found", "titles", id, column.id, unknown], enabled: unknown.length > 0, staleTime: 60_000,
+    queryKey: scoped(space.id, ["found", "titles", id, column.id, unknown]), enabled: unknown.length > 0, staleTime: 60_000,
     queryFn: async () => ((r) => (table.know(r.titles), true))(await host.call("folio.row.list", { database: id, filter: one(column.id, "any_of", { Fixed: { Many: unknown } }), sort: [], trashed: false, today: today(), count: 200 })),
   });
   return (

@@ -6,7 +6,7 @@ import { useParams } from "react-router";
 import type { Occurrence } from "../api/engage.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useRead } from "../parts/data.ts";
-import { useGo } from "../parts/nav.tsx";
+import { useGo } from "../parts/nav.ts";
 import { PartWarnings } from "../settings/connect.tsx";
 import { daysOf, idOf, isView, lookOf, myCalendars, place, type View } from "./data.ts";
 import { DeleteEvent, EditEvent, EventDetails, nextHour, type NewEvent } from "./EventDialog.tsx";

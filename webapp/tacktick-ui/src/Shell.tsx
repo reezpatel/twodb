@@ -1,12 +1,13 @@
 import { codeOf, HostProvider, KeysHelp, messageOf, ToastProvider, useFirstKey, useKeys, useToasts, type Me, type Space } from "@twodb/app-kit";
 import {
-  Alert, AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, BottomBar, Button, ColorDot, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, IconButton, OpenRow, OpenRows, Page, PageHeader, Sidebar, Spacer, Stack, Text,
+  Alert, AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Breadcrumb, BottomBar, Button, ColorDot, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, IconButton, OpenRow, OpenRows, Page, PageHeader, Sidebar, Spacer, Stack, Text,
   useLargeViewport, type SidebarSectionData,
 } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, CalendarDays, CalendarRange, CircleCheck, CircleDot, Folder, Menu, Plus, Repeat, Search, Settings, Sun, Sunrise, TriangleAlert, UserRound } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Bell, CalendarDays, Copy, CalendarRange, CircleCheck, CircleDot, Folder, Menu, PanelRight, Plus, Repeat, Search, Settings, Sun, Sunrise, TriangleAlert, UserRound } from "lucide-react";
+import { useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
+import { atBase, BaseContext, belowBase, useBase } from "./parts/base.ts";
 import { BoardPage } from "./boards/BoardPage.tsx";
 import { CalendarPage } from "./boards/CalendarView.tsx";
 import { NewBoard } from "./boards/NewBoard.tsx";
@@ -19,6 +20,7 @@ import { NoticesPage } from "./NoticesPage.tsx";
 import { useAdded } from "./parts/added.ts";
 import { isChanging } from "./parts/change.ts";
 import { TacktickProvider, useTacktick } from "./parts/context.tsx";
+import { nameOf } from "./parts/change.ts";
 import { changed, useRead } from "./parts/data.ts";
 import { TicketDialogs } from "./parts/dialogs.tsx";
 import { SHORTCUTS } from "./parts/keys.ts";
@@ -27,11 +29,15 @@ import { SearchPage } from "./SearchPage.tsx";
 import { BoardSettings } from "./settings/BoardSettings.tsx";
 import { UserSettings } from "./settings/UserSettings.tsx";
 import { TicketPage } from "./ticket/Beside.tsx";
+import { OpenTicketProvider, useOpenTicket } from "./ticket/context.tsx";
+import { TicketSidebar } from "./ticket/Sidebar.tsx";
 
 export interface TacktickProps {
   /** Must stay the same object while the workspace and the spaces are the same. */
   host: Host;
   me: Me;
+  /** What every address begins with. The surrounding route must end with `/*`. */
+  base?: string;
   /** The selected ones; at least one. */
   spaces: Space[];
   allSpaces: Space[];
@@ -45,12 +51,14 @@ export interface TacktickProps {
  * All of Tacktick. It needs a router (`BrowserRouter`, ..) and a `QueryClientProvider` around it. With another
  * workspace or other spaces, give it another `key`, so nothing goes to the wrong place.
  */
-export function Tacktick({ host, ...rest }: TacktickProps) {
+export function Tacktick({ host, base = "", ...rest }: TacktickProps) {
   return (
     <HostProvider host={host}>
+      <BaseContext value={base}>
       <ToastProvider>
         <Begin {...rest} />
       </ToastProvider>
+      </BaseContext>
     </HostProvider>
   );
 }
@@ -78,7 +86,7 @@ function Begin({ me, spaces, allSpaces, above, links }: Omit<TacktickProps, "hos
   return (
     <TacktickProvider me={me} spaces={spaces} allSpaces={allSpaces} start={start.data} people={people.data}>
       <TicketDialogs>
-        <Frame above={above} links={links} offline={codeOf(start.error) === "offline"} />
+        <OpenTicketProvider><Frame above={above} links={links} offline={codeOf(start.error) === "offline"} /></OpenTicketProvider>
       </TicketDialogs>
     </TacktickProvider>
   );
@@ -92,12 +100,14 @@ function Frame({ above, links = [], offline }: Pick<TacktickProps, "above" | "li
   const client = useQueryClient();
   const large = useLargeViewport();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const { runLast } = useToasts();
+  const base = useContext(BaseContext);
+  const pathname = belowBase(base, useLocation().pathname);
+  const { runLast, toast } = useToasts();
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
   const [adding, setAdding] = useState(false);
   const [board, setBoard] = useState(false);
+  const openTicket = useOpenTicket();
   const [, area = "today", second] = pathname.split("/");
 
   // While something is being changed, the lists are read again after it anyway.
@@ -115,7 +125,7 @@ function Frame({ above, links = [], offline }: Pick<TacktickProps, "above" | "li
     document.title = `${due ? `(${due}) ` : ""}Tacktick`;
   }, [due]);
 
-  const go = useCallback((path: string) => void navigate(path), [navigate]);
+  const go = useCallback((path: string) => void navigate(atBase(base, path)), [base, navigate]);
   const add = useCallback(() => (boards.length ? setAdding(true) : setBoard(true)), [boards.length]);
   useKeys({
     c: add, "/": () => go("/search"), "?": () => setHelp(true), z: runLast,
@@ -137,6 +147,9 @@ function Frame({ above, links = [], offline }: Pick<TacktickProps, "above" | "li
     },
   ];
   const unseen = number(start.unseen);
+  const ticketTitle = openTicket?.of.info.ticket.title;
+  const ticketId = openTicket && nameOf(openTicket.of.info);
+  const copy = (text: string, message: string) => { void navigator.clipboard.writeText(text).then(() => toast(message), () => toast("The browser did not allow it.", { tone: "error" })); };
   return (
     <AppShell>
       <AppShellBody>
@@ -165,10 +178,17 @@ function Frame({ above, links = [], offline }: Pick<TacktickProps, "above" | "li
                 <Menu />
               </IconButton>
             )}
-            <Text as="h1" variant="heading" truncate>
+            {openTicket ? <Stack direction="row" align="center" gap="xs" grow>
+              <Breadcrumb items={[
+                { label: openTicket.setup.board.name, href: atBase(base, boardPath(openTicket.setup.board)), onOpen: () => go(boardPath(openTicket.setup.board)) },
+                { label: ticketId! },
+                { label: ticketTitle!, actions: <DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Copy ticket information" size="sm"><Copy /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => copy(host.addressOf(ticketId!), "Ticket URL copied.")}><Copy />Copy URL</DropdownMenuItem><DropdownMenuItem onSelect={() => copy(ticketId!, `${ticketId} copied.`)}><Copy />Copy ID</DropdownMenuItem></DropdownMenuContent></DropdownMenu> },
+              ]} />
+            </Stack> : <Text as="h1" variant="heading" truncate>
               {titleOf(area, second, start.boards.find((b) => b.board.prefix === second?.toUpperCase())?.board.name)}
-            </Text>
+            </Text>}
             <Spacer />
+            {openTicket ? <IconButton label={openTicket.details ? "Hide ticket details" : "Show ticket details"} active={openTicket.details} aria-pressed={openTicket.details} aria-expanded={openTicket.details} onClick={() => openTicket.onDetails(!openTicket.details)}><PanelRight /></IconButton> : null}
             {offline ? (
               <Badge size="sm" tone="warning" icon={<TriangleAlert />}>
                 Offline
@@ -200,6 +220,7 @@ function Frame({ above, links = [], offline }: Pick<TacktickProps, "above" | "li
             />
           )}
         </AppShellMain>
+        {openTicket ? <TicketSidebar of={openTicket.of} setup={openTicket.setup} fixed={openTicket.fixed} open={openTicket.details} onOpenChange={openTicket.onDetails} /> : null}
       </AppShellBody>
       {adding ? <AddDialog onClose={() => setAdding(false)} /> : null}
       {board ? <NewBoard onClose={() => setBoard(false)} /> : null}
@@ -216,7 +237,7 @@ function titleOf(area: string, second: string | undefined, board: string | undef
 function AddDialog({ onClose }: { onClose: () => void }) {
   const { boards } = useTacktick();
   const added = useAdded();
-  const prefix = useLocation().pathname.match(/^\/board\/([^/]+)/)?.[1]?.toUpperCase();
+  const prefix = belowBase(useBase(), useLocation().pathname).match(/^\/board\/([^/]+)/)?.[1]?.toUpperCase();
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent size="lg">
@@ -242,30 +263,33 @@ const LISTED = Object.keys(LISTS);
 function Pages({ onNewBoard }: { onNewBoard: () => void }) {
   const { boards } = useTacktick();
   const { pathname } = useLocation();
+  const base = useBase();
+  const path = belowBase(base, pathname);
   // The way to begin, instead of empty lists.
-  if (!boards.length && LISTED.includes(pathname.slice(1))) return <NoBoards onNew={onNewBoard} />;
+  if (!boards.length && LISTED.includes(path.slice(1))) return <NoBoards onNew={onNewBoard} />;
   return (
     <Routes>
+      <Route index element={<Navigate to={atBase(useContext(BaseContext), "/today")} replace />} />
       {LISTED.map((id) => (
-        <Route key={id} path={id} element={<SmartPage key={id} list={id} />} />
+        <Route key={id} path={atBase(base, `/${id}`)} element={<SmartPage key={id} list={id} />} />
       ))}
-      <Route path="boards" element={<BoardsPage onNew={onNewBoard} />} />
-      <Route path="board/:prefix/settings/:page?" element={<BoardSettings />} />
-      <Route path="board/:prefix/:view?" element={<BoardPage />} />
-      <Route path="calendar" element={<CalendarPage />} />
-      <Route path="habits/:id?" element={<HabitsPage />} />
-      <Route path="notices" element={<NoticesPage />} />
-      <Route path="search" element={<SearchPage />} />
-      <Route path="settings" element={<UserSettings />} />
-      <Route path=":ticket" element={<OneTicket />} />
-      <Route path="*" element={<Navigate to="/today" replace />} />
+      <Route path={atBase(base, "/boards")} element={<BoardsPage onNew={onNewBoard} />} />
+      <Route path={atBase(base, "/board/:prefix/settings/:page?")} element={<BoardSettings />} />
+      <Route path={atBase(base, "/board/:prefix/:view?")} element={<BoardPage />} />
+      <Route path={atBase(base, "/calendar")} element={<CalendarPage />} />
+      <Route path={atBase(base, "/habits/:id?")} element={<HabitsPage />} />
+      <Route path={atBase(base, "/notices")} element={<NoticesPage />} />
+      <Route path={atBase(base, "/search")} element={<SearchPage />} />
+      <Route path={atBase(base, "/settings")} element={<UserSettings />} />
+      <Route path={atBase(base, "/:ticket")} element={<OneTicket />} />
+      <Route path="*" element={<Navigate to={atBase(useContext(BaseContext), "/today")} replace />} />
     </Routes>
   );
 }
 /** `/TT-42`; also by its id, as notices know it. */
 function OneTicket() {
   const name = useParams()["ticket"]!;
-  return /^([a-z0-9]{2,5}-\d{1,9}|[0-9a-z]{26})$/i.test(name) ? <TicketPage key={name} /> : <Navigate to="/today" replace />;
+  return /^([a-z0-9]{2,5}-\d{1,9}|[0-9a-z]{26})$/i.test(name) ? <TicketPage key={name} /> : <Navigate to={atBase(useContext(BaseContext), "/today")} replace />;
 }
 const NoBoards = ({ onNew }: { onNew: () => void }) => (
   <EmptyState

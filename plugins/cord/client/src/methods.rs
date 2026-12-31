@@ -1,7 +1,7 @@
 //! Which methods are answered here, and how.
 use crate::{Cord, store::{Copy, Edit}};
 use cord_api::*;
-use cord_core::{chats, checks::message_of, error, info, invalid, messages, not_found, now, people, store::{Changes, Rows}, threads, too_many};
+use cord_core::{chats, checks::message_of, error, info, invalid, messages, not_found, now, people, store::{Changes, Rows}, too_many};
 use serde_json::{Map, Value as Json};
 use twodb_contract::{Json as Json_, Method, Request, prelude::*};
 
@@ -124,9 +124,6 @@ methods! {
     /// It is called by itself after each sync.
     change mark_arrived: MarkArrived => messages::mark_arrived;
     read search: Search => messages::search;
-    read list_threads: ListThreads => threads::list;
-    /// Not to follow it needs the network if one's own answer in it was not sent yet.
-    change follow_thread: FollowThread => follow;
     change save_person: SavePerson => people::save_person;
     change save_preference: SavePreference => people::save_preference;
     read list_calls: ListCalls => messages::calls;
@@ -149,34 +146,15 @@ impl Cord {
     }
 }
 
-/// Whoever answers follows the thread again, as on the server.
 pub(crate) fn send(s: &Edit, r: SendMessage) -> Result<MessageInfo> {
-    let (top, info) = (r.message.thread_id, messages::send(s, r)?);
-    if let Some(top) = top && s.get::<MyThreadRow>(&(info.message.sender_id, top))?.is_some_and(|t| !t.follows) {
-        s.edit(&(info.message.sender_id, top), |t: &mut MyThreadRow| t.follows = true)?;
-    }
-    Ok(info)
+    messages::send(s, r)
 }
-/// The server gets the answer first and then follows the thread, whatever the device says.
-fn follow(s: &Edit, r: FollowThread) -> Result<()> {
-    let mine = MessageRow::THREAD_ID.eq(r.message).and(MessageRow::SENDER_ID.eq(s.user()?));
-    if !r.on && !info::not_sent(s, mine)?.is_empty() {
-        return Err(error(SEND_FIRST, "Your answer has to be sent first. Try it again when there is a network."));
-    }
-    threads::follow(s, r)
-}
-/// What the server does as well when it arrives: nothing is beyond the last message, and threads of a cleared chat have nothing new.
+/// What the server does as well when it arrives: nothing is beyond the last message.
 fn save_mine(s: &Edit, r: SaveMine) -> Result<()> {
     let chat = r.mine.chat_id;
     let last = s.first(MessageRow::query().filter(MessageRow::CHAT_ID.eq(chat)).order(MessageRow::NUMBER.desc()))?.and_then(|m| m.number).unwrap_or(0);
     let (read, cleared) = (r.mine.read.clamp(0, last), r.mine.cleared.clamp(0, last));
-    chats::save_mine(s, SaveMine { mine: MyChatRow { read, cleared, ..r.mine } })?;
-    if cleared > 0 {
-        for t in s.all(MyThreadRow::query().filter(MyThreadRow::USER_ID.eq(s.user()?)).filter(MyThreadRow::CHAT_ID.eq(chat)).filter(MyThreadRow::READ.lt(cleared)))? {
-            s.edit(&t.key(), |t: &mut MyThreadRow| t.read = cleared)?;
-        }
-    }
-    Ok(())
+    chats::save_mine(s, SaveMine { mine: MyChatRow { read, cleared, ..r.mine } })
 }
 
 /// One that the server does not have yet goes away completely. If the server has it after all, because only its reply was lost,
@@ -197,14 +175,11 @@ fn delete_message(s: &Edit, r: DeleteMessage) -> Result<()> {
     if m.number.is_some() {
         return messages::delete(s, r);
     }
-    if s.first(MessageRow::query().filter(MessageRow::THREAD_ID.eq(m.id).or(MessageRow::QUOTE_ID.eq(m.id))))?.is_some() {
+    if s.first(MessageRow::query().filter(MessageRow::QUOTE_ID.eq(m.id)))?.is_some() {
         return Err(error(SEND_FIRST, "This message has to be sent before it can be deleted. Try it again when there is a network."));
     }
     // The rules say that a message is never deleted. This one was never there.
     s.0.delete::<MessageRow>(&m.id)?;
-    if s.get::<MyThreadRow>(&(me, m.id))?.is_some() {
-        s.0.delete::<MyThreadRow>(&(me, m.id))?;
-    }
     for a in s.all(AttachmentRow::query().filter(AttachmentRow::MESSAGE_ID.eq(m.id)))? {
         s.0.delete::<AttachmentRow>(&a.id)?;
     }
@@ -237,7 +212,7 @@ fn forward(s: &Edit, r: Forward) -> Result<()> {
             // So they stay in order until the server has numbered them.
             n += 1;
             s.insert(&MessageRow {
-                id, chat_id: chat, number: None, thread_id: None, also_in_chat: false, quote_id: None, sender_id: me, kind: m.kind.clone(), text: m.text.clone(), call_id: None, notice: Json_(None),
+                id, chat_id: chat, number: None, quote_id: None, sender_id: me, kind: m.kind.clone(), text: m.text.clone(), call_id: None, notice: Json_(None),
                 forwarded: true, via: None, sent_at: began + n, edited_at: None, deleted_at: None,
             })?;
         }

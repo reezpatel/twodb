@@ -6,7 +6,9 @@ import { howMany, isClosed } from "../lib/words.ts";
 import { nameOf, useChange } from "../parts/change.ts";
 import { useSetup } from "../parts/context.tsx";
 import { useBeside } from "../parts/nav.ts";
+import { useNavigate } from "../parts/router.ts";
 import { Due, Labels, Marks, typeIcon, Who } from "../parts/show.tsx";
+import { TodoRow } from "../parts/TodoRow.tsx";
 import { TicketMenu } from "../parts/TicketMenu.tsx";
 
 export interface ListPart {
@@ -27,8 +29,9 @@ export interface Selection {
 type Line = { kind: "title"; part: ListPart } | { kind: "ticket"; t: TicketInfo; part: ListPart } | { kind: "more"; part: ListPart };
 
 /** Tickets below each other, in parts with a title. */
-export function TicketList({ label, parts, loading, error, again, empty, selection, ownOrder, showStatus }: { label: string; parts: ListPart[]; loading: boolean; error?: unknown; again: () => void; empty: ReactNode; selection?: Selection; ownOrder?: boolean; showStatus?: boolean }) {
+export function TicketList({ label, parts, loading, error, again, empty, selection, ownOrder, showStatus, wholePage }: { label: string; parts: ListPart[]; loading: boolean; error?: unknown; again: () => void; empty: ReactNode; selection?: Selection; ownOrder?: boolean; showStatus?: boolean; wholePage?: boolean }) {
   const { ticket, openTicket, open } = useBeside();
+  const openFull = useNavigate();
   const { finish } = useChange();
   const [at, setAt] = useState<string>();
   const [from, setFrom] = useState<string>();
@@ -38,7 +41,7 @@ export function TicketList({ label, parts, loading, error, again, empty, selecti
   );
   const tickets = useMemo(() => lines.flatMap((l) => (l.kind === "ticket" ? [l.t] : [])), [lines]);
   const height = useCallback((i: number) => (lines[i]?.kind === "ticket" ? TASK_ROW_HEIGHT : TASK_GROUP_HEIGHT), [lines]);
-  const is = (t: TicketInfo) => t.name === ticket || t.ticket.id === ticket;
+  const is = (t: TicketInfo) => !wholePage && (t.name === ticket || t.ticket.id === ticket);
   const shown = at ?? tickets.find(is)?.ticket.id;
   const current = tickets.find((t) => t.ticket.id === shown);
 
@@ -54,7 +57,7 @@ export function TicketList({ label, parts, loading, error, again, empty, selecti
   useKeys({
     j: () => go(1),
     k: () => go(-1),
-    Enter: () => (current ? openTicket(current) : false),
+    Enter: () => { if (current) wholePage ? openFull(nameOf(current)) : openTicket(current); },
     e: () => (current && setup && !setup.board.archived ? void finish(current, setup, !isClosed(current.kind)) : false),
     x: () => (current && selection ? selection.toggle([current], !selection.ids.has(current.ticket.id)) : false),
     Escape: () => (ticket ? open(null) : false),
@@ -102,8 +105,8 @@ export function TicketList({ label, parts, loading, error, again, empty, selecti
             active={is(l.t)}
             current={l.t.ticket.id === at}
             onOpen={() => {
-              setAt(undefined);
-              openTicket(l.t);
+              setAt(l.t.ticket.id);
+              if (wholePage) openFull(nameOf(l.t)); else openTicket(l.t);
             }}
             among={ownOrder ? l.part.tickets : undefined}
             showStatus={showStatus}
@@ -122,6 +125,7 @@ interface RowProps {
   active?: boolean;
   current?: boolean;
   among?: TicketInfo[];
+  wholePage?: boolean;
   showStatus?: boolean;
   selected?: boolean;
   onSelect?: (on: boolean, range: boolean) => void;
@@ -131,6 +135,7 @@ export function TicketRow({ of: t, onOpen, active, current, among, showStatus, s
   const { finish } = useChange();
   const type = setup?.types.find((x) => x.id === t.ticket.type_id);
   const task = setup?.board.mode !== "todo";
+  if (setup && !task) return <TodoRow of={t} setup={setup} onOpen={onOpen} active={active} current={current} onSelect={onSelect} selected={selected} />;
   return (
     <TaskRow
       title={t.ticket.title}

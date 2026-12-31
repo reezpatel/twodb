@@ -23,7 +23,6 @@ All of it is saved together with the change, no matter whether a method or an ap
 - **Notices** in groups: made, title, picture, added, removed, left, new admin, pinned.
 - **Members:** everybody in a group adds others. Only admins remove people, make admins and change the group.
 - **Admins:** if the last one leaves, whoever is there the longest becomes one. If nobody is left, the group is deleted.
-- **Threads:** the author, whoever answers and whoever is mentioned follow it, until they switch it off. A new mention switches it on again.
 - **Deleted messages** lose their text, files, reactions, stars and pin. If the last file of a message without text is deleted, the message is too.
 - **Who leaves a chat** loses their settings, stars and positions there. Their devices take the chat away.
 - **Receipts:** `read` of somebody who does not show it is 0 for everybody.
@@ -40,7 +39,7 @@ Each app has `cord.live` open and says with `cord.live.looking` what is on its s
 
 `cord_core::notify` decides who gets which text. The jobs `cord.notify` and `cord.ring` give the result to the `Pusher`. `Browsers`, the usual one, sends it to the closed website, whose service worker shows it. `use_pusher` sets another one, e.g. in tests.
 
-- What waits for a device that is off is replaced by the next one of the same chat, thread or call. Messages wait 7 days, ringing 45 seconds.
+- What waits for a device that is off is replaced by the next one of the same chat or call. Messages wait 7 days, ringing 45 seconds.
 - In quiet hours it is not urgent, so a phone does not wake up for it.
 - **Phones without the website get nothing yet:** the app for Android needs Firebase.
 

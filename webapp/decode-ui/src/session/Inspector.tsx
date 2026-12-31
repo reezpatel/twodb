@@ -39,7 +39,7 @@ function One({ worker, session, id, onClose }: Of & { id: string; onClose: () =>
     <>
       <Toolbar label="Request">
         <IconButton label="All requests" onClick={onClose}><ArrowLeft /></IconButton>
-        <Text variant="mono" truncate>{id}</Text>
+        <Text truncate>{id}</Text>
         <Spacer />
       </Toolbar>
       <Stack grow scroll="y" padding="md" gap="md">

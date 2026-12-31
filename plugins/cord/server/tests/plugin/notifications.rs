@@ -13,7 +13,7 @@ async fn who_gets_one() {
     let g = t.group(&["asha", "ben", "cleo"]).await;
     let d = t.direct("asha", "ben").await;
     assert_eq!(t.sent().await, Vec::<String>::new());
-    let m = t.say("asha", g, "**Hello**").await;
+    t.say("asha", g, "**Hello**").await;
     assert_eq!(t.sent().await, ["ben:Message:Home|asha: Hello", "cleo:Message:Home|asha: Hello"]);
     t.say("asha", d, &format!("<@{}>", user("ben"))).await;
     assert_eq!(t.sent().await, ["ben:Mention:asha|@ben"]);
@@ -25,16 +25,12 @@ async fn who_gets_one() {
     assert_eq!(t.sent().await, ["ben:Mention:Home|asha: @all", "cleo:Mention:Home|asha: @all"]);
     // Read on another device before the job ran.
     let r = t.say("asha", g, "y").await;
-    t.who("cleo").call(MarkRead { chat: g, thread: None, number: r.number.unwrap() }).await.unwrap();
+    t.who("cleo").call(MarkRead { chat: g, number: r.number.unwrap() }).await.unwrap();
     assert_eq!(t.sent().await, Vec::<String>::new());
     // Deleted before the job ran.
     let r = t.say("asha", g, "y").await;
     t.who("asha").call(DeleteMessage { id: r.id }).await.unwrap();
     assert_eq!(t.sent().await, Vec::<String>::new());
-    // Only for those who follow the thread.
-    t.reply("cleo", &m, "in the thread").await;
-    let all = { t.work().await; t.sent_rows() };
-    assert_eq!(all.iter().map(|n| (name_of(n.user), n.thread)).collect::<Vec<_>>(), [("asha", Some(m.id))]);
     t.who("cleo").call(SavePreference { preference: PreferenceRow { preview: "nothing".into(), ..wants("cleo") } }).await.unwrap();
     let file = message(g, "asha", "");
     t.who("asha").call(SendMessage { attachments: vec![attachment(&file, "image/png", 1)], message: file }).await.unwrap();
@@ -49,45 +45,35 @@ async fn who_gets_one() {
 async fn nobody_who_is_looking() {
     let t = T::start().await;
     let g = t.group(&["asha", "ben"]).await;
-    let top = t.say("ben", g, "top").await;
     t.sent().await;
-    let look = |device: &str, chat, thread| Looking { device: device.into(), chat, thread, hidden: false };
+    let look = |device: &str, chat| Looking { device: device.into(), chat, hidden: false };
     let ben = t.who("ben");
     let say = async |text: &str| {
         t.say("asha", g, text).await;
-        let chat = t.sent().await.len();
-        t.reply("asha", &top, text).await;
-        (chat, t.sent().await.len())
+        t.sent().await.len()
     };
     // Without an app that is open, it does not count.
-    ben.call(look("web", Some(g), None)).await.unwrap();
-    assert_eq!(say("1").await, (1, 1));
+    ben.call(look("web", Some(g))).await.unwrap();
+    assert_eq!(say("1").await, 1);
     let web = open(&t, "ben", "web").await;
     let phone = open(&t, "ben", "phone").await;
-    assert_eq!(say("2").await, (1, 1));
-    ben.call(look("web", Some(g), None)).await.unwrap();
-    assert_eq!(say("3").await, (0, 1), "the chat, but not the thread");
-    ben.call(look("web", Some(g), Some(top.id))).await.unwrap();
-    assert_eq!(say("4").await, (0, 0));
-    let other = t.say("ben", g, "another thread").await;
-    t.sent().await;
-    t.reply("asha", &other, "x").await;
-    assert_eq!(t.sent().await.len(), 1, "it is not the one that is open");
+    assert_eq!(say("2").await, 1);
+    ben.call(look("web", Some(g))).await.unwrap();
+    assert_eq!(say("3").await, 0);
     // Another device looks elsewhere.
-    ben.call(look("phone", Some(t.group(&["ben"]).await), None)).await.unwrap();
-    assert_eq!(say("5").await, (0, 0));
+    ben.call(look("phone", Some(t.group(&["ben"]).await))).await.unwrap();
+    assert_eq!(say("5").await, 0);
     // It connects again before the old connection is gone.
     let again = open(&t, "ben", "web").await;
     drop(web);
-    assert_eq!(say("6").await, (0, 0));
-    ben.call(look("web", None, None)).await.unwrap();
-    assert_eq!(say("7").await, (1, 1));
-    ben.call(look("web", Some(g), None)).await.unwrap();
+    assert_eq!(say("6").await, 0);
+    ben.call(look("web", None)).await.unwrap();
+    assert_eq!(say("7").await, 1);
+    ben.call(look("web", Some(g))).await.unwrap();
     drop(again);
-    assert_eq!(say("8").await, (1, 1));
+    assert_eq!(say("8").await, 1);
     drop(phone);
-    refused(t.who("cleo").call(look("web", Some(g), None)).await, "cord.not_found");
-    refused(ben.call(look("web", Some(g), Some(Id::new()))).await, "cord.not_found");
+    refused(t.who("cleo").call(look("web", Some(g))).await, "cord.not_found");
 }
 
 #[tokio::test]

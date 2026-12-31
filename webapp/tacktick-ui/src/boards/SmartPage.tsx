@@ -54,7 +54,7 @@ export function SmartPage({ list }: { list: string }) {
               </Button>
             </Toolbar>
           ) : null}
-          <TicketList label={about.name} parts={parts} loading={loading} error={error} again={again} selection={selection} showStatus empty={<EmptyState size="fill" icon={<CircleCheck />} title={about.empty} />} />
+          <TicketList label={about.name} parts={parts} loading={loading} error={error} again={again} selection={selection} showStatus wholePage empty={<EmptyState size="fill" icon={<CircleCheck />} title={about.empty} />} />
         </Stack>
       }
     />

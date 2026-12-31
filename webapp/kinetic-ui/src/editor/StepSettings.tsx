@@ -108,7 +108,7 @@ function Http({ does: d, onChange }: Props<"http">) {
           <Select span="xs" value={d.method} disabled={readOnly} onValueChange={(method) => onChange({ ...d, method })} options={["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].map((m) => ({ value: m, label: m }))} />
         </Field>
         <Stack grow>
-          <Words label="Address" field="url" required font="mono" value={d.url} placeholder="https://api.example.com/things" onChange={(url) => onChange({ ...d, url })} />
+          <Words label="Address" field="url" required value={d.url} placeholder="https://api.example.com/things" onChange={(url) => onChange({ ...d, url })} />
         </Stack>
       </Stack>
       <CredentialSelect label="Credential" value={d.credential} onChange={(credential) => onChange({ ...d, credential: credential as never })} hint="It is only sent to the servers that it is for." />
@@ -251,7 +251,7 @@ function Command({ does: d, onChange }: Props<"command">) {
       <CodeField label="Command" language="shell" height="auto" readOnly={readOnly} value={d.command} onChange={(command) => onChange({ ...d, command })} error={wrong.error} hint={wrong.hint ?? 'Bash. Write values as variables, such as "$TITLE". The result has code and output.'} />
       <PairList label="Variables" field="env" add="Add a variable" value={d.env} onChange={(env) => onChange({ ...d, env })} />
       <SecretList value={d.secrets} onChange={(secrets) => onChange({ ...d, secrets: secrets as never })} />
-      <Words label="Folder" field="folder" font="mono" value={d.folder} placeholder="~" onChange={(folder) => onChange({ ...d, folder })} />
+      <Words label="Folder" field="folder" value={d.folder} placeholder="~" onChange={(folder) => onChange({ ...d, folder })} />
       <Machine value={d.machine} onChange={(machine) => onChange({ ...d, machine: machine as never })} />
     </>
   );
@@ -295,7 +295,7 @@ function Agent({ does: d, onChange }: Props<"agent">) {
         {t.commands ? (
           <>
             <Machine value={t.machine} onChange={(machine) => tools({ machine: machine as never })} field="tools.machine" />
-            <Words label="Folder" field="tools.folder" font="mono" value={t.folder} placeholder="~" onChange={(folder) => tools({ folder })} />
+            <Words label="Folder" field="tools.folder" value={t.folder} placeholder="~" onChange={(folder) => tools({ folder })} />
           </>
         ) : null}
       </Disclosure>

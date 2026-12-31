@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { HostProvider, ToastProvider, useToasts, type Me, type Space } from "@twodb/app-kit";
 import { Alert, Banner, BottomBar, Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, NavRail, Page, Panes, Stack, Text, useLargeViewport, type BottomBarItem } from "@twodb/blocks";
-import { Bell, BellOff, Ellipsis, MessagesSquare, MessageSquare, Phone, Search, Settings, Star, Video, WifiOff } from "lucide-react";
+import { BellOff, Ellipsis, MessageSquare, Phone, Search, Settings, Star, Video, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { Navigate, useLocation } from "react-router";
 import type { ChatInfo } from "./api/cord.ts";
 import { Calls } from "./call/call.ts";
 import { CallView } from "./call/CallView.tsx";
@@ -13,16 +13,16 @@ import { ChatMenu } from "./chats/ChatMenu.tsx";
 import { ClearDialog } from "./chats/ClearDialog.tsx";
 import { inList } from "./chats/order.ts";
 import type { Area, Host } from "./host.ts";
-import { Store, type Place } from "./lib/store.ts";
+import { Store } from "./lib/store.ts";
 import { InfoPane } from "./pages/Info.tsx";
-import { CallsPage, SearchPage, StarredPage, ThreadsPage } from "./pages/Lists.tsx";
+import { CallsPage, SearchPage, StarredPage } from "./pages/Lists.tsx";
 import { PersonPage } from "./pages/Person.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 import { CordProvider, describe, isMuted, seenLine, useChat, useCord, usePeople, useRun, useShows, useStore } from "./parts/context.tsx";
 import { changed } from "./parts/data.ts";
 import { ChatFace, Face } from "./parts/Face.tsx";
 import { Head } from "./parts/Head.tsx";
-import { chatPath, useGo } from "./parts/nav.ts";
+import { useGo } from "./parts/nav.ts";
 import { typingText } from "./parts/words.ts";
 
 export interface CordProps {
@@ -107,22 +107,20 @@ function Begin(props: Pick<CordProps, "above" | "links"> & { calls: Calls }) {
 const ID = "([0-9A-Za-z]{26})";
 /** What the address says. */
 function read(path: string) {
-  const m = path.match(new RegExp(`^/chat/${ID}(?:/(info)|/thread/${ID})?/?$`));
-  if (m) return { page: "chat", id: undefined, chat: m[1]!.toUpperCase(), info: !!m[2], thread: m[3]?.toUpperCase() ?? null };
+  const m = path.match(new RegExp(`^/chat/${ID}(?:/(info))?/?$`));
+  if (m) return { page: "chat", id: undefined, chat: m[1]!.toUpperCase(), info: !!m[2] };
   const [, page = "", id] = path.split("/");
-  return { page: page === "person" && !id ? "" : page, id: id?.toUpperCase(), chat: undefined, info: false, thread: null };
+  return { page: page === "person" && !id ? "" : page, id: id?.toUpperCase(), chat: undefined, info: false };
 }
 
 function Frame({ above, links = [], calls }: Pick<CordProps, "above" | "links"> & { calls: Calls }) {
   const { host, store, me } = useCord();
   const { toast } = useToasts();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const go = useGo();
   const large = useLargeViewport();
   const at = useMemo(() => read(pathname), [pathname]);
   const chat = useChat(at.chat);
-  const threads = useStore((s) => s.overview?.threads ?? 0);
   const online = useStore((s) => s.online);
   const hasCalls = useStore((s) => !!s.overview?.calls);
   const chats = useStore((s) => s.chats);
@@ -145,11 +143,10 @@ function Frame({ above, links = [], calls }: Pick<CordProps, "above" | "links"> 
   // Also if the settings are never opened: the server has to know the newest address of this browser.
   useEffect(() => void host.push?.state().catch(() => {}), [host]);
 
-  // Which place the user sees, for notifications.
-  const place: Place | null = useMemo(() => (at.chat ? { chat: at.chat, thread: at.thread } : null), [at.chat, at.thread]);
-  useEffect(() => store.look(place), [store, place]);
+  // Which chat the user sees, for notifications.
+  useEffect(() => store.look(at.chat ?? null), [store, at.chat]);
 
-  const beside = at.info || !!at.thread;
+  const beside = at.info;
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.isComposing || e.defaultPrevented) return;
@@ -182,12 +179,11 @@ function Frame({ above, links = [], calls }: Pick<CordProps, "above" | "links"> 
   );
 
   const place_ = (id: string, label: string, icon: ReactNode, path: string, badge?: number): BottomBarItem => ({ id, label, icon, badge: badge ? String(badge) : undefined, active: at.page === id || (id === "chat" && ["", "person"].includes(at.page)), onSelect: () => go.to(path) });
-  const main = [place_("chat", "Chats", <MessageSquare />, "/", unread), place_("threads", "Threads", <MessagesSquare />, "/threads", threads), ...(hasCalls ? [place_("calls", "Calls", <Phone />, "/calls")] : [])];
+  const main = [place_("chat", "Chats", <MessageSquare />, "/", unread), ...(hasCalls ? [place_("calls", "Calls", <Phone />, "/calls")] : [])];
   const more = [place_("starred", "Starred", <Star />, "/starred"), place_("search", "Search", <Search />, "/search")];
   const settings = place_("settings", "Settings", <Settings />, "/settings");
 
   const pages: Record<string, ReactNode> = {
-    threads: <ThreadsPage />,
     starred: <StarredPage />,
     calls: <CallsPage onCall={call} />,
     search: <SearchPage />,
@@ -218,13 +214,7 @@ function Frame({ above, links = [], calls }: Pick<CordProps, "above" | "links"> 
             <ChatPane key={chat!.chat.id} chat={chat!} calls={hasCalls} onCall={callHere} shown={large || !beside} />
           )
         }
-        side={
-          !chat || !beside ? undefined : at.info ? (
-            <InfoPane key={"info" + chat.chat.id} chat={chat} onCall={call} />
-          ) : (
-            <ThreadPane key={at.thread} chat={chat} thread={at.thread!} onClose={() => void navigate(chatPath(chat.chat.id))} />
-          )
-        }
+        side={!chat || !beside ? undefined : <InfoPane key={"info" + chat.chat.id} chat={chat} onCall={call} />}
       />
       <CallView calls={calls} />
     </>
@@ -245,7 +235,6 @@ function ChatPane({ chat, calls, onCall, shown }: { chat: ChatInfo; calls: boole
   const go = useGo();
   const show = useShows();
   const id = chat.chat.id;
-  const place = useMemo<Place>(() => ({ chat: id, thread: null }), [id]);
   const { title, other } = describe(chat, me.user, all);
   const presence = useStore((s) => (other ? s.presence.get(other.id) : undefined));
   const here = useStore((s) => chat.members.filter((m) => m.user_id !== me.user && s.presence.get(m.user_id)?.online).length);
@@ -255,60 +244,39 @@ function ChatPane({ chat, calls, onCall, shown }: { chat: ChatInfo; calls: boole
   const group = chat.chat.kind === "group";
   const about = typing ? typingText([...typing.keys()].map((u) => nameOf(u).split(" ")[0]!)) : group ? (chat.members.length === 1 ? "Only you" : `${chat.members.length} members${here ? `, ${here} online` : ""}`) : seenLine(presence, show);
   const callable = calls && !group && other?.active && other.kind === "person";
-  return (
-    <>
-      <Head level={shown ? 1 : 2} title={title} media={<ChatFace chat={chat} size="md" online />} about={about} onBack={() => go.to("/")} onTitle={{ label: "About this chat", run: () => go.to(`/chat/${id}/info`) }}>
-        {callable ? (
-          <>
-            <IconButton label="Call" size="lg" onClick={() => onCall(false)}>
-              <Phone />
-            </IconButton>
-            <IconButton label="Video call" size="lg" onClick={() => onCall(true)}>
-              <Video />
-            </IconButton>
-          </>
-        ) : null}
-        {muted ? (
-          <IconButton label="Muted. Unmute" size="lg" onClick={() => run(() => store.saveMine(id, { muted_until: null }), "Notifications are on again")}>
-            <BellOff />
+  const header = (
+    <Head level={shown ? 1 : 2} title={title} media={<ChatFace chat={chat} size="md" online />} about={about} onBack={() => go.to("/")} onTitle={{ label: "About this chat", run: () => go.to(`/chat/${id}/info`) }}>
+      {callable ? (
+        <>
+          <IconButton label="Call" size="lg" onClick={() => onCall(false)}>
+            <Phone />
           </IconButton>
-        ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton label="Options of this chat" size="lg">
-              <Ellipsis />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" collisionPadding={8}>
-            <ChatMenu chat={chat} unread={0} onClear={() => setClearing(true)} />
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </Head>
-      <Conversation place={place} chat={chat} onCall={onCall} />
-      {clearing ? <ClearDialog chat={id} onClose={() => setClearing(false)} /> : null}
-    </>
+          <IconButton label="Video call" size="lg" onClick={() => onCall(true)}>
+            <Video />
+          </IconButton>
+        </>
+      ) : null}
+      {muted ? (
+        <IconButton label="Muted. Unmute" size="lg" onClick={() => run(() => store.saveMine(id, { muted_until: null }), "Notifications are on again")}>
+          <BellOff />
+        </IconButton>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton label="Options of this chat" size="lg">
+            <Ellipsis />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" collisionPadding={8}>
+          <ChatMenu chat={chat} unread={0} onClear={() => setClearing(true)} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Head>
   );
-}
-
-function ThreadPane({ chat, thread, onClose }: { chat: ChatInfo; thread: string; onClose: () => void }) {
-  const { store, me } = useCord();
-  const { all } = usePeople();
-  const run = useRun();
-  const id = chat.chat.id;
-  const place = useMemo<Place>(() => ({ chat: id, thread }), [id, thread]);
-  const top = useStore((s) => s.parts.get(`${id}/${thread}`)?.top);
-  const shown = useStore((s) => (top ? s.changes.reduce((x, c) => (c.info && c.message === thread ? c.info(x) : x), top) : undefined));
-  const follows = !!shown?.thread?.follows;
   return (
     <>
-      <Head title="Thread" about={describe(chat, me.user, all).title} onBack={onClose} onClose={onClose}>
-        {top ? (
-          <IconButton label={follows ? "Do not follow this thread" : "Follow this thread"} size="lg" onClick={() => run(() => store.follow(top, !follows), follows ? "You are not told about new replies any more" : "You are told about new replies")}>
-            {follows ? <Bell /> : <BellOff />}
-          </IconButton>
-        ) : null}
-      </Head>
-      <Conversation place={place} chat={chat} onCall={() => {}} />
+      <Conversation chat={chat} header={header} onCall={onCall} />
+      {clearing ? <ClearDialog chat={id} onClose={() => setClearing(false)} /> : null}
     </>
   );
 }

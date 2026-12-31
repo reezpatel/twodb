@@ -38,6 +38,7 @@ function OtherFile({ a }: { a: AttachmentRow }) {
       name={a.name}
       kind={a.kind}
       size={a.size}
+      appearance="raised"
       progress={upload && !upload.done && !upload.error ? upload.progress : undefined}
       error={upload?.error ?? (there || upload ? undefined : "Not here yet")}
       onOpen={there ? save : undefined}

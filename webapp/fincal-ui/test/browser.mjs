@@ -95,7 +95,7 @@ try {
   const open = async (path, width = 1440, height = 1000) => {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 }, sessionId);
     await call("Page.navigate", { url: `${origin}/w/${info.workspace}/fincal${path}` }, sessionId);
-    await waitFor("document.body?.innerText.includes('This month') && !document.body.innerText.includes('Reading your finances')", `${path} renders`);
+    await waitFor("document.body?.innerText.includes('Fincal') && !document.body.innerText.includes('Reading your finances')", `${path} renders`);
     await pause(250);
     assert.equal(await evaluate("document.body?.innerText.includes('This page could not be shown')"), false, `${path}: React error`);
   };
@@ -118,10 +118,12 @@ try {
     await pause(80);
   };
   const select = async (label, option) => {
+    const menu = label === "Financial period";
     const clicked = await evaluate(`(() => { const trigger = document.querySelector('[aria-label='+JSON.stringify(${JSON.stringify(label)})+']'); if (!trigger) return false; trigger.click(); return true; })()`);
-    assert.equal(clicked, true, `Open ${label} select`);
-    await waitFor("[...document.querySelectorAll('[role=option]')].some(e=>e.textContent.trim()==="+JSON.stringify(option)+")", `${option} select option`);
-    await evaluate(`[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim()===${JSON.stringify(option)}).click()`);
+    assert.equal(clicked, true, `Open ${label} ${menu ? "menu" : "select"}`);
+    const role = menu ? "menuitem" : "option";
+    await waitFor(`[...document.querySelectorAll('[role=${role}]')].some(e=>e.textContent.trim()===` + JSON.stringify(option) + `)`, `${option} ${menu ? "menu" : "select"} option`);
+    await evaluate(`[...document.querySelectorAll('[role=${role}]')].find(e=>e.textContent.trim()===${JSON.stringify(option)}).click()`);
     await pause(200);
   };
   const selectField = async (label, option) => {
@@ -334,27 +336,42 @@ try {
   const gutter = await evaluate("(() => { const r = document.querySelector('[data-slot=dialog-content]').getBoundingClientRect(); return { left:r.left, right:innerWidth-r.right, width:r.width, viewport:innerWidth }; })()");
   assert.ok(gutter.left >= 11.5 && gutter.right >= 11.5, `mobile dialog keeps a 12px gutter: ${JSON.stringify(gutter)}`);
   await click("Close");
+  await open("/");
+  assert.equal(await evaluate(`document.querySelector('[data-slot="page-header"] h2')?.textContent`), "Home", "Fincal root opens Home");
+  await waitFor("document.body.innerText.includes('Financial trends')", "default Home financial trends");
+  assert.equal(await evaluate("document.body.innerText.includes('Latest synced prices and manual asset values')"), false, "no dated asset-value caption");
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-slot="cell-column-trend"]')).borderTopWidth`), "0px", "frameless financial trends");
+  await open("/", 390, 844);
+  await waitFor("document.querySelector('[data-slot=\"trend-metric-carousel\"]')", "real Home mobile carousel");
+  const mobileMetric = await evaluate(`(()=>{const carousel=document.querySelector('[data-slot="trend-metric-carousel"]');return {ratio:carousel.firstElementChild.getBoundingClientRect().width/carousel.clientWidth,count:carousel.children.length}})()`);
+  assert.ok(Math.abs(mobileMetric.ratio - .8) < .01, "real metric cards use 80% of their carousel");
+  assert.equal(mobileMetric.count, 4);
+  await click("Next metric");
+  await waitFor("document.querySelector('[data-slot=\"trend-metric-carousel\"]').scrollLeft>0", "real carousel advances");
   await open("/home");
+  const shortMonth = (offset) => new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + offset, 1)));
+  const currentMonth = shortMonth(0);
+  const previousMonth = shortMonth(-1);
   const periodIs = async (label) => waitFor(`document.querySelector('[aria-label="Financial period"]')?.textContent.trim() === ${JSON.stringify(label)}`, `${label} period label`);
-  await periodIs("Current month");
-  for (const option of ["Last month", "3 months", "6 months", "1 year", "5 years", "Lifetime"]) {
+  await periodIs(currentMonth);
+  for (const [value, option] of [["last", previousMonth], ["3m", "3 months"], ["6m", "6 months"], ["1y", "1 year"], ["5y", "5 years"], ["lifetime", "Lifetime"]]) {
     await select("Financial period", option);
-    await waitFor(`location.search.includes('period=')`, `selected ${option}`);
+    await waitFor(`location.search.includes('period=${value}')`, `selected ${option}`);
     await periodIs(option);
   }
   await open("/transactions");
   await periodIs("Lifetime");
   assert.equal(await evaluate("document.querySelector('[aria-label=\"Transaction month\"]')"), null, "transactions use the global range");
-  await select("Financial period", "Current month");
+  await select("Financial period", currentMonth);
   await call("Page.reload", {}, sessionId);
   await waitFor("document.body.innerText.includes('Fincal') && document.querySelector('[aria-label=\"Financial period\"]')", "app after reload");
-  await periodIs("Current month");
+  await periodIs(currentMonth);
   await select("Financial period", "6 months");
   assert.equal(await evaluate("localStorage.getItem('fincal.period')"), "6m");
   await call("Page.reload", {}, sessionId);
   await waitFor("document.body.innerText.includes('Fincal') && document.querySelector('[aria-label=\"Financial period\"]')", "app after second reload");
   await periodIs("6 months");
-  await select("Financial period", "Current month");
+  await select("Financial period", currentMonth);
   console.log("Browser: global period presets, navigation and reload persistence passed");
   console.log("Fincal real hub: account/transaction create and edit, transaction details, all responsive routes, axe checks and mobile dialog gutters passed.");
 } finally {

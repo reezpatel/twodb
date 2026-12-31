@@ -80,11 +80,6 @@ try {
   await call("Input.insertText", { text: " again" });
   await press("Enter");
   await until(has("edited"), "is changed");
-  await go("/cord/chat/launch/thread/l5");
-  await type("Reply in this thread", "In the thread");
-  await run(`document.querySelector("#also").click()`);
-  await press("Enter");
-  await until(`${has("5 replies")} && ${has("In a thread")}`, "a reply is in the thread and in the chat");
   await go("/cord/chat/launch");
   await type("Write a message", "@Leo");
   await until(`document.querySelector("[role=option]")?.textContent.includes("Leo Santos")`, "offers people");
@@ -115,8 +110,8 @@ try {
   await until(has("The call is over"), "the call ends");
   await click("Close");
   await until(`!document.querySelector("[data-slot=call-window]")`, "the window closes");
-  await click("Threads");
-  await until(`location.hash === "#/cord/threads"`, "goes to the threads");
+  await click("Calls");
+  await until(`location.hash === "#/cord/calls"`, "goes to the calls");
   assert.deepEqual(errors, []);
   console.log(`${screens.length} screens, wide and on a phone, and the main actions work.`);
 } catch (e) {

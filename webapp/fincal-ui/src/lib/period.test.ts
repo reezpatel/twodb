@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_PERIOD, periodBounds, periodLabel, readPeriod, writePeriod } from "./period.ts";
+import { DEFAULT_PERIOD, periodBounds, periodLabel, readPeriod, shortMonth, writePeriod } from "./period.ts";
 import { dayToday, monthToday } from "./format.ts";
 
 test("the current month is the default, and a saved range is restored", () => {
@@ -34,6 +34,11 @@ test("month presets are inclusive calendar ranges, ending in the current month",
     assert.equal(bounds.month, now);
     assert.equal(bounds.lastDay, periodBounds(period).lastDay);
   }
+});
+test("the header uses compact month labels for current and last month", () => {
+  assert.equal(shortMonth("2026-12"), "Dec 26");
+  assert.equal(shortMonth("2026-11"), "Nov 26");
+  assert.equal(shortMonth(periodBounds("current").month), shortMonth(monthToday()));
 });
 test("lifetime begins with the earliest account and has a useful label", () => {
   assert.deepEqual(periodBounds("lifetime", "2020-04-12"), { period: "lifetime", month: monthToday(), firstMonth: "2020-04", lastMonth: monthToday(), firstDay: "2020-04-12", lastDay: dayToday() });

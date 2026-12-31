@@ -158,7 +158,7 @@ function Google({ of: s }: { of: GoogleSetup }) {
       }}
     >
       <Field label="Client ID">
-        <Input value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" font="mono" />
+        <Input value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" />
       </Field>
       <Field label="Client secret" hint={s.has_secret ? "There is one. Leave it empty to keep it." : undefined}>
         <Input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" />

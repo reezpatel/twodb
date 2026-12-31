@@ -43,6 +43,8 @@ export interface Methods {
   "folio.export.get": { params: GetExport; result: ExportState; error: never };
   /** Creates a page with a database on it. It has a column "Name" and those given here. The database gets the same id as its page: `id` and `page.id` have to be equal. Rows are added with `folio.row.save`. */
   "folio.database.create": { params: CreateDatabase; result: DatabaseInfo; error: never };
+  /** Permanently makes an ordinary page a database, with its title, icon, place, parent and incoming links unchanged. Its text, files, history and safely transferable "All pages" properties move into the first row. `first_row` is the id of that new page; `columns` are added after "Name". A database or a row of another database cannot be converted, and there is no way back. */
+  "folio.database.convert": { params: ConvertDatabase; result: DatabaseInfo; error: never };
   /** A database without its rows: columns with their types and choices, views, templates and the number of rows. Needed before reading or writing rows, as cells are named by the id of the column. */
   "folio.database.get": { params: GetDatabase; result: DatabaseInfo; error: never };
   /** Changes the name of a database for `folio.sql.run`. Queries that use the old one have to be changed. The title is changed with `folio.page.change`. */
@@ -283,6 +285,13 @@ export type ConvertColumn = {
   agreed: number;
   id: Id<"Column">;
   to: ColumnKind;
+};
+
+/** Permanently makes an ordinary page a database, with its title, icon, place, parent and incoming links unchanged. Its text, files, history and safely transferable "All pages" properties move into the first row. `first_row` is the id of that new page; `columns` are added after "Name". A database or a row of another database cannot be converted, and there is no way back. */
+export type ConvertDatabase = {
+  columns: NewColumn[];
+  first_row: Id<"Page">;
+  id: Id<"Page">;
 };
 
 /** Copies a page with everything under it. Also makes a page from a template: then `{{today}}` and `{{me}}` in titles and text are replaced. A large copy goes on in the background; until then `copying` is true. */

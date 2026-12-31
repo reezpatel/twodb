@@ -112,14 +112,13 @@ fun Composer(talk: Talk, chat: ChatInfo, focus: FocusRequester) {
             if (recording != null) Recording(recording!!, locked, Modifier.weight(1f), { finish(false) }) else {
                 IconButton("Emoji", Icons.Smile, { emoji = true })
                 Box(Modifier.weight(1f).padding(vertical = 4.dp).background(look.level4, RoundedCornerShape(20.dp)).border(1.dp, look.outline, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    val label = if (place.thread != null) "Reply in this thread" else "Write a message"
                     BasicTextField(
-                        text, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = label }.contentReceiver { got ->
+                        text, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Write a message" }.contentReceiver { got ->
                             // A picture from the keyboard or the clipboard.
                             if (draft.editing != null || !got.hasMedia()) got else got.consume { item -> item.uri?.let { addFiles(listOf(it), true); true } ?: false }
                         },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = look.ink), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 6), cursorBrush = SolidColor(look.ionDeep),
-                        decorator = { field -> if (text.text.isEmpty()) Text(if (draft.editing != null) "Change the message" else if (place.thread != null) "Reply…" else "Message", Modifier.clearAndSetSemantics {}, look.muted, style = MaterialTheme.typography.bodyLarge); field() },
+                        decorator = { field -> if (text.text.isEmpty()) Text(if (draft.editing != null) "Change the message" else "Message", Modifier.clearAndSetSemantics {}, look.muted, style = MaterialTheme.typography.bodyLarge); field() },
                     )
                 }
                 if (draft.editing == null) IconButton("Attach files", Icons.Paperclip, { attach = true })
@@ -128,7 +127,6 @@ fun Composer(talk: Talk, chat: ChatInfo, focus: FocusRequester) {
             else if (recording == null && (talk.ready(draft) || draft.editing != null)) IconButton(if (draft.editing != null) "Save" else "Send", if (draft.editing != null) Icons.Check else Icons.Send, { talk.type(text.text.toString()); talk.send(chat) }, enabled = adding == 0 && talk.ready(draft), solid = true)
             else RecordButton(recorder, recording != null, { locked = true }, ::finish)
         }
-        if (place.thread != null && draft.editing == null) CheckRow("Also send to the chat", draft.also, { on -> c.store.setDraft(place.key) { it.copy(also = on) } }, Modifier.padding(horizontal = 12.dp))
     }
     if (emoji) EmojiSheet({ emoji = false }) { e -> emoji = false; text.edit { val at = selection; replace(at.min, at.max, e); selection = TextRange(at.min + e.length) } }
     if (attach) AttachSheet({ attach = false }, addFiles)

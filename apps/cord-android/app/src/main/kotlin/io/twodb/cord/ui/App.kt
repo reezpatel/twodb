@@ -85,7 +85,7 @@ fun Frame() {
                 if (WindowInsets.isImeVisible) return@Column
                 SyncBanner(sync, c.store::tryNow, { c.nav.go(Route.AddServer) }, if (stack.size > 2 || share != null) Modifier.navigationBarsPadding() else Modifier)
                 val top = stack.last()
-                if (share == null && (top == Route.Chats || top == Route.Threads || top == Route.Settings)) Bar(top, known)
+                if (share == null && (top == Route.Chats || top == Route.Settings)) Bar(top, known)
             }
         }
     }
@@ -114,7 +114,6 @@ private fun Screens(stack: List<Route>, wide: Boolean) {
 @Composable
 private fun Screen(r: Route) = when (r) {
     Route.Chats -> ChatList()
-    Route.Threads -> ThreadsScreen()
     Route.Settings -> SettingsScreen()
     Route.Starred -> StarredScreen()
     is Route.Search -> SearchScreen(r)
@@ -144,7 +143,6 @@ private fun Bar(top: Route, known: Known) {
             top == r, { c.nav.go(r) }, { BadgedBox({ if (n > 0) Count(n, Modifier.semantics { contentDescription = "$n new" }) }) { Icon(icon, null, Modifier.size(20.dp)) } }, label = { Text(name) }, colors = colors,
         )
         item(Route.Chats, "Chats", Icons.MessageSquare, unread)
-        item(Route.Threads, "Threads", Icons.MessagesSquare, known.threads)
         item(Route.Settings, "Settings", Icons.Settings)
     }
 }

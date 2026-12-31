@@ -1,7 +1,9 @@
+import { useNavigate } from "../parts/router.ts";
+import { atBase, useBase } from "../parts/base.ts";
 import { Alert, Button, EmptyState, IconButton, SplitView, Stack, Text, Toolbar, useLargeViewport } from "@twodb/blocks";
 import { CalendarDays, ChartGantt, FolderX, Inbox, List, ListChecks, Settings, SquareKanban } from "lucide-react";
 import { useMemo } from "react";
-import { Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { Navigate, useLocation, useParams } from "react-router";
 import type { BoardSetup, TicketInfo } from "../api/tacktick.ts";
 import { filtersIn, groupsOf, toFilter, type View } from "../lib/filter.ts";
 import { firstStatus } from "../lib/tickets.ts";
@@ -34,7 +36,7 @@ export function BoardPage() {
   if (setup === undefined) return <Stack padding="md"><Text variant="muted">Loading…</Text></Stack>;
   if (setup === null) return <NoBoard prefix={prefix!} />;
   const views = setup.board.mode === "todo" ? VIEWS.slice(0, 1) : VIEWS;
-  if (!views.some((v) => v.id === view)) return <Navigate to={boardPath(setup.board)} replace />;
+  if (!views.some((v) => v.id === view)) return <Navigate to={atBase(useBase(), boardPath(setup.board))} replace />;
   return <Board key={setup.board.id} setup={setup} kind={view!} views={views} />;
 }
 export function NoBoard({ prefix }: { prefix: string }) {
@@ -54,7 +56,7 @@ function Board({ setup, kind, views }: { setup: BoardSetup; kind: string; views:
   return (
     <SplitView
       width="rest"
-      detail={useDetail()}
+      detail={setup.board.mode === "todo" ? useDetail() : undefined}
       list={
         <Stack grow fill>
           {archived ? (
@@ -120,6 +122,7 @@ function ListView({ setup, view }: { setup: BoardSetup; view: View }) {
         error={lists.find((l) => l.error)?.error}
         again={() => lists.forEach((l) => l.error && l.again())}
         selection={setup.board.archived ? undefined : selection}
+        wholePage={setup.board.mode !== "todo"}
         ownOrder={sort === "place" && (group === "none" || group === "status")}
         showStatus={group !== "status"}
         empty={<EmptyState size="fill" icon={<Inbox />} title={filtered ? "Nothing fits these filters" : "Nothing to do here"} description={filtered ? undefined : firstStatus(setup.statuses) ? "Write the first ticket above." : "The board has no open status."} />}

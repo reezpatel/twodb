@@ -51,11 +51,26 @@ pub enum ScreenEdit {
         /// Instead of the selected ones.
         spaces: Option<Vec<SpaceId>>,
     },
-    Update { table: String, key: Vec<String>, values: Map<String, Json> },
+    Update {
+        table: String,
+        key: Vec<String>,
+        values: Map<String, Json>,
+    },
     /// For `sum` columns: how much to add.
-    Add { table: String, key: Vec<String>, values: Map<String, Json> },
-    Delete { table: String, key: Vec<String> },
-    SetSpaces { table: String, key: Vec<String>, spaces: Vec<SpaceId> },
+    Add {
+        table: String,
+        key: Vec<String>,
+        values: Map<String, Json>,
+    },
+    Delete {
+        table: String,
+        key: Vec<String>,
+    },
+    SetSpaces {
+        table: String,
+        key: Vec<String>,
+        spaces: Vec<SpaceId>,
+    },
 }
 
 fn object(t: &Table, row: Vec<Value>) -> Result<Json> {
@@ -80,7 +95,14 @@ impl Rows<'_> {
             Ok(format!("r.{}{down}", t.column(name)?.name))
         };
         let limit = (q.limit.is_some() || q.skip > 0).then(|| (q.limit.unwrap_or(u32::MAX), q.skip));
-        Ok(Selection { condition: Some(condition), order: q.order.iter().map(order).collect::<Result<_>>()?, limit, spaces: q.spaces.as_deref(), all_spaces: q.all_spaces, search: q.search.as_deref() })
+        Ok(Selection {
+            condition: Some(condition),
+            order: q.order.iter().map(order).collect::<Result<_>>()?,
+            limit,
+            spaces: q.spaces.as_deref(),
+            all_spaces: q.all_spaces,
+            search: q.search.as_deref(),
+        })
     }
     pub(crate) fn screen_row(&self, at: &RowAt) -> Result<Option<Json>> {
         let t = self.tables.get(&at.table)?;
@@ -124,7 +146,11 @@ fn conditions(t: &Table, all: &Map<String, Json>) -> Result<(String, Vec<Value>)
 impl ScreenEdit {
     pub(crate) fn table(&self) -> &str {
         match self {
-            ScreenEdit::Insert { table, .. } | ScreenEdit::Update { table, .. } | ScreenEdit::Add { table, .. } | ScreenEdit::Delete { table, .. } | ScreenEdit::SetSpaces { table, .. } => table,
+            ScreenEdit::Insert { table, .. }
+            | ScreenEdit::Update { table, .. }
+            | ScreenEdit::Add { table, .. }
+            | ScreenEdit::Delete { table, .. }
+            | ScreenEdit::SetSpaces { table, .. } => table,
         }
     }
     /// For adding a file.
@@ -164,6 +190,21 @@ impl Tx<'_> {
             }
             ScreenEdit::Update { key, values, .. } => {
                 let id = t.key(key)?;
+                if values.keys().any(|name| t.is_storage(name)) {
+                    // A retired storage column is writable for compatibility with an older app, but is
+                    // deliberately absent from the public row and its JSON. Change only that column.
+                    for (name, v) in values {
+                        let c = t.column(name)?;
+                        if !t.is_storage(name) {
+                            return Err(Error::new("column.retired", "Retired and public columns cannot be changed together."));
+                        }
+                        self.run(
+                            &format!("UPDATE {} SET {name} = ? WHERE {}", t.name, t.ids_sql("")),
+                            &[c.from_json(v)?].into_iter().chain(id.iter().cloned()).collect::<Vec<_>>(),
+                        )?;
+                    }
+                    return Ok(at(key));
+                }
                 let old = self.get_values(t, &id)?.ok_or_else(not_found)?;
                 let mut new = old.clone();
                 for (name, v) in values {

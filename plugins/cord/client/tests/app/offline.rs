@@ -35,7 +35,7 @@ fn nothing_changed(about: &str, before: &Tables, after: &Tables) {
         if table == "receipt" { continue }
         for (id, row) in rows {
             let of = row["message_id"].as_str();
-            if table != "my_thread" && of.is_some_and(deleted) { continue }
+            if of.is_some_and(deleted) { continue }
             let mut old = row.clone();
             let Some(new) = after[table].get(id) else { panic!("{about}: {table} {id} is gone: {row}") };
             match &**table {
@@ -45,8 +45,6 @@ fn nothing_changed(about: &str, before: &Tables, after: &Tables) {
                     assert!(same, "{about}: {c} of {row}");
                     old[c] = new[c].clone();
                 },
-                // Positions are never behind the last message, and answering follows a thread.
-                "my_thread" => old["read"] = new["read"].clone(),
                 // The server adds the second person of a direct chat by itself, with the time of the first.
                 "member" => old["joined_at"] = new["joined_at"].clone(),
                 _ => {}
@@ -55,7 +53,7 @@ fn nothing_changed(about: &str, before: &Tables, after: &Tables) {
         }
         for (id, row) in after[table].iter().filter(|(id, _)| !rows.contains_key(*id)) {
             let notice = table == "message" && row["kind"] == "notice";
-            assert!(notice || ["my_chat", "my_thread"].contains(&&**table), "{about}: {table} {id} came back or is new: {row}");
+            assert!(notice || table == "my_chat", "{about}: {table} {id} came back or is new: {row}");
         }
     }
 }

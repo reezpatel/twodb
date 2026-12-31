@@ -1,9 +1,9 @@
 import { Archive, Ellipsis, MessageSquarePlus, MessagesSquare, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Search, Video } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, ChatRow, ChoiceChips, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, Input, OpenRow, OpenRows, SentTicks, Stack, Text } from "../../src";
+import { Button, ChatRow, ChoiceChips, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, Input, OpenRow, OpenRows, SentTicks, Stack, Text } from "../../src";
 import { ChatMenu } from "./ChatMenu";
 import { calls, ME, root } from "./mock";
-import { AgentBadge, callText, ChatFace, firstName, Loaded, oneLine, otherOf, pinnedFirst, typingText, whenOf, youOr } from "./show";
+import { AgentBadge, callText, ChatFace, firstName, Loaded, oneLine, otherOf, pinnedFirst, typingText, whenOf } from "./show";
 import { useCord } from "./store";
 import type { Chat } from "./types";
 
@@ -56,7 +56,7 @@ function Entry({ chat, active }: { chat: Chat; active: boolean }) {
   const { drafts, toChat } = useCord();
   const [menu, setMenu] = useState(false);
   const group = chat.kind === "group";
-  const m = chat.messages.findLast((x) => !x.thread || x.also);
+  const m = chat.messages.at(-1);
   const mine = m?.by === ME;
   const draft = drafts[chat.id];
   const begun = !active && (draft?.text.trim() || draft?.files.length);
@@ -88,48 +88,6 @@ function Entry({ chat, active }: { chat: Chat; active: boolean }) {
         </DropdownMenu>
       }
     />
-  );
-}
-
-/** All threads the user follows, the unread ones first. */
-export function ThreadList({ open }: { open?: string }) {
-  const { chats, state, query, setQuery, toChat } = useCord();
-  const only = query.get("filter") === "unread" ? "unread" : "all";
-  const shown = (state === "empty" ? [] : chats)
-    .flatMap((chat) => chat.messages.map((m) => ({ chat, m, replies: chat.messages.filter((r) => r.thread === m.id), news: chat.threadNews?.[m.id] ?? 0 })))
-    .filter((t) => t.replies.length && !t.chat.unfollowed?.includes(t.m.id) && (only === "all" || t.news || t.m.id === open))
-    .toSorted((a, b) => b.news - a.news);
-  return (
-    <>
-      <Stack padding="sm">
-        <ChoiceChips label="Which threads" value={only} onChange={(f) => setQuery({ filter: f === "all" ? null : f })} options={[{ value: "all", label: "All I follow" }, { value: "unread", label: "Unread" }]} />
-      </Stack>
-      <Stack grow scroll="y">
-        <Loaded what="The threads">
-          {shown.length ? (
-            <OpenRows label="Threads">
-              {shown.map(({ chat, m, replies, news }) => {
-                const last = replies.at(-1)!;
-                return (
-                  <OpenRow
-                    key={m.id}
-                    title={`${youOr(m.by)}: ${oneLine(m)}`}
-                    description={`${chat.title} · ${replies.length === 1 ? "1 reply" : `${replies.length} replies`}, last from ${last.by === ME ? "you" : firstName(last.by)}`}
-                    lines={2}
-                    media={<ChatFace chat={chat} />}
-                    time={whenOf(last)}
-                    unread={!!news}
-                    active={open === m.id}
-                    actions={news ? <Badge size="sm" tone="info">{news} new</Badge> : undefined}
-                    onOpen={() => toChat(chat.id, `/thread/${m.id}`)}
-                  />
-                );
-              })}
-            </OpenRows>
-          ) : only === "unread" ? <EmptyState title="Everything is read" /> : <EmptyState icon={<MessagesSquare />} title="No threads yet" description="Those you begin, write in or are mentioned in are here." />}
-        </Loaded>
-      </Stack>
-    </>
   );
 }
 

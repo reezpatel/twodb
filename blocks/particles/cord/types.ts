@@ -46,9 +46,6 @@ export interface Message {
   call?: CallInfo;
   reactions?: { emoji: string; by: string[] }[];
   quote?: string;
-  /** The message whose thread it is in, and whether the chat shows it too. */
-  thread?: string;
-  also?: boolean;
   forwarded?: boolean;
   edited?: boolean;
   deleted?: boolean;
@@ -77,9 +74,6 @@ export interface Chat {
   mentions?: boolean;
   archived?: boolean;
   typing?: string[];
-  /** How many replies are new in a thread, and the threads that are not followed. */
-  threadNews?: Record<string, number>;
-  unfollowed?: string[];
 }
 
 export interface PastCall {
@@ -97,7 +91,6 @@ export interface Draft {
   editing?: string;
   /** What was written before editing began. */
   kept?: string;
-  also?: boolean;
 }
 
 export interface ScreenProps {

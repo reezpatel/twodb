@@ -19,22 +19,19 @@ let found = cord.call_json("cord.search", serde_json::json!({ "text": "milk", "c
 
 ## Messages that were not sent yet
 
-They have no `number`. They are at the end of the chat, in the order in which they were written, and also in the search, in threads and as the last message of a chat. The server gives them their number when they arrive, so one of somebody else can then be before them.
-
-Whoever answers in a thread for the first time follows it from then on. The server does that, so the thread is in the list of threads once the answer was sent.
+They have no `number`. They are at the end of the chat, in the order in which they were written, and also in the search and as the last message of a chat. The server gives them their number when they arrive, so one of somebody else can then be before them.
 
 ## Which methods work where
 
 | Where | Methods |
 |---|---|
-| On the device, reading | `start`, `chat.get`, `chat.media`, `message.list`, `message.receipts`, `message.starred`, `search`, `thread.list`, `call.list` |
-| On the device, sent later | `chat.direct`, `chat.group`, `chat.save`, `chat.add`, `chat.remove`, `chat.set_admin`, `chat.save_mine`, `message.send`, `message.edit`, `message.delete`, `message.react`, `message.star`, `message.pin`, `message.read`, `message.arrived`, `thread.follow`, `person.save`, `preference.save` |
+| On the device, reading | `start`, `chat.get`, `chat.media`, `message.list`, `message.receipts`, `message.starred`, `search`, `call.list` |
+| On the device, sent later | `chat.direct`, `chat.group`, `chat.save`, `chat.add`, `chat.remove`, `chat.set_admin`, `chat.save_mine`, `message.send`, `message.edit`, `message.delete`, `message.react`, `message.star`, `message.pin`, `message.read`, `message.arrived`, `person.save`, `preference.save` |
 | Only with a network, else `server.unreachable` | `chat.leave`, `chat.delete`, taking the rights of an admin from oneself, `message.forward` if a message has files, `message.uploaded`, `live`, calls |
 
 - **What needs the server sends everything else first**, and what the server did is on the device when it returns.
 - **Why leaving does:** the server gets what was deleted before the other edits, so it would refuse all messages that still wait.
-- **Deleting a message that was not sent** removes it completely. If it already has replies or was quoted, everything is sent first.
-- **Not following a thread any more** sends one's own answers in it first, as the server follows it when they arrive.
+- **Deleting a message that was not sent** removes it completely. If it was quoted, everything is sent first.
 - `start` says that there are no calls, as only the server knows.
 
 ## What happens by itself
@@ -60,9 +57,9 @@ These are not in the contract, as no server knows them.
 
 | Method | Does |
 |---|---|
-| `cord.device.news` | The notifications that should be there now, by the rules of the server: muted chats, quiet hours, mentions, hidden previews. `fresh` says whether one may make a sound. `chat` and `thread` name what the user looks at |
+| `cord.device.news` | The notifications that should be there now, by the rules of the server: muted chats, quiet hours, mentions, hidden previews. `fresh` says whether one may make a sound. `chat` names what the user looks at |
 | `cord.device.told` | `{"chats": {"<chat>": number}}`: shown up to here. It never goes back |
-| `cord.device.drafts`, `cord.device.save_draft` | What was begun to write, by `chat` or `chat/thread`. Encrypted like the messages |
+| `cord.device.drafts`, `cord.device.save_draft` | What was begun to write, by `chat`. Encrypted like the messages |
 
 After signing in, all old messages count as told. `sync_for` is for work in the background with a time limit; it gives `false` if there is more to do.
 

@@ -2,6 +2,7 @@
 mod background;
 mod columns;
 mod copying;
+mod conversion;
 mod databases;
 mod export;
 mod files;

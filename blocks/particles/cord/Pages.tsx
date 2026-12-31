@@ -22,7 +22,7 @@ function MessageRows({ label, found, stars }: { label: string; found: { chat: Ch
             media={<Face id={m.by} />}
             time={whenOf(m)}
             actions={stars ? <IconButton label="Take the star away" onClick={() => change(chat.id, m.id, () => ({ starred: false }))}><StarOff /></IconButton> : undefined}
-            onOpen={() => toChat(chat.id, `${m.thread ? `/thread/${m.thread}` : ""}?at=${m.id}`)}
+            onOpen={() => toChat(chat.id, `?at=${m.id}`)}
           />
         );
       })}

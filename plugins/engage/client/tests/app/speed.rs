@@ -91,7 +91,7 @@ async fn two_hundred_thousand_mails() {
     ask("contacts", 100, ListContacts::NAME, json!(ListContacts { text: None, group: None, starred_only: false, after: None, count: 100 })).await;
     ask("contacts by number", 100, ListContacts::NAME, json!(ListContacts { text: Some("+49151100".into()), group: None, starred_only: false, after: None, count: 100 })).await;
     ask("people while typing", 100, SuggestPeople::NAME, json!(SuggestPeople { text: "per".into() })).await;
-    ask("SMS", 100, ListSmsThreads::NAME, json!(ListSmsThreads { label: None, view: "inbox".into(), lines: vec![], after: None, count: 50 })).await;
+    ask("SMS", 100, ListSmsThreads::NAME, json!(ListSmsThreads { view: "inbox".into(), lines: vec![], after: None, count: 50 })).await;
     let ids: Vec<_> = page.threads.iter().map(|t| t.thread.id).collect();
     let mut times = vec![];
     for id in &ids[..7] {

@@ -1044,6 +1044,9 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
+      '@twodb/session':
+        specifier: workspace:*
+        version: link:../twodb-session
       lucide-react:
         specifier: ^1.29.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -1666,6 +1669,9 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
+      '@twodb/session':
+        specifier: workspace:*
+        version: link:../twodb-session
       lucide-react:
         specifier: ^1.29.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -1712,6 +1718,9 @@ importers:
       '@twodb/fincal-ui':
         specifier: workspace:*
         version: link:../fincal-ui
+      '@twodb/folio-ui':
+        specifier: workspace:*
+        version: link:../folio-ui
       '@twodb/kinetic-ui':
         specifier: workspace:*
         version: link:../kinetic-ui
@@ -1724,6 +1733,9 @@ importers:
       '@twodb/session':
         specifier: workspace:*
         version: link:../twodb-session
+      '@twodb/tacktick-ui':
+        specifier: workspace:*
+        version: link:../tacktick-ui
       '@twodb/tworouter-ui':
         specifier: workspace:*
         version: link:../tworouter-ui

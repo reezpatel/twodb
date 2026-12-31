@@ -25,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSmsManager
+import org.robolectric.shadows.ShadowContentResolver
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -219,6 +220,35 @@ class SmsTest {
     }
 
     //== MMS
+    @Test fun writingTheFormat() {
+        val part = File(app.cacheDir, "picture").apply { writeBytes(byteArrayOf(9, 8, 7)) }
+        val pdu = MmsSend(Ids.new(), 1767200000123, listOf("+49170", "+49171"), "Grüße", listOf(MmsPart(part.path, "image/jpeg"))).pdu()
+        val m = Mms1.message(pdu)
+        assertEquals(listOf("+49170", "+49171"), m.to)
+        assertEquals("Grüße", m.parts.mapNotNull { it.text }.single())
+        assertEquals("image/jpeg", m.parts[1].kind)
+        assertArrayEquals(byteArrayOf(9, 8, 7), m.parts[1].data)
+        assertThrows(IllegalArgumentException::class.java) { MmsSend(Ids.new(), 1, listOf("+49170"), "", listOf(MmsPart(part.path, "application/pdf"))) }
+    }
+    @Test fun sendingMms() = runBlocking {
+        val s = app.sms; s.takeNew()
+        val file = File(app.cacheDir, "picture").apply { writeBytes(byteArrayOf(9, 8, 7)) }
+        file.writeBytes(byteArrayOf(9, 8, 7))
+        ShadowContentResolver.registerProviderInternal("test", FakeAttachment().also { it.attachInfo(app, android.content.pm.ProviderInfo().apply { authority = "test"; packageName = app.packageName }) })
+        val uri = Uri.parse("content://test/picture")
+        val thread = s.sendMms(Ids.new(), line(s, 2), listOf("+49170"), "Look", listOf(uri))
+        assertNotNull(thread)
+        val p = shadowOf(manager(2)).lastSentMultimediaMessageParams
+        val m = Mms1.message(app.contentResolver.openInputStream(p.contentUri)!!.readBytes())
+        assertEquals(listOf("+49170", "Look"), listOf(m.to.single(), m.parts.single().text))
+        assertEquals("sending", f.sms.single().state)
+        fire(p.sentIntent!!, Activity.RESULT_OK)
+        wait("MMS result") { f.sms.single().state == "sent" }
+        shadowOf(manager(2)).clearLastSentMultimediaMessageParams()
+        assertNull("the same handoff is never sent again", s.sendMms(f.sms.single().id, line(s, 2), listOf("+49170"), "Look", listOf(uri)))
+        assertNull(shadowOf(manager(2)).lastSentMultimediaMessageParams)
+    }
+
     private fun mms(from: String = "+49170/TYPE=PLMN", to: List<String> = listOf("+919000000011/TYPE=PLMN"), status: Int? = null): ByteArray = ByteArrayOutputStream().apply {
         fun text(name: Int, t: String) { write(name); write(t.toByteArray()); write(0) }
         write(0x8C); write(0x84); text(0x98, "T1"); write(0x8D); write(0x92); write(0x85); write(4); write(byteArrayOf(0x69, 0x4F, 0, 0))

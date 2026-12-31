@@ -45,7 +45,6 @@ fun MessageMenu(
                 IconButton("More emoji", Icons.SmilePlus, onMore)
             }
             if (writes) MenuItem("Quote", Icons.Reply, onClick = then { actions.quote(info) })
-            if (talk.place.thread == null) MenuItem("Reply in thread", Icons.MessagesSquare, onClick = then { actions.thread(info) })
             if (written) MenuItem("Forward", Icons.Forward, onClick = then(onForward))
             if (m.text.isNotEmpty()) MenuItem("Copy the text", Icons.Copy, onClick = then(onCopy))
             MenuItem(if (info.starred) "Take the star away" else "Star", if (info.starred) Icons.StarOff else Icons.Star, onClick = then { talk.change { star(m.id, !info.starred) } })

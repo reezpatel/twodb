@@ -112,7 +112,7 @@ async fn the_same_rules_as_for_methods() {
     let g = t.group(&["asha", "ben"]).await;
     let d = t.direct("asha", "ben").await;
     let m = t.say("asha", g, "x").await;
-    let r = t.reply("ben", &m, "r").await;
+    let r = t.who("ben").call(send(MessageRow { quote_id: Some(m.id), ..message(g, "ben", "r") })).await.unwrap().message;
     let mut b = t.phone("ben").await;
     let mut no = async |d: &dyn Fn(&TestDevice), wanted: &[&str]| {
         d(&b);
@@ -122,8 +122,6 @@ async fn the_same_rules_as_for_methods() {
     };
     let msg = |text: &str| message(g, "ben", text);
     let sql = |s: String| move |d: &TestDevice| d.run(&s);
-    no(&|d| d.insert(&MessageRow { thread_id: Some(r.id), ..msg("deeper") }, &[]), &["message cord.one_level"]).await;
-    no(&|x| x.insert(&MessageRow { thread_id: Some(m.id), ..message(d, "ben", "other chat") }, &[]), &["message cord.not_found"]).await;
     no(&|x| x.insert(&MessageRow { quote_id: Some(m.id), ..message(d, "ben", "other chat") }, &[]), &["message cord.not_found"]).await;
     no(&|d| d.insert(&message(g, "asha", "fake"), &[]), &["message cord.not_yours"]).await;
     no(&|d| d.insert(&MessageRow { number: Some(1), ..msg("first!") }, &[]), &["message cord.server_only"]).await;
@@ -139,7 +137,7 @@ async fn the_same_rules_as_for_methods() {
         (format!("DELETE FROM cord__message WHERE id = '{}'", r.id), "message cord.never"),
         (format!("UPDATE cord__message SET number = 99 WHERE id = '{}'", r.id), "message cord.never"),
         (format!("UPDATE cord__message SET chat_id = '{d}' WHERE id = '{}'", r.id), "message cord.never"),
-        (format!("UPDATE cord__message SET thread_id = NULL WHERE id = '{}'", r.id), "message cord.never"),
+        (format!("UPDATE cord__message SET quote_id = NULL WHERE id = '{}'", r.id), "message cord.never"),
         (format!("UPDATE cord__message SET sent_at = 1 WHERE id = '{}'", r.id), "message cord.never"),
         (format!("UPDATE cord__message SET kind = 'text', text = 'x' WHERE kind = 'notice' AND number = 1 AND chat_id = '{g}'"), "message cord.never"),
         (format!("UPDATE cord__message SET text = 'x' WHERE kind = 'notice' AND number = 1 AND chat_id = '{g}'"), "message cord.server_only"),

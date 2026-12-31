@@ -71,7 +71,7 @@ export function EditorPanel({ worker, session }: PanelProps) {
   return (
     <>
       <Toolbar label="Editor">
-        <Text variant="mono" truncate>{folder}</Text>
+        <Text truncate>{folder}</Text>
         <Spacer />
         <Button variant="secondary" size="sm" onClick={() => void open().then((a) => host.openPage(a), (e) => setError(messageOf(e)))}>
           <ExternalLink /> In the browser

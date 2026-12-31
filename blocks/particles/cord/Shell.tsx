@@ -1,15 +1,14 @@
-import { MessageSquare, MessageSquarePlus, MessagesSquare, Phone, Search, Settings, Star, WifiOff } from "lucide-react";
+import { MessageSquare, MessageSquarePlus, Phone, Search, Settings, Star, WifiOff } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Banner, BottomBar, Button, ButtonGroup, IconButton, PaneHead, Panes, Spacer, Stack, useLargeViewport } from "../../src";
-import { CallList, ChatList, ThreadList } from "./Lists";
+import { CallList, ChatList } from "./Lists";
 import { ME, root } from "./mock";
 import { Face, pinnedFirst } from "./show";
 import { useCord } from "./store";
 
-export type Area = "chats" | "threads" | "calls";
+export type Area = "chats" | "calls";
 const AREAS: { id: Area; label: string; icon: ReactNode; path: string }[] = [
   { id: "chats", label: "Chats", icon: <MessageSquare />, path: root },
-  { id: "threads", label: "Threads", icon: <MessagesSquare />, path: `${root}/threads` },
   { id: "calls", label: "Calls", icon: <Phone />, path: `${root}/calls` },
 ];
 
@@ -18,18 +17,16 @@ export interface ShellProps {
   /** What a phone shows. */
   on: "list" | "main" | "side";
   chat?: string;
-  thread?: string;
   main: ReactNode;
   side?: ReactNode;
 }
-/** A list with the three places of Cord above it, as the ribbon with the apps at the very left is the hub's. On a phone, a bar at the bottom. */
-export function Shell({ area, on, chat, thread, main, side }: ShellProps) {
+/** A list with the places of Cord above it, as the ribbon with the apps at the very left is the hub's. On a phone, a bar at the bottom. */
+export function Shell({ area, on, chat, main, side }: ShellProps) {
   const { page, chats, state, go, setQuery, toChat, offline, toast } = useCord();
   const large = useLargeViewport();
   const known = state === "empty" ? [] : chats;
   const news: Record<Area, number> = {
     chats: known.filter((c) => !c.archived && !c.muted && (c.unread || c.marked)).length,
-    threads: known.reduce((n, c) => n + Object.values(c.threadNews ?? {}).filter(Boolean).length, 0),
     calls: 0,
   };
   useEffect(() => {
@@ -76,7 +73,7 @@ export function Shell({ area, on, chat, thread, main, side }: ShellProps) {
           </ButtonGroup>
         </Stack>
       ) : null}
-      {area === "threads" ? <ThreadList open={thread} /> : area === "calls" ? <CallList open={chat} /> : <ChatList open={chat} />}
+      {area === "calls" ? <CallList open={chat} /> : <ChatList open={chat} />}
       {large ? (
         <Stack direction="row" align="center" gap="xs" padding="sm" divider="top">
           <Button variant="ghost" active={page === `${root}/starred`} onClick={() => go(`${root}/starred`)}><Star /> Starred</Button>

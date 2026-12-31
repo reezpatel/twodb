@@ -16,7 +16,6 @@
     { "src": "/cord/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Search", "url": "/cord/search" },
-    { "name": "Threads", "url": "/cord/threads" }
+    { "name": "Search", "url": "/cord/search" }
   ]
 }

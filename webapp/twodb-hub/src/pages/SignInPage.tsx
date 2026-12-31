@@ -154,7 +154,7 @@ function SignIn({ state, run, busy, problem }: Step & { state: State }) {
     >
       {state.new_server ? (
         <Field label="Setup code" hint="From the log of the server">
-          <Input value={setup} onChange={(e) => setSetup(e.target.value)} autoComplete="off" font="mono" required />
+          <Input value={setup} onChange={(e) => setSetup(e.target.value)} autoComplete="off" required />
         </Field>
       ) : null}
       <Field label="Your name">
@@ -193,7 +193,7 @@ function SignIn({ state, run, busy, problem }: Step & { state: State }) {
         <Disclosure label="Lost your passkey?">
           <Stack as="form" gap="md" onSubmit={submit(() => auth("recover", { code: recovery }))}>
             <Field label="Recovery code" hint="Afterwards, add a new passkey in your account.">
-              <Input value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" font="mono" required />
+              <Input value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" required />
             </Field>
             <Button type="submit" variant="secondary" disabled={busy}>
               Use the recovery code

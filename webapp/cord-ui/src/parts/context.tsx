@@ -1,5 +1,4 @@
 import { isZone, localZone, messageOf, shows, useToasts, type Me, type Shows } from "@twodb/app-kit";
-import type { NameTone } from "@twodb/blocks";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ChatInfo, MessageRow, PersonRow, PreferenceRow } from "../api/cord.ts";
 import type { Host } from "../host.ts";
@@ -36,10 +35,6 @@ export function useStore<T>(select: (s: State) => T): T {
   };
   return useSyncExternalStore(store.subscribe, read);
 }
-
-const TONES: NameTone[] = ["ion", "success", "warning", "danger", "ink"];
-/** The same person always has the same color. */
-export const toneOf = (id: string): NameTone => TONES[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length]!;
 
 export interface People {
   all: Map<string, PersonRow>;

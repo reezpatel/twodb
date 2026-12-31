@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 import { Navigate, useLocation, useParams } from "react-router";
 import type { ThreadInfo } from "../api/engage.ts";
 import { useEngage } from "../parts/context.tsx";
-import { useBase, useGo } from "../parts/nav.tsx";
+import { useGo } from "../parts/nav.ts";
 import { AccountWarnings } from "../settings/connect.tsx";
 import { DraftsPage } from "../write/DraftsPage.tsx";
 import { Conversation } from "./Conversation.tsx";
@@ -27,14 +27,13 @@ export function MailPage() {
   const { view = "inbox", thread } = useParams();
   const { search } = useLocation();
   const go = useGo();
-  const base = useBase();
   const s = new URLSearchParams(search);
   const [account, label, unread] = [s.get("account"), s.get("label"), s.get("unread") === "1"];
   const query = useMemo<ListQuery>(() => ({ view, accounts: account ? [account] : [], label, unread_only: unread }), [view, account, label, unread]);
   const open = useCallback((id: string | undefined) => go(mailPath({ view, account, label, unread }, id)), [go, view, account, label, unread]);
   const moved = useCallback((_: ThreadInfo[]) => open(undefined), [open]);
   if (view === "drafts") return <DraftsPage />;
-  if (!(view in VIEWS)) return <Navigate to={`${base}/mail/inbox`} replace />;
+  if (!(view in VIEWS)) return <Navigate to="/mail/inbox" replace />;
   const name = label ? (start.labels.find((l) => l.id === label)?.name ?? "Label") : VIEWS[view]!;
   const of = account ? start.accounts.find((a) => a.id === account) : undefined;
   return (

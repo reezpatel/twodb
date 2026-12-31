@@ -77,16 +77,16 @@ await browser(async (b) => {
   // Quotes and reactions.
   await ben.tool("Hello Ben", "Quote");
   await ben.write("That is an answer");
-  await asha.until("the quote", `${asha.bubble("That is an answer")}?.querySelector("[data-slot=quote-box]")?.innerText.includes("Hello Ben, look at this")`);
-  await asha.click("the quote", `${asha.bubble("That is an answer")}.querySelector("[data-slot=quote-box] button")`);
+  await asha.until("the quote", `${asha.bubble("That is an answer")}?.querySelector("[data-slot=chat-reply-reference]")?.innerText.includes("Hello Ben, look at this")`);
+  await asha.click("the quote", `${asha.bubble("That is an answer")}.querySelector("[data-slot=chat-reply-reference]")`);
   await asha.until("the quoted one is marked", `${asha.bubble("Hello Ben")}.dataset.marked`);
   await asha.menu("That is an answer");
   await asha.press("React with 👍", "[role=menuitem]");
-  await ben.until("the reaction", `${ben.bubble("That is an answer")}.querySelector("[data-slot=reaction-chip]")?.getAttribute("aria-label") === "👍 1: Asha Rao"`);
-  await ben.click("the same reaction", `${ben.bubble("That is an answer")}.querySelector("[data-slot=reaction-chip]")`);
-  await asha.until("two thumbs", `${asha.bubble("That is an answer")}.querySelector("[data-slot=reaction-chip]")?.getAttribute("aria-label") === "👍 2: You, Ben Okri"`);
-  await ben.click("it again", `${ben.bubble("That is an answer")}.querySelector("[data-slot=reaction-chip]")`);
-  await asha.until("one thumb", `${asha.bubble("That is an answer")}.querySelector("[data-slot=reaction-chip]")?.getAttribute("aria-label") === "👍 1: You"`);
+  await ben.until("the reaction", `${ben.bubble("That is an answer")}.querySelector("[data-slot=chip]")?.getAttribute("aria-label") === "👍 1: Asha Rao"`);
+  await ben.click("the same reaction", `${ben.bubble("That is an answer")}.querySelector("[data-slot=chip]")`);
+  await asha.until("two thumbs", `${asha.bubble("That is an answer")}.querySelector("[data-slot=chip]")?.getAttribute("aria-label") === "👍 2: You, Ben Okri"`);
+  await ben.click("it again", `${ben.bubble("That is an answer")}.querySelector("[data-slot=chip]")`);
+  await asha.until("one thumb", `${asha.bubble("That is an answer")}.querySelector("[data-slot=chip]")?.getAttribute("aria-label") === "👍 1: You"`);
   // Any emoji, by its name.
   await ben.tool("Hello Ben", "React");
   await ben.until("the search for emoji", `!!document.querySelector("[role=dialog] input")`);
@@ -94,31 +94,7 @@ await browser(async (b) => {
   await ben.cdp("Input.insertText", { text: "rocket" });
   await ben.until("the rocket", `[...document.querySelectorAll("[role=dialog] button")].some((x) => x.textContent.trim() === "🚀")`);
   await ben.click("the rocket", `[...document.querySelectorAll("[role=dialog] button")].find((x) => x.textContent.trim() === "🚀")`);
-  await asha.until("the rocket", `${asha.bubble("Hello Ben")}.querySelector("[data-slot=reaction-chip]")?.getAttribute("aria-label") === "🚀 1: Ben Okri"`);
-
-  // A thread beside the chat.
-  await asha.tool("That is an answer", "Reply in thread");
-  await asha.until("the thread", `document.querySelector("[data-pane=side] h1, [data-pane=side] h2")?.textContent === "Thread" && ${asha.bubble("That is an answer", "side")}`);
-  await asha.write("Only in the thread", { pane: "side" });
-  await asha.sees("Only in the thread", "side");
-  await ben.until("one reply", `${ben.bubble("That is an answer")}.querySelector("[data-slot=thread-link]")?.innerText.includes("1 reply")`);
-  await ben.until("one new", `${ben.bubble("That is an answer")}.querySelector("[data-slot=thread-link]").innerText.includes("1 new")`);
-  same("not in the chat", (await ben.texts()).includes("Only in the thread"), false);
-  await asha.press("Also send to the chat", "[role=checkbox]");
-  await asha.write("In both", { pane: "side" });
-  await ben.sees("In both");
-  await ben.goTo("Threads");
-  await ben.until("the thread in the list", `document.querySelector("[data-pane=main] [data-slot=open-row]")?.innerText.includes("That is an answer")`);
-  await ben.click("the thread", `document.querySelector("[data-pane=main] [data-slot=open-row] button")`);
-  await ben.sees("Only in the thread", "side");
-  await ben.write("I see it", { pane: "side" });
-  await asha.sees("I see it", "side");
-  await asha.press("Do not follow this thread");
-  await asha.has("Follow this thread");
-  await asha.keys("Escape");
-  await asha.until("the thread closing", `!document.querySelector("[data-pane=side]")`);
-  await ben.keys("Escape");
-  await ben.until("the thread closing", `!document.querySelector("[data-pane=side]")`);
+  await asha.until("the rocket", `${asha.bubble("Hello Ben")}.querySelector("[data-slot=chip]")?.getAttribute("aria-label") === "🚀 1: Ben Okri"`);
 
   // Pictures: from memory while they are sent, then from the storage in a smaller size.
   const [one, two_] = [await asha.drawn(1600, 1000), await asha.drawn(600, 900, "#a30")];
@@ -196,7 +172,7 @@ await browser(async (b) => {
   const group = id();
   await asha.call("cord.chat.group", { id: group, title: "Long talk", members: [users.ben, cleo.user] });
   const send = (as, by, text) =>
-    as("cord.message.send", { attachments: [], message: { id: id(), chat_id: group, sender_id: by, kind: "text", text, thread_id: null, also_in_chat: false, quote_id: null, forwarded: false, via: null, call_id: null, notice: null, sent_at: Date.now(), edited_at: null, deleted_at: null, number: null } });
+    as("cord.message.send", { attachments: [], message: { id: id(), chat_id: group, sender_id: by, kind: "text", text, quote_id: null, forwarded: false, via: null, call_id: null, notice: null, sent_at: Date.now(), edited_at: null, deleted_at: null, number: null } });
   // Each may send 60 in a minute.
   for (let n = 1; n <= 150; n++) await send(...[[asha.call, users.asha], [ben.call, users.ben], [cleo, cleo.user]][n % 3], `Line ${n}`);
   await ben.openChat("Long talk");
@@ -212,9 +188,9 @@ await browser(async (b) => {
   await asha.click("the way to the end", `document.querySelector("[data-slot=message-scroller] button[aria-label*='ewest']")`);
   await asha.sees("Line 150");
   // What is read stays where it is while older ones come in above it.
-  const first = `[...document.querySelectorAll("[data-pane=main] [data-slot=message-bubble]")].find((m) => m.getBoundingClientRect().top > document.querySelector("[role=log]").getBoundingClientRect().top)`;
+  const first = `[...document.querySelectorAll("[data-pane=main] [data-slot=chat-message]")].find((m) => m.getBoundingClientRect().top > document.querySelector("[role=log]").getBoundingClientRect().top)`;
   // Also while the user goes on scrolling, a little in each millisecond: the text moves exactly as far as it was scrolled.
-  const moved = await asha.run(`(async () => { const l = ${top}, all = () => [...document.querySelectorAll("[data-pane=main] [data-slot=message-bubble]")]; const count = all().length; l.scrollTop = 900; const m = ${first}; const [text, at] = [m.innerText, m.getBoundingClientRect().top];
+  const moved = await asha.run(`(async () => { const l = ${top}, all = () => [...document.querySelectorAll("[data-pane=main] [data-slot=chat-message]")]; const count = all().length; l.scrollTop = 900; const m = ${first}; const [text, at] = [m.innerText, m.getBoundingClientRect().top];
     let by = 0; for (let i = 0; i < 700 && (i < 300 || all().length === count); i++) { if (l.scrollTop >= 1) l.scrollTop -= 1, by++; await new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = ok; setTimeout(() => c.port2.postMessage(0), 1); }); }
     await new Promise((ok) => setTimeout(ok, 200)); return [all().length > count, Math.round(all().find((m) => m.innerText === text).getBoundingClientRect().top - at - by)]; })()`);
   same("older ones came, and nothing jumped", moved, [true, 0]);

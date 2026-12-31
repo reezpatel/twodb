@@ -27,7 +27,7 @@ export interface Methods {
   "cord.chat.save_mine": { params: SaveMine; result: null; error: never };
   /** Messages of a chat with pictures (also videos), with files, or with links, the newest first. */
   "cord.chat.media": { params: ListMedia; result: MessagePage; error: never };
-  /** Messages of a chat or of one thread, the newest first. With `around`, this message is in the middle, e.g. after a search. The oldest message of a thread is the one it hangs on. */
+  /** Messages of a chat, the newest first. With `around`, this message is in the middle, e.g. after a search. */
   "cord.message.list": { params: ListMessages; result: MessagePage; error: never };
   /** Sends a message. The caller chooses the ids, so sending it again is safe. `sender_id` is the user and `kind` is `text`; leave `number`, `call_id`, `notice`, `via`, `edited_at` and `deleted_at` empty. Files follow with `kernel.file.upload_link`. */
   "cord.message.send": { params: SendMessage; result: MessageInfo; error: never };
@@ -45,27 +45,23 @@ export interface Methods {
   "cord.message.pin": { params: Pin; result: null; error: never };
   /** Sends copies of messages, with their files, into other chats of the user. At most 30 messages into 30 chats at once. The caller chooses the `key`: the same one again does nothing. */
   "cord.message.forward": { params: Forward; result: null; error: never };
-  /** Who got and who read one of the user's own messages. Of a reply that is only in a thread, `read` is always 0: it is not known. */
+  /** Who got and who read one of the user's own messages. */
   "cord.message.receipts": { params: GetReceipts; result: ReceiptRow[]; error: never };
   /** The messages the user has starred, the last starred first. */
   "cord.message.starred": { params: ListStarred; result: MessagePage; error: never };
-  /** Marks everything up to this message as read by the user. With `thread`, it counts for the thread only. Others can see it. */
+  /** Marks everything up to this message as read by the user. Others can see it. */
   "cord.message.read": { params: MarkRead; result: null; error: never };
   /** For apps: these chats are on this device up to here. Those who wrote it see two ticks. */
   "cord.message.arrived": { params: MarkArrived; result: null; error: never };
   /** Finds messages in the chats of the user by their words, the newest first. `text` may be empty if there is a `sender`. */
   "cord.search": { params: Search; result: MessagePage; error: never };
-  /** The messages whose threads the user follows, the thread with the latest reply first. */
-  "cord.thread.list": { params: ListThreads; result: MessagePage; error: never };
-  /** Follows a thread, so the user hears of new replies, or stops following it. `message` is the one the thread hangs on. */
-  "cord.thread.follow": { params: FollowThread; result: null; error: never };
   /** Saves the line about the user and their picture, which everybody sees. Replaces both: without a picture, the old one is taken away. */
   "cord.person.save": { params: SavePerson; result: null; error: never };
   /** Saves the user's own settings for all chats: receipts, presence and notifications. Send the whole row; the old one is in `cord.start`. */
   "cord.preference.save": { params: SavePreference; result: null; error: never };
   /** What happens now. An app has it open while it runs, and says with `Looking` when nobody sees it. The first piece is `Still`: from then on nothing is missed, so load what there is after it. `device` is any text that this app always gives. */
   "cord.live": { params: Live; piece: Happened; error: never };
-  /** For apps: which chat and which thread the user sees on this device, so there is no notification for them. Lasts until the next one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online because of it. */
+  /** For apps: which chat the user sees on this device, so there is no notification for it. Lasts until the next one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online because of it. */
   "cord.live.looking": { params: Looking; result: null; error: never };
   /** For apps, while the user types. What comes within 3 seconds after the last one is left out. */
   "cord.live.typing": { params: Typing; result: null; error: never };
@@ -90,7 +86,6 @@ export interface Tables {
   "cord.pin": PinRow;
   "cord.receipt": ReceiptRow;
   "cord.my_chat": MyChatRow;
-  "cord.my_thread": MyThreadRow;
   "cord.star": StarRow;
   "cord.preference": PreferenceRow;
   "cord.call": CallRow;
@@ -261,12 +256,6 @@ export type EndCall = {
   why: string;
 };
 
-/** Follows a thread, so the user hears of new replies, or stops following it. `message` is the one the thread hangs on. */
-export type FollowThread = {
-  message: Id<"MessageRow">;
-  on: boolean;
-};
-
 /** Sends copies of messages, with their files, into other chats of the user. At most 30 messages into 30 chats at once. The caller chooses the `key`: the same one again does nothing. */
 export type Forward = {
   key: string;
@@ -279,7 +268,7 @@ export type GetChat = {
   id: Id<"ChatRow">;
 };
 
-/** Who got and who read one of the user's own messages. Of a reply that is only in a thread, `read` is always 0: it is not known. */
+/** Who got and who read one of the user's own messages. */
 export type GetReceipts = {
   message: Id<"MessageRow">;
 };
@@ -296,7 +285,6 @@ export type Happened = ({
 } | "ChangedElsewhere" | {
   Typing: {
     chat: Id<"ChatRow">;
-    thread: Id<"MessageRow"> | null;
     user: Id<"User">;
   };
 } | {
@@ -341,7 +329,7 @@ export type ListMedia = {
   kind: string;
 };
 
-/** Messages of a chat or of one thread, the newest first. With `around`, this message is in the middle, e.g. after a search. The oldest message of a thread is the one it hangs on. */
+/** Messages of a chat, the newest first. With `around`, this message is in the middle, e.g. after a search. */
 export type ListMessages = {
   /** Only those with a larger `number`, beginning with the next ones. */
   after?: number | null;
@@ -351,8 +339,6 @@ export type ListMessages = {
   chat: Id<"ChatRow">;
   /** At most 200. 0: 50. */
   count: number;
-  /** The message the thread hangs on. */
-  thread?: Id<"MessageRow"> | null;
 };
 
 /** The messages the user has starred, the last starred first. */
@@ -363,27 +349,16 @@ export type ListStarred = {
   count: number;
 };
 
-/** The messages whose threads the user follows, the thread with the latest reply first. */
-export type ListThreads = {
-  /** `next` of the last page */
-  after?: string | null;
-  /** At most 200. 0: 50 */
-  count: number;
-  /** Only those with something new */
-  unread: boolean;
-};
-
 /** What happens now. An app has it open while it runs, and says with `Looking` when nobody sees it. The first piece is `Still`: from then on nothing is missed, so load what there is after it. `device` is any text that this app always gives. */
 export type Live = {
   device: string;
 };
 
-/** For apps: which chat and which thread the user sees on this device, so there is no notification for them. Lasts until the next one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online because of it. */
+/** For apps: which chat the user sees on this device, so there is no notification for it. Lasts until the next one, or until `cord.live` of this device ends. While it is `hidden`, e.g. behind another tab, the user does not count as online because of it. */
 export type Looking = {
   chat?: Id<"ChatRow"> | null;
   device: string;
   hidden?: boolean;
-  thread?: Id<"MessageRow"> | null;
 };
 
 /** For apps: these chats are on this device up to here. Those who wrote it see two ticks. */
@@ -391,12 +366,11 @@ export type MarkArrived = {
   chats: Arrived[];
 };
 
-/** Marks everything up to this message as read by the user. With `thread`, it counts for the thread only. Others can see it. */
+/** Marks everything up to this message as read by the user. Others can see it. */
 export type MarkRead = {
   chat: Id<"ChatRow">;
   /** `number` of the message */
   number: number;
-  thread?: Id<"MessageRow"> | null;
 };
 
 /** Who is in a chat. Only they get its rows. */
@@ -417,7 +391,6 @@ export type MessageInfo = {
   quote: (Quote | null);
   reactions: ReactionRow[];
   starred: boolean;
-  thread: (ThreadInfo | null);
 };
 
 export type MessagePage = {
@@ -429,8 +402,6 @@ export type MessagePage = {
 
 /** Never deleted while the chat exists. A deleted message keeps its row, without text and files. */
 export type MessageRow = {
-  /** A reply in a thread that is shown in the chat too. */
-  also_in_chat: boolean;
   call_id: Id<"CallRow"> | null;
   chat_id: Id<"ChatRow">;
   deleted_at: number | null;
@@ -440,7 +411,7 @@ export type MessageRow = {
   /** text, voice, call, notice. The last two are written by the server. */
   kind: string;
   notice: (Notice | null);
-  /** The order in the chat, threads included. Server: a message that was not sent yet has none. */
+  /** The order in the chat. Server: a message that was not sent yet has none. */
   number: number | null;
   /** Shown above the text. From the same chat. */
   quote_id: Id<"MessageRow"> | null;
@@ -449,16 +420,12 @@ export type MessageRow = {
   sent_at: number;
   /** Markdown, only bold, italic, strike, code, lists and links. A mention is `<@01K8..>`, or `<@all>`. */
   text: string;
-  /** The message this thread hangs on. It cannot be in a thread itself. */
-  thread_id: Id<"MessageRow"> | null;
   /** The plugin that wrote it for the sender, e.g. `tacktick`. Only the server sets it. */
   via: string | null;
 };
 
 /** Never deleted while the chat exists. A deleted message keeps its row, without text and files. */
 export type MessageRowInput = {
-  /** A reply in a thread that is shown in the chat too. */
-  also_in_chat: boolean;
   call_id?: Id<"CallRow"> | null;
   chat_id: Id<"ChatRow">;
   deleted_at?: number | null;
@@ -468,7 +435,7 @@ export type MessageRowInput = {
   /** text, voice, call, notice. The last two are written by the server. */
   kind: string;
   notice: (Notice | null);
-  /** The order in the chat, threads included. Server: a message that was not sent yet has none. */
+  /** The order in the chat. Server: a message that was not sent yet has none. */
   number?: number | null;
   /** Shown above the text. From the same chat. */
   quote_id?: Id<"MessageRow"> | null;
@@ -477,8 +444,6 @@ export type MessageRowInput = {
   sent_at: number;
   /** Markdown, only bold, italic, strike, code, lists and links. A mention is `<@01K8..>`, or `<@all>`. */
   text: string;
-  /** The message this thread hangs on. It cannot be in a thread itself. */
-  thread_id?: Id<"MessageRow"> | null;
   /** The plugin that wrote it for the sender, e.g. `tacktick`. Only the server sets it. */
   via?: string | null;
 };
@@ -493,7 +458,7 @@ export type MyChatRow = {
   /** Far in the future: always. */
   muted_until: number | null;
   pinned: boolean;
-  /** `number` of the last message seen in the chat, threads not included. */
+  /** `number` of the last message seen in the chat. */
   read: number;
   unread_mark: boolean;
   user_id: Id<"User">;
@@ -509,18 +474,9 @@ export type MyChatRowInput = {
   /** Far in the future: always. */
   muted_until?: number | null;
   pinned: boolean;
-  /** `number` of the last message seen in the chat, threads not included. */
+  /** `number` of the last message seen in the chat. */
   read: number;
   unread_mark: boolean;
-  user_id: Id<"User">;
-};
-
-/** A thread somebody follows: started it, wrote in it, was mentioned in it, or chose to. */
-export type MyThreadRow = {
-  chat_id: Id<"ChatRow">;
-  follows: boolean;
-  message_id: Id<"MessageRow">;
-  read: number;
   user_id: Id<"User">;
 };
 
@@ -558,8 +514,6 @@ export type Overview = {
   chats: ChatInfo[];
   people: PersonRow[];
   preference: (PreferenceRow | null);
-  /** Threads the user follows with something new. */
-  threads: number;
 };
 
 /** Everybody who can be in a chat: people, and later agents. The server keeps it up to date. Who left the workspace stays, so old messages have a name. */
@@ -655,7 +609,7 @@ export type ReceiptRow = {
   chat_id: Id<"ChatRow">;
   /** `number` of the last message that is on one of their devices. */
   delivered: number;
-  /** In the chat, not in threads. Stays 0 for somebody who does not want others to know, see `PreferenceRow::receipts`. An app of such a person does not show those of others either. */
+  /** Stays 0 for somebody who does not want others to know, see `PreferenceRow::receipts`. An app of such a person does not show those of others either. */
   read: number;
   user_id: Id<"User">;
 };
@@ -734,20 +688,9 @@ export type StartCall = {
   video: boolean;
 };
 
-export type ThreadInfo = {
-  /** Whether the user follows it. `unread` is 0 if not. */
-  follows: boolean;
-  last_at: number;
-  /** Up to 3 who wrote in it, the latest first. */
-  people: Id<"User">[];
-  replies: number;
-  unread: number;
-};
-
 /** For apps, while the user types. What comes within 3 seconds after the last one is left out. */
 export type Typing = {
   chat: Id<"ChatRow">;
-  thread?: Id<"MessageRow"> | null;
 };
 
 /** For apps, after the file of an attachment was sent and `kernel.file.finish` has worked: the others are told that it is there. */

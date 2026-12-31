@@ -4,6 +4,7 @@ const open = new Set<string>();
 
 export const begun = {
   get: (key: string) => texts.get(key) ?? "",
+  has: (key: string) => texts.has(key),
   set: (key: string, text: string) => void (text.trim() ? texts.set(key, text) : texts.delete(key)),
 };
 /** Something else that is not saved yet, such as a file that is being sent. */

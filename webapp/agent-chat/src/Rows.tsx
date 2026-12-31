@@ -20,7 +20,7 @@ export function PromptText({ parts }: { parts: readonly PromptPart[] }) {
     if (p.type === "text") return p.text;
     const text = p.type === "diff" ? "@diff" : p.type === "upload" ? p.name : written(p.path) + (p.lines ? `:${p.lines[0]}-${p.lines[1]}` : "");
     return (
-      <Text key={i} as="span" variant="mono">
+      <Text key={i} as="span">
         {text}
       </Text>
     );

@@ -1,6 +1,6 @@
 //! The copy on the device, as the rules in `cord-core` want to see it.
 use cord_api::*;
-use cord_core::{ALL_BY_ANYBODY, info::in_chat, store::{Changes, Rows, Table}, text::{mentions, mentions_all}};
+use cord_core::{ALL_BY_ANYBODY, store::{Changes, Rows, Table}, text::{mentions, mentions_all}};
 use twodb_contract::{Query, prelude::*};
 
 /// So many messages are looked through at once.
@@ -18,7 +18,7 @@ fn is_mentioned(s: &impl Rows, chat: Id<ChatRow>, above: i64) -> Result<bool> {
     let mut from = above;
     loop {
         let q = MessageRow::query().filter(MessageRow::CHAT_ID.eq(chat)).filter(MessageRow::NUMBER.gt(from)).order(MessageRow::NUMBER.asc()).limit(SOME);
-        let some = s.all(q.filter(in_chat()).filter(MessageRow::SENDER_ID.ne(me)).filter(MessageRow::DELETED_AT.is_null()).filter(MessageRow::FORWARDED.eq(false)))?;
+        let some = s.all(q.filter(MessageRow::SENDER_ID.ne(me)).filter(MessageRow::DELETED_AT.is_null()).filter(MessageRow::FORWARDED.eq(false)))?;
         for m in &some {
             if mentions(&m.text).contains(&me) {
                 return Ok(true);

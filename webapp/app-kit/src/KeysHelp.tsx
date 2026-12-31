@@ -17,7 +17,7 @@ export function KeysHelp({ shortcuts, onClose }: { shortcuts: Shortcuts; onClose
             <Section key={title} title={title}>
               <Rows>
                 {keys.map(([key, about]) => (
-                  <Row key={key} title={about} actions={<Badge size="sm" font="mono">{key}</Badge>} />
+                  <Row key={key} title={about} actions={<Badge size="sm">{key}</Badge>} />
                 ))}
               </Rows>
             </Section>

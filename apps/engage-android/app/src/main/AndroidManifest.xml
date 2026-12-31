@@ -45,6 +45,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="twodb-engage" android:host="signed-in" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="twodb-engage" android:host="gmail-connected" />
+            </intent-filter>
             <!-- Links to Engage. Android only offers this for servers named here, and from Android 12 on the user allows it in the settings of the app. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
