@@ -106,16 +106,16 @@ export interface SidebarHeaderProps {
   actions?: SidebarAction[];
 }
 
-/** Decode-style single-line title and optional global actions. */
+/** Sidebar brand/title and optional actions. The application shell owns the page banner. */
 function SidebarHeader({ title, logo, actions }: SidebarHeaderProps) {
   return (
-    <header data-slot="business-sidebar-header" className="flex min-h-8 shrink-0 items-center justify-between gap-2 pb-2">
+    <div data-slot="business-sidebar-header" className="flex min-h-8 shrink-0 items-center justify-between gap-2 pb-2">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {logo ? <span role="presentation" className="shrink-0 [&_img]:size-6 [&_img]:rounded-md">{logo}</span> : null}
         <span className="typ-heading-6 min-w-0 flex-1 truncate leading-5">{title}</span>
       </div>
       <SidebarActions actions={actions} />
-    </header>
+    </div>
   );
 }
 
