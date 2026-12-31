@@ -20,7 +20,7 @@ export function HomePage({ me }: { me: Me }) {
               href={a.id === "dispatch" ? `/hub/w/${me.workspace}/dispatch` : "#/hub"}
               // The other apps are websites of their own in the hub, loaded by the browser; the particle has none of them.
               onOpen={a.id === "dispatch" ? () => open(`/hub/w/${me.workspace}/dispatch`) : undefined}
-              media={<Tile name={a.label} icon={appIcons[a.id]} />}
+              media={<Tile name={a.label} icon={appIcons[a.id]} size="sm" />}
               title={a.label}
               description={a.about}
               footer={a.id === "dispatch" ? <span role="presentation">Machines</span> : undefined}

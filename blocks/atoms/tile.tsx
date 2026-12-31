@@ -7,8 +7,8 @@ const tileVariants = cva("inline-flex shrink-0 items-center justify-center round
   variants: {
     variant: {
       outline: "border border-outline bg-elevation-5",
-      /** Without a box. It is as small as its icon, which is then larger and in line with what is below it. */
-      ghost: "",
+      /** Without a box. It is as small as its icon, which is then larger and in line with what is below it. The stroke is lighter, as the icons of the ribbon are. */
+      ghost: "[&_svg]:stroke-[1.5]",
     },
     size: { sm: "typ-caption", md: "typ-body-bold", lg: "typ-heading-5" },
   },
