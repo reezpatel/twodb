@@ -30,7 +30,7 @@ export const fabVariants = cva(
         "bottom-left": "bottom-4 left-4 sm:bottom-6 sm:left-6",
       },
     },
-    defaultVariants: { tone: "primary", size: "lg", extended: false, placement: "viewport", position: "bottom-right" },
+    defaultVariants: { tone: "primary", size: "md", extended: false, placement: "viewport", position: "bottom-right" },
   },
 );
 
