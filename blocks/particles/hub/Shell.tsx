@@ -1,12 +1,11 @@
-import { Boxes, Building2, House, KeyRound, LogOut, Plug, ScrollText, Server, Settings, Shield, UserRound, Users, Workflow } from "lucide-react";
+import { Building2, House, LogOut, Shield, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
-import type { SidebarItem } from "../../src";
-import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, Page, RibbonButton, RibbonShell, SidebarShell, Stack, Text, type BreadcrumbItem } from "../../src";
+import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, Page, RibbonButton, RibbonShell, Stack, Text } from "../../src";
 import { open } from "../particle";
 import { Toasts } from "../parts/toasts";
 import { account, enabledPlugins, meOf, type Me } from "./mock";
 import { appIcons } from "./show";
-import { settingsPath, workspacesPath } from "./Settings";
+import { serverPages, type SettingsTab } from "./Settings";
 
 /** A smaller icon with a thinner stroke, for entries that lead somewhere rather than act: lighter than the ones beside them. */
 function Light({ children }: { children: ReactNode }) {
@@ -17,94 +16,58 @@ function Light({ children }: { children: ReactNode }) {
   );
 }
 
-/** The pages of the server, for super admins. */
-const serverPages = [
-  { page: "users", label: "Users", icon: <Users /> },
-  { page: "workspaces", label: "Workspaces", icon: <Building2 /> },
-  { page: "plugins", label: "Plugins", icon: <Plug /> },
-  { page: "log", label: "Log", icon: <ScrollText /> },
-] as const;
-
 export const root = "/hub";
 const inRoot = (path: string) => `${root}${path}`;
-/** Pages of the hub that belong to a workspace. */
-const inWorkspace = [
-  { path: "", label: "Home", icon: <House /> },
-  { path: "/spaces", label: "Spaces", icon: <Boxes /> },
-  { path: "/members", label: "Members", icon: <Users /> },
-  { path: "/keys", label: "API keys", icon: <KeyRound /> },
-  { path: "/dispatch", label: "Machines", icon: <Server /> },
-  { path: "/settings", label: "Workspace settings", icon: <Settings /> },
-];
 
-/** Where a page is in the hub, taken from its path. */
+/** Where a page is, taken from its path: a workspace's (`/hub/w/<id>/…`) or the hub's own. */
 export function placeOf(path: string) {
   const workspace = path.match(/^\/hub\/w\/([^/]+)(\/.*)?$/);
   if (workspace) return { workspace: workspace[1]!, page: (workspace[2] ?? "").replace(/\/+$/, "") };
-  return { workspace: undefined, page: path.replace(/\/+$/, "") };
+  return { workspace: undefined, page: path.replace(/^\/hub/, "").replace(/\/+$/, "") };
 }
 
-/** The way to a page, for the top of the screen. The page itself comes last. */
-export function wayOf(path: string): BreadcrumbItem[] {
-  const { workspace, page } = placeOf(path);
-  if (workspace) {
-    const me = meOf[workspace];
-    const way: BreadcrumbItem[] = [{ label: me?.workspace_name ?? "Workspace", href: "#/hub/w/" + workspace }];
-    const place = inWorkspace.find((p) => p.path === page);
-    if (place) way.push({ label: place.label });
-    const job = path.match(/\/dispatch\/jobs\/([^/]+)$/);
-    if (job) way.push({ label: "Machines", href: "#/hub/w/" + workspace + "/dispatch" }, { label: "Job" });
-    return way;
-  }
-  return [{ label: path.startsWith(inRoot("/workspaces")) || path === root ? "Workspaces" : "Settings" }];
-}
-
-/** The page under the address, or the first one. */
+/** The workspace of a page, or `null` when the page is not under one. */
 export function workspaceOf(path: string): { me: Me; page: string } | null {
   const { workspace, page } = placeOf(path);
   if (!workspace) return null;
   return { me: meOf[workspace] ?? meOf["w-personal"]!, page };
 }
 
-interface ShellProps {
-  path: string;
-  /** Of the server, or of a workspace. */
-  in: "server" | "workspace";
-  /** The way to this page, when the address alone does not say it (the big dialog). */
-  way?: BreadcrumbItem[];
-  children: ReactNode;
-}
-
 /**
- * Everything around the pages of the hub: the ribbon with the icons of all apps, and the menu of the hub beside it.
+ * Everything around the pages of the hub: the ribbon with the icons of all apps, and the page beside it. There is no
+ * menu of the hub's own: the rest is in the menu of the user icon, which opens the Settings dialog (in `View`).
  * Both are Blocks shells; the hub adds nothing of its own. Apps that are open in the hub are not part of this particle.
  */
-export function Shell({ path, in: where, way, children }: ShellProps) {
+export function Shell({ path, workspace, openSettings, children }: {
+  path: string;
+  /** The open workspace, if any; its cards follow it when another one is chosen in the menu. */
+  workspace?: { id: string; name: string };
+  /** Opens the Settings dialog on a page: state, not the address. */
+  openSettings: (tab: SettingsTab) => void;
+  children: ReactNode;
+}) {
   const { user, workspaces } = account;
-  const here = where === "workspace" ? placeOf(path).workspace ?? account.workspaces.find((w) => w.is_default)!.id : account.workspaces.find((w) => w.is_default)!.id;
-  const plugins = enabledPlugins();
-  // The ribbon: Home, then every app. None is "open", as apps have their own particles.
-  const ribbon = [
-    { id: "home", label: "Your workspaces", icon: <House />, href: `#${workspacesPath({ id: where === "workspace" ? here : undefined })}`, onOpen: () => open(workspacesPath({ id: where === "workspace" ? here : undefined })) },
-    ...plugins.map((p) => ({ id: p.id, label: p.label, icon: appIcons[p.id] ?? <Workflow />, href: "#/hub/workspaces", onOpen: () => open("/hub/workspaces") })),
-  ];
-  const switchTo = (w: string) => open(inRoot(where === "workspace" ? `/w/${w}${placeOf(path).page}` : `/w/${w}`));
-  // The menu of the hub: where one starts, and everything about oneself, one's workspaces and the server. Both are the Settings dialog.
-  const atWorkspaces = path.startsWith(inRoot("/workspaces")) || path === root || path === `${root}/`;
-  const items: SidebarItem[] = [
-    // Opens on the workspace that is open, if any. Highlighted by `active`, as its address carries that workspace.
-    { id: workspacesPath({ id: where === "workspace" ? here : undefined }), label: "Your workspaces", icon: <Building2 />, active: atWorkspaces },
-    { id: inRoot("/settings"), label: "Settings", icon: <Settings />, active: path.startsWith(inRoot("/settings")) || path === inRoot("/account") || path.startsWith(inRoot("/admin")) },
-  ];
+  const here = workspace?.id ?? account.workspaces.find((w) => w.is_default)!.id;
+  const inApp = placeOf(path).page.startsWith("/dispatch");
+  const ribbon = enabledPlugins().map((a) => ({
+    id: a.id,
+    label: a.label,
+    icon: appIcons[a.id],
+    href: `#${inRoot(`/w/${here}`)}`,
+    active: a.id === "dispatch" && inApp,
+    onOpen: () => open(a.id === "dispatch" ? inRoot(`/w/${here}/dispatch`) : inRoot(`/w/${here}`)),
+  }));
+  // The same page in the other workspace: the Home stays where it is and shows the other one; an app that is open opens there.
+  const switchTo = (w: string) => open(inRoot(path.replace(/^\/hub\/w\/[^/]+/, "").startsWith("/dispatch") ? `/w/${w}/dispatch` : ""));
   return (
     <Toasts>
       <RibbonShell
         label="Apps"
-        items={ribbon}
+        items={[{ id: "home", label: "Home", icon: <House />, href: `#${root}`, active: !inApp, onOpen: () => open(root) }, ...ribbon]}
         end={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <RibbonButton label={`${user.name} · workspaces and account`}>
+              <RibbonButton label={`${user.name} · workspaces and settings`}>
                 <Avatar name={user.name} size="sm" />
               </RibbonButton>
             </DropdownMenuTrigger>
@@ -130,11 +93,14 @@ export function Shell({ path, in: where, way, children }: ShellProps) {
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
-              <DropdownMenuItem onSelect={() => open(workspacesPath({ id: here }))}>
-                <Building2 /> Your workspaces
+              <DropdownMenuItem onSelect={() => openSettings({ kind: "workspace", page: "settings" })}>
+                <Light>
+                  <Building2 />
+                </Light>
+                Workspace settings
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => open(settingsPath({ kind: "account" }))}>
+              <DropdownMenuItem onSelect={() => openSettings({ kind: "account" })}>
                 <Light>
                   <UserRound />
                 </Light>
@@ -150,7 +116,7 @@ export function Shell({ path, in: where, way, children }: ShellProps) {
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     {serverPages.map((p) => (
-                      <DropdownMenuItem key={p.page} onSelect={() => open(settingsPath({ kind: "server", page: p.page }))}>
+                      <DropdownMenuItem key={p.page} onSelect={() => openSettings({ kind: "server", page: p.page })}>
                         {p.icon}
                         {p.label}
                       </DropdownMenuItem>
@@ -166,32 +132,10 @@ export function Shell({ path, in: where, way, children }: ShellProps) {
           </DropdownMenu>
         }
       >
-        <SidebarShell
-          sidebar={{
-            title: "TwoDB",
-            logo: <Avatar name="TwoDB" shape="square" size="sm" />,
-            resizable: false,
-            defaultWidth: 232,
-            items,
-            onSelect: (item) => open(item.id),
-          }}
-          way={way ?? wayOf(path)}
-        >
-          <Page as="div" width="narrow">
-            {children}
-          </Page>
-        </SidebarShell>
+        <Page>{children}</Page>
       </RibbonShell>
     </Toasts>
   );
 }
 
-/** The frame for a page that is not in a workspace: workspaces, account, the server. */
-export function ServerShell({ path, children }: { path: string; children: ReactNode }) {
-  return (
-    <Shell path={path} in="server">
-      {children}
-    </Shell>
-  );
-}
 

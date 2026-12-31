@@ -1,33 +1,29 @@
 import { Boxes, KeyRound, MoreHorizontal, Pencil, Plug, Plus, Trash2, UserPlus } from "lucide-react";
 import { open } from "../particle";
 import { useMockCall } from "../parts/loaded";
-import { Avatar, Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, Grid, IconButton, ItemCard, PageHeader, Row, Rows, Section, Stack, Switch, Text, Tile } from "../../src";
+import { Avatar, Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, Grid, IconButton, ItemCard, PageHeader, Row, Rows, Section, Switch, Text, Tile } from "../../src";
 import { account, enabledPlugins, invitesOf, keysOf, lostOf, membersOf, person, spacesOf, used, date, type Me } from "./mock";
 import { appIcons } from "./show";
 
-/** The first page inside a workspace: a card for every app that is on. The rest of the workspace is in the menu. */
+/** The hub's one page: a card for every app that is on in the open workspace. The rest is in the menu of the user icon. */
 export function HomePage({ me }: { me: Me }) {
   const apps = enabledPlugins();
   return (
     <>
-      <PageHeader title={me.workspace_name} description={me.is_owner ? "Everything in this workspace." : "Everything in this workspace. You are a member."} badges={me.is_owner ? <Badge size="sm">Owner</Badge> : undefined} />
+      <PageHeader title={me.workspace_name} description="Everything in this workspace." badges={me.is_owner ? <Badge size="sm">Owner</Badge> : undefined} />
       {apps.length ? (
         <Grid columns="cards" gap="md">
           {apps.map((a) => (
             <ItemCard
               key={a.id}
               hatched
-              href="#/hub/workspaces"
-              onOpen={() => open(a.id === "dispatch" ? `/hub/w/${me.workspace}/dispatch` : `/hub/w/${me.workspace}`)}
+              href={a.id === "dispatch" ? `/hub/w/${me.workspace}/dispatch` : "#/hub"}
+              // The other apps are websites of their own in the hub, loaded by the browser; the particle has none of them.
+              onOpen={a.id === "dispatch" ? () => open(`/hub/w/${me.workspace}/dispatch`) : undefined}
               media={<Tile name={a.label} icon={appIcons[a.id]} />}
               title={a.label}
               description={a.about}
-              footer={
-                <Stack direction="row" gap="sm" align="center" justify="between">
-                  <Text variant="caption">{a.version}</Text>
-                  {a.id === "dispatch" ? <Text variant="caption">Machines and jobs</Text> : null}
-                </Stack>
-              }
+              footer={a.id === "dispatch" ? <span role="presentation">Machines</span> : undefined}
             />
           ))}
         </Grid>

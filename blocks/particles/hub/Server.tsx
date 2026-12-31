@@ -2,20 +2,23 @@ import { Building2, KeyRound, LifeBuoy, Mail, Plus, Smartphone } from "lucide-re
 import { Alert, Badge, Button, EmptyState, PageHeader, Row, Rows, Section, Stack } from "../../src";
 import { account, date, used } from "./mock";
 
-/** Nothing is chosen, or the user is in none: the empty side of the dialog. */
+/** Somebody without a workspace: the first one is made here, as the Home of the hub shows it. */
 export function NoWorkspace({ openDialog }: { openDialog: (d: string) => void }) {
   return (
-    <EmptyState
-      filled
-      icon={<Building2 />}
-      title="No workspace yet"
-      description="A workspace holds your data and the people you work with. Make your first one."
-      action={
-        <Button onClick={() => openDialog("new-workspace")}>
-          <Plus /> New workspace
-        </Button>
-      }
-    />
+    <>
+      <PageHeader title="TwoDB" description="Your workspaces, and the apps in them." />
+      <EmptyState
+        filled
+        icon={<Building2 />}
+        title="No workspace yet"
+        description="A workspace holds the apps and the people who work with them. Make one to begin."
+        action={
+          <Button onClick={() => openDialog("new-workspace")}>
+            <Building2 /> New workspace
+          </Button>
+        }
+      />
+    </>
   );
 }
 
