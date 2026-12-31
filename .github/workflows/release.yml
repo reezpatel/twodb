@@ -689,6 +689,7 @@ jobs:
           # GITHUB_ENV is applied to later steps, not to this shell. Export the same
           # values here without evaluating passwords or other signing values as shell code.
           while IFS='=' read -r name value; do
+            printf '::add-mask::%s\n' "$value"
             export "$name=$value"
           done < "$signing_env"
           echo "Checking the Engage keystore"
@@ -728,7 +729,7 @@ jobs:
           tools="$ANDROID_HOME/build-tools/37.0.0"
           "$tools/zipalign" -c -P 16 4 "$out"
           "$tools/apksigner" verify --verbose --print-certs "$out" > "$RUNNER_TEMP/engage-signature.txt"
-          signer=$(sed -n "s/^Signer #1 certificate SHA-256 digest: //p" "$RUNNER_TEMP/engage-signature.txt")
+          signer=$(sed -n "s/^.*certificate SHA-256 digest: //p" "$RUNNER_TEMP/engage-signature.txt" | head -n 1)
           test -n "$signer"
           if [ "$signer" != "$EXPECTED_CERTIFICATE" ]; then
             echo "::error title=Engage signing::The APK signer does not match ENGAGE_KEY_ALIAS"
