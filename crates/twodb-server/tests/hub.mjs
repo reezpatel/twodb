@@ -7,11 +7,11 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   // The user icon at the bottom of the ribbon opens workspaces and settings in one menu.
   const user = `${JSON.stringify("Root <b>x</b> · workspaces and settings")}`;
   const userButton = "[data-slot=ribbon-shell] nav button";
-  /** Closes the open dialog. It goes to the first page, which is the Workspaces dialog of the open workspace. */
+  /** Closes the open dialog. It leads to the page of the workspace, where the apps are. */
   const closeDialog = async () => {
     await until("a close button", `!!document.querySelector('[data-slot=dialog-close-x]')`);
     await run(`document.querySelector('[data-slot=dialog-close-x]').click()`);
-    await until("the dialog changing", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(mine)})`);
+    await until("the dialog closing", `!document.querySelector("[role=dialog]") && location.pathname.startsWith("/w/")`);
   };
   const menu = "[role=menuitem]";
   const radio = "[role=menuitemradio]";
@@ -34,7 +34,17 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await until("the menu", `(() => { const m = document.querySelector("aside"); return !m.inert && m.getBoundingClientRect().width > 200 && getComputedStyle(m).opacity === "1"; })()`);
   const dialogNav = "[role=dialog] nav button";
 
-  // Spaces, in the dialog. The dialog is closed with Escape, and lands on the workspace.
+  // Escape and the cross close it, and then nothing covers the apps.
+  for (const close of [() => key("Escape"), closeDialog]) {
+    await close();
+    await at(`/w/${workspace}`);
+    await until("the dialog closing", `!document.querySelector("[role=dialog]")`);
+    await until("the apps in reach", `(() => { const a = document.querySelector("[data-slot=ribbon-shell] nav a"); const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`);
+    await press("Your workspaces", "aside button");
+    await at(`/workspaces/${workspace}/settings`);
+  }
+
+  // Spaces, in the dialog.
   await press("Spaces", dialogNav);
   await at(`/workspaces/${workspace}/spaces`);
   await press("New space");
@@ -222,7 +232,8 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await picture("account");
   // A new workspace, from the settings of the open one. Closing the dialog lands there.
   await closeDialog();
-  await at(`/workspaces/${workspace}/settings`);
+  await at(`/w/${workspace}`);
+  await press("Your workspaces", "aside button");
   await until("the Workspaces dialog again", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(mine)})`);
   await press("New workspace");
   await type("Name", "Family");
