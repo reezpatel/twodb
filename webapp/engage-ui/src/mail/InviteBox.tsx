@@ -4,7 +4,7 @@ import { CalendarDays } from "lucide-react";
 import type { Answer, EventRow, Invite } from "../api/engage.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useQuickAction, useRead } from "../parts/data.ts";
-import { useGo } from "../parts/nav.ts";
+import { useGo } from "../parts/nav.tsx";
 
 const WORDS: [Answer, string][] = [["Yes", "Yes"], ["Maybe", "Maybe"], ["No", "No"]];
 

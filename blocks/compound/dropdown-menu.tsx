@@ -57,13 +57,13 @@ function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<ty
   );
 }
 
-function DropdownMenuContent({ className, sideOffset = 4, layer = "normal", ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & { /** `top` for one that belongs to a call, which is above everything else. */ layer?: "normal" | "top" }) {
+function DropdownMenuContent({ className, sideOffset = 4, layer = "normal", size = "auto", ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & { /** `top` for one that belongs to a call, which is above everything else. */ layer?: "normal" | "top"; size?: "auto" | "sm" | "md" | "lg" }) {
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
-        className={cn(popoverContentVariants({ size: "auto", padding: "none" }), "max-h-(--radix-dropdown-menu-content-available-height) min-w-[10rem] overflow-y-auto p-1", layer === "top" && "z-[80]", className)}
+        className={cn(popoverContentVariants({ size, padding: "none" }), "max-h-(--radix-dropdown-menu-content-available-height) min-w-[10rem] overflow-y-auto p-1", layer === "top" && "z-[80]", className)}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>

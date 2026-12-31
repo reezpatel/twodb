@@ -1,6 +1,6 @@
-import { Check, MessageSquare, Pencil, Smartphone } from "lucide-react";
+import { Check, MessageSquare, Pencil, Smartphone, Tag } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Button, ChatSurface, Chip, EmptyState, IconButton, Popover, PopoverContent, PopoverTrigger, Row, Rows, Select, Stack, Text, Toolbar, type ChatMessage, type ChatSurfaceConversation } from "../../src";
+import { Avatar, Button, ChatSurface, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Chip, EmptyState, IconButton, Popover, PopoverContent, PopoverTrigger, Row, Rows, Select, Stack, Text, Toolbar, type ChatMessage, type ChatSurfaceConversation } from "../../src";
 import { smsThreads } from "./mock";
 import { Loaded, root } from "./Shell";
 import type { ScreenProps } from "./types";
@@ -23,13 +23,16 @@ const history: Record<string, ChatMessage[]> = {
 };
 
 export function SmsPage(props: ScreenProps) {
-  const { page, query, state, setQuery } = props;
+  const { page, query, state } = props;
   const id = page.split("/")[3];
   const view = query.get("view") ?? "inbox";
-  const thread = smsThreads.find((t) => t.id === id);
-  const list = <><Toolbar label="Messages"><Select aria-label="Message view" size="sm" value={view} onValueChange={(value) => setQuery({ view: value === "inbox" ? null : value })} options={[{ value: "inbox", label: "Inbox" }, { value: "codes", label: "Codes" }, { value: "archive", label: "Archive" }, { value: "spam", label: "Spam" }, { value: "trash", label: "Trash" }]} /></Toolbar><Loaded state={state} title="Messages" empty={<EmptyState size="fill" icon={<MessageSquare />} title={view === "codes" ? "No recent codes" : "No messages here"} description="SMS from your connected Android phone will appear here." />}>
-      <SmsChat {...props} threadId={thread?.id ?? smsThreads[0]!.id} />
-    </Loaded></>;
+  const label = query.get("label");
+  const labeled = label ? smsThreads.filter((t) => t.labels?.includes(label)) : smsThreads;
+  const first = labeled[0]?.id;
+  const thread = labeled.find((t) => t.id === id);
+  const list = <Loaded state={state} title="Messages" empty={<EmptyState size="fill" icon={<MessageSquare />} title={label ? `No messages labeled ${label}` : view === "codes" ? "No recent codes" : "No messages here"} description="SMS from your connected Android phone will appear here." />}>
+      <SmsChat {...props} threadId={thread?.id ?? first ?? smsThreads[0]!.id} />
+    </Loaded>;
   if (query.get("new")) return <NewMessage {...props} />;
   return list;
 }
@@ -39,16 +42,18 @@ function SmsChat({ threadId, state, go, setQuery, toast, query }: ScreenProps & 
     id: t.id, title: t.name, description: `${t.sim} SIM · phone online`, avatar: <Avatar name={t.name} />,
     members: [{ id: t.id, name: t.name, role: `${t.sim} SIM` }, { id: "me", name: "Alex Morgan", role: "You" }],
     messages: history[t.id] ?? [{ id: `${t.id}-1`, authorId: t.id, text: t.snippet, body: t.snippet, time: t.time, date: "Today" }],
-    unread: t.unread ? 1 : 0,
+    unread: t.unread ? 1 : 0, labels: t.labels,
   })));
   const offline = state === "offline";
   const line = query.get("line") === "work" ? "work" : "personal";
+  const current = conversations.find((c) => c.id === threadId);
+  const toggleLabel = (label: string) => setConversations((all) => all.map((c) => c.id === threadId ? { ...c, labels: c.labels?.includes(label) ? c.labels.filter((l) => l !== label) : [...(c.labels ?? []), label] } : c));
   return <ChatSurface
     label="Messages"
-    conversations={conversations.filter((c) => query.get("view") !== "codes" || c.id === "bank")}
+    conversations={conversations.filter((c) => (!query.get("label") || c.labels?.includes(query.get("label")!)) && (query.get("view") !== "codes" || c.id === "bank"))}
     activeId={threadId}
     viewerId="me"
-    onSelect={(id) => go(`${root}/sms/${id}${query.size ? `?${query}` : ""}`)}
+    onSelect={(id) => { const next = new URLSearchParams(query); next.delete("label"); go(`${root}/sms/${id}${next.size ? `?${next}` : ""}`); }}
     onSend={({ conversationId, text }) => {
       setConversations((all) => all.map((c) => c.id === conversationId ? { ...c, messages: [...c.messages, { id: `local-${c.messages.length + 1}`, authorId: "me", text, body: text, time: "Now", date: "Today", delivery: offline ? "waiting" : "arrived" }] } : c));
       toast(offline ? "Message queued on your phone in this preview." : "Message sent in this preview.");
@@ -58,7 +63,7 @@ function SmsChat({ threadId, state, go, setQuery, toast, query }: ScreenProps & 
     variant="flush"
     controls={{ calls: false, reactions: false }}
     inboxActions={<IconButton label="New message" onClick={() => go(`${root}/sms?new=1`)}><Pencil /></IconButton>}
-    actions={<Chip readOnly dot size="sm" tone={offline ? "warning" : "success"} icon={<Smartphone />}>{offline ? "Phone offline" : "Phone online"}</Chip>}
+    actions={<><DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Message labels"><Tag /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => toggleLabel("Personal")}><Tag />Personal{current?.labels?.includes("Personal") ? <Check /> : null}</DropdownMenuItem><DropdownMenuItem onSelect={() => toggleLabel("Work")}><Tag />Work{current?.labels?.includes("Work") ? <Check /> : null}</DropdownMenuItem></DropdownMenuContent></DropdownMenu><Chip readOnly dot size="sm" tone={offline ? "warning" : "success"} icon={<Smartphone />}>{offline ? "Phone offline" : "Phone online"}</Chip></>}
     sendActions={<SimPicker line={line} onLine={(value) => setQuery({ line: value })} />}
   />;
 }

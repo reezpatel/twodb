@@ -106,16 +106,16 @@ export interface SidebarHeaderProps {
   actions?: SidebarAction[];
 }
 
-/** Sidebar brand/title and optional actions. The application shell owns the page banner. */
+/** Decode-style single-line title and optional global actions. */
 function SidebarHeader({ title, logo, actions }: SidebarHeaderProps) {
   return (
-    <div data-slot="business-sidebar-header" className="flex min-h-8 shrink-0 items-center justify-between gap-2 pb-2">
+    <header data-slot="business-sidebar-header" className="flex min-h-8 shrink-0 items-center justify-between gap-2 pb-2">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {logo ? <span role="presentation" className="shrink-0 [&_img]:size-6 [&_img]:rounded-md">{logo}</span> : null}
         <span className="typ-heading-6 min-w-0 flex-1 truncate leading-5">{title}</span>
       </div>
       <SidebarActions actions={actions} />
-    </div>
+    </header>
   );
 }
 
@@ -130,6 +130,7 @@ function SidebarActions({ actions, hover = false }: { actions?: SidebarAction[];
             type="button"
             variant="ghost"
             size="iconSm"
+            asChild={action.asChild}
             aria-label={action.label}
             title={action.label}
             disabled={action.disabled}
@@ -222,25 +223,25 @@ function SidebarSection({
               id={labelId}
               href={href}
               onClick={onSelect}
-              className="typ-caption-strong flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 uppercase tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
+              className="typ-micro flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 uppercase tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               {icon}
-              <span role="presentation" className="typ-caption-strong truncate">{label}</span>
+              <span role="presentation" className="typ-caption truncate">{label}</span>
             </a>
           ) : onSelect ? (
             <button
               id={labelId}
               type="button"
               onClick={onSelect}
-              className="typ-caption-strong flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-left uppercase tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
+              className="typ-micro flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-left uppercase tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               {icon}
-              <span role="presentation" className="typ-caption-strong truncate">{label}</span>
+              <span role="presentation" className="typ-caption truncate">{label}</span>
             </button>
           ) : (
             <h2
               id={labelId}
-              className={cn("typ-caption-strong min-w-0 flex-1 truncate px-1.5 uppercase tracking-wider ", !collapsible && "pl-2.5")}
+              className={cn("typ-micro min-w-0 flex-1 truncate px-1.5 uppercase tracking-wider ", !collapsible && "pl-2.5")}
             >
               {label}
             </h2>

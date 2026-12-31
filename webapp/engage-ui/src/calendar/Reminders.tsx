@@ -2,7 +2,7 @@ import { dayAt, MINUTE, useToasts } from "@twodb/app-kit";
 import { useEffect, useRef } from "react";
 import type { Reminder } from "../api/engage.ts";
 import { useEngage } from "../parts/context.tsx";
-import { useGo } from "../parts/nav.ts";
+import { useGo } from "../parts/nav.tsx";
 
 const EVERY = 20_000;
 /** The clocks of this device and the server may differ. */

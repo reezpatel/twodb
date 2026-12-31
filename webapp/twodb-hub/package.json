@@ -21,7 +21,8 @@
     "react-router": "^8.5.5",
     "@twodb/publish-ui": "workspace:*",
     "@twodb/fincal-ui": "workspace:*",
-    "@twodb/unpack-ui": "workspace:*"
+    "@twodb/unpack-ui": "workspace:*",
+    "@twodb/engage-ui": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

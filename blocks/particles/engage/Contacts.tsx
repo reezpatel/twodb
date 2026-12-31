@@ -1,5 +1,5 @@
-import { ArrowLeft, Mail, MessageSquare, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, Users } from "lucide-react";
-import { Avatar, Button, EmptyState, Fact, Facts, IconButton, InboxRow, Input, Section, Select, Spacer, SplitView, Stack, Text, Toolbar } from "../../src";
+import { ArrowLeft, Mail, MessageSquare, Pencil, Plus, Search, Star, Trash2, Users } from "lucide-react";
+import { Avatar, Button, EmptyState, Fact, Facts, IconButton, InboxRow, Input, Section, Spacer, SplitView, Stack, Text, Toolbar } from "../../src";
 import { contacts } from "./mock";
 import { Loaded, Notice, root } from "./Shell";
 import type { Contact, ScreenProps } from "./types";
@@ -7,9 +7,9 @@ import type { Contact, ScreenProps } from "./types";
 export function ContactsPage(props: ScreenProps) {
   const { page, query, state, go, setQuery } = props;
   const id = page.split("/")[3];
-  const group = query.get("group");
+  const group = query.get("label");
   const selected = (query.get("select") ?? "").split(",").filter(Boolean);
-  const all = contacts.filter((c) => !group || group === "starred" ? !group || c.starred : c.group === group);
+  const all = contacts.filter((c) => !group || group === "Favourites" ? !group || c.starred : group === "Personal" ? ["Family", "Friends"].includes(c.group) : group === "Studio" ? !!c.company : c.group === group);
   const person = contacts.find((c) => c.id === id);
   const list = <>
     <Toolbar label="Contacts">
@@ -17,9 +17,8 @@ export function ContactsPage(props: ScreenProps) {
         <Input type="search" aria-label="Search contacts" placeholder="Find a person" startIcon={<Search />} /><IconButton size="lg" label="New contact" onClick={() => setQuery({ dialog: "contact" })}><Plus /></IconButton>
       </>}
     </Toolbar>
-    <Toolbar label="Contact group"><Select aria-label="Group" size="sm" value={group ?? ""} onValueChange={(v) => setQuery({ group: v || null })} options={[{ value: "", label: "All contacts" }, { value: "starred", label: "Favourites" }, { value: "Work", label: "Work" }, { value: "Friends", label: "Friends" }, { value: "Family", label: "Family" }]} /><IconButton label="Group options"><MoreHorizontal /></IconButton></Toolbar>
     <Notice state={state} />
-    <Loaded state={state} title="Contacts" empty={<EmptyState size="fill" icon={<Users />} title={group ? "Nobody in this group" : "No contacts yet"} description="Add someone, or connect your phone and Google contacts." action={<Button onClick={() => setQuery({ dialog: "contact" })}><Plus />New contact</Button>} />}>
+    <Loaded state={state} title="Contacts" empty={<EmptyState size="fill" icon={<Users />} title={group ? `Nobody with the ${group} label` : "No contacts yet"} description="Add someone, or connect your phone and Google contacts." action={<Button onClick={() => setQuery({ dialog: "contact" })}><Plus />New contact</Button>} />}>
       <div className="min-h-0 flex-1 overflow-y-auto">{all.map((c) => <InboxRow key={c.id} title={c.name} snippet={c.email} time="" media={<Avatar name={c.name} size="sm" />} active={c.id === id} selected={selected.includes(c.id)} onSelect={() => setQuery({ select: selected.includes(c.id) ? selected.filter((s) => s !== c.id).join(",") || null : [...selected, c.id].join(",") })} onOpen={() => go(`${root}/contacts/${c.id}${query.size ? `?${query}` : ""}`)} marks={c.starred ? <Star aria-label="Favourite" /> : null} />)}</div>
     </Loaded>
   </>;

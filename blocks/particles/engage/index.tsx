@@ -36,7 +36,7 @@ function View({ path }: { path: string }) {
   else if (page === `${root}/search`) content = <SearchPage {...props} />;
   else if (page.startsWith(`${root}/settings`)) content = <SettingsPage {...props} />;
   else content = <EmptyState size="fill" icon={<SearchX />} title="This Engage screen does not exist" description="Choose a real screen from the particle selector." action={<Button onClick={() => go(`${root}/mail/inbox`)}>Back to Inbox</Button>} />;
-  return <Shell page={page} state={state}><div className="relative flex min-h-0 min-w-0 flex-1 flex-col">{content}{query.get("write") ? <Writer {...props} /> : null}<EventDetails {...props} /><Dialogs {...props} /></div></Shell>;
+  return <Shell page={page} query={query} state={state}><div className="relative flex min-h-0 min-w-0 flex-1 flex-col">{content}{query.get("write") ? <Writer {...props} /> : null}<EventDetails {...props} /><Dialogs {...props} /></div></Shell>;
 }
 
 const group = (name: string, screens: [path: string, label: string][]) => screens.map(([path, label]) => ({ path: `${root}${path}`, label, group: name }));

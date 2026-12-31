@@ -455,6 +455,9 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
+      '@twodb/session':
+        specifier: workspace:*
+        version: link:../twodb-session
       lucide-react:
         specifier: ^1.29.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -1592,6 +1595,9 @@ importers:
       '@twodb/decode-ui':
         specifier: workspace:*
         version: link:../decode-ui
+      '@twodb/engage-ui':
+        specifier: workspace:*
+        version: link:../engage-ui
       '@twodb/fincal-ui':
         specifier: workspace:*
         version: link:../fincal-ui

@@ -46,6 +46,7 @@ export interface SmsThread {
   unread?: boolean;
   sim?: string;
   code?: string;
+  labels?: string[];
 }
 export interface LoadedProps {
   state: string | null;

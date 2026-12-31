@@ -40,6 +40,12 @@ const buttonVariants = cva(
         subtle: "border-transparent bg-transparent typ-body-bold hover:bg-paper-grid",
         muted: "border-transparent bg-transparent typ-body-bold hover:bg-paper-grid hover:typ-body-bold",
       },
+      /** Icons stay visible; the accessible name is the visually hidden text. */
+      label: {
+        visible: "",
+        hidden: "[&>[data-slot=text]]:sr-only",
+        responsive: "[&>[data-slot=text]]:hidden sm:[&>[data-slot=text]]:inline",
+      },
       width: {
         auto: "",
         full: "w-full",
@@ -76,6 +82,7 @@ const buttonVariants = cva(
       width: "auto",
       align: "center",
       active: false,
+      label: "visible",
     },
   },
 );
@@ -93,13 +100,14 @@ function Button({
   width = "auto",
   align = "center",
   active = false,
+  label = "visible",
   asChild = false,
   loading = false,
   disabled,
   children,
   ...props
 }: ButtonProps) {
-  const classes = cn(buttonVariants({ variant, size, width, align, active, className }));
+  const classes = cn(buttonVariants({ variant, size, width, align, active, label, className }));
   if (asChild) {
     return (
       <Slot.Root data-slot="button" data-variant={variant} data-size={size} data-active={active || undefined} className={classes} {...props}>

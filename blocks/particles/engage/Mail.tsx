@@ -1,6 +1,6 @@
 import { Archive, ArrowLeft, Bell, Clock, FileText, Forward, Inbox, MailOpen, MoreHorizontal, Paperclip, Reply, ReplyAll, Search, Star, Tag, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Button, Checkbox, Chip, ColorDot, EmptyState, FileCard, IconButton, InboxRow, MessageCard, Prose, Select, Spacer, SplitView, Stack, Switch, Tag as MailTag, Text, Toolbar } from "../../src";
+import { Avatar, Button, Checkbox, Chip, ColorDot, EmptyState, FileCard, IconButton, InboxRow, INBOX_ROW_HEIGHT, MessageCard, Prose, Spacer, SplitView, Stack, Switch, Tag as MailTag, Text, Toolbar, VirtualList } from "../../src";
 import { colors, drafts, threads } from "./mock";
 import { Loaded, MailActions, Notice, root } from "./Shell";
 import type { MailThread, ScreenProps } from "./types";
@@ -17,19 +17,21 @@ export function MailPage(props: ScreenProps) {
   const selected = (query.get("select") ?? "").split(",").filter(Boolean);
   const all = view === "inbox" ? threads : threads.filter((t) => view === "starred" ? t.starred : view === "snoozed" ? t.snoozed : view === "archive" || view === "all" || view === "sent" ? true : t.id === "invoice");
   const filtered = all.filter((t) => (!account || t.account?.toLowerCase() === account) && (!label || t.labels?.some((l) => l.name === label)) && (query.get("unread") !== "1" || t.unread));
+  // Repeat the small fixture to make the independent scrolling region easy to review.
+  const rows = Array.from({ length: 4 }, () => filtered).flat().map((thread, i) => ({ ...thread, key: `${thread.id}-${i}` }));
   const title = label ?? (account === "work" ? "Inbox · North Studio" : account === "personal" ? "Inbox · Personal" : mailNames[view] ?? "Mail");
-  const allSelected = filtered.length > 0 && filtered.every((t) => selected.includes(t.id));
-  const toggleAll = () => setQuery({ select: allSelected ? null : filtered.map((t) => t.id).join(",") });
+  const allSelected = filtered.length > 0 && rows.every((t) => selected.includes(t.id));
+  const toggleAll = () => setQuery({ select: allSelected ? null : rows.map((t) => t.id).join(",") });
   const toggle = (thread: string) => setQuery({ select: selected.includes(thread) ? selected.filter((s) => s !== thread).join(",") || null : [...selected, thread].join(",") });
   const list = <>
     <Toolbar label="Conversations">
       {selected.length ? <><Checkbox aria-label="Select all shown conversations" checked={allSelected} onCheckedChange={toggleAll} /><Text variant="muted" grow>{selected.length} selected</Text><MailActions go={go} /></> : <>
-        <Checkbox aria-label="Select all shown conversations" checked={allSelected} onCheckedChange={toggleAll} /><Select aria-label="Mail view" size="sm" value={view} onValueChange={(next) => go(`${root}/mail/${next}`)} options={Object.entries(mailNames).map(([value, name]) => ({ value, label: name }))} /><Text variant="caption" grow>{filtered.length}</Text><Text variant="caption">Unread</Text><Switch size="sm" aria-label="Only unread" checked={query.get("unread") === "1"} onCheckedChange={(on) => setQuery({ unread: on ? "1" : null })} />
+        <Checkbox aria-label="Select all shown conversations" checked={allSelected} onCheckedChange={toggleAll} /><Text as="h1" variant="heading" grow truncate>{title}</Text><Text variant="caption">{rows.length} conversations</Text><Text variant="caption">Unread</Text><Switch size="sm" aria-label="Only unread" checked={query.get("unread") === "1"} onCheckedChange={(on) => setQuery({ unread: on ? "1" : null })} />
       </>}
     </Toolbar>
     <Notice state={state} />
     <Loaded state={state} title={title} empty={<EmptyState size="fill" icon={<Inbox />} title={query.get("unread") === "1" ? "You’re all caught up" : "Nothing here"} description={query.get("unread") === "1" ? "No unread conversations in this view." : "New conversations will appear here."} />}>
-      {filtered.length ? filtered.map((thread) => <ThreadLine key={thread.id} thread={thread} active={thread.id === id} selected={selected.includes(thread.id)} account={!!account} onOpen={() => go(`${root}/mail/${view}/${thread.id}${query.size ? `?${query}` : ""}`)} onSelect={() => toggle(thread.id)} />) : <EmptyState size="fill" icon={<Search />} title="No conversations match" description="Try another account, label or read state." />}
+      {rows.length ? <VirtualList label={title} count={rows.length} rowHeight={INBOX_ROW_HEIGHT} keyOf={(i) => rows[i]!.key} current={rows.findIndex((thread) => thread.id === id)}>{(i) => { const thread = rows[i]!; return <ThreadLine thread={thread} active={thread.id === id} selected={selected.includes(thread.id)} account={!!account} onOpen={() => go(`${root}/mail/${view}/${thread.id}${query.size ? `?${query}` : ""}`)} onSelect={() => toggle(thread.id)} />; }}</VirtualList> : <EmptyState size="fill" icon={<Search />} title="No conversations match" description="Try another account, label or read state." />}
     </Loaded>
   </>;
   return <SplitView list={list} detail={id ? <Conversation {...props} id={id} onClose={() => go(`${root}/mail/${view}`)} /> : undefined} empty={<EmptyState size="fill" icon={<MailOpen />} title="Choose a conversation" description="Read and reply without losing your place in the list." />} />;
@@ -61,8 +63,9 @@ function Conversation({ id, onClose, go, setQuery }: ScreenProps & { id: string;
 }
 
 function DraftsPage({ go, state }: ScreenProps) {
-  return <><Toolbar label="Drafts"><Text as="h1" variant="heading" grow>Drafts</Text><Text variant="caption">{drafts.length} unfinished</Text></Toolbar><Notice state={state} /><Loaded state={state} title="Drafts" empty={<EmptyState size="fill" icon={<FileText />} title="No unfinished mail" description="When you close a message you’re writing, you’ll find it here." />}>
-    <div className="min-h-0 flex-1 overflow-y-auto">{drafts.map((d) => <InboxRow key={d.id} title={d.to || "No recipient"} subject={d.title} snippet={d.snippet} time={d.time} active={d.id === "reply-launch"} onOpen={() => go(`${root}/mail/inbox?write=${d.id}`)} action={<Button size="xs" variant="soft" onClick={() => go(`${root}/mail/inbox?write=${d.id}`)}>Continue writing</Button>} />)}</div>
+  const rows = Array.from({ length: 5 }, () => drafts).flat().map((draft, i) => ({ ...draft, key: `${draft.id}-${i}` }));
+  return <><Toolbar label="Drafts"><Text as="h1" variant="heading" grow>Drafts</Text><Text variant="caption">{rows.length} unfinished</Text></Toolbar><Notice state={state} /><Loaded state={state} title="Drafts" empty={<EmptyState size="fill" icon={<FileText />} title="No unfinished mail" description="When you close a message you’re writing, you’ll find it here." />}>
+    <VirtualList label="Drafts" count={rows.length} rowHeight={INBOX_ROW_HEIGHT} keyOf={(i) => rows[i]!.key}>{(i) => { const d = rows[i]!; return <InboxRow title={d.to || "No recipient"} subject={d.title} snippet={d.snippet} time={d.time} active={d.id === "reply-launch"} onOpen={() => go(`${root}/mail/inbox?write=${d.id}`)} action={<Button size="xs" variant="soft" onClick={() => go(`${root}/mail/inbox?write=${d.id}`)}>Continue writing</Button>} />; }}</VirtualList>
   </Loaded></>;
 }
 
