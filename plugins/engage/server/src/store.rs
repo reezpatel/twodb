@@ -1,8 +1,8 @@
 //! The tables of the server, as the rules in `engage-core` want to see them.
 use crate::{Engage, accounts, calendar, contacts, events, invites, outbox, receive, send, upkeep::clear_job};
 use engage_api::*;
-use engage_core::rules::store::{Also, Changes, Part, Rows, Table};
 use engage_core::provider::google::Scope;
+use engage_core::rules::store::{Also, Changes, Part, Rows, Table};
 use twodb_sdk::{Query, prelude::*};
 
 pub struct Store<'a, 'b>(pub &'a Tx<'b, Engage>);
@@ -85,10 +85,10 @@ pub fn register(r: &mut Registrar<Engage>) {
     }
     check! {
         AccountRow IdentityRow LabelRow ThreadRow ThreadLabelRow MessageRow MessageBodyRow AttachmentRow DraftRow DraftFileRow RuleRow SenderRow PreferenceRow CalendarRow CalendarMemberRow
-        EventRow ContactRow ContactValueRow ContactGroupRow ContactInGroupRow SmsLineRow SmsThreadRow SmsRow SmsFileRow
+        EventRow ContactRow ContactValueRow ContactGroupRow ContactInGroupRow SmsLineRow SmsThreadRow SmsThreadLabelRow SmsRow SmsFileRow
     }
     follow! {
-        AccountRow LabelRow ThreadRow MessageRow CalendarRow CalendarMemberRow EventRow ContactRow ContactValueRow ContactGroupRow ContactInGroupRow SmsLineRow SmsThreadRow SmsRow
+        AccountRow LabelRow ThreadRow MessageRow CalendarRow CalendarMemberRow EventRow ContactRow ContactValueRow ContactGroupRow ContactInGroupRow SmsLineRow SmsThreadRow SmsThreadLabelRow SmsRow
     }
     r.on_change(send::draft_changed);
 }

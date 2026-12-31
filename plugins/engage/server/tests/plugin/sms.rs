@@ -4,19 +4,47 @@ use twodb_sdk::Json;
 use twodb_sdk_test::TestDevice;
 
 fn line(number: &str) -> SmsLineRow {
-    SmsLineRow { id: Id::new(), owner_id: user("asha"), device: "d1".into(), phone: "Pixel".into(), sim: "SIM 1".into(), number: number.into(), color: "#4f63ad".into(), seen_at: now() }
+    SmsLineRow {
+        id: Id::new(),
+        owner_id: user("asha"),
+        device: "d1".into(),
+        phone: "Pixel".into(),
+        sim: "SIM 1".into(),
+        number: number.into(),
+        color: "#4f63ad".into(),
+        seen_at: now(),
+    }
 }
 fn thread(l: &SmsLineRow, number: &str) -> SmsThreadRow {
     let numbers = vec![number.to_string()];
     SmsThreadRow {
-        id: SmsThreadRow::id_of(l.id, &numbers), owner_id: l.owner_id, line_id: l.id, numbers: Json(numbers), snippet: String::new(), last_at: 0, last_in_at: 0, place: "inbox".into(), placed_for: 0, seen_at: 0, starred: false,
+        id: SmsThreadRow::id_of(l.id, &numbers),
+        owner_id: l.owner_id,
+        line_id: l.id,
+        numbers: Json(numbers),
+        snippet: String::new(),
+        last_at: 0,
+        last_in_at: 0,
+        place: "inbox".into(),
+        placed_for: 0,
+        seen_at: 0,
+        starred: false,
         muted: false,
     }
 }
 fn incoming(l: &SmsLineRow, number: &str, at: i64, body: &str) -> SmsRow {
     SmsRow {
-        id: SmsRow::id_of(l.id, "in", number, at, body), owner_id: l.owner_id, line_id: l.id, thread_id: thread(l, number).id, direction: "in".into(), number: number.into(), body: body.into(), at, state: "received".into(),
-        problem: None, code: None,
+        id: SmsRow::id_of(l.id, "in", number, at, body),
+        owner_id: l.owner_id,
+        line_id: l.id,
+        thread_id: thread(l, number).id,
+        direction: "in".into(),
+        number: number.into(),
+        body: body.into(),
+        at,
+        state: "received".into(),
+        problem: None,
+        code: None,
     }
 }
 async fn phone(t: &T) -> (TestDevice<'_>, SmsLineRow) {
@@ -31,7 +59,7 @@ async fn synced(p: &mut TestDevice<'_>) {
     p.sync().await;
 }
 fn threads(view: &str) -> ListSmsThreads {
-    ListSmsThreads { view: view.into(), lines: vec![], after: None, count: 50 }
+    ListSmsThreads { label: None, view: view.into(), lines: vec![], after: None, count: 50 }
 }
 async fn inbox(who: &Caller<'_>, view: &str) -> Vec<String> {
     let all = who.call(threads(view)).await.unwrap().threads;
@@ -72,13 +100,23 @@ async fn coming_in() {
     assert_eq!((inbox(&bob, "inbox").await.len(), bob.call(Start {}).await.unwrap().lines.len()), (0, 0));
     refused(bob.call(list(mine.id)).await, "engage.not_found");
     refused(bob.call(DeleteSms { id: one.id }).await, "engage.not_found");
-    refused(bob.call(ChangeSmsThreads { ids: vec![mine.id], place: Some("trash".into()), read: None, starred: None, muted: None }).await, "engage.not_found");
+    refused(
+        bob.call(ChangeSmsThreads { ids: vec![mine.id], place: Some("trash".into()), read: None, starred: None, muted: None, add_labels: vec![], remove_labels: vec![] }).await,
+        "engage.not_found",
+    );
     refused(bob.call(SendSms { id: Id::new(), line: l.id, numbers: vec![BOB.into()], body: "x".into() }).await, "engage.not_found");
     let find = |text: &str| Search { text: text.into(), kinds: vec!["sms".into()], after: None, count: 10 };
     assert_eq!((asha.call(find("hel")).await.unwrap().sms.len(), bob.call(find("hel")).await.unwrap().sms.len()), (1, 0));
     // Another space has another list, but a conversation is found everywhere.
     let home = t.k.as_user("asha").in_space("home");
-    assert_eq!((inbox(&home, "inbox").await.len(), home.call(find("hel")).await.unwrap().sms.len(), home.call(list(mine.id)).await.unwrap().messages.len()), (0, 0, 2));
+    assert_eq!(
+        (
+            inbox(&home, "inbox").await.len(),
+            home.call(find("hel")).await.unwrap().sms.len(),
+            home.call(list(mine.id)).await.unwrap().messages.len()
+        ),
+        (0, 0, 2)
+    );
 
     // The same again, as after taking over the SMS of the phone twice.
     p.run(&format!("DELETE FROM engage__sms WHERE id = '{}'", one.id));
@@ -90,15 +128,29 @@ async fn coming_in() {
     assert_eq!((first.messages[0].body.as_str(), second.messages[0].body.as_str(), second.next), ("Hello\n there", "Long ago", None));
 
     // Read, archived, and something new brings it back. A muted one stays away.
-    let change = |id, place: Option<&str>| ChangeSmsThreads { ids: vec![id], place: place.map(Into::into), read: Some(true), starred: None, muted: None };
+    let change = |id, place: Option<&str>| ChangeSmsThreads {
+        ids: vec![id],
+        place: place.map(Into::into),
+        read: Some(true),
+        starred: None,
+        muted: None,
+        add_labels: vec![],
+        remove_labels: vec![],
+    };
     asha.call(change(mine.id, Some("archive"))).await.unwrap();
     asha.call(ChangeSmsThreads { muted: Some(true), ..change(bank.id, Some("archive")) }).await.unwrap();
-    assert_eq!((inbox(&asha, "inbox").await.len(), inbox(&asha, "archive").await.len(), asha.call(Start {}).await.unwrap().unread[0].count), (0, 2, 0));
+    assert_eq!(
+        (inbox(&asha, "inbox").await.len(), inbox(&asha, "archive").await.len(), asha.call(Start {}).await.unwrap().unread[0].count),
+        (0, 2, 0)
+    );
     p.sync().await;
     p.insert(&incoming(&l, BOB, now(), "New"), &[]);
     p.insert(&incoming(&l, "BANK", now(), "Offer"), &[]);
     synced(&mut p).await;
-    assert_eq!((inbox(&asha, "inbox").await, inbox(&asha, "archive").await), (vec![format!("{BOB}: New*")], vec!["BANK: Offer*".to_string()]));
+    assert_eq!(
+        (inbox(&asha, "inbox").await, inbox(&asha, "archive").await),
+        (vec![format!("{BOB}: New*")], vec!["BANK: Offer*".to_string()])
+    );
     asha.call(ChangeSmsThreads { read: Some(false), ..change(mine.id, None) }).await.unwrap();
     assert_eq!(asha.call(Start {}).await.unwrap().unread[0].count, 1);
     // Archived on the phone while something came in here: it was not seen.
@@ -110,7 +162,10 @@ async fn coming_in() {
     asha.call(SaveSender { address: BOB.into(), show_images: None, blocked: Some(true) }).await.unwrap();
     refused(bob.call(SaveSender { address: BOB.into(), show_images: None, blocked: Some(true) }).await, "engage.invalid");
     p.insert(&incoming(&l, BOB, now() + 1, "Again"), &[]);
-    let told = { t.work().await; t.k.emitted::<SmsReceived>().await.len() };
+    let told = {
+        t.work().await;
+        t.k.emitted::<SmsReceived>().await.len()
+    };
     synced(&mut p).await;
     t.work().await;
     assert_eq!((inbox(&asha, "spam").await.len(), t.k.emitted::<SmsReceived>().await.len()), (1, told));
@@ -138,7 +193,12 @@ async fn sending() {
     let asha = t.asha();
     let (mut p, l) = phone(&t).await;
     synced(&mut p).await;
-    let send = |numbers: &[&str], body: &str| SendSms { id: Id::new(), line: l.id, numbers: numbers.iter().map(|n| n.to_string()).collect(), body: body.into() };
+    let send = |numbers: &[&str], body: &str| SendSms {
+        id: Id::new(),
+        line: l.id,
+        numbers: numbers.iter().map(|n| n.to_string()).collect(),
+        body: body.into(),
+    };
     for bad in [send(&[], "x"), send(&["BANK"], "x"), send(&["12"], "x"), send(&[BOB], "  ")] {
         refused(asha.call(bad).await, "engage.invalid");
     }
@@ -161,7 +221,8 @@ async fn sending() {
     p.run(&set(s.id, "sent"));
     p.run(&set(group.id, "sending"));
     synced(&mut p).await;
-    let state = async |id: Id<SmsRow>| t.get(&format!("SELECT state || coalesce(': ' || problem, '') FROM engage__sms WHERE id = '{id}'")).await;
+    let state =
+        async |id: Id<SmsRow>| t.get(&format!("SELECT state || coalesce(': ' || problem, '') FROM engage__sms WHERE id = '{id}'")).await;
     assert_eq!((state(s.id).await, state(group.id).await), ("sent".into(), "sending".into()));
     p.run(&set(s.id, "queued"));
     assert_eq!(p.sync().await.refused[0].code, "engage.invalid", "it would go out twice");
@@ -203,8 +264,13 @@ async fn what_a_phone_may_not_do() {
     p.insert(&incoming(&l, BOB, now(), "Hi"), &[]);
     synced(&mut p).await;
     for sql in [
-        "UPDATE engage__sms SET body = 'x'", "UPDATE engage__sms SET state = 'queued'", "UPDATE engage__sms SET direction = 'out'", "UPDATE engage__sms_thread SET place = 'x'", "UPDATE engage__sms_thread SET numbers = '[\"1\"]'",
-        "UPDATE engage__sms_line SET color = 'x'", "UPDATE engage__sms_line SET device = ''",
+        "UPDATE engage__sms SET body = 'x'",
+        "UPDATE engage__sms SET state = 'queued'",
+        "UPDATE engage__sms SET direction = 'out'",
+        "UPDATE engage__sms_thread SET place = 'x'",
+        "UPDATE engage__sms_thread SET numbers = '[\"1\"]'",
+        "UPDATE engage__sms_line SET color = 'x'",
+        "UPDATE engage__sms_line SET device = ''",
     ] {
         p.run(sql);
         let r = p.sync().await.refused;
@@ -221,7 +287,15 @@ async fn what_a_phone_may_not_do() {
     let mut other = t.k.device::<engage_api::Contract>("bob").await;
     other.sync().await;
     assert_eq!(other.all::<SmsRow>().len(), 0);
-    other.insert(&SmsThreadRow { owner_id: user("bob"), id: SmsThreadRow::id_of(l.id, &["+1".into()]), numbers: Json(vec!["+1".into()]), ..thread(&l, BOB) }, &[]);
+    other.insert(
+        &SmsThreadRow {
+            owner_id: user("bob"),
+            id: SmsThreadRow::id_of(l.id, &["+1".into()]),
+            numbers: Json(vec!["+1".into()]),
+            ..thread(&l, BOB)
+        },
+        &[],
+    );
     assert!(!other.sync().await.refused.is_empty());
     let there = SmsThreadRow { owner_id: user("bob"), ..thread(&l, "+4930123456") };
     other.insert(&SmsRow { owner_id: user("bob"), thread_id: thread(&l, BOB).id, ..incoming(&l, BOB, now(), "Mine") }, &[]);
@@ -236,4 +310,58 @@ async fn what_a_phone_may_not_do() {
     assert_eq!((page.files.len(), page.files[0].sms_id), (1, mms));
     p.run("UPDATE engage__sms_file SET kind = 'x/y'");
     assert_eq!(p.sync().await.refused[0].code, "engage.invalid");
+}
+
+#[tokio::test]
+async fn labels_belong_to_sms_only() {
+    let t = T::start().await;
+    let asha = t.asha();
+    let (mut p, l) = phone(&t).await;
+    let mine = thread(&l, BOB);
+    p.insert(&mine, &[]);
+    p.insert(&incoming(&l, BOB, now(), "Hello"), &[]);
+    synced(&mut p).await;
+    let label = LabelRow { id: Id::new(), owner_id: user("asha"), name: "Friends".into(), color: "#4f63ad".into(), inside: None, position: 1.0 };
+    asha.call(SaveLabel { label: label.clone() }).await.unwrap();
+    asha.call(ChangeSmsThreads { ids: vec![mine.id], place: Some("archive".into()), read: None, starred: None, muted: None, add_labels: vec![label.id], remove_labels: vec![] }).await.unwrap();
+    let page = asha.call(ListSmsThreads { label: Some(label.id), ..threads("inbox") }).await.unwrap();
+    assert_eq!(page.threads.len(), 1, "a label also finds archived conversations");
+    assert_eq!(page.labels, [SmsThreadLabelRow { thread_id: mine.id, label_id: label.id }]);
+    let direct = asha.call(GetSmsThread { id: mine.id }).await.unwrap();
+    assert_eq!(direct.thread.id, mine.id);
+    assert_eq!(direct.labels.len(), 1, "a search can open an archived, labelled conversation");
+    refused(t.bob().call(GetSmsThread { id: mine.id }).await, "engage.not_found");
+    assert_eq!(asha.call(threads("inbox")).await.unwrap().labels.len(), 0, "the unfiltered inbox has no archived conversation");
+    assert_eq!(asha.call(ListThreads { view: "inbox".into(), accounts: vec![], label: None, unread_only: false, after: None, count: 50 }).await.unwrap().threads.len(), 0);
+    asha.call(ChangeSmsThreads { ids: vec![mine.id], place: None, read: None, starred: None, muted: None, add_labels: vec![], remove_labels: vec![label.id] }).await.unwrap();
+    assert_eq!(asha.call(ListSmsThreads { label: Some(label.id), ..threads("inbox") }).await.unwrap().threads.len(), 0);
+    p.sync().await;
+    assert_eq!(p.get("SELECT count(*) FROM engage__sms_thread_label"), "0", "removing a label syncs to the phone");
+}
+
+#[tokio::test]
+async fn a_label_has_pages() {
+    let t = T::start().await;
+    let asha = t.asha();
+    let (mut p, l) = phone(&t).await;
+    let label = LabelRow { id: Id::new(), owner_id: user("asha"), name: "Friends".into(), color: "#4f63ad".into(), inside: None, position: 1.0 };
+    asha.call(SaveLabel { label: label.clone() }).await.unwrap();
+    let mut all = vec![];
+    for n in 0..3 {
+        let thread = thread(&l, &format!("+49170123456{n}"));
+        p.insert(&thread, &[]);
+        p.insert(&incoming(&l, &thread.numbers.0[0], now() + n as i64, "Hello"), &[]);
+        all.push(thread);
+    }
+    synced(&mut p).await;
+    for thread in &all {
+        asha.call(ChangeSmsThreads { ids: vec![thread.id], place: Some("archive".into()), read: None, starred: None, muted: None, add_labels: vec![label.id], remove_labels: vec![] }).await.unwrap();
+    }
+    let first = asha.call(ListSmsThreads { label: Some(label.id), count: 1, ..threads("inbox") }).await.unwrap();
+    assert_eq!(first.threads.len(), 1);
+    let second = asha.call(ListSmsThreads { after: first.next.clone(), label: Some(label.id), count: 1, ..threads("inbox") }).await.unwrap();
+    let third = asha.call(ListSmsThreads { after: second.next.clone(), label: Some(label.id), count: 1, ..threads("inbox") }).await.unwrap();
+    let ids = [first, second, third].iter().flat_map(|p| p.threads.iter().map(|t| t.id)).collect::<Vec<_>>();
+    assert_eq!(ids.len(), 3, "all labelled conversations, exactly once");
+    assert_eq!(ids.iter().collect::<std::collections::BTreeSet<_>>().len(), 3);
 }

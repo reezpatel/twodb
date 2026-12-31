@@ -1,5 +1,10 @@
 //! What a user may change, by a method or in an app that was offline, and which function knows what follows from it.
-use super::{accounts, already_sent, calendars, contacts, error, events, invalid, is_address, not_found, order, plain, preference_id, sender_id, sms, store::{Changes, Part, Rows, Table}, threads};
+use super::{
+    accounts, already_sent, calendars, contacts, error, events, invalid, is_address, not_found, order, plain, preference_id, sender_id,
+    sms,
+    store::{Changes, Part, Rows, Table},
+    threads,
+};
 use crate::calendar::zone;
 use engage_api::*;
 use twodb_contract::prelude::*;
@@ -44,6 +49,7 @@ rules! {
     ContactInGroupRow: contacts::check_in_group, contacts::in_group_changed;
     SmsLineRow: sms::check_line, sms::line_changed;
     SmsThreadRow: sms::check_thread, sms::thread_changed;
+    SmsThreadLabelRow: sms_thread_label;
     SmsRow: sms::check, sms::changed;
     SmsFileRow: sms::check_file;
 }
@@ -82,7 +88,13 @@ pub fn account(s: &impl Rows, old: Option<&AccountRow>, new: Option<&AccountRow>
         return Err(invalid("An account stays in its space."));
     }
     let theirs = AccountRow {
-        name: old.name.clone(), color: old.color.clone(), signature: old.signature.clone(), calendars: old.calendars, contacts: old.contacts, notify: old.notify.clone(), ..new.clone()
+        name: old.name.clone(),
+        color: old.color.clone(),
+        signature: old.signature.clone(),
+        calendars: old.calendars,
+        contacts: old.contacts,
+        notify: old.notify.clone(),
+        ..new.clone()
     };
     if theirs != *old || old.state == "removing" {
         return Err(server_only());
@@ -126,7 +138,13 @@ pub fn label(s: &impl Rows, _: Option<&LabelRow>, new: Option<&LabelRow>) -> Res
 fn thread(_: &impl Rows, old: Option<&ThreadRow>, new: Option<&ThreadRow>) -> Result<()> {
     let (Some(old), Some(new)) = (old, new) else { return Err(server_only()) };
     let theirs = ThreadRow {
-        place: old.place.clone(), placed_for: old.placed_for, seen_at: old.seen_at, starred: old.starred, muted: old.muted, snoozed_until: old.snoozed_until, ..new.clone()
+        place: old.place.clone(),
+        placed_for: old.placed_for,
+        seen_at: old.seen_at,
+        starred: old.starred,
+        muted: old.muted,
+        snoozed_until: old.snoozed_until,
+        ..new.clone()
     };
     if theirs != *old {
         return Err(server_only());
@@ -250,7 +268,9 @@ pub fn rule(s: &impl Rows, old: Option<&RuleRow>, new: Option<&RuleRow>) -> Resu
         }
     }
     match new.account_id {
-        Some(a) if old.is_none_or(|o| o.account_id != Some(a)) && s.get::<AccountRow>(&a)?.is_none() => Err(invalid("The account does not exist.")),
+        Some(a) if old.is_none_or(|o| o.account_id != Some(a)) && s.get::<AccountRow>(&a)?.is_none() => {
+            Err(invalid("The account does not exist."))
+        }
         _ => Ok(()),
     }
 }
@@ -289,7 +309,18 @@ pub fn preference(s: &impl Rows, old: Option<&PreferenceRow>, new: Option<&Prefe
         return Err(invalid("The calendar does not exist."));
     }
     match new.default_account {
-        Some(a) if old.is_none_or(|o| o.default_account != Some(a)) && s.get::<AccountRow>(&a)?.is_none() => Err(invalid("The account does not exist.")),
+        Some(a) if old.is_none_or(|o| o.default_account != Some(a)) && s.get::<AccountRow>(&a)?.is_none() => {
+            Err(invalid("The account does not exist."))
+        }
+        _ => Ok(()),
+    }
+}
+
+pub fn sms_thread_label<R: Rows>(s: &R, _: Option<&SmsThreadLabelRow>, new: Option<&SmsThreadLabelRow>) -> Result<()> {
+    match new {
+        Some(new) if s.get::<LabelRow>(&new.label_id)?.is_none() => Err(not_found()),
+        // A device may not have the thread yet. The same parent rule applies when it arrives.
+        Some(new) if !R::ON_DEVICE && s.get::<SmsThreadRow>(&new.thread_id)?.is_none() => Err(not_found()),
         _ => Ok(()),
     }
 }

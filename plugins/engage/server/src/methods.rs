@@ -22,7 +22,7 @@ pub fn register(r: &mut Registrar<Engage>) {
         calendars::save calendars::delete calendars::share calendars::view
         events::get events::save events::delete
         contacts::list contacts::get contacts::save contacts::delete contacts::save_group contacts::delete_group
-        sms::threads sms::list sms::get sms::send sms::change sms::delete sms::save_line
+        sms::threads sms::thread sms::list sms::get sms::send sms::change sms::delete sms::save_line
     }
     r.method(list_events);
     r.method(list_reminders);

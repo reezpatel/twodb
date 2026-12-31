@@ -54,7 +54,15 @@ pub struct LabelRow {
     pub position: f64,
 }
 
-#[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, place, last_at, account_id, last_in_at, seen_at", index = "owner_id, starred, last_at", index = "owner_id, last_at", index = "owner_id, snoozed_until")]
+#[table(
+    sync,
+    visible = "owner",
+    owner = "owner_id",
+    index = "owner_id, place, last_at, account_id, last_in_at, seen_at",
+    index = "owner_id, starred, last_at",
+    index = "owner_id, last_at",
+    index = "owner_id, snoozed_until"
+)]
 pub struct ThreadRow {
     pub id: Id<ThreadRow>,
     pub owner_id: UserId,
@@ -353,6 +361,14 @@ pub struct SmsLineRow {
     pub seen_at: i64,
 }
 
+#[table(sync, visible = "parent(SmsThreadRow, thread_id)", index = "label_id, thread_id")]
+pub struct SmsThreadLabelRow {
+    #[id]
+    pub thread_id: Id<SmsThreadRow>,
+    #[id]
+    pub label_id: Id<LabelRow>,
+}
+
 #[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, place, last_at")]
 pub struct SmsThreadRow {
     /// `SmsThreadRow::id_of`, so phone and server make the same one.
@@ -448,23 +464,58 @@ impl SmsRow {
 
 #[data]
 #[derive(Default)]
-pub struct Person { pub name: String, pub address: String }
+pub struct Person {
+    pub name: String,
+    pub address: String,
+}
 
 #[data]
-pub struct Guest { pub person: Person, pub answer: Answer, pub optional: bool }
+pub struct Guest {
+    pub person: Person,
+    pub answer: Answer,
+    pub optional: bool,
+}
 
 #[data]
-pub enum Answer { Waiting, Yes, No, Maybe }
+pub enum Answer {
+    Waiting,
+    Yes,
+    No,
+    Maybe,
+}
 
 /// An invitation that came by mail.
 #[data]
-pub struct Invite { pub uid: String, pub cancelled: bool, pub title: String, pub starts_at: i64, pub event_id: Option<Id<EventRow>> }
+pub struct Invite {
+    pub uid: String,
+    pub cancelled: bool,
+    pub title: String,
+    pub starts_at: i64,
+    pub event_id: Option<Id<EventRow>>,
+}
 
 #[data]
-pub struct Condition { pub field: Field, pub has: String }
+pub struct Condition {
+    pub field: Field,
+    pub has: String,
+}
 
 #[data]
-pub enum Field { From, To, Subject, Text, HasFile }
+pub enum Field {
+    From,
+    To,
+    Subject,
+    Text,
+    HasFile,
+}
 
 #[data]
-pub enum Action { Label { label: Id<LabelRow> }, Archive, Trash, Spam, Star, MarkRead, Mute }
+pub enum Action {
+    Label { label: Id<LabelRow> },
+    Archive,
+    Trash,
+    Spam,
+    Star,
+    MarkRead,
+    Mute,
+}

@@ -1,6 +1,13 @@
 //! SMS. The phone brings them in and sends what is waiting; both by its local tables, so it also works after a day without a
 //! connection. Others use the methods. What follows from a change is in [`changed`], for both.
-use super::{DAY, HOUR, MINUTE, checks::{color, line, name}, error, invalid, is_bin, not_found, now, ours, read_token, sender_id, starts_of_words, store::{Also, Changes, Rows, delete as remove, save as put}, threads::{PLACES, on_device}, token};
+use super::{
+    DAY, HOUR, MINUTE,
+    checks::{color, line, name},
+    error, invalid, is_bin, not_found, now, ours, read_token, sender_id, starts_of_words,
+    store::{Also, Changes, Rows, delete as remove, save as put},
+    threads::{PLACES, on_device},
+    token,
+};
 use crate::mail::{country_of, plain_number, sign_in_code};
 use engage_api::*;
 use twodb_contract::prelude::*;
@@ -24,7 +31,11 @@ pub fn lines(s: &impl Rows) -> Result<(Vec<SmsLineRow>, Vec<Unread>)> {
     let (user, lines) = (s.user()?, s.all(SmsLineRow::query())?);
     let mut unread = vec![];
     for l in &lines {
-        let q = T::query().filter(T::OWNER_ID.eq(user)).filter(T::PLACE.eq("inbox")).filter(T::LINE_ID.eq(l.id)).filter(T::LAST_IN_AT.gt_column(T::SEEN_AT));
+        let q = T::query()
+            .filter(T::OWNER_ID.eq(user))
+            .filter(T::PLACE.eq("inbox"))
+            .filter(T::LINE_ID.eq(l.id))
+            .filter(T::LAST_IN_AT.gt_column(T::SEEN_AT));
         unread.push(Unread { account: None, line: Some(l.id), count: s.count(q)? as u32 });
     }
     Ok((lines, unread))
@@ -42,11 +53,23 @@ pub fn threads<R: Rows>(s: &R, r: ListSmsThreads) -> Result<SmsThreadPage> {
     if r.view == "codes" {
         return codes(s, user, &lines, r.after.as_deref(), count as usize);
     }
-    let mut q = T::query().filter(T::OWNER_ID.eq(user)).filter(T::PLACE.eq(r.view)).filter(T::LINE_ID.is_in(lines));
-    if let Some((at, id)) = r.after.as_deref().map(read_token::<T>).transpose()? {
+    let mut q = T::query().filter(T::OWNER_ID.eq(user)).filter(T::LINE_ID.is_in(lines));
+    if r.label.is_none() { q = q.filter(T::PLACE.eq(r.view)); }
+    if r.label.is_some() {
+        // A label covers every place. Select by it first, then use the same descending
+        // last_at/ascending id cursor for the first and every following page.
+        if let Some((at, id)) = r.after.as_deref().map(read_token::<T>).transpose()? {
+            q = q.filter(T::LAST_AT.lt(at).or(T::LAST_AT.eq(at).and(T::ID.gt(id))));
+        }
+    } else if let Some((at, id)) = r.after.as_deref().map(read_token::<T>).transpose()? {
         q = q.filter(T::LAST_AT.lt(at).or(T::LAST_AT.eq(at).and(T::ID.gt(id))));
     }
-    let mut threads = s.all(q.order(T::LAST_AT.desc()).order(T::ID.asc()).limit(count + 1))?;
+    let mut threads = if let Some(label) = r.label {
+        let ids = s.all(SmsThreadLabelRow::query().filter(SmsThreadLabelRow::LABEL_ID.eq(label)))?.into_iter().map(|l| l.thread_id).collect::<Vec<_>>();
+        s.all(q.filter(T::ID.is_in(ids)).order(T::LAST_AT.desc()).order(T::ID.asc()).limit(count + 1))?
+    } else {
+        s.all(q.order(T::LAST_AT.desc()).order(T::ID.asc()).limit(count + 1))?
+    };
     let more = threads.len() > count as usize;
     threads.truncate(count as usize);
     let next = threads.last().filter(|_| more).map(|t| token(t.last_at, t.id));
@@ -60,11 +83,12 @@ pub fn threads<R: Rows>(s: &R, r: ListSmsThreads) -> Result<SmsThreadPage> {
         }
         threads = some;
     }
-    Ok(SmsThreadPage { threads, codes: vec![], next })
+    let labels = s.all(SmsThreadLabelRow::query().filter(SmsThreadLabelRow::THREAD_ID.is_in(threads.iter().map(|t| t.id))))?;
+    Ok(SmsThreadPage { threads, codes: vec![], labels, next })
 }
 /// Each conversation where its newest code is.
 pub fn codes(s: &impl Rows, user: UserId, lines: &[Id<SmsLineRow>], after: Option<&str>, count: usize) -> Result<SmsThreadPage> {
-    let mut page = SmsThreadPage { threads: vec![], codes: vec![], next: None };
+    let mut page = SmsThreadPage { threads: vec![], codes: vec![], labels: vec![], next: None };
     let mut place = after.map(read_token::<S>).transpose()?;
     loop {
         let mut q = S::query().filter(S::OWNER_ID.eq(user)).filter(S::CODE.is_not_null()).filter(S::LINE_ID.is_in(lines.iter().copied()));
@@ -79,7 +103,10 @@ pub fn codes(s: &impl Rows, user: UserId, lines: &[Id<SmsLineRow>], after: Optio
                 return Ok(page);
             }
             place = Some((m.at, m.id));
-            let newer = S::query().filter(S::THREAD_ID.eq(m.thread_id)).filter(S::CODE.is_not_null()).filter(S::AT.gt(m.at).or(S::AT.eq(m.at).and(S::ID.lt(m.id))));
+            let newer = S::query()
+                .filter(S::THREAD_ID.eq(m.thread_id))
+                .filter(S::CODE.is_not_null())
+                .filter(S::AT.gt(m.at).or(S::AT.eq(m.at).and(S::ID.lt(m.id))));
             if s.count(newer)? > 0 {
                 continue;
             }
@@ -92,6 +119,12 @@ pub fn codes(s: &impl Rows, user: UserId, lines: &[Id<SmsLineRow>], after: Optio
             return Ok(page);
         }
     }
+}
+pub fn thread(s: &impl Rows, r: GetSmsThread) -> Result<SmsThreadDetails> {
+    let user = s.user()?;
+    let thread = s.get::<T>(&r.id)?.filter(|t| t.owner_id == user).ok_or_else(not_found)?;
+    let labels = s.all(SmsThreadLabelRow::query().filter(SmsThreadLabelRow::THREAD_ID.eq(thread.id)))?;
+    Ok(SmsThreadDetails { thread, labels })
 }
 pub fn get(s: &impl Rows, r: GetSms) -> Result<SmsRow> {
     s.get::<S>(&r.id)?.ok_or_else(not_found)
@@ -149,11 +182,32 @@ pub fn send(s: &impl Changes, r: SendSms) -> Result<SmsRow> {
     let id = T::id_of(l.id, &numbers);
     if s.get::<T>(&id)?.is_none() {
         s.insert(&T {
-            id, owner_id: user, line_id: l.id, numbers: Json(numbers.clone()), snippet: String::new(), last_at: 0, last_in_at: 0, place: "inbox".into(), placed_for: 0, seen_at: 0, starred: false, muted: false,
+            id,
+            owner_id: user,
+            line_id: l.id,
+            numbers: Json(numbers.clone()),
+            snippet: String::new(),
+            last_at: 0,
+            last_in_at: 0,
+            place: "inbox".into(),
+            placed_for: 0,
+            seen_at: 0,
+            starred: false,
+            muted: false,
         })?;
     }
     s.insert(&S {
-        id: r.id, owner_id: user, line_id: l.id, thread_id: id, direction: "out".into(), number: numbers.join(","), body: r.body, at: now(), state: "queued".into(), problem: None, code: None,
+        id: r.id,
+        owner_id: user,
+        line_id: l.id,
+        thread_id: id,
+        direction: "out".into(),
+        number: numbers.join(","),
+        body: r.body,
+        at: now(),
+        state: "queued".into(),
+        problem: None,
+        code: None,
     })?;
     s.get(&r.id)?.ok_or_else(not_found)
 }
@@ -172,6 +226,9 @@ pub fn is_sender(s: &impl Rows, address: &str) -> Result<bool> {
     Ok(fits && s.count(SmsLineRow::query().all_spaces())? > 0)
 }
 pub fn change(s: &impl Changes, r: ChangeSmsThreads) -> Result<()> {
+    for label in r.add_labels.iter().chain(&r.remove_labels) {
+        if s.get::<LabelRow>(label)?.is_none() { return Err(not_found()); }
+    }
     if r.ids.len() > 500 {
         return Err(invalid("Up to 500 conversations at once."));
     }
@@ -189,6 +246,16 @@ pub fn change(s: &impl Changes, r: ChangeSmsThreads) -> Result<()> {
             t.muted = r.muted.unwrap_or(t.muted);
         })
         .map_err(ours)?;
+        for label in &r.add_labels {
+            if s.count(SmsThreadLabelRow::query().filter(SmsThreadLabelRow::THREAD_ID.eq(*id)).filter(SmsThreadLabelRow::LABEL_ID.eq(*label)))? == 0 {
+                put(s, SmsThreadLabelRow { thread_id: *id, label_id: *label })?;
+            }
+        }
+        for label in &r.remove_labels {
+            if s.get::<SmsThreadLabelRow>(&(*id, *label))?.is_some() {
+                s.delete::<SmsThreadLabelRow>(&(*id, *label))?;
+            }
+        }
     }
     Ok(())
 }
@@ -215,22 +282,38 @@ pub fn check_thread(s: &impl Rows, old: Option<&T>, new: Option<&T>) -> Result<(
         return Err(invalid("A conversation is in the inbox, archive, spam or trash."));
     }
     if let Some(old) = old {
-        return if (old.line_id, &old.numbers) == (new.line_id, &new.numbers) { Ok(()) } else { Err(invalid("A conversation stays with its people.")) };
+        return if (old.line_id, &old.numbers) == (new.line_id, &new.numbers) {
+            Ok(())
+        } else {
+            Err(invalid("A conversation stays with its people."))
+        };
     }
     let numbers = &new.numbers.0;
-    if numbers.is_empty() || numbers.len() > MOST || numbers.iter().any(|n| n.is_empty() || n.len() > 100 || n.contains([',', '/'])) || !numbers.is_sorted() {
+    if numbers.is_empty()
+        || numbers.len() > MOST
+        || numbers.iter().any(|n| n.is_empty() || n.len() > 100 || n.contains([',', '/']))
+        || !numbers.is_sorted()
+    {
         return Err(invalid("A conversation needs its numbers, in order."));
     }
     if s.get::<SmsLineRow>(&new.line_id)?.is_none() {
         return Err(not_found());
     }
-    if new.id == T::id_of(new.line_id, numbers) { Ok(()) } else { Err(invalid("The id of a conversation is made from its line and its numbers.")) }
+    if new.id == T::id_of(new.line_id, numbers) {
+        Ok(())
+    } else {
+        Err(invalid("The id of a conversation is made from its line and its numbers."))
+    }
 }
 /// Whether a message can go from one state to another. One that was given up is not sent by a phone that comes back later.
 pub fn may_become(old: &str, new: &str) -> bool {
     matches!(
         (old, new),
-        ("queued", "sending" | "failed") | ("sending", "sent" | "delivered" | "failed" | "unsure") | ("sent", "delivered" | "failed") | ("unsure", "sent" | "delivered" | "failed" | "queued") | ("failed", "queued")
+        ("queued", "sending" | "failed")
+            | ("sending", "sent" | "delivered" | "failed" | "unsure")
+            | ("sent", "delivered" | "failed")
+            | ("unsure", "sent" | "delivered" | "failed" | "queued")
+            | ("failed", "queued")
     )
 }
 pub fn check(s: &impl Rows, old: Option<&S>, new: Option<&S>) -> Result<()> {
@@ -262,7 +345,9 @@ pub fn check(s: &impl Rows, old: Option<&S>, new: Option<&S>) -> Result<()> {
 pub fn check_file(_: &impl Rows, old: Option<&SmsFileRow>, new: Option<&SmsFileRow>) -> Result<()> {
     match (old, new) {
         (_, None) => Ok(()),
-        (None, Some(new)) if new.kind.len() > 200 || !(0..=MOST_BYTES).contains(&new.size) => Err(error("engage.too_large", "The file is too large.")),
+        (None, Some(new)) if new.kind.len() > 200 || !(0..=MOST_BYTES).contains(&new.size) => {
+            Err(error("engage.too_large", "The file is too large."))
+        }
         (None, Some(_)) => Ok(()),
         // The same: somebody wants to upload its file.
         (Some(old), Some(new)) if old == new => Ok(()),
@@ -381,13 +466,25 @@ mod tests {
 
     #[test]
     fn states() {
-        assert!(may_become("queued", "sending") && may_become("sending", "sent") && may_become("unsure", "delivered") && may_become("failed", "queued"));
+        assert!(
+            may_become("queued", "sending")
+                && may_become("sending", "sent")
+                && may_become("unsure", "delivered")
+                && may_become("failed", "queued")
+        );
         assert!(!["sending", "sent", "delivered"].iter().any(|s| may_become("failed", s)));
         assert!(!["queued", "sending"].iter().any(|s| may_become("sent", s) || may_become("delivered", s)));
     }
     #[test]
     fn numbers_and_snippets() {
-        assert!(can_answer("+919876543210") && can_answer("12345") && !can_answer("BANK") && !can_answer("12") && !can_answer("+") && !can_answer(""));
+        assert!(
+            can_answer("+919876543210")
+                && can_answer("12345")
+                && !can_answer("BANK")
+                && !can_answer("12")
+                && !can_answer("+")
+                && !can_answer("")
+        );
         assert_eq!((snippet(" a\n b "), snippet(""), snippet(&"x".repeat(300)).len()), ("a b".into(), "Picture".into(), 200));
     }
 }

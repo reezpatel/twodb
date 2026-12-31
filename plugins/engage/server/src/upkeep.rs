@@ -1,10 +1,19 @@
 //! What happens by itself: snoozed conversations come back, trash is emptied, and removed accounts are cleared.
-use crate::{Cx, Engage, calendar, contacts, providers::{self, place}, receive, send, sms, tables::{BinRow, CursorRow, FetchedRow, HeadRow, InviteRow, MentionRow, SendRow}};
+use crate::{
+    Cx, Engage, calendar, contacts,
+    providers::{self, place},
+    receive, send, sms,
+    tables::{BinRow, CursorRow, FetchedRow, HeadRow, InviteRow, MentionRow, SendRow},
+};
 use engage_api::*;
 use engage_core::rules::{DAY, MINUTE, is_bin, now};
 use std::time::Instant;
 use twodb_contract::Planned;
-use twodb_sdk::{Query, kernel::{MemberAdded, MemberRemoved, SpaceDeleting}, prelude::*};
+use twodb_sdk::{
+    Query,
+    kernel::{MemberAdded, MemberRemoved, SpaceDeleting},
+    prelude::*,
+};
 
 /// Rows that are deleted in one transaction, so that others do not have to wait.
 const SOME: u32 = 100;
@@ -36,7 +45,10 @@ async fn wake(cx: Cx) -> Result<()> {
         .tx(|tx| {
             // For each user, as the index begins with the owner.
             for m in tx.members()? {
-                let due = ThreadRow::query().filter(ThreadRow::OWNER_ID.eq(m.user)).filter(ThreadRow::SNOOZED_UNTIL.gt(0)).filter(ThreadRow::SNOOZED_UNTIL.le(now()));
+                let due = ThreadRow::query()
+                    .filter(ThreadRow::OWNER_ID.eq(m.user))
+                    .filter(ThreadRow::SNOOZED_UNTIL.gt(0))
+                    .filter(ThreadRow::SNOOZED_UNTIL.le(now()));
                 for t in tx.all(due.limit(1000))? {
                     tx.edit(&t.id, |t: &mut ThreadRow| {
                         t.snoozed_until = None;
@@ -65,7 +77,15 @@ async fn access(cx: Cx) -> Result<()> {
                 match tx.get::<CursorRow>(&key)? {
                     Some(c) if c.cursor == told => continue,
                     Some(_) => drop(tx.edit(&key, |c: &mut CursorRow| c.cursor = told)?),
-                    None => tx.insert(&CursorRow { account_id: a.id, what: key.1, cursor: told, done: true, checked_at: now(), failures: 0, next_at: 0 })?,
+                    None => tx.insert(&CursorRow {
+                        account_id: a.id,
+                        what: key.1,
+                        cursor: told,
+                        done: true,
+                        checked_at: now(),
+                        failures: 0,
+                        next_at: 0,
+                    })?,
                 }
                 tx.emit_about(AccountFailed { account: a.id }, &a)?;
             }
@@ -105,7 +125,9 @@ async fn tidy(cx: Cx) -> Result<()> {
         let next = db()
             .tx(move |tx| {
                 let until = now() - KEPT;
-                let some = tx.all(BinRow::query().filter(BinRow::SINCE.le(until)).filter(BinRow::SINCE.gt(after)).order(BinRow::SINCE.asc()).limit(SOME))?;
+                let some = tx.all(
+                    BinRow::query().filter(BinRow::SINCE.le(until)).filter(BinRow::SINCE.gt(after)).order(BinRow::SINCE.asc()).limit(SOME),
+                )?;
                 let Some(last) = some.last().map(|b| b.since) else { return Ok(None) };
                 // All with the same time belong together.
                 let all = tx.all(BinRow::query().filter(BinRow::SINCE.le(last)).filter(BinRow::SINCE.gt(after)))?;
@@ -178,12 +200,21 @@ async fn clear(cx: Cx, job: Clear) -> Result<()> {
             .unfiltered("deleting what belonged to something that was removed")
             .tx(move |tx| match &*what {
                 "account" => clear_account(tx, id.parse().map_err(wrong)?),
-                "label" => some(tx, ThreadLabelRow::query().filter(ThreadLabelRow::LABEL_ID.eq(id.parse::<Id<LabelRow>>().map_err(wrong)?)), |tx, l| tx.delete::<ThreadLabelRow>(&(l.thread_id, l.label_id))),
+                "label" => {
+                    let id = id.parse::<Id<LabelRow>>().map_err(wrong)?;
+                    let a = some(tx, ThreadLabelRow::query().filter(ThreadLabelRow::LABEL_ID.eq(id)), |tx, l| tx.delete::<ThreadLabelRow>(&(l.thread_id, l.label_id)))?;
+                    let b = some(tx, SmsThreadLabelRow::query().filter(SmsThreadLabelRow::LABEL_ID.eq(id)), |tx, l| tx.delete::<SmsThreadLabelRow>(&(l.thread_id, l.label_id)))?;
+                    Ok(a || b)
+                }
                 "calendar" => calendar::clear(tx, id.parse().map_err(wrong)?),
                 "contacts" => {
                     let account = id.parse().map_err(wrong)?;
                     // They were switched on again.
-                    if tx.get(&account)?.is_some_and(|a: AccountRow| a.contacts && a.state != "removing") { Ok(false) } else { contacts::clear(tx, account) }
+                    if tx.get(&account)?.is_some_and(|a: AccountRow| a.contacts && a.state != "removing") {
+                        Ok(false)
+                    } else {
+                        contacts::clear(tx, account)
+                    }
                 }
                 "line" => sms::clear_line(tx, id.parse().map_err(wrong)?),
                 "sms_thread" => sms::clear_thread(tx, id.parse().map_err(wrong)?),
@@ -215,8 +246,12 @@ fn clear_account(tx: &Tx<Engage>, id: Id<AccountRow>) -> Result<bool> {
         tx.delete::<DraftRow>(&d.id)
     })? || some(tx, ThreadRow::query().filter(ThreadRow::ACCOUNT_ID.eq(id)), |tx, t| delete_thread(tx, &t))?
         || some(tx, HeadRow::query().filter(HeadRow::ACCOUNT_ID.eq(id)), |tx, h| delete_message(tx, h.id))?
-        || some(tx, MentionRow::query().filter(MentionRow::ACCOUNT_ID.eq(id)), |tx, m| tx.delete::<MentionRow>(&(m.account_id, m.header_id)))?
-        || some(tx, FetchedRow::query().filter(FetchedRow::ACCOUNT_ID.eq(id)), |tx, f| tx.delete::<FetchedRow>(&(f.account_id, f.remote_id)))?
+        || some(tx, MentionRow::query().filter(MentionRow::ACCOUNT_ID.eq(id)), |tx, m| {
+            tx.delete::<MentionRow>(&(m.account_id, m.header_id))
+        })?
+        || some(tx, FetchedRow::query().filter(FetchedRow::ACCOUNT_ID.eq(id)), |tx, f| {
+            tx.delete::<FetchedRow>(&(f.account_id, f.remote_id))
+        })?
         || some(tx, CursorRow::query().filter(CursorRow::ACCOUNT_ID.eq(id)), |tx, c| tx.delete::<CursorRow>(&(c.account_id, c.what)))?
         || some(tx, InviteRow::query().filter(InviteRow::ACCOUNT_ID.eq(id)), |tx, i| tx.delete::<InviteRow>(&i.id))?
         || contacts::clear(tx, id)?;
@@ -227,7 +262,10 @@ fn clear_account(tx: &Tx<Engage>, id: Id<AccountRow>) -> Result<bool> {
     if let Some(user) = owner
         && tx.count(AccountRow::query().filter(AccountRow::OWNER_ID.eq(user)).filter(AccountRow::ID.ne(id)))? == 0
     {
-        let known = SenderRow::query().filter(SenderRow::OWNER_ID.eq(user)).filter(SenderRow::SHOW_IMAGES.eq(false)).filter(SenderRow::BLOCKED.eq(false));
+        let known = SenderRow::query()
+            .filter(SenderRow::OWNER_ID.eq(user))
+            .filter(SenderRow::SHOW_IMAGES.eq(false))
+            .filter(SenderRow::BLOCKED.eq(false));
         if some(tx, known, |tx, s| tx.delete::<SenderRow>(&s.id))? {
             return Ok(true);
         }

@@ -2,7 +2,10 @@
 //! connection. The website uses the methods. What follows from a change is in `sms_changed`, for both.
 use crate::{Engage, receive::bin, tables::BinRow, upkeep::some};
 use engage_api::*;
-use engage_core::rules::{now, sms::{ANSWERS, WAITS}};
+use engage_core::rules::{
+    now,
+    sms::{ANSWERS, WAITS},
+};
 use twodb_sdk::prelude::*;
 
 type T = SmsThreadRow;
@@ -34,6 +37,7 @@ pub fn clear_thread(tx: &Tx<Engage>, id: Id<T>) -> Result<bool> {
         // Something came in meanwhile.
         return Ok(false);
     }
+    some(tx, SmsThreadLabelRow::query().filter(SmsThreadLabelRow::THREAD_ID.eq(id)), |tx, l| tx.delete::<SmsThreadLabelRow>(&(l.thread_id, l.label_id)))?;
     some(tx, S::query().filter(S::THREAD_ID.eq(id)), |tx, s| tx.delete::<S>(&s.id))
 }
 pub fn clear_line(tx: &Tx<Engage>, id: Id<SmsLineRow>) -> Result<bool> {
@@ -46,4 +50,3 @@ pub fn clear_line(tx: &Tx<Engage>, id: Id<SmsLineRow>) -> Result<bool> {
     }
     Ok(true)
 }
-

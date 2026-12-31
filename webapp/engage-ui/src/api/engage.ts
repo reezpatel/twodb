@@ -113,6 +113,8 @@ export interface Methods {
   "engage.contact.delete_group": { params: DeleteGroup; result: null; error: never };
   /** Lists SMS conversations, the newest first. `codes` gives those with a code for signing in somewhere. */
   "engage.sms.threads": { params: ListSmsThreads; result: SmsThreadPage; error: never };
+  /** Opens one conversation, also when a search links to one outside the selected view. */
+  "engage.sms.thread": { params: GetSmsThread; result: SmsThreadDetails; error: never };
   /** The messages of one SMS conversation, the newest first. The ids come from `engage.sms.threads`. */
   "engage.sms.list": { params: ListSms; result: SmsPage; error: never };
   /** Sends an SMS by the user's phone. If the phone is offline, it waits for up to a day. The lines come from `engage.start`. */
@@ -152,6 +154,7 @@ export interface Tables {
   "engage.contact_in_group": ContactInGroupRow;
   "engage.sms_line": SmsLineRow;
   "engage.sms_thread": SmsThreadRow;
+  "engage.sms_thread_label": SmsThreadLabelRow;
   "engage.sms": SmsRow;
   "engage.sms_file": SmsFileRow;
   "engage.preference": PreferenceRow;
@@ -318,11 +321,13 @@ export type CalendarRowInput = {
 
 /** Changes up to 500 SMS conversations: moves them, marks them as read, stars or mutes them. Empty fields stay as they are. */
 export type ChangeSmsThreads = {
+  add_labels: Id<"LabelRow">[];
   ids: Id<"SmsThreadRow">[];
   muted?: boolean | null;
   /** inbox, archive, spam, trash */
   place?: string | null;
   read?: boolean | null;
+  remove_labels: Id<"LabelRow">[];
   starred?: boolean | null;
 };
 
@@ -642,6 +647,11 @@ export type GetServers = {
   id: Id<"AccountRow">;
 };
 
+/** Opens one conversation, also when a search links to one outside the selected view. */
+export type GetSmsThread = {
+  id: Id<"SmsThreadRow">;
+};
+
 /** One conversation with all its mails, files and drafts. Long ones come with the text of the newest 20 mails only. */
 export type GetThread = {
   id: Id<"ThreadRow">;
@@ -777,6 +787,8 @@ export type ListSmsThreads = {
   after?: string | null;
   /** 1 to 200. */
   count: number;
+  /** Only conversations with this label, also across inbox, archive, spam and trash. */
+  label?: Id<"LabelRow"> | null;
   /** Empty: all phone lines of the user. */
   lines: Id<"SmsLineRow">[];
   /** inbox, archive, spam, trash, codes */
@@ -1188,9 +1200,21 @@ export type SmsRow = {
   thread_id: Id<"SmsThreadRow">;
 };
 
+export type SmsThreadDetails = {
+  labels: SmsThreadLabelRow[];
+  thread: SmsThreadRow;
+};
+
+export type SmsThreadLabelRow = {
+  label_id: Id<"LabelRow">;
+  thread_id: Id<"SmsThreadRow">;
+};
+
 export type SmsThreadPage = {
   /** Only for `codes`: the newest one of each conversation */
   codes: SmsRow[];
+  /** The private labels of each conversation, keyed by thread id. */
+  labels: SmsThreadLabelRow[];
   next: string | null;
   threads: SmsThreadRow[];
 };
