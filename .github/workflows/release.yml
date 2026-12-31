@@ -679,7 +679,9 @@ jobs:
           mkdir -m 700 "$work"
           trap 'rm -rf "$work" "$identity" "$signing_env" "$RUNNER_TEMP/engage-signing.tar"' EXIT
           printf '%s\n' "$ENGAGE_SSH_KEY" > "$identity"
+          echo "Decrypting the Engage signing archive"
           age -d -i "$identity" archived-v3/apps/engage-android/signing/engage-signing.tar.age > "$RUNNER_TEMP/engage-signing.tar"
+          echo "Reading the signing properties"
           python3 apps/engage-android/scripts/prepare-signing.py "$RUNNER_TEMP/engage-signing.tar" "$work" "$signing_env"
           cat "$signing_env" >> "$GITHUB_ENV"
           # GITHUB_ENV is applied to later steps, not to this shell. Export the same
@@ -687,8 +689,9 @@ jobs:
           while IFS='=' read -r name value; do
             export "$name=$value"
           done < "$signing_env"
-          keytool -list -keystore "$work/engage.jks" -storepass "$ENGAGE_KEYSTORE_PASSWORD" -alias "$ENGAGE_KEY_ALIAS" >/dev/null
-          keytool -list -v -keystore "$work/engage.jks" -storepass "$ENGAGE_KEYSTORE_PASSWORD" -alias "$ENGAGE_KEY_ALIAS" > "$RUNNER_TEMP/engage-certificate.txt"
+          echo "Checking the Engage keystore"
+          keytool -list -keystore "$ENGAGE_KEYSTORE" -storepass "$ENGAGE_KEYSTORE_PASSWORD" -alias "$ENGAGE_KEY_ALIAS" >/dev/null
+          keytool -list -v -keystore "$ENGAGE_KEYSTORE" -storepass "$ENGAGE_KEYSTORE_PASSWORD" -alias "$ENGAGE_KEY_ALIAS" > "$RUNNER_TEMP/engage-certificate.txt"
           expected=$(sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' "$RUNNER_TEMP/engage-certificate.txt" | head -n 1)
           test -n "$expected"
           echo "certificate=$(tr -d ':' <<< "$expected" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
