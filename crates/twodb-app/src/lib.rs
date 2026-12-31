@@ -40,6 +40,11 @@ pub trait Plugin: Send + std::marker::Sync + 'static {
     /// A method of the plugin, answered on the device or by the server. Links to files that it gives back are made with
     /// [`files::Here`]: the screens can open no others.
     fn call<'a>(&'a self, method: &'a str, params: Value, spaces: &'a [SpaceId]) -> Pending<'a, Result<Value>>;
+    /// A method whose input includes the bytes of a file. Implementations must commit its row and local encrypted file together.
+    fn call_file<'a>(&'a self, method: &'a str, params: Value, bytes: Vec<u8>) -> Pending<'a, Result<Value>> {
+        let _ = (method, params, bytes);
+        Box::pin(async { Err(twodb_contract::Error::new("method.not_here", "This method does not accept a file.")) })
+    }
     /// Runs as long as the workspace is open, for notifications and the number at the icon.
     fn run(self: Arc<Self>, _out: Outside) -> Pending<'static, ()> {
         Box::pin(async {})

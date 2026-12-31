@@ -1,0 +1,29 @@
+[package]
+name = "keeper-app"
+description = "Keeper for Android: bookmarks and shared boards, offline and synchronized"
+version = "0.1.0"
+edition = "2024"
+publish = false
+[workspace]
+[lib]
+name = "keeper_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+[dependencies]
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tokio = { version = "1", features = ["rt", "macros"] }
+twodb-app = { path = "../../../crates/twodb-app" }
+twodb-contract = { path = "../../../crates/twodb-contract" }
+keeper-client = { path = "../../../plugins/keeper/client" }
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

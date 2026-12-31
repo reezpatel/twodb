@@ -23,12 +23,14 @@ pub fn all() -> impl Fn(Invoke<Wry>) -> bool + Send + std::marker::Sync + 'stati
         stop_signing_in,
         sign_out,
         call,
+        call_file,
         sync_state,
         sync_now,
         refused,
         dismiss_refused,
         send_files_again,
         read_file,
+        read_asset,
         save_file,
         save_data,
         print_page,
@@ -81,6 +83,26 @@ async fn sign_out(app: State<'_, Running>, home: HomeId, lose_unsent: bool) -> R
 async fn call(app: State<'_, Running>, home: HomeId, method: String, params: Value, spaces: Vec<SpaceId>) -> Result<Value> {
     app.app().await?.call(home, &method, params, &spaces).await
 }
+/// Calls a plugin method with raw file bytes; parameters are carried in headers, not a JSON byte array.
+#[tauri::command]
+async fn call_file(app: State<'_, Running>, request: Request<'_>) -> Result<Value> {
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .ok_or_else(|| Error::new("invalid_params", format!("{name} is missing")))
+            .and_then(|v| percent_decode_str(v).decode_utf8().map_err(Error::internal).map(|v| v.into_owned()))
+    };
+    let home = header("home")?.parse().map_err(|_| Error::new("not_found", "There is no such workspace."))?;
+    let method = header("method")?;
+    let params = serde_json::from_str(&header("params")?).map_err(|e| Error::new("invalid_params", e.to_string()))?;
+    let InvokeBody::Raw(bytes) = request.body() else { return Err(Error::new("invalid_params", "The file has to come as bytes.")) };
+    if bytes.len() > 64 << 20 {
+        return Err(Error::new("file.too_large", "The file is larger than 64 MB."));
+    }
+    app.app().await?.call_file(home, &method, params, bytes.clone()).await
+}
 #[tauri::command]
 async fn sync_state(app: State<'_, Running>, home: HomeId) -> Result<Sync> {
     app.app().await?.sync_state(home).await
@@ -104,6 +126,11 @@ async fn send_files_again(app: State<'_, Running>, home: HomeId) -> Result<()> {
 #[tauri::command]
 async fn read_file(app: State<'_, Running>, home: HomeId, link: String) -> Result<Response> {
     app.app().await?.read_file(home, &link).await.map(Response::new)
+}
+/// Reads a short-lived HTTPS link returned by the current workspace, without giving the web view its credentials or address.
+#[tauri::command]
+async fn read_asset(app: State<'_, Running>, home: HomeId, url: String) -> Result<Response> {
+    app.app().await?.read_asset(home, &url).await.map(Response::new)
 }
 /// Gives the name it has in the downloads.
 #[tauri::command]
@@ -172,10 +199,7 @@ fn open_page(handle: AppHandle, app: State<'_, Running>, address: String) -> Res
         return Err(Error::new("address.invalid", "Only web pages and mail addresses can be opened."));
     }
     #[cfg(target_os = "android")]
-    {
-        let _ = (handle, app);
-        return Err(Error::new("browser", "Only Fincal pages can be opened here."));
-    }
+    return super::phone::Phone::<Wry>::open_page(&handle, &address);
     #[cfg(not(target_os = "android"))]
     if super::open(&handle, &app.kind, &address) { Ok(()) } else { Err(Error::new("browser", "The browser could not be opened.")) }
 }

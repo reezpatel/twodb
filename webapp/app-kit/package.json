@@ -8,6 +8,7 @@
     "./hub": "./src/hub/index.ts",
     "./lib": "./src/lib/index.ts",
     "./native": "./src/native/index.ts",
+    "./native/host": "./src/native/host.ts",
     "./web": "./src/web/index.ts"
   },
   "scripts": {
