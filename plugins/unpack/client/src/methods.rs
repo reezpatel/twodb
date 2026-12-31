@@ -5,7 +5,7 @@ use unpack_api::*;
 use unpack_core::store::Rows;
 use unpack_core::{
     activity, attach_photo, change_quantity, delete_item, delete_location, export_csv, find_code, generate_labels, import_csv, inventory,
-    move_items, next_label, order_photos, remove_photo, save_item, save_location, set_archived,
+    move_items, next_label, order_photos, remove_photo, save_item, save_location,
 };
 
 pub(crate) fn read<M: Request>(value: Json) -> Result<M> {
@@ -34,7 +34,6 @@ impl Unpack {
         move_items: MoveItems => move_items;
         save_location: SaveLocation => save_location;
         delete_location: DeleteLocation => delete_location;
-        set_archived: SetArchived => set_archived;
         attach_photo: AttachPhoto => attach_photo;
         remove_photo: RemovePhoto => remove_photo;
         order_photos: OrderPhotos => order_photos;
@@ -54,7 +53,7 @@ pub(crate) async fn call_json(client: &Unpack, method: &str, params: Json) -> Re
     }
     dispatch! {
         inventory: Inventory; save_item: SaveItem; change_quantity: ChangeQuantity; delete_item: DeleteItem; move_items: MoveItems;
-        save_location: SaveLocation; delete_location: DeleteLocation; set_archived: SetArchived; attach_photo: AttachPhoto;
+        save_location: SaveLocation; delete_location: DeleteLocation; attach_photo: AttachPhoto;
         remove_photo: RemovePhoto; order_photos: OrderPhotos; generate_labels: GenerateLabels; next_label: NextLabel;
         label_history: LabelHistory; find_code: FindCode; activity: ReadActivity; import_csv: ImportCsv; export_csv: ExportCsv;
     }

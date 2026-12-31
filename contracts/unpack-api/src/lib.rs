@@ -14,7 +14,6 @@ contract!(
         DeleteItem,
         MoveItems,
         DeleteLocation,
-        SetArchived,
         AttachPhoto,
         RemovePhoto,
         OrderPhotos,

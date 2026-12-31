@@ -15,10 +15,11 @@ fn refused<T>(r: Result<T>, code: &str) -> Error {
 }
 struct T {
     k: TestKernel,
+    _folder: Option<tempfile::TempDir>,
 }
 impl T {
     async fn start() -> T {
-        T { k: TestKernel::start(|k| k.plugin::<Unpack>()).await }
+        T { k: TestKernel::start(|k| k.plugin::<Unpack>()).await, _folder: None }
     }
     fn who(&self, name: &str) -> Caller<'_> {
         self.k.as_user(name)
@@ -37,7 +38,6 @@ impl T {
                     parent_id: parent,
                     kind: "other".into(),
                     note: String::new(),
-                    archived: false,
                     photo: None,
                     details: Default::default(),
                 },
@@ -60,7 +60,6 @@ impl T {
                     created_by: user("asha"),
                     created_at: 1,
                     edited_at: 1,
-                    archived: false,
                     quantity_milli: 0,
                     details: Default::default(),
                 },
@@ -90,34 +89,6 @@ async fn crud_tree_quantity_and_codes() {
 }
 
 #[tokio::test]
-async fn invalid_and_archived_locations() {
-    let t = T::start().await;
-    let room = t.location("Room", None).await;
-    let item = t.item("Camera", Some(room.id), 1).await;
-    refused(
-        t.who("asha").call(SetArchived { kind: "location".into(), id: room.id.to_string(), archived: true }).await,
-        "unpack.location_not_empty",
-    );
-    t.who("asha").call(SetArchived { kind: "item".into(), id: item.id.to_string(), archived: true }).await.unwrap();
-    t.who("asha").call(SetArchived { kind: "location".into(), id: room.id.to_string(), archived: true }).await.unwrap();
-    let room = t.who("asha").call(Inventory {}).await.unwrap().locations.remove(0);
-    assert!(room.archived);
-    let mut child = LocationRow {
-        id: Id::new(),
-        name: "Shelf".into(),
-        parent_id: Some(room.id),
-        kind: "shelf".into(),
-        note: String::new(),
-        archived: false,
-        photo: None,
-        details: Default::default(),
-    };
-    refused(t.who("asha").call(SaveLocation { location: child.clone() }).await, "unpack.location_archived");
-    child.parent_id = Some(child.id);
-    refused(t.who("asha").call(SaveLocation { location: child }).await, "unpack.location_cycle");
-}
-
-#[tokio::test]
 async fn location_cycles_and_creator_are_refused() {
     let t = T::start().await;
     let a = t.location("A", None).await;
@@ -130,4 +101,74 @@ async fn location_cycles_and_creator_are_refused() {
     refused(t.who("bob").call(SaveItem { item }).await, "unpack.invalid");
     b.name = " ".into();
     refused(t.who("asha").call(SaveLocation { location: b }).await, "unpack.invalid");
+}
+
+#[tokio::test]
+async fn legacy_archived_data_is_permanently_purged() -> Result<()> {
+    let folder = tempfile::tempdir().unwrap();
+    let start = || TestKernel::start_in(folder.path(), |k| k.plugin::<Unpack>());
+    let t = T { k: start().await, _folder: None };
+    let keep = t.location("Keep", None).await;
+    let old = t.location("Old", None).await;
+    let nested = t.location("Nested", Some(old.id)).await;
+    let gone = t.item("Gone", Some(nested.id), 1).await;
+    let keep_item = t.item("Keep item", Some(keep.id), 2).await;
+    let mut device = t.phone("asha").await;
+    device.sync().await;
+    let photo = Id::<ItemPhotoRow>::new();
+    let file = twodb_sdk::FileId::new();
+    let activity = Id::<ActivityRow>::new();
+    let claim: Id<LabelClaimRow> = Id::derived("label", "OLD123");
+    // These are the columns and values of the retired archive version, not its removed API.
+    t.k.workspace().transaction(move |db| {
+        db.execute("UPDATE unpack__location SET archived = 1 WHERE id = ?1", [old.id.to_string()]).map_err(Error::internal)?;
+        db.execute("UPDATE unpack__item SET archived = 1 WHERE id = ?1", [gone.id.to_string()]).map_err(Error::internal)?;
+        db.execute("INSERT INTO unpack__item_photo(item_id,id,name,kind,size,file,position) VALUES(?1,?2,'old.jpg','image/jpeg',1,?3,0)", (gone.id.to_string(), photo.to_string(), file.to_string())).map_err(Error::internal)?;
+        db.execute("INSERT INTO unpack__label_claim(id,code,kind,target,batch,created_at) VALUES(?1,'OLD123','item',?2,NULL,1)", (claim.to_string(), gone.id.to_string())).map_err(Error::internal)?;
+        db.execute("INSERT INTO unpack__activity(id,target_kind,target,target_name,action,detail,user_id,created_at) VALUES(?1,'item',?2,'Gone','updated','{}',NULL,1)", (activity.to_string(), gone.id.to_string())).map_err(Error::internal)?;
+        db.execute("UPDATE _kernel_file SET stored = 1, size = 1, kind = 'image/jpeg' WHERE id = ?1", [file.to_string()]).map_err(Error::internal)?;
+        db.execute("UPDATE _kernel_migration SET done = 1 WHERE plugin = 'unpack'", []).map_err(Error::internal)?;
+        assert_eq!(db.query_row("SELECT count(*) FROM unpack__location WHERE archived", [], |row| row.get::<_, i64>(0)).map_err(Error::internal)?, 1);
+        assert_eq!(db.query_row("SELECT count(*) FROM unpack__item WHERE archived", [], |row| row.get::<_, i64>(0)).map_err(Error::internal)?, 1);
+        Ok(())
+    }).await?;
+    drop(device);
+    drop(t);
+
+    let t = T { k: start().await, _folder: Some(folder) };
+    let rows = t.who("asha").call(Inventory {}).await?;
+    assert_eq!(rows.locations.iter().map(|l| l.id).collect::<Vec<_>>(), [keep.id]);
+    assert_eq!(rows.items.iter().map(|i| i.id).collect::<Vec<_>>(), [keep_item.id]);
+    assert!(rows.labels.is_empty());
+    assert!(rows.photos.is_empty());
+    assert!(
+        rows.activity
+            .iter()
+            .all(|a| a.target != gone.id.to_string() && a.target != old.id.to_string() && a.target != nested.id.to_string())
+    );
+    let device = t.phone("asha").await;
+    assert!(device.all::<ItemPhotoRow>().is_empty());
+    assert_eq!(device.all::<ItemRow>().iter().map(|i| i.id).collect::<Vec<_>>(), [keep_item.id]);
+    t.k.workspace()
+        .transaction(move |db| {
+            let gone: bool = db
+                .query_row("SELECT deleted IS NOT NULL AND place = '' FROM _kernel_file WHERE id = ?1", [file.to_string()], |r| r.get(0))
+                .map_err(Error::internal)?;
+            assert!(gone, "the retired photo is marked for framework storage cleanup");
+            Ok::<(), Error>(())
+        })
+        .await?;
+    let error =
+        t.k.kernel()
+            .call_from_outside(twodb_kernel::OutsideCall {
+                signed_in: twodb_kernel::SignedIn::User(user("asha")),
+                workspace: t.k.workspace().id(),
+                spaces: vec![],
+                method: "unpack.archive".into(),
+                params: serde_json::json!({"kind":"item","id":keep_item.id,"archived":true}),
+            })
+            .await
+            .unwrap_err();
+    assert_eq!(error.code, "method_not_found");
+    Ok(())
 }

@@ -6,7 +6,7 @@ use unpack_api::*;
 use unpack_core::store::Rows;
 use unpack_core::{
     activity, attach_photo, change_quantity, delete_item, delete_location, export_csv, find_code, generate_labels, import_csv, inventory,
-    move_items, next_label, order_photos, remove_photo, save_item, save_location, set_archived,
+    move_items, next_label, order_photos, remove_photo, save_item, save_location,
 };
 
 pub fn register(r: &mut Registrar<crate::Unpack>) {
@@ -17,7 +17,6 @@ pub fn register(r: &mut Registrar<crate::Unpack>) {
     r.method(move_stock);
     r.method(write_location);
     r.method(remove_location);
-    r.method(archive);
     r.method(add_photo);
     r.method(remove_image);
     r.method(order_images);
@@ -59,7 +58,6 @@ writes! {
     move_stock: MoveItems => move_items;
     write_location: SaveLocation => save_location;
     remove_location: DeleteLocation => delete_location;
-    archive: SetArchived => set_archived;
     add_photo: AttachPhoto => attach_photo;
     remove_image: RemovePhoto => remove_photo;
     order_images: OrderPhotos => order_photos;

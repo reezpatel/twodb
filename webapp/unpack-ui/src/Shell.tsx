@@ -4,7 +4,7 @@ import {
   Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
   Fab, IconButton, SidebarShell, useLargeViewport, type SidebarItem,
 } from "@twodb/blocks";
-import { Archive, Boxes, History, LayoutDashboard, MapPin, MoreHorizontal, PackageOpen, Plus, QrCode, RefreshCw, ScanLine, Settings, TriangleAlert } from "lucide-react";
+import { History, LayoutDashboard, MapPin, MoreHorizontal, PackageOpen, Plus, QrCode, RefreshCw, ScanLine, Settings, TriangleAlert } from "lucide-react";
 import { useUnpack } from "./context.tsx";
 import { DashboardPage } from "./pages/DashboardPage.tsx";
 import { ItemsPage } from "./pages/ItemsPage.tsx";
@@ -13,7 +13,6 @@ import { ItemEditor } from "./pages/ItemEditor.tsx";
 import { LocationEditor, LocationPage, LocationsPage } from "./Places.tsx";
 import { BatchPage, LabelsPage, PrintLabelsPage } from "./pages/Labels.tsx";
 import { ActivityPage } from "./pages/ActivityPage.tsx";
-import { ArchivedPage } from "./pages/ArchivedPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { ResolvePage } from "./pages/ResolvePage.tsx";
 import { Loading, NotFound, Problem } from "./common.tsx";
@@ -25,7 +24,7 @@ export function Shell() {
   useEffect(() => { const yes = () => setOnline(true), no = () => setOnline(false); window.addEventListener("online", yes); window.addEventListener("offline", no); return () => { window.removeEventListener("online", yes); window.removeEventListener("offline", no) } }, []);
   useEffect(() => { document.title = "Unpack · Inventory" }, []);
   useEffect(() => { if (query.get("scan") === "1") { go("/", true); scan() } }, [query.get("scan"), go, scan]);
-  useKeys({ c: () => go("/items/new"), s: () => scan(), "g i": () => go("/items"), "g l": () => go("/locations"), "g a": () => go("/archive"), "g d": () => go("/") });
+  useKeys({ c: () => go("/items/new"), s: () => scan(), "g i": () => go("/items"), "g l": () => go("/locations"), "g d": () => go("/") });
   const nav: SidebarItem[] = [
     { id: "/", label: "Home", icon: <LayoutDashboard />, active: path === "/" },
     { id: "/items", label: "Items", icon: <PackageOpen />, active: path.startsWith("/items") },
@@ -49,13 +48,12 @@ export function Shell() {
   else if (first === "labels" && id === "batch" && third) content = <BatchPage id={third} />;
   else if (first === "labels") content = <LabelsPage />;
   else if (first === "activity") content = <ActivityPage />;
-  else if (first === "archive" || first === "archived") content = <ArchivedPage />;
   else if (first === "settings" || first === "import-export") content = <SettingsPage />;
   else if (first === "c" && id) content = <ResolvePage code={id} />;
   else content = <NotFound kind="Page" back="/" />;
   return <SidebarShell
     sidebar={{
-      title: "Unpack", logo: <Boxes />, items: nav, onSelect: (item) => go(item.id), activeId: nav.find((n) => n.active)?.id,
+      title: "Unpack", items: nav, onSelect: (item) => go(item.id), activeId: nav.find((n) => n.active)?.id,
       resizable: true, toolbar: <Button width="full" variant="secondary" onClick={() => scan()}><ScanLine /> Scan anything</Button>,
     }}
     bottomBar={{
@@ -76,7 +74,6 @@ export function Shell() {
         <DropdownMenuTrigger asChild><IconButton label="Unpack menu"><MoreHorizontal /></IconButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => go("/activity")}><History /> Activity</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => go("/archive")}><Archive /> Archived</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => go("/settings")}><Settings /> Import & export</DropdownMenuItem>
           <DropdownMenuItem disabled={refreshing} onSelect={() => void runRefresh()}><RefreshCw className={refreshing ? "animate-spin" : ""} /> {refreshing ? "Syncing…" : "Sync"}</DropdownMenuItem>
           {links?.length || openAccount ? <DropdownMenuSeparator /> : null}
@@ -99,7 +96,7 @@ function titleOf(path: string, rows: ReturnType<typeof useUnpack>["rows"]) {
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent), first = parts[0], id = parts[1];
   if (first === "items" && id && id !== "new") return rows?.items.find((i) => i.id === id)?.name ?? (id === "new" ? "New item" : "Item");
   if ((first === "locations" || first === "places") && id && id !== "new") return rows?.locations.find((l) => l.id === id)?.name ?? "Place";
-  return ({ items: "Items", locations: "Places", places: "Places", labels: "Labels", activity: "Activity", archive: "Archived", archived: "Archived", settings: "Import & export", c: "Scanned code" } as Record<string, string>)[first ?? ""] ?? "Dashboard";
+  return ({ items: "Items", locations: "Places", places: "Places", labels: "Labels", activity: "Activity", settings: "Import & export", c: "Scanned code" } as Record<string, string>)[first ?? ""] ?? "Dashboard";
 }
 
 function queryKey(query: URLSearchParams) { return `new:${query.toString()}` }

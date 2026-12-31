@@ -88,6 +88,8 @@ pub struct LocationRow {
     pub kind: String,
     /// Retained for compatibility with the first Unpack release. New description lives in details.
     pub note: String,
+    /// Retired wire/storage field only. Its records are permanently removed by migration.
+    #[storage]
     pub archived: bool,
     /// Optional cover photo. A typed file column also works with the encrypted native upload queue.
     #[serde(default)]
@@ -119,6 +121,8 @@ pub struct ItemRow {
     pub created_by: UserId,
     pub created_at: i64,
     pub edited_at: i64,
+    /// Retired wire/storage field only. Its records are permanently removed by migration.
+    #[storage]
     pub archived: bool,
     #[serde(default)]
     pub details: Json<ItemDetails>,

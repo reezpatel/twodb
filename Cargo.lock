@@ -8409,6 +8409,7 @@ name = "unpack"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "tempfile",
  "tokio",
  "twodb-contract",
  "twodb-kernel",
@@ -8429,6 +8430,7 @@ dependencies = [
 name = "unpack-client"
 version = "0.1.0"
 dependencies = [
+ "db-sync",
  "rusqlite",
  "serde",
  "serde_json",
@@ -8450,6 +8452,7 @@ name = "unpack-core"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
+ "rusqlite",
  "serde",
  "serde_json",
  "twodb-contract",

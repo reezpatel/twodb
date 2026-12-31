@@ -189,7 +189,6 @@ pub fn import_csv<S: Changes>(s: &S, r: ImportCsv) -> Result<ImportResult> {
                 created_by: s.user()?,
                 created_at: crate::now(),
                 edited_at: crate::now(),
-                archived: false,
                 details: Json(details),
             })
         })();

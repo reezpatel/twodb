@@ -12,14 +12,10 @@ impl Plugin for Unpack {
         methods::register(r);
         // ScreenEdit of the first app wrote an absolute integer quantity. It never knew the added
         // fractional delta. Keep that delta in quantity_milli; the sync write itself remains additive.
-        r.migration(
-            r#"CREATE TRIGGER IF NOT EXISTS unpack_legacy_quantity
-            AFTER UPDATE OF quantity ON unpack__item
-            WHEN OLD.quantity <> NEW.quantity AND OLD.quantity_milli = 0
-            BEGIN
-                UPDATE unpack__item SET quantity_milli = 0 WHERE id = NEW.id;
-            END"#,
-        );
+        r.migration(unpack_core::migration::LEGACY_QUANTITY);
+        for sql in unpack_core::migration::migrations(true) {
+            r.migration(sql);
+        }
     }
 }
 pub fn now() -> i64 {

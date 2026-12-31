@@ -13,13 +13,7 @@ use unpack_core::{MAX_DEPTH, MAX_PHOTOS, error, gone, invalid, path};
 pub fn location(tx: &Tx, new: &LocationRow) -> Result<()> {
     unpack_core::location(new)?;
     if let Some(parent) = new.parent_id {
-        let p = tx.get::<LocationRow>(&parent)?.ok_or_else(gone)?;
-        if !new.archived && p.archived {
-            return Err(error("unpack.location_archived", "Choose a location that is not archived."));
-        }
-    }
-    if new.archived {
-        empty_location(tx, new.id)?;
+        tx.get::<LocationRow>(&parent)?.ok_or_else(gone)?;
     }
     let mut all = tx.all(LocationRow::query())?;
     if let Some(row) = all.iter_mut().find(|l| l.id == new.id) {
@@ -36,26 +30,13 @@ pub fn location(tx: &Tx, new: &LocationRow) -> Result<()> {
     Ok(())
 }
 #[cfg(feature = "unpack-contract")]
-fn empty_location(tx: &Tx, id: Id<LocationRow>) -> Result<()> {
-    if tx.first(LocationRow::query().filter(LocationRow::PARENT_ID.eq(Some(id))).filter(LocationRow::ARCHIVED.eq(false)))?.is_some()
-        || tx.first(ItemRow::query().filter(ItemRow::LOCATION_ID.eq(Some(id))).filter(ItemRow::ARCHIVED.eq(false)))?.is_some()
-    {
-        Err(error("unpack.location_not_empty", "Move the items and locations inside it first."))
-    } else {
-        Ok(())
-    }
-}
-#[cfg(feature = "unpack-contract")]
 pub fn item(tx: &Tx, old: Option<&ItemRow>, new: &ItemRow) -> Result<()> {
     unpack_core::item(new)?;
     if old.is_some_and(|o| o.created_by != new.created_by || o.created_at != new.created_at) {
         return Err(invalid("Who created an item and when cannot be changed."));
     }
     if let Some(location) = new.location_id {
-        let l = tx.get::<LocationRow>(&location)?.ok_or_else(gone)?;
-        if !new.archived && l.archived {
-            return Err(error("unpack.location_archived", "Choose a location that is not archived."));
-        }
+        tx.get::<LocationRow>(&location)?.ok_or_else(gone)?;
     }
     Ok(())
 }

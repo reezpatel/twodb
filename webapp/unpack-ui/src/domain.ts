@@ -3,10 +3,10 @@ import type { ActivityRow, CodeMatches, ItemPhotoRow, ItemRow, ItemSort, Locatio
 
 export interface LocationNode { location: LocationRow; depth: number; children: LocationNode[] }
 export interface ItemFilters {
-  text: string; location: LocationId | null; subtree: boolean; unlocated: boolean; archived: boolean; sort: ItemSort;
+  text: string; location: LocationId | null; subtree: boolean; unlocated: boolean; sort: ItemSort;
   category?: string; tag?: string; favorite?: boolean; low?: boolean; unlabeled?: boolean;
 }
-export const DEFAULT_FILTERS: ItemFilters = { text: "", location: null, subtree: true, unlocated: false, archived: false, sort: "name" };
+export const DEFAULT_FILTERS: ItemFilters = { text: "", location: null, subtree: true, unlocated: false, sort: "name" };
 export function filtersFrom(query: URLSearchParams): ItemFilters {
   const rawSort = query.get("sort"), sort: ItemSort = rawSort === "updated" ? "edited" : rawSort === "created" || rawSort === "edited" || rawSort === "quantity" || rawSort === "value" ? rawSort : "name";
   return { ...DEFAULT_FILTERS, text: query.get("q") ?? "", category: query.get("category") ?? undefined, tag: query.get("tag") ?? undefined,
@@ -101,16 +101,8 @@ export function filterTree(all: LocationRow[], query: string): LocationNode[] {
 export function canMoveLocation(id: LocationId, parent: LocationId | null, all: LocationRow[]): boolean {
   if (id === parent || (parent && descendantsOf(id, all).has(parent))) return false;
   const destination = parent ? all.find((l) => l.id === parent) : null;
-  return (!parent || (!!destination && !destination.archived)) && locationPath(parent, all).length < MAX_DEPTH;
+  return (!parent || !!destination) && locationPath(parent, all).length < MAX_DEPTH;
 }
-export function canArchiveLocation(location: LocationRow, locations: LocationRow[], items: ItemRow[]): string | null {
-  const children = locations.filter((l) => !l.archived && l.parent_id === location.id), direct = items.filter((i) => !i.archived && i.location_id === location.id);
-  if (children.length || direct.length) return `Move or archive ${direct.length} direct item(s) and ${children.length} child place(s) first. Archiving is never recursive.`;
-  return null;
-}
-export const restoreItemProblem = (item: ItemRow, locations: LocationRow[]) => item.location_id && locations.find((l) => l.id === item.location_id)?.archived ? "Choose an active place before restoring." : null;
-export const restoreLocationProblem = (location: LocationRow, locations: LocationRow[]) => location.parent_id && locations.find((l) => l.id === location.parent_id)?.archived ? "Choose an active parent before restoring." : null;
-
 export function searchRank(item: ItemRow, raw: string): number | null {
   const query = fold(raw); if (!query) return 0;
   const d = detailsOf(item), name = fold(item.name);
@@ -125,7 +117,7 @@ export function filterItems(items: ItemRow[], locations: LocationRow[], filters:
   const allowed = filters.location ? descendantsOf(filters.location, locations) : null;
   return items.flatMap((item) => {
     const d = detailsOf(item);
-    if (item.archived !== filters.archived || (filters.unlocated && item.location_id !== null)) return [];
+    if (filters.unlocated && item.location_id !== null) return [];
     if (allowed && !filters.unlocated && (!item.location_id || (filters.subtree ? !allowed.has(item.location_id) : item.location_id !== filters.location))) return [];
     if (filters.category && d.category !== filters.category || filters.tag && !d.tags.includes(filters.tag)) return [];
     if (filters.favorite && !d.favorite || filters.low && !lowStock(item) || filters.unlabeled && (d.label ?? item.code)) return [];
@@ -141,7 +133,7 @@ export function filterItems(items: ItemRow[], locations: LocationRow[], filters:
 }
 export function codeMatches(items: ItemRow[], code: string): ItemRow[] {
   const raw = normalizeCode(code);
-  return items.filter((i) => !i.archived && (i.code === raw || detailsOf(i).label === raw || detailsOf(i).barcodes.includes(raw))).sort((a, b) => fold(a.name).localeCompare(fold(b.name)));
+  return items.filter((i) => i.code === raw || detailsOf(i).label === raw || detailsOf(i).barcodes.includes(raw)).sort((a, b) => fold(a.name).localeCompare(fold(b.name)));
 }
 export const sortedPhotos = <T extends ItemPhotoRow>(photos: T[]): T[] => [...photos].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 export const nextPhotoPosition = (photos: ItemPhotoRow[]) => Math.min(1_000_000, Math.max(-PHOTO_GAP, ...photos.map((p) => p.position)) + PHOTO_GAP);
@@ -151,8 +143,8 @@ export function movePhoto(photos: ItemPhotoRow[], id: string, direction: -1 | 1)
   const [photo] = ordered.splice(from, 1); if (photo) ordered.splice(to, 0, photo); return ordered;
 }
 export function locationCounts(locations: LocationRow[], items: ItemRow[]) {
-  const active = items.filter((i) => !i.archived), result = new Map<LocationId, { direct: number; subtree: number }>();
-  for (const l of locations) { const below = descendantsOf(l.id, locations); result.set(l.id, { direct: active.filter((i) => i.location_id === l.id).length, subtree: active.filter((i) => i.location_id && below.has(i.location_id)).length }); }
+  const result = new Map<LocationId, { direct: number; subtree: number }>();
+  for (const l of locations) { const below = descendantsOf(l.id, locations); result.set(l.id, { direct: items.filter((i) => i.location_id === l.id).length, subtree: items.filter((i) => i.location_id && below.has(i.location_id)).length }); }
   return result;
 }
 

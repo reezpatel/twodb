@@ -83,18 +83,6 @@ impl Returns for DeleteLocation {
     type Error = Error;
 }
 
-/// Archives or restores an item or an empty place.
-#[method("unpack.archive", public)]
-pub struct SetArchived {
-    pub kind: String,
-    pub id: String,
-    pub archived: bool,
-}
-impl Returns for SetArchived {
-    type Output = ();
-    type Error = Error;
-}
-
 /// Adds an item photo and its file-storage metadata.
 #[method("unpack.photo.attach", public)]
 pub struct AttachPhoto {

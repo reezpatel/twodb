@@ -47,10 +47,10 @@ try {
 
   await click('[aria-label="Unpack menu"]'); await wait(`document.querySelector('[role="menu"]')`);
   const entries = await evaluate(`[...document.querySelectorAll('[role="menuitem"]')].map(e => e.textContent.trim())`);
-  assert.deepEqual(entries.slice(0, 4), ["Activity", "Archived", "Import & export", "Sync"]);
+  assert.deepEqual(entries.slice(0, 3), ["Activity", "Import & export", "Sync"]);
+  assert.equal(entries.some((label) => /archiv/i.test(label)), false);
   await evaluate(`[...document.querySelectorAll('[role="menuitem"]')].find(e => e.textContent.includes('Activity')).click()`);
   await wait(`location.hash === '#/unpack/activity'`);
-  await visit("/unpack"); await menu("Archived"); await wait(`location.hash === '#/unpack/archived'`);
   await visit("/unpack"); await menu("Import & export"); await wait(`location.hash === '#/unpack/settings'`);
   await visit("/unpack"); await menu("Sync"); await wait(`document.body.innerText.includes('Inventory synced')`);
   await wait(`!document.querySelector('[role="menu"]')`);
@@ -63,6 +63,8 @@ try {
   assert.equal(await evaluate(`!!document.querySelector('[data-slot="bottom-bar"]')`), false);
   assert.equal(await evaluate(`!!document.querySelector('[data-slot="sidebar"]')`), true);
   assert.equal(await evaluate(`[...document.querySelectorAll('[data-slot="sidebar"] button')].some(b => b.textContent.includes('Add item'))`), false);
+  assert.equal(await evaluate(`document.querySelector('[data-slot="business-sidebar-header"]')?.textContent.trim()`), "Unpack");
+  assert.equal(await evaluate(`document.querySelector('[data-slot="business-sidebar-header"] svg, [data-slot="business-sidebar-header"] img') !== null`), false);
   console.log("Unpack navigation: mobile bottom bar, header destinations, Sync, scanner, FAB and desktop sidebar verified.");
 } finally {
   socket?.close(); chrome.kill(); await new Promise((r) => setTimeout(r, 100)); await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });

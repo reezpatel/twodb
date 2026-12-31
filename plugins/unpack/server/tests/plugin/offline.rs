@@ -33,7 +33,6 @@ async fn offline_rows_and_refusals() {
         created_by: user("asha"),
         created_at: 1,
         edited_at: 1,
-        archived: false,
         quantity_milli: 0,
         details: Default::default(),
     };
@@ -67,39 +66,6 @@ async fn offline_two_devices_add_photos_to_one_item() {
     }
     a.sync().await;
     assert_eq!(a.all::<ItemPhotoRow>().len(), 2);
-}
-
-#[tokio::test]
-async fn offline_archive_and_new_item_are_recoverable() {
-    let t = T::start().await;
-    let room = t.location("Room", None).await;
-    let (mut a, mut b) = (t.phone("asha").await, t.phone("bob").await);
-    let item = ItemRow {
-        id: Id::new(),
-        name: "Offline lamp".into(),
-        description: String::new(),
-        quantity: 1,
-        unit: "piece".into(),
-        location_id: Some(room.id),
-        code: None,
-        note: String::new(),
-        created_by: user("bob"),
-        created_at: 1,
-        edited_at: 1,
-        archived: false,
-        quantity_milli: 0,
-        details: Default::default(),
-    };
-    b.insert(&item, &[]);
-    a.run(&format!("UPDATE unpack__location SET archived = 1 WHERE id = '{}'", room.id));
-    assert!(a.sync().await.refused.is_empty());
-    let refused = b.sync().await.refused;
-    assert!(refused.iter().any(|r| r.code == "unpack.location_archived"), "{refused:?}");
-    a.sync().await;
-    assert!(a.all::<ItemRow>().is_empty());
-    t.who("asha").call(SetArchived { kind: "location".into(), id: room.id.to_string(), archived: false }).await.unwrap();
-    b.insert(&ItemRow { id: Id::new(), ..item }, &[]);
-    assert!(b.sync().await.refused.is_empty());
 }
 
 #[tokio::test]

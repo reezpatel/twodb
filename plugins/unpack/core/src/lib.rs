@@ -3,6 +3,7 @@
 pub mod checks;
 mod csv;
 mod domain;
+pub mod migration;
 pub mod store;
 mod validation;
 
@@ -89,7 +90,6 @@ mod tests {
             created_by: UserId::new(),
             created_at: 1,
             edited_at: 1,
-            archived: false,
             details: Default::default(),
         };
         assert_eq!(quantity(&item), 3500);

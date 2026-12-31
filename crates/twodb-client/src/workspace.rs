@@ -16,7 +16,10 @@ use std::{
     collections::BTreeSet,
     fs,
     path::PathBuf,
-    sync::{Arc, Mutex, Weak, atomic::{AtomicBool, Ordering::SeqCst}},
+    sync::{
+        Arc, Mutex, Weak,
+        atomic::{AtomicBool, Ordering::SeqCst},
+    },
 };
 use tokio::sync::watch;
 use twodb_contract::{Error, Method, Only, Request, Result, SpaceId, StreamMethod};
@@ -106,7 +109,10 @@ impl Inner {
             private_folder(&folder.join("files")).and_then(|_| save_folder(&shared.folder)).map_err(disk)?;
             Ok(new)
         };
-        let open = |key: &[u8; 32]| Database::open(&folder, key, &shared.tables, shared.timing.clock.clone());
+        let open = |key: &[u8; 32]| {
+            let migrations: Vec<(&str, &[&str])> = shared.migrations.iter().map(|(name, steps)| (*name, steps.as_slice())).collect();
+            Database::open(&folder, key, &shared.tables, &migrations, shared.timing.clock.clone())
+        };
         let failed = |f| match f {
             Failed::Unreadable => Error::internal("a new database cannot be read"),
             Failed::Other(e) => e,
@@ -247,7 +253,10 @@ impl Inner {
     pub fn check_spaces(&self) -> Result<()> {
         let old = self.selected();
         let there: Vec<SpaceId> = self.read(|r| {
-            let there = |s: &&SpaceId| r.one("SELECT 1 FROM kernel__space WHERE id = ?", &[twodb_contract::Value::Text(s.to_string())], |_| Ok(())).map(|f| f.is_some());
+            let there = |s: &&SpaceId| {
+                r.one("SELECT 1 FROM kernel__space WHERE id = ?", &[twodb_contract::Value::Text(s.to_string())], |_| Ok(()))
+                    .map(|f| f.is_some())
+            };
             old.iter().map(|s| Ok(there(&s)?.then_some(*s))).collect::<Result<Vec<_>>>().map(|v| v.into_iter().flatten().collect())
         })?;
         if there == old { Ok(()) } else { self.save_spaces(there) }
@@ -367,7 +376,8 @@ impl Workspace {
     }
     /// The same with these spaces instead of the selected ones.
     pub async fn call_json_in(&self, method: &str, params: Json, spaces: &[SpaceId]) -> Result<Json> {
-        let account = ["kernel.account", "kernel.admin"].iter().any(|p| method.strip_prefix(p).is_some_and(|r| r.is_empty() || r.starts_with('.')));
+        let account =
+            ["kernel.account", "kernel.admin"].iter().any(|p| method.strip_prefix(p).is_some_and(|r| r.is_empty() || r.starts_with('.')));
         self.0.call(method, params, spaces, account || self.0.shared.for_admins.contains(method)).await
     }
     pub async fn stream_json(&self, method: &str, params: Json) -> Result<Pieces<Json>> {

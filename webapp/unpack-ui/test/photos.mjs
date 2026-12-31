@@ -17,7 +17,7 @@ window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventL
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 const objectUrl = () => "blob:test"; window.URL.createObjectURL = objectUrl; window.URL.revokeObjectURL = () => {}; globalThis.URL.createObjectURL = objectUrl; globalThis.URL.revokeObjectURL = () => {};
 const details = { category: "other", label: null, min_quantity_milli: null, tags: [], barcodes: [], specs: {}, mpn: "", manufacturer: "", supplier: "", unit_cost_milli: null, purchase_url: "", datasheet_url: "", favorite: false };
-const item = { id: "i", name: "Test", quantity: 1, quantity_milli: 0, unit: "pcs", archived: false, code: null, created_at: 0, created_by: "u", description: "", edited_at: 0, location_id: null, note: "", details };
+const item = { id: "i", name: "Test", quantity: 1, quantity_milli: 0, unit: "pcs", code: null, created_at: 0, created_by: "u", description: "", edited_at: 0, location_id: null, note: "", details };
 const calls = [];
 const host = {
   async call(method, params) {

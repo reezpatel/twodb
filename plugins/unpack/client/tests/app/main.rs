@@ -13,7 +13,6 @@ fn place(parent: Option<Id<LocationRow>>) -> LocationRow {
         parent_id: parent,
         kind: "room".into(),
         note: String::new(),
-        archived: false,
         photo: None,
         details: Default::default(),
     }
@@ -47,7 +46,6 @@ fn item(owner: UserId, location: Option<Id<LocationRow>>) -> ItemRow {
         created_by: owner,
         created_at: 1,
         edited_at: 1,
-        archived: false,
         details: twodb_contract::Json(details),
     }
 }
@@ -169,4 +167,125 @@ async fn cycles_duplicates_and_rehoming_are_enforced() {
     assert_eq!(a.inventory(Inventory {}).await.unwrap().items[0].location_id, Some(parent.id));
     a.delete_item(DeleteItem { item: one.id }).await.unwrap();
     assert!(a.inventory(Inventory {}).await.unwrap().items.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn old_archived_data_is_purged_on_the_device_and_the_hub() {
+    let s = start().await;
+    let phone = Phone::new();
+    let client = phone.legacy().await;
+    let workspace = pair(&s, &client, &s.asha).await;
+    let device = Unpack::new(workspace.clone());
+    let room = device.save_location(SaveLocation { location: place(None) }).await.unwrap();
+    let mut nested = place(Some(room.id));
+    nested.name = "Drawer".into();
+    let nested = device.save_location(SaveLocation { location: nested }).await.unwrap();
+    let old = device.save_item(SaveItem { item: item(s.asha.id, Some(nested.id)) }).await.unwrap();
+    let mut surviving_place = place(None);
+    surviving_place.name = "Keep".into();
+    let surviving_place = device.save_location(SaveLocation { location: surviving_place }).await.unwrap();
+    let mut keep = item(s.asha.id, Some(surviving_place.id));
+    keep.details.0.label = None;
+    let keep = device.save_item(SaveItem { item: keep }).await.unwrap();
+    device.change_quantity(ChangeQuantity { item: keep.id, delta_milli: 250, reason: "Fraction".into() }).await.unwrap();
+    let batch = device
+        .generate_labels(GenerateLabels { id: Id::new(), codes: vec!["KEEP99".into()], count: 1, note: "Survives".into() })
+        .await
+        .unwrap();
+    let file = twodb_contract::FileId::new();
+    let new_file = workspace.add_file_as(file, &b"retired photo"[..], "image/jpeg").unwrap();
+    let photo = ItemPhotoRow {
+        item_id: old.id,
+        id: Id::new(),
+        name: "old.jpg".into(),
+        kind: "image/jpeg".into(),
+        size: 1,
+        file: Some(file),
+        position: 0,
+    };
+    let photo = device.attach_photo(AttachPhoto { photo }).await.unwrap();
+    workspace.edit(|tx| tx.send_file(&new_file, &photo)).unwrap();
+    device.workspace().sync_now().await.unwrap();
+    workspace.sync_for(std::time::Duration::from_secs(20)).await.unwrap();
+    let path = phone.folder.path().join(workspace.home().id.to_string()).join("files").join(file.to_string());
+    assert!(path.exists(), "the legacy file is encrypted and queued on the device");
+    let id = workspace.home().id;
+    drop(device);
+    drop(workspace);
+    client.close();
+    // An old version wrote this archive state before native migrations existed.
+    phone
+        .make_legacy(
+            id,
+            format!(
+                "UPDATE unpack__location SET archived = 1 WHERE id = '{}'; UPDATE unpack__item SET archived = 1 WHERE id = '{}'",
+                room.id, old.id
+            ),
+        )
+        .await;
+    phone
+        .with_database(id, |db| {
+            assert_eq!(db.query_row("SELECT count(*) FROM unpack__location WHERE archived", [], |row| row.get::<_, i64>(0)).unwrap(), 1);
+            assert_eq!(db.query_row("SELECT count(*) FROM unpack__item WHERE archived", [], |row| row.get::<_, i64>(0)).unwrap(), 1);
+        })
+        .await;
+    let after = phone.reopen().await;
+    let local = after.inventory(Inventory {}).await.unwrap();
+    assert_eq!(local.locations.iter().map(|row| row.id).collect::<Vec<_>>(), [surviving_place.id]);
+    assert_eq!(local.items.iter().map(|row| row.id).collect::<Vec<_>>(), [keep.id]);
+    assert!(local.photos.is_empty());
+    assert!(
+        local
+            .activity
+            .iter()
+            .all(|row| row.target != room.id.to_string() && row.target != nested.id.to_string() && row.target != old.id.to_string())
+    );
+    assert_eq!(local.batches.len(), 1);
+    assert_eq!(local.batches[0].id, batch.batch.id);
+    assert_eq!(after.label_history(LabelHistory {}).await.unwrap().len(), 1);
+    assert!(!path.exists(), "the startup sweep removes the encrypted photo bytes");
+    phone
+        .with_database(id, |db| {
+            assert_eq!(
+                db.query_row("SELECT done FROM _client_migration WHERE plugin = 'unpack'", [], |row| row.get::<_, i64>(0)).unwrap(),
+                4
+            );
+            assert_eq!(
+                db.query_row("SELECT count(*) FROM sqlite_schema WHERE type = 'trigger' AND name = 'unpack_legacy_quantity'", [], |row| {
+                    row.get::<_, i64>(0)
+                })
+                .unwrap(),
+                1
+            );
+        })
+        .await;
+    after.change_quantity(ChangeQuantity { item: keep.id, delta_milli: 12_250, reason: "After upgrade".into() }).await.unwrap();
+    let keep_id = keep.id;
+    phone.make_legacy(id, format!("UPDATE unpack__item SET quantity = 20 WHERE id = '{keep_id}'")).await;
+    phone
+        .with_database(id, move |db| {
+            let (whole, fraction): (i64, i64) = db
+                .query_row("SELECT quantity, quantity_milli FROM unpack__item WHERE id = ?1", [keep_id.to_string()], |row| {
+                    Ok((row.get(0)?, row.get(1)?))
+                })
+                .unwrap();
+            assert_eq!(whole * 1000 + fraction, 20_500, "a legacy whole-unit edit retains the fractional stock");
+        })
+        .await;
+    after.sync().await;
+    let remote: InventoryRows = s.web(&s.asha, &[], Inventory {}).await.unwrap();
+    assert_eq!(remote.locations.iter().map(|row| row.id).collect::<Vec<_>>(), [surviving_place.id]);
+    assert_eq!(remote.items.iter().map(|row| row.id).collect::<Vec<_>>(), [keep.id]);
+    assert!(remote.photos.is_empty());
+    assert_eq!(remote.batches.len(), 1);
+    assert_eq!(quantity(remote.items.iter().find(|row| row.id == keep.id).unwrap()), 20_500);
+    // The purge is once-only, and the retired archive action is gone on an existing database too.
+    drop(after);
+    let after = phone.reopen().await;
+    let again = after.inventory(Inventory {}).await.unwrap();
+    assert_eq!(again.items.len(), 1);
+    assert_eq!(
+        after.call_json("unpack.archive", serde_json::json!({"kind":"item","id":keep.id,"archived":true})).await.unwrap_err().code,
+        "method_not_found"
+    );
 }

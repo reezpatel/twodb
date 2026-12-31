@@ -35,7 +35,6 @@ function View({ path }: { path: string }) {
   else if (parts[1] === "labels" && parts[2] === "batch" && sub) content = <BatchPage {...props} id={sub} />;
   else if (page === "/unpack/activity") content = <ActivityPage {...props} />;
   else if (page === "/unpack/settings") content = <SettingsPage {...props} />;
-  else if (page === "/unpack/archived") content = <ItemsPage {...props} state={state ?? "empty"} />;
   else if (parts[1] === "c") content = <ResolvePage {...props} code={child ?? "UNKNOWN"} />;
   else content = <ResolvePage {...props} state={state ?? "not-found"} code="Page not found" />;
   return <Shell path={path} state={state}>{content}{dialog?.startsWith("scan") || dialog === "scan-place" ? <Scanner {...props} /> : <Dialogs {...props} />}</Shell>;
@@ -51,6 +50,6 @@ export const unpack: Particle = {
     ...group("Places", [["/places", "Nested tree"], ["/places?q=smd", "Search"], ["/places?collapsed=1", "Collapsed"], ["/places?state=empty", "Empty"], ["/places?state=loading", "Loading"], ["/places/workshop", "Room details"], ["/places/smd", "Organizer details"], ["/places/gone", "Not found"], ["/places/new", "New place"], ["/places/new?parent=shelf-a", "New child"], ["/places/smd/edit", "Edit"], ["/places/smd/edit?dialog=delete", "Delete and re-home"]]),
     ...group("Labels", [["/labels", "Generate and history"], ["/labels?state=loading", "Loading"], ["/labels/batch/workshop", "Unused labels"], ["/labels/batch/workshop?used=1", "All assigned and free"], ["/labels/print", "A4 print studio"], ["/labels/print?layout=roll-50", "Thermal roll"], ["/labels/print?state=offset", "Skip used positions"], ["/labels/print?state=code-only", "Code only"]]),
     ...group("Scanner", [["?dialog=scan", "Find"], ["?dialog=scan-putaway", "Put away"], ["?dialog=scan-stock-in", "Stock in"], ["?dialog=scan-stock-out", "Stock out"], ["?dialog=scan&state=denied", "Permission denied"], ["?dialog=scan&state=empty", "No scans yet"], ["?dialog=scan&state=manual", "Manual entry"], ["/c/K7QM2X", "Resolved item/place"], ["/c/UNKNOWN", "Unknown code"]]),
-    ...group("Activity and data", [["/activity", "Activity"], ["/activity?state=empty", "Empty activity"], ["/activity?state=loading-more", "Loading older"], ["/settings", "Import and export"], ["/settings?state=preview", "CSV preview"], ["/settings?state=errors", "CSV errors"], ["/settings?state=loading", "Loading"], ["/archived", "Archive compatibility"], ["/missing", "Unknown route"]]),
+    ...group("Activity and data", [["/activity", "Activity"], ["/activity?state=empty", "Empty activity"], ["/activity?state=loading-more", "Loading older"], ["/settings", "Import and export"], ["/settings?state=preview", "CSV preview"], ["/settings?state=errors", "CSV errors"], ["/settings?state=loading", "Loading"], ["/missing", "Unknown route"]]),
   ],
 };

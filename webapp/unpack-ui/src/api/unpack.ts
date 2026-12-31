@@ -17,8 +17,6 @@ export interface Methods {
   "unpack.item.move": { params: MoveItems; result: ItemRow[]; error: never };
   /** Deleting a non-empty place requires `rehome = true`: direct children and items move to its parent. */
   "unpack.location.delete": { params: DeleteLocation; result: null; error: never };
-  /** Archives or restores an item or an empty place. */
-  "unpack.archive": { params: SetArchived; result: null; error: never };
   /** Adds an item photo and its file-storage metadata. */
   "unpack.photo.attach": { params: AttachPhoto; result: ItemPhotoRow; error: never };
   /** Removes an item photo from its gallery. */
@@ -207,7 +205,6 @@ export type ItemPhotoRowInput = {
 
 /** A kind of thing in the inventory. Multiple physical copies can share this row. */
 export type ItemRow = {
-  archived: boolean;
   /** Original barcode/QR contents. New manufacturer barcodes also live in details.barcodes. */
   code: string | null;
   created_at: number;
@@ -228,7 +225,6 @@ export type ItemRow = {
 
 /** A kind of thing in the inventory. Multiple physical copies can share this row. */
 export type ItemRowInput = {
-  archived: boolean;
   /** Original barcode/QR contents. New manufacturer barcodes also live in details.barcodes. */
   code?: string | null;
   created_at: number;
@@ -295,7 +291,6 @@ export type LocationDetailsInput = {
 
 /** A room, shelf, rack, box, bag or other place. Locations contain locations and items. */
 export type LocationRow = {
-  archived: boolean;
   details: LocationDetails;
   id: Id<"LocationRow">;
   kind: string;
@@ -309,7 +304,6 @@ export type LocationRow = {
 
 /** A room, shelf, rack, box, bag or other place. Locations contain locations and items. */
 export type LocationRowInput = {
-  archived: boolean;
   details?: LocationDetailsInput;
   id: Id<"LocationRow">;
   kind: string;
@@ -358,11 +352,4 @@ export type SaveItem = {
 /** Creates or edits a nested place without introducing a parent cycle. */
 export type SaveLocation = {
   location: LocationRowInput;
-};
-
-/** Archives or restores an item or an empty place. */
-export type SetArchived = {
-  archived: boolean;
-  id: string;
-  kind: string;
 };

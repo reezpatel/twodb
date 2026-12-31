@@ -26,10 +26,7 @@ impl Checked for ItemRow {
             return Err(invalid("Who created an item and when cannot be changed."));
         }
         if let Some(location) = new.location_id {
-            let l = s.get::<LocationRow>(&location)?.ok_or_else(gone)?;
-            if !new.archived && l.archived {
-                return Err(error("unpack.location_archived", "Choose a location that is not archived."));
-            }
+            s.get::<LocationRow>(&location)?.ok_or_else(gone)?;
         }
         Ok(())
     }
@@ -49,7 +46,7 @@ impl Checked for ItemRow {
     }
 }
 impl Checked for LocationRow {
-    fn check(s: &impl Rows, old: Option<&LocationRow>, new: Option<&LocationRow>) -> Result<()> {
+    fn check(s: &impl Rows, _old: Option<&LocationRow>, new: Option<&LocationRow>) -> Result<()> {
         let Some(new) = new else {
             // `delete_location` has already rejected or re-homed direct contents before this point.
             // Sync validation still checks the remaining tree after a remote delete.
@@ -57,10 +54,7 @@ impl Checked for LocationRow {
         };
         crate::location(new)?;
         if let Some(parent) = new.parent_id {
-            let p = s.get::<LocationRow>(&parent)?.ok_or_else(gone)?;
-            if !new.archived && p.archived {
-                return Err(error("unpack.location_archived", "Choose a location that is not archived."));
-            }
+            s.get::<LocationRow>(&parent)?.ok_or_else(gone)?;
         }
         let mut all = s.all(LocationRow::query())?;
         if let Some(row) = all.iter_mut().find(|l| l.id == new.id) {
@@ -73,14 +67,6 @@ impl Checked for LocationRow {
         }
         for l in &all {
             crate::path(&all, Some(l.id))?;
-        }
-        if new.archived && !old.is_some_and(|o| o.archived) {
-            let children =
-                s.count(LocationRow::query().filter(LocationRow::PARENT_ID.eq(Some(new.id))).filter(LocationRow::ARCHIVED.eq(false)))?;
-            let items = s.count(ItemRow::query().filter(ItemRow::LOCATION_ID.eq(Some(new.id))).filter(ItemRow::ARCHIVED.eq(false)))?;
-            if children + items > 0 {
-                return Err(error("unpack.location_not_empty", "Move the items and locations inside it first."));
-            }
         }
         Ok(())
     }
@@ -117,8 +103,18 @@ impl Checked for ItemPhotoRow {
 impl Checked for LabelClaimRow {
     fn check(s: &impl Rows, old: Option<&LabelClaimRow>, new: Option<&LabelClaimRow>) -> Result<()> {
         let Some(new) = new else {
-            // Releasing is an edit, so history and the seven-day reissue window survive.
-            return Err(error("unpack.delete_denied", "Label claims cannot be deleted."));
+            // Normally claims are released, preserving their history. Deletion is allowed only after
+            // the owning item or place has gone, as in the one-time archive purge.
+            let Some(old) = old else {
+                return Err(gone());
+            };
+            let orphaned = match old.kind.as_str() {
+                "item" => old.target.parse().ok().is_some_and(|id| s.get::<ItemRow>(&id).ok().flatten().is_none()),
+                "location" => old.target.parse().ok().is_some_and(|id| s.get::<LocationRow>(&id).ok().flatten().is_none()),
+                "free" => old.target.is_empty() && old.batch.is_some_and(|id| s.get::<LabelBatchRow>(&id).ok().flatten().is_none()),
+                _ => false,
+            };
+            return if orphaned { Ok(()) } else { Err(error("unpack.delete_denied", "Label claims cannot be deleted.")) };
         };
         if new.code.trim().is_empty()
             || new.code.len() > 512
@@ -222,7 +218,13 @@ impl Checked for LabelHistoryRow {
 impl Checked for ActivityRow {
     fn check(s: &impl Rows, old: Option<&ActivityRow>, new: Option<&ActivityRow>) -> Result<()> {
         let Some(new) = new else {
-            return Err(error("unpack.delete_denied", "Activity cannot be deleted."));
+            // Ordinary activity is append-only. An item or place removal may take its history too.
+            let orphaned = old.as_ref().is_some_and(|row| match row.target_kind.as_str() {
+                "item" => row.target.parse().ok().and_then(|id| s.get::<ItemRow>(&id).ok().flatten()).is_none(),
+                "location" => row.target.parse().ok().and_then(|id| s.get::<LocationRow>(&id).ok().flatten()).is_none(),
+                _ => false,
+            });
+            return if orphaned { Ok(()) } else { Err(error("unpack.delete_denied", "Activity cannot be deleted.")) };
         };
         if old.is_some_and(|o| o != new) {
             return Err(invalid("Activity cannot change."));

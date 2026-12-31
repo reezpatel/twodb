@@ -13,3 +13,4 @@ twodb-contract.workspace = true
 
 [dev-dependencies]
 serde.workspace = true
+rusqlite.workspace = true

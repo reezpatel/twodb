@@ -11,7 +11,13 @@ pub use unpack_core as core;
 
 /// Registers every synced Unpack table with the native encrypted workspace.
 pub fn settings(settings: Settings) -> Settings {
-    settings.contract::<Contract>()
+    let mut settings = settings
+        .contract::<Contract>()
+        .migration("unpack", unpack_core::migration::LEGACY_QUANTITY);
+    for sql in unpack_core::migration::migrations(false) {
+        settings = settings.migration("unpack", sql);
+    }
+    settings
 }
 
 #[derive(Clone)]

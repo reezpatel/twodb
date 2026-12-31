@@ -1,6 +1,6 @@
 # @twodb/unpack-ui
 
-Complete Blocks-based React inventory UI for Unpack. It restores Repack's dashboard/onboarding, item grid/table/search/filter/bulk move and print, rich item details/editor/photos/specs/tags/sourcing/favourites/stock/labels/history, nested places, label batches/print studio, camera/wedge scanning with undo, cursor-paged activity, CSV import/export, and archive/legacy code compatibility.
+Complete Blocks-based React inventory UI for Unpack. It restores Repack's dashboard/onboarding, item grid/table/search/filter/bulk move and print, rich item details/editor/photos/specs/tags/sourcing/favourites/stock/labels/history, nested places, label batches/print studio, camera/wedge scanning with undo, cursor-paged activity, CSV import/export, and legacy code compatibility.
 
 ## Host integration
 
@@ -14,13 +14,13 @@ The surrounding React Router and TanStack `QueryClientProvider` are used when pr
 
 ## Routes
 
-Canonical: `/`, `/items`, `/items/new`, `/items/:id`, `/items/:id/edit`, `/locations`, `/locations/new`, `/locations/:id`, `/locations/:id/edit`, `/labels`, `/labels/batch/:id`, `/labels/print`, `/activity`, `/archive`, `/settings`, `/c/:code`.
+Canonical: `/`, `/items`, `/items/new`, `/items/:id`, `/items/:id/edit`, `/locations`, `/locations/new`, `/locations/:id`, `/locations/:id/edit`, `/labels`, `/labels/batch/:id`, `/labels/print`, `/activity`, `/settings`, `/c/:code`.
 
-Archived Repack aliases `/places`, `/archived`, and `/import-export` remain accepted. Print links accept `items=a,b` and `places=x,y`.
+Legacy `/places` and `/import-export` aliases remain accepted. Print links accept `items=a,b` and `places=x,y`.
 
 ## Labels and scanner
 
-All archived A4, Letter and thermal-roll stock dimensions, offsets, copies, code/deep-link payloads, text visibility, scaled preview and physical `@page` output are retained. QR SVGs use the workspace `qrcode` package and support arbitrary payloads.
+All A4, Letter and thermal-roll stock dimensions, offsets, copies, code/deep-link payloads, text visibility, scaled preview and physical `@page` output are retained. QR SVGs use the workspace `qrcode` package and support arbitrary payloads.
 
 Camera scanning uses native `BarcodeDetector` where available and the packaged `barcode-detector`/ZXing WASM fallback otherwise. The overlay also accepts typed and USB/Bluetooth keyboard-wedge input; outside the overlay, a wedge scan resolves through `/c/:code`. Camera access requires a secure browser context. No camera is requested until the scanner opens.
 

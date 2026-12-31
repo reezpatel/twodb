@@ -17,11 +17,12 @@ twodb-contract.workspace = true
 unpack-core.workspace = true
 unpack-api.workspace = true
 [dev-dependencies]
+db-sync.workspace = true
 unpack.workspace = true
 tempfile.workspace = true
 twodb-server.workspace = true
 twodb-identity.workspace = true
 twodb-kernel.workspace = true
 twodb-workspace.workspace = true
-rusqlite.workspace = true
+rusqlite = { workspace = true, features = ["bundled-sqlcipher-vendored-openssl"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

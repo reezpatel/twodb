@@ -17,7 +17,6 @@ export type UserId = Id<"User">;
 export type ItemSort = "name" | "edited" | "created" | "quantity" | "value";
 export type PhotoState = "waiting" | "uploading" | "ready" | "failed";
 export type ImageVersion = "small" | "large" | null;
-export type ArchiveKind = "item" | "location";
 
 export type ItemDetails = GeneratedItemDetails;
 /** Older Unpack builds stored the cover here; new rows use LocationRow.photo. */
@@ -44,7 +43,6 @@ export interface InventoryData {
   moveItems(items: ItemId[], location: LocationId | null): Promise<ItemRow[]>;
   saveLocation(location: LocationRow): Promise<LocationRow>;
   deleteLocation(location: LocationId, rehome: boolean): Promise<void>;
-  archive(kind: ArchiveKind, id: string, archived: boolean): Promise<void>;
   attachPhoto(photo: ItemPhotoRow): Promise<ItemPhotoRow>;
   removePhoto(item: ItemId, photo: PhotoId): Promise<void>;
   orderPhotos(item: ItemId, photos: PhotoId[]): Promise<void>;

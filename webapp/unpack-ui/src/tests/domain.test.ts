@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { inventoryData } from "../data.ts";
 import { blankItem, blankLocation } from "../data.ts";
-import { buildLocationTree, canArchiveLocation, canMoveLocation, codeMatches, descendantsOf, filterItems, filtersFrom, filterTree, flattenTree, groupActivity, itemPrintUrl, locationPath, lowStock, millstock, movePhoto, nextPhotoPosition, nextScanUndo, normalizeCode, parseDecimalMilli, scanReducer, searchRank, stockUnits, wedgeKey, type ScanEntry } from "../domain.ts";
+import { buildLocationTree, canMoveLocation, codeMatches, descendantsOf, filterItems, filtersFrom, filterTree, flattenTree, groupActivity, itemPrintUrl, locationPath, lowStock, millstock, movePhoto, nextPhotoPosition, nextScanUndo, normalizeCode, parseDecimalMilli, scanReducer, searchRank, stockUnits, wedgeKey, type ScanEntry } from "../domain.ts";
 import { layoutById, perPage, printPageCount, printPages, DEFAULT_PRINT } from "../print.ts";
 import type { ActivityRow, Host, ItemPhotoRow, ItemRow, LocationRow } from "../types.ts";
 
-const at = (id: string, name: string, parent_id: string | null = null, archived = false): LocationRow => ({ ...blankLocation(parent_id), id: id as LocationRow["id"], name, kind: "box", archived });
+const at = (id: string, name: string, parent_id: string | null = null): LocationRow => ({ ...blankLocation(parent_id), id: id as LocationRow["id"], name, kind: "box" });
 const item = (id: string, name: string, extra: Partial<ItemRow> = {}): ItemRow => ({ ...blankItem(), id: id as ItemRow["id"], name, quantity: 1, ...extra, details: { ...blankItem().details, ...extra.details } });
 const inventory = { items: [], locations: [], photos: [], labels: [], batches: [], activity: [] };
 
@@ -43,7 +43,7 @@ test("codes preserve meaningful zeroes, URL payloads and duplicates", () => {
   assert.equal(normalizeCode("  0012300  "), "0012300");
   assert.equal(normalizeCode(" https://example.test/?a=1 "), "https://example.test/?a=1");
   assert.throws(() => normalizeCode("bad\0code"));
-  const rows = [item("b", "Second", { code: "001" }), item("a", "First", { details: { ...blankItem().details, barcodes: ["001"] } }), item("c", "Wrong", { code: "0001" }), item("d", "Archived", { code: "001", archived: true })];
+  const rows = [item("b", "Second", { code: "001" }), item("a", "First", { details: { ...blankItem().details, barcodes: ["001"] } }), item("c", "Wrong", { code: "0001" })];
   assert.deepEqual(codeMatches(rows, " 001 ").map((i) => i.id), ["a", "b"]);
 });
 
@@ -64,23 +64,19 @@ test("rich filters search specs/tags/MPN/barcodes and exact subtree/direct bound
     item("1", "Battery", { code: "123", note: "AA", details: { ...blankItem().details, tags: ["power"], specs: { Voltage: "3.7V" } } }),
     item("2", "Spare batteries", { description: "AA cells", location_id: "box" as ItemRow["location_id"], quantity: 2, quantity_milli: 500, details: { ...blankItem().details, mpn: "AA-4" } }),
     item("3", "Charger", { note: "for batteries", quantity: 4 }),
-    item("4", "Old battery", { code: "123", archived: true }),
   ];
-  assert.deepEqual(filterItems(rows, locations, { text: "batter", location: null, subtree: true, unlocated: false, archived: false, sort: "name" }).map((i) => i.id), ["1", "2", "3"]);
+  assert.deepEqual(filterItems(rows, locations, { text: "batter", location: null, subtree: true, unlocated: false, sort: "name" }).map((i) => i.id), ["1", "2", "3"]);
   assert.equal(searchRank(rows[0]!, "123"), 0);
-  assert.equal(filterItems(rows, locations, { text: "3.7", location: null, subtree: true, unlocated: false, archived: false, sort: "name" }).length, 1);
-  assert.deepEqual(filterItems(rows, locations, { text: "", location: "root" as LocationRow["id"], subtree: true, unlocated: false, archived: false, sort: "quantity" }).map((i) => i.id), ["2"]);
-  assert.equal(filterItems(rows, locations, { text: "", location: "root" as LocationRow["id"], subtree: false, unlocated: false, archived: false, sort: "name" }).length, 0);
-  assert.equal(filterItems(rows, locations, { text: "", location: null, subtree: true, unlocated: false, archived: false, sort: "name", tag: "power" }).length, 1);
+  assert.equal(filterItems(rows, locations, { text: "3.7", location: null, subtree: true, unlocated: false, sort: "name" }).length, 1);
+  assert.deepEqual(filterItems(rows, locations, { text: "", location: "root" as LocationRow["id"], subtree: true, unlocated: false, sort: "quantity" }).map((i) => i.id), ["2"]);
+  assert.equal(filterItems(rows, locations, { text: "", location: "root" as LocationRow["id"], subtree: false, unlocated: false, sort: "name" }).length, 0);
+  assert.equal(filterItems(rows, locations, { text: "", location: null, subtree: true, unlocated: false, sort: "name", tag: "power" }).length, 1);
 });
 
-test("move/archive guards refuse recursive and cyclic changes", () => {
-  const locations = [at("root", "Room"), at("box", "Box", "root"), at("old", "Old", null, true)];
-  const rows = [item("1", "Thing", { location_id: "root" as ItemRow["location_id"] })];
-  assert.match(canArchiveLocation(locations[0]!, locations, rows) ?? "", /Move/);
-  assert.equal(canArchiveLocation(locations[1]!, locations, []), null);
+test("move guards refuse recursive changes and unknown destinations", () => {
+  const locations = [at("root", "Room"), at("box", "Box", "root")];
   assert.equal(canMoveLocation("root" as LocationRow["id"], "box" as LocationRow["id"], locations), false);
-  assert.equal(canMoveLocation("box" as LocationRow["id"], "old" as LocationRow["id"], locations), false);
+  assert.equal(canMoveLocation("box" as LocationRow["id"], "missing" as LocationRow["id"], locations), false);
   assert.equal(canMoveLocation("box" as LocationRow["id"], null, locations), true);
 });
 
@@ -147,7 +143,6 @@ test("typed adapter sends snake_case milli quantity and complete contract payloa
   await data.changeQuantity(current.id, 6375, "editor");
   const quantity = calls.at(-1)!;
   assert.equal(quantity.method, "unpack.item.quantity"); assert.deepEqual(quantity.params, { item: "i", delta_milli: 6375, reason: "editor" });
-  await data.archive("item", current.id, true); assert.deepEqual(calls.at(-1)!.params, { kind: "item", id: "i", archived: true });
   await data.moveItems([current.id], null); assert.deepEqual(calls.at(-1)!.params, { items: ["i"], location: null });
   await data.activity({ target_kind: "item", target: "i", count: 60 }); assert.deepEqual(calls.at(-1)!.params, { target_kind: "item", target: "i", count: 60 });
   await data.importCsv("Name\nA", true); assert.deepEqual(calls.at(-1)!.params, { csv: "Name\nA", dry_run: true });

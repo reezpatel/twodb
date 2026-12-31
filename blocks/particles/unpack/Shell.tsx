@@ -1,5 +1,5 @@
 import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Fab, IconButton, Input, SidebarShell, Text, useLargeViewport } from "../../src";
-import { Archive, Cable, CircuitBoard, Computer, Cpu, Hammer, History, LayoutDashboard, MoreHorizontal, Package, Paintbrush, Plus, QrCode, RefreshCw, ScanLine, Settings2, Shapes, Warehouse } from "lucide-react";
+import { Cable, CircuitBoard, Computer, Cpu, Hammer, History, LayoutDashboard, MoreHorizontal, Package, Paintbrush, Plus, QrCode, RefreshCw, ScanLine, Settings2, Shapes, Warehouse } from "lucide-react";
 import type { ReactNode } from "react";
 import { categories, categoryNames } from "./mock";
 import { Offline } from "./show";
@@ -15,9 +15,9 @@ function Navigation({ path, state, children }: { path: string; state: string | n
   const large = useLargeViewport(), toast = useToast();
   const go = (next: string) => { window.location.hash = next; };
   const scan = () => go(`${root}?dialog=scan`);
-  const title = page === root ? "Home" : page.includes("/items/") ? "Item details" : page.includes("/places/") ? "Place" : page.includes("/labels/") ? "Print labels" : nav.find((n) => n.path === page.slice(root.length))?.label ?? (page.includes("archived") ? "Archive" : page.includes("settings") ? "Import & export" : "Unpack");
+  const title = page === root ? "Home" : page.includes("/items/") ? "Item details" : page.includes("/places/") ? "Place" : page.includes("/labels/") ? "Print labels" : nav.find((n) => n.path === page.slice(root.length))?.label ?? (page.includes("settings") ? "Import & export" : "Unpack");
   return <SidebarShell
-    sidebar={{ title: "Unpack", logo: <Package />, defaultWidth: 236, resizable: false,
+    sidebar={{ title: "Unpack", defaultWidth: 236, resizable: false,
       items: nav.map((n) => ({ id: `${root}${n.path}`, label: n.label, icon: n.icon })),
       sections: [{ id: "categories", label: "Categories", items: categories.map((id) => ({ id: `${root}/items?category=${id}`, label: categoryNames[id]!, icon: icons[id] })) }],
       toolbar: <Button width="full" variant="secondary" onClick={scan}><ScanLine /> Scan anything</Button>,
@@ -35,7 +35,6 @@ function Navigation({ path, state, children }: { path: string; state: string | n
       {large ? <IconButton label="Scan inventory" onClick={scan}><ScanLine /></IconButton> : null}
       <DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Unpack menu"><MoreHorizontal /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => go(`${root}/activity`)}><History /> Activity</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => go(`${root}/archived`)}><Archive /> Archived</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => go(`${root}/settings`)}><Settings2 /> Import & export</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => toast("Inventory synced")}><RefreshCw /> Sync</DropdownMenuItem>
         <DropdownMenuSeparator />

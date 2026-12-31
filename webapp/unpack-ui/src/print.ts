@@ -1,6 +1,6 @@
 export interface LabelLayout { id: string; name: string; group: "Sheets" | "Rolls"; pageW: number; pageH: number; labelW: number; labelH: number; cols: number; rows: number; marginTop: number; marginLeft: number; gapX: number; gapY: number }
 const roll = (id: string, name: string, w: number, h: number): LabelLayout => ({ id, name, group: "Rolls", pageW: w, pageH: h, labelW: w, labelH: h, cols: 1, rows: 1, marginTop: 0, marginLeft: 0, gapX: 0, gapY: 0 });
-/** Archived Repack stock dimensions, retained exactly (millimetres). */
+/** Repack stock dimensions, retained exactly (millimetres). */
 export const LAYOUTS: LabelLayout[] = [
   { id: "a4-5x13", name: "A4 · 65 per sheet · 38×21 mm (Avery L7651)", group: "Sheets", pageW: 210, pageH: 297, labelW: 38.1, labelH: 21.2, cols: 5, rows: 13, marginTop: 10.7, marginLeft: 4.75, gapX: 2.5, gapY: 0 },
   { id: "a4-4x10", name: "A4 · 40 per sheet · 48.5×25.4 mm", group: "Sheets", pageW: 210, pageH: 297, labelW: 48.5, labelH: 25.4, cols: 4, rows: 10, marginTop: 21.5, marginLeft: 8, gapX: 0, gapY: 0 },

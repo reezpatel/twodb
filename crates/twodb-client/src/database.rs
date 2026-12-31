@@ -5,7 +5,10 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension};
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, atomic::{AtomicU64, Ordering::Relaxed}},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
 };
 use twodb_contract::{Error, Result};
 
@@ -47,7 +50,8 @@ fn connect(folder: &Path, key: &[u8; 32]) -> Result<Connection, Failed> {
     let key: String = key.iter().map(|b| format!("{b:02x}")).collect();
     // Ready to use, so SQLCipher does not have to make a key out of a password first.
     // The error would contain the key.
-    c.execute_batch(&format!("PRAGMA key = \"x'{key}'\"")).map_err(|_| Failed::Other(Error::internal("the key of the database cannot be set")))?;
+    c.execute_batch(&format!("PRAGMA key = \"x'{key}'\""))
+        .map_err(|_| Failed::Other(Error::internal("the key of the database cannot be set")))?;
     // Plain SQLite ignores the line above, and would write everything readable.
     let version: Option<String> = c.query_row("PRAGMA cipher_version", [], |r| r.get(0)).optional()?;
     if version.is_none_or(|v| v.is_empty()) {
@@ -61,12 +65,89 @@ fn connect(folder: &Path, key: &[u8; 32]) -> Result<Connection, Failed> {
     Ok(c)
 }
 
+fn migrate(c: &Connection, plugins: &[(&str, &[&str])]) -> rusqlite::Result<()> {
+    c.execute_batch("CREATE TABLE IF NOT EXISTS _client_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT")?;
+    // These markers were introduced after encrypted app databases already existed. Their schemas are
+    // current enough to skip creation-only migrations, but the newly supplied data migrations must run.
+    // A database made by this version has no old rows to purge and can start at the newest step.
+    let has_device_table =
+        c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_sync_device')", [], |r| {
+            r.get::<_, bool>(0)
+        })?;
+    let existing = has_device_table && c.query_row("SELECT EXISTS(SELECT 1 FROM _sync_device)", [], |r| r.get::<_, bool>(0))?;
+    for (plugin, steps) in plugins {
+        let done: Option<i64> = c.query_row("SELECT done FROM _client_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
+        let done = done.unwrap_or(if existing { 0 } else { steps.len() as i64 });
+        if done > steps.len() as i64 {
+            return Err(rusqlite::Error::InvalidParameterName(format!("{plugin}: the data was last used by a newer version")));
+        }
+        let tx = c.unchecked_transaction()?;
+        for sql in &steps[done as usize..] {
+            tx.execute_batch(sql)?;
+        }
+        tx.execute("INSERT OR REPLACE INTO _client_migration VALUES(?1, ?2)", rusqlite::params![plugin, steps.len() as i64])?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    #[test]
+    fn once_only_migrations_are_atomic() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch("CREATE TABLE _client_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT; INSERT INTO _client_migration VALUES('example', 0)").unwrap();
+        let plugins = [(
+            "example",
+            &["CREATE TABLE example(id TEXT PRIMARY KEY); INSERT INTO example VALUES('one')", "INSERT INTO example VALUES('two')"][..],
+        )];
+        migrate(&c, &plugins).unwrap();
+        assert_eq!(c.query_row("SELECT group_concat(id) FROM example", [], |r| r.get::<_, String>(0)).unwrap(), "one,two");
+        let again = [("example", &["CREATE TABLE example(id TEXT PRIMARY KEY)", "INSERT INTO example VALUES('never')"][..])];
+        migrate(&c, &again).unwrap();
+        assert_eq!(c.query_row("SELECT count(*) FROM example", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+    }
+
+    #[test]
+    fn migration_runs_on_an_existing_device() {
+        let plugins = [("example", &["DELETE FROM example WHERE retired = 1", "ALTER TABLE example DROP COLUMN retired"][..])];
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch("CREATE TABLE example(id TEXT PRIMARY KEY, retired INTEGER NOT NULL); INSERT INTO example VALUES('old', 1), ('keep', 0); CREATE TABLE _client_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT; INSERT INTO _client_migration VALUES('example', 0)").unwrap();
+        migrate(&c, &plugins).unwrap();
+        assert_eq!(c.query_row("SELECT group_concat(id) FROM example", [], |r| r.get::<_, String>(0)).unwrap(), "keep");
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM pragma_table_info('example') WHERE name='retired'", [], |r| r.get::<_, i64>(0)).unwrap(),
+            0
+        );
+    }
+    #[test]
+    fn migration_runs_and_marks_an_unmarked_existing_device() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch("CREATE TABLE _sync_device(id BLOB); INSERT INTO _sync_device VALUES(x'00'); CREATE TABLE example(id TEXT PRIMARY KEY); INSERT INTO example VALUES('keep')").unwrap();
+        let plugins = [("example", &["INSERT INTO example VALUES('migrated')"][..])];
+        migrate(&c, &plugins).unwrap();
+        assert_eq!(c.query_row("SELECT done FROM _client_migration WHERE plugin = 'example'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert_eq!(c.query_row("SELECT group_concat(id) FROM example", [], |r| r.get::<_, String>(0)).unwrap(), "keep,migrated");
+        migrate(&c, &plugins).unwrap();
+        assert_eq!(c.query_row("SELECT count(*) FROM example", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+    }
+}
+
 impl Database {
     pub fn exists(folder: &Path) -> bool {
         folder.join(FILE).exists()
     }
     /// Also gives a second connection that only reads, so that screens do not wait while a sync is saved.
-    pub fn open(folder: &Path, key: &[u8; 32], tables: &Tables, clock: Clock) -> Result<(Database, Connection), Failed> {
+    pub fn open(
+        folder: &Path,
+        key: &[u8; 32],
+        tables: &Tables,
+        migrations: &[(&str, &[&str])],
+        clock: Clock,
+    ) -> Result<(Database, Connection), Failed> {
         let mut c = connect(folder, key)?;
         let (changed, written) = (Arc::new(Mutex::new(BTreeSet::new())), Arc::new(AtomicU64::new(0)));
         let (to, count) = (changed.clone(), written.clone());
@@ -82,12 +163,20 @@ impl Database {
         let device = Device::open_with_clock(c, tables.schema(), clock).map_err(|e| match e {
             db_sync::Error::Sqlite(e) => e.into(),
             // E.g. an older app after a newer one. What is in it is not lost.
-            db_sync::Error::Schema(why) => Failed::Other(Error { detail: Some(why), ..Error::new("database.other_app", "The data on this device belongs to another version of the app.") }),
+            db_sync::Error::Schema(why) => Failed::Other(Error {
+                detail: Some(why),
+                ..Error::new("database.other_app", "The data on this device belongs to another version of the app.")
+            }),
             e => Failed::Other(Error::internal(e)),
         })?;
         device.conn().execute_batch(OWN)?;
+        migrate(device.conn(), migrations).map_err(|e| Failed::Other(Error::internal(e)))?;
         // Copies from before it had this column.
-        if device.conn().query_row("SELECT count(*) FROM pragma_table_info('_client_refused') WHERE name = 'row'", [], |r| r.get::<_, i64>(0))? == 0 {
+        if device
+            .conn()
+            .query_row("SELECT count(*) FROM pragma_table_info('_client_refused') WHERE name = 'row'", [], |r| r.get::<_, i64>(0))?
+            == 0
+        {
             device.conn().execute_batch("ALTER TABLE _client_refused ADD COLUMN row TEXT")?;
         }
         tables.indexes(device.conn())?;
@@ -125,7 +214,11 @@ impl Database {
     }
 
     pub fn note(&self, name: &str) -> Result<Option<String>> {
-        self.device.conn().query_row("SELECT value FROM _client_note WHERE name = ?1", [name], |r| r.get(0)).optional().map_err(Error::internal)
+        self.device
+            .conn()
+            .query_row("SELECT value FROM _client_note WHERE name = ?1", [name], |r| r.get(0))
+            .optional()
+            .map_err(Error::internal)
     }
     pub fn set_note(&self, name: &str, value: &str) -> Result<()> {
         self.device.conn().execute("INSERT OR REPLACE INTO _client_note VALUES(?1, ?2)", [name, value]).map(|_| ()).map_err(Error::internal)
@@ -141,16 +234,21 @@ mod tests {
     fn full_text_search_works_encrypted() {
         let folder = tempfile::tempdir().unwrap();
         let tables = Tables::new(vec![], vec![]).unwrap();
-        let open = |key| Database::open(folder.path(), key, &tables, db_sync::system_clock());
+        let open = |key| Database::open(folder.path(), key, &tables, &[], db_sync::system_clock());
         let Ok((db, reader)) = open(&[5; 32]) else { panic!("it does not open") };
         let c = db.device.conn();
         c.execute_batch("CREATE VIRTUAL TABLE _client_words USING fts5(text, tokenize = \"unicode61 remove_diacritics 2\"); INSERT INTO _client_words VALUES('Rechnung für Zoë'), ('Zebrafish')").unwrap();
-        let found: String = reader.query_row("SELECT text FROM _client_words WHERE _client_words MATCH 'zoe AND rech*'", [], |r| r.get(0)).unwrap();
+        let found: String =
+            reader.query_row("SELECT text FROM _client_words WHERE _client_words MATCH 'zoe AND rech*'", [], |r| r.get(0)).unwrap();
         assert_eq!(found, "Rechnung für Zoë");
         assert!(reader.execute("DELETE FROM _client_words", []).is_err(), "this one only reads");
         for c in [c, &reader] {
             let set = |name| c.query_row(&format!("PRAGMA {name}"), [], |r| r.get::<_, i64>(0)).unwrap();
-            assert_eq!(["temp_store", "synchronous", "fullfsync"].map(set), [2, 2, 1], "nothing readable in temporary files, and safe if the battery runs out");
+            assert_eq!(
+                ["temp_store", "synchronous", "fullfsync"].map(set),
+                [2, 2, 1],
+                "nothing readable in temporary files, and safe if the battery runs out"
+            );
         }
         for f in std::fs::read_dir(folder.path()).unwrap() {
             let bytes = std::fs::read(f.unwrap().path()).unwrap();

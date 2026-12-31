@@ -18,10 +18,10 @@ export const emptyDetails = (): ItemDetails => ({ category: "other", label: null
 export function detailsOf(item: ItemRow): ItemDetails { return { ...emptyDetails(), ...(item.details ?? {}), specs: item.details?.specs ?? {}, tags: item.details?.tags ?? [], barcodes: item.details?.barcodes ?? [] } }
 export function blankItem(location: string | null = null): ItemRow {
   const now = Date.now();
-  return { id: newId<"ItemRow">(), name: "", description: "", quantity: 0, quantity_milli: 0, unit: "pcs", location_id: location as ItemRow["location_id"], code: null, note: "", created_by: newId<"User">(), created_at: now, edited_at: now, archived: false, details: emptyDetails() };
+  return { id: newId<"ItemRow">(), name: "", description: "", quantity: 0, quantity_milli: 0, unit: "pcs", location_id: location as ItemRow["location_id"], code: null, note: "", created_by: newId<"User">(), created_at: now, edited_at: now, details: emptyDetails() };
 }
 export function blankLocation(parent: string | null = null): LocationRow {
-  return { id: newId<"LocationRow">(), name: "", parent_id: parent as LocationRow["parent_id"], kind: "box", note: "", archived: false, photo: null, details: { description: "", color: null, code: null } };
+  return { id: newId<"LocationRow">(), name: "", parent_id: parent as LocationRow["parent_id"], kind: "box", note: "", photo: null, details: { description: "", color: null, code: null } };
 }
 export function validateName(name: string, what = "Name"): string {
   const value = name.trim();
@@ -65,7 +65,6 @@ export function inventoryData(host: Host): InventoryData {
     moveItems: (items, location) => host.call("unpack.item.move", { items, location }),
     saveLocation: (location) => host.call("unpack.location.save", { location }),
     deleteLocation: (location, rehome) => host.call("unpack.location.delete", { location, rehome }).then(() => undefined),
-    archive: (kind, id, archived) => host.call("unpack.archive", { kind, id, archived }).then(() => undefined),
     attachPhoto: (photo) => host.call("unpack.photo.attach", { photo }),
     removePhoto: (item, photo) => host.call("unpack.photo.remove", { item, photo }).then(() => undefined),
     orderPhotos: (item, photos) => host.call("unpack.photo.order", { item, photos }).then(() => undefined),

@@ -241,7 +241,9 @@ pub fn save_location<S: Changes>(s: &S, r: SaveLocation) -> Result<LocationRow> 
     let row = clean_location(r.location);
     crate::location(&row)?;
     if let Some(parent) = row.parent_id {
-        active_location(s, parent)?;
+        if s.get::<LocationRow>(&parent)?.is_none() {
+            return Err(gone());
+        }
     }
     let mut all = s.all(LocationRow::query())?;
     if let Some(existing) = all.iter_mut().find(|l| l.id == row.id) {
@@ -305,47 +307,7 @@ pub fn delete_location<S: Changes>(s: &S, r: DeleteLocation) -> Result<()> {
 }
 
 fn active_location<S: Rows>(s: &S, id: Id<LocationRow>) -> Result<LocationRow> {
-    let row = s.get::<LocationRow>(&id)?.ok_or_else(gone)?;
-    if row.archived {
-        return Err(error("unpack.location_archived", "Choose a location that is not archived."));
-    }
-    Ok(row)
-}
-
-pub fn set_archived<S: Changes>(s: &S, r: SetArchived) -> Result<()> {
-    match r.kind.as_str() {
-        "item" => {
-            let id: Id<ItemRow> = r.id.parse().map_err(|_| invalid("The item id is invalid."))?;
-            let item = s.get::<ItemRow>(&id)?.ok_or_else(gone)?;
-            if !r.archived {
-                if let Some(place) = item.location_id {
-                    active_location(s, place)?;
-                }
-            }
-            s.edit::<ItemRow>(&id, |i| {
-                i.archived = r.archived;
-                i.edited_at = now();
-            })?;
-            event(s, "item", r.id, &item.name, "updated", if r.archived { "{\"archived\":true}" } else { "{\"archived\":false}" })
-        }
-        "location" => {
-            let id: Id<LocationRow> = r.id.parse().map_err(|_| invalid("The location id is invalid."))?;
-            let place = s.get::<LocationRow>(&id)?.ok_or_else(gone)?;
-            if r.archived {
-                let children =
-                    s.count(LocationRow::query().filter(LocationRow::PARENT_ID.eq(Some(id))).filter(LocationRow::ARCHIVED.eq(false)))?;
-                let items = s.count(ItemRow::query().filter(ItemRow::LOCATION_ID.eq(Some(id))).filter(ItemRow::ARCHIVED.eq(false)))?;
-                if children + items > 0 {
-                    return Err(error("unpack.location_not_empty", "Move the items and locations inside it first."));
-                }
-            } else if let Some(parent) = place.parent_id {
-                active_location(s, parent)?;
-            }
-            s.edit::<LocationRow>(&id, |l| l.archived = r.archived)?;
-            event(s, "location", r.id, &place.name, "updated", if r.archived { "{\"archived\":true}" } else { "{\"archived\":false}" })
-        }
-        _ => Err(invalid("Only an item or location can be archived.")),
-    }
+    s.get::<LocationRow>(&id)?.ok_or_else(gone)
 }
 
 pub fn attach_photo<S: Changes>(s: &S, r: AttachPhoto) -> Result<ItemPhotoRow> {
@@ -508,7 +470,6 @@ pub(crate) fn place_path<S: Changes>(s: &S, text: &str, made: &mut BTreeMap<Stri
                     parent_id: parent,
                     kind: if parent.is_none() { "room".into() } else { "box".into() },
                     note: String::new(),
-                    archived: false,
                     photo: None,
                     details: Default::default(),
                 };

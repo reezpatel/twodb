@@ -19,10 +19,16 @@ use std::{
     collections::{HashMap, HashSet},
     fs::{File, TryLockError},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, atomic::{AtomicBool, Ordering::SeqCst}},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering::SeqCst},
+    },
     time::{Duration, Instant},
 };
-use tokio::{sync::{Mutex as AsyncMutex, Notify, OwnedMutexGuard}, time::timeout};
+use tokio::{
+    sync::{Mutex as AsyncMutex, Notify, OwnedMutexGuard},
+    time::timeout,
+};
 use twodb_contract::{ContractInfo, Error, Id, Only, Result, SearchInfo, Synced, UserId, WorkspaceId};
 
 /// The server forgets an unfinished sign-in after 10 minutes, and ends a session after the same time.
@@ -44,6 +50,7 @@ pub struct Settings {
     pub timing: Timing,
     contracts: Vec<Contract>,
     searches: Vec<SearchInfo>,
+    migrations: Vec<(&'static str, Vec<&'static str>)>,
     for_admins: HashSet<&'static str>,
 }
 /// Others only for tests.
@@ -55,12 +62,31 @@ pub struct Timing {
 impl Settings {
     pub fn new(folder: impl Into<PathBuf>, secrets: Arc<dyn Secrets>, app_link: impl Into<String>) -> Settings {
         let timing = Timing { waits: Waits::default(), clock: system_clock() };
-        Settings { folder: folder.into(), secrets, app_link: app_link.into(), keep_files: 500_000_000, timing, contracts: vec![], searches: vec![], for_admins: HashSet::new() }
+        Settings {
+            folder: folder.into(),
+            secrets,
+            app_link: app_link.into(),
+            keep_files: 500_000_000,
+            timing,
+            contracts: vec![],
+            searches: vec![],
+            migrations: vec![],
+            for_admins: HashSet::new(),
+        }
     }
     /// Adds the tables of a plugin: `.contract::<engage_api::Contract>()`. Never leave one out later.
     pub fn contract<C: ContractInfo>(mut self) -> Settings {
         self.contracts.push((C::VERSION, C::TABLES));
         self.for_admins.extend(C::METHODS.iter().filter(|m| m.only == Some(Only::SuperAdmin)).map(|m| m.name));
+        self
+    }
+    /// Once-only SQL for a plugin's existing encrypted database, in the same order as on the server.
+    pub fn migration(mut self, plugin: &'static str, sql: &'static str) -> Settings {
+        if let Some((_, steps)) = self.migrations.iter_mut().find(|(name, _)| *name == plugin) {
+            steps.push(sql);
+        } else {
+            self.migrations.push((plugin, vec![sql]));
+        }
         self
     }
     /// Makes a table searchable with `query().search("words")`. The first start after this was added or changed takes
@@ -79,6 +105,7 @@ pub(crate) struct Shared {
     pub folder: PathBuf,
     pub secrets: Arc<dyn Secrets>,
     pub tables: Tables,
+    pub migrations: Vec<(&'static str, Vec<&'static str>)>,
     pub http: Http,
     pub timing: Timing,
     pub keep_files: u64,
@@ -175,6 +202,7 @@ impl Client {
                 folder: s.folder,
                 secrets: s.secrets,
                 tables: Tables::new(s.contracts, s.searches)?,
+                migrations: s.migrations,
                 http,
                 timing: s.timing,
                 keep_files: s.keep_files,
@@ -295,7 +323,11 @@ impl Client {
         let (verifier, state) = (secret()?, secret()?);
         let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier));
         let mut url = reqwest::Url::parse(&format!("{server}/sign-in")).map_err(Error::internal)?;
-        url.query_pairs_mut().append_pair("app", &self.0.app_link).append_pair("challenge", &challenge).append_pair("state", &state).append_pair("name", name);
+        url.query_pairs_mut()
+            .append_pair("app", &self.0.app_link)
+            .append_pair("challenge", &challenge)
+            .append_pair("state", &state)
+            .append_pair("name", name);
         if let Some(device) = lock(&self.0.homes).device(&server) {
             url.query_pairs_mut().append_pair("device", &device.to_string());
         }
@@ -364,7 +396,10 @@ impl Client {
     /// `who` has signed in. Another user whose sign-in was lost earlier still has to do it again.
     async fn renewed(&self, marked: Vec<HomeId>, who: Option<(String, UserId)>) -> Result<()> {
         let me = self.0.clone();
-        blocking(move || lock(&me.homes).end_renewing(|h| marked.contains(&h.id) || who.as_ref().is_some_and(|w| w.0 == h.server && w.1 == h.user))).await
+        blocking(move || {
+            lock(&me.homes).end_renewing(|h| marked.contains(&h.id) || who.as_ref().is_some_and(|w| w.0 == h.server && w.1 == h.user))
+        })
+        .await
     }
 
     /// Without a browser. Then call [`finish_pairing`](Self::finish_pairing) every few seconds.
@@ -397,7 +432,15 @@ impl Client {
         self.add(&p.server, user, k.workspace, k.key, k.device, one).await.map(|a| Some(a.0))
     }
 
-    async fn add(&self, server: &str, user: UserId, workspace: WorkspaceId, key: String, device: Option<Id<()>>, mut one: SigningIn) -> Result<(HomeId, SigningIn)> {
+    async fn add(
+        &self,
+        server: &str,
+        user: UserId,
+        workspace: WorkspaceId,
+        key: String,
+        device: Option<Id<()>>,
+        mut one: SigningIn,
+    ) -> Result<(HomeId, SigningIn)> {
         let home = Home::new(server, user, workspace, self.0.now());
         let id = home.id;
         // One that was not deleted completely would be deleted at the next start.
@@ -439,17 +482,22 @@ impl Client {
             let me = self.0.clone();
             let unsent = blocking(move || Ok(me.unsent(id))).await?;
             if unsent.any() {
-                return Err(Error { data: Some(json!(unsent)), ..Error::new("workspace.unsent", "Some changes were not sent yet. They would be lost.") });
+                return Err(Error {
+                    data: Some(json!(unsent)),
+                    ..Error::new("workspace.unsent", "Some changes were not sent yet. They would be lost.")
+                });
             }
         }
         let secrets = self.0.secrets.clone();
         let key = blocking(move || secrets.get(&key_name(id))).await?;
         let told = match key {
-            Some(key) => match timeout(SIGN_OUT_LIMIT, self.0.http.call(&home.server, Some(&key), "kernel.sign_out", Json::Null, &[], None)).await {
-                Ok(Ok(_)) => true,
-                Ok(Err(e)) => ["key.revoked", "key.invalid", "key.expired"].contains(&&*e.code),
-                Err(_) => false,
-            },
+            Some(key) => {
+                match timeout(SIGN_OUT_LIMIT, self.0.http.call(&home.server, Some(&key), "kernel.sign_out", Json::Null, &[], None)).await {
+                    Ok(Ok(_)) => true,
+                    Ok(Err(e)) => ["key.revoked", "key.invalid", "key.expired"].contains(&&*e.code),
+                    Err(_) => false,
+                }
+            }
             None => true,
         };
         self.0.remove(id, Removal::SignedOut, one).await?;
@@ -513,7 +561,10 @@ impl Shared {
                     return Unsent::default();
                 }
                 let key = self.secrets.get(&database_key_name(id)).ok().flatten().and_then(|k| unhex(&k));
-                let db = key.and_then(|key| Database::open(&folder, &key, &self.tables, self.timing.clock.clone()).ok());
+                let db = key.and_then(|key| {
+                    let migrations: Vec<(&str, &[&str])> = self.migrations.iter().map(|(name, steps)| (*name, steps.as_slice())).collect();
+                    Database::open(&folder, &key, &self.tables, &migrations, self.timing.clock.clone()).ok()
+                });
                 db.and_then(|db| db.0.unsent().ok())
             }
         };

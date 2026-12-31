@@ -8,7 +8,7 @@ import { formatMoney, formatQty, lowStock, millstock, pathLabel, stockUnits, tim
 import { Activity, Header, Link, Thumb } from "../common.tsx";
 
 export function DashboardPage() {
-  const { rows, scan } = useUnpack(), items = rows?.items.filter((i) => !i.archived) ?? [], locations = rows?.locations.filter((l) => !l.archived) ?? [];
+  const { rows, scan } = useUnpack(), items = rows?.items ?? [], locations = rows?.locations ?? [];
   const units = items.reduce((n, i) => n + millstock(i), 0), value = items.reduce((n, i) => n + Math.round((i.details.unit_cost_milli ?? 0) * stockUnits(i)), 0);
   const low = items.filter(lowStock), unplaced = items.filter((i) => !i.location_id), favorite = items.filter((i) => i.details.favorite);
   const recent = [...items].sort((a, b) => b.edited_at - a.edited_at).slice(0, 6), activities = (rows?.activity ?? []).slice(0, 8);

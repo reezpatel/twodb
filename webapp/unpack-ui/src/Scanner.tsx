@@ -84,8 +84,8 @@ export function Scanner({ request, close }: { request: ScanRequest; close(): voi
     const id = ++sequence.current; setEntries((old) => scanReducer(old, { type: "add", entry: { id, raw, at: Date.now(), status: "pending" } }));
     try {
       const found = await data.findCode(raw);
-      if (found.locations.length && modeRef.current === "putaway" && !targetRef.current) { const place = found.locations.find((l) => !l.archived); if (!place) throw new Error("That place is archived. Choose an active place."); setTarget(place); feedback("ok"); setEntries((old) => scanReducer(old, { type: "patch", id, patch: { status: "done", matches: found, text: `Now putting away into ${place.name}` } })); return }
-      const item = found.items.find((i) => !i.archived) ?? found.items[0];
+      if (found.locations.length && modeRef.current === "putaway" && !targetRef.current) { const place = found.locations[0]; if (!place) throw new Error("That code is not a place."); setTarget(place); feedback("ok"); setEntries((old) => scanReducer(old, { type: "patch", id, patch: { status: "done", matches: found, text: `Now putting away into ${place.name}` } })); return }
+      const item = found.items[0];
       if (item && found.items.length === 1) {
         const undo = nextScanUndo(modeRef.current, item, targetRef.current?.id ?? null);
         if (undo && "error" in undo) { feedback("warn"); setEntries((old) => scanReducer(old, { type: "patch", id, patch: { status: "done", matches: found, text: undo.error } })); return }
