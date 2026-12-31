@@ -212,12 +212,12 @@ async fn old_archived_data_is_purged_on_the_device_and_the_hub() {
             twodb_client::ScreenEdit::Update {
                 table: "unpack__location".into(),
                 key: vec![room.id.to_string()],
-                values: serde_json::from_value(serde_json::json!({"archived": true})).unwrap(),
+                values: serde_json::from_value(serde_json::json!({"archived": 1})).unwrap(),
             },
             twodb_client::ScreenEdit::Update {
                 table: "unpack__item".into(),
                 key: vec![old.id.to_string()],
-                values: serde_json::from_value(serde_json::json!({"archived": true})).unwrap(),
+                values: serde_json::from_value(serde_json::json!({"archived": 1})).unwrap(),
             },
         ])
         .unwrap();
@@ -267,14 +267,8 @@ async fn old_archived_data_is_purged_on_the_device_and_the_hub() {
         .await;
     after.change_quantity(ChangeQuantity { item: keep.id, delta_milli: 12_250, reason: "After upgrade".into() }).await.unwrap();
     let keep_id = keep.id;
-    after
-        .workspace()
-        .screen_edit(&[twodb_client::ScreenEdit::Update {
-            table: "unpack__item".into(),
-            key: vec![keep_id.to_string()],
-            values: serde_json::from_value(serde_json::json!({"quantity": 20})).unwrap(),
-        }])
-        .unwrap();
+    // The first app wrote an absolute integer quantity, not an additive delta.
+    after.workspace().edit(|tx| tx.edit(&keep_id, |row: &mut ItemRow| row.quantity = 20)).unwrap();
     let quantity_after_legacy = after.inventory(Inventory {}).await.unwrap();
     assert_eq!(quantity(quantity_after_legacy.items.iter().find(|row| row.id == keep.id).unwrap()), 20_500);
     after.sync().await;
