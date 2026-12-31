@@ -1,7 +1,8 @@
 import { dayAt } from "@twodb/app-kit";
 import { Badge, Button, ButtonGroup, Card, CardContent, Stack, Text } from "@twodb/blocks";
 import { CalendarDays } from "lucide-react";
-import type { Answer, EventRow, Invite } from "../api/engage.ts";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Answer, EventRow, Invite, Occurrence } from "../api/engage.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useQuickAction, useRead } from "../parts/data.ts";
 import { useGo } from "../parts/nav.tsx";
@@ -11,8 +12,14 @@ const WORDS: [Answer, string][] = [["Yes", "Yes"], ["Maybe", "Maybe"], ["No", "N
 /** Buttons to answer an invitation, with the answer given so far. */
 export function AnswerButtons({ event }: { event: EventRow }) {
   const { host, mine } = useEngage();
+  const client = useQueryClient();
   const now = event.guests.find((g) => mine.includes(g.person.address.toLowerCase()))?.answer;
-  const answer = useQuickAction((answer: Answer) => host.call("engage.event.answer", { id: event.id, answer, note: null }), ["calendar", "mail"], "Your answer was sent.");
+  const answer = useQuickAction(async (answer: Answer) => {
+    await host.call("engage.event.answer", { id: event.id, answer, note: null });
+    const guests = event.guests.map((guest) => mine.includes(guest.person.address.toLowerCase()) ? { ...guest, answer } : guest);
+    client.setQueriesData<EventRow>({ predicate: ({ queryKey }) => queryKey[0] === "calendar" && queryKey[1] === "engage.event.get" && (queryKey[2] as { id?: string })?.id === event.id }, (old) => old ? { ...old, guests } : old);
+    client.setQueriesData<Occurrence[]>({ predicate: ({ queryKey }) => queryKey[0] === "calendar" && queryKey[1] === "engage.event.list" }, (old) => old?.map((occurrence) => occurrence.event.id === event.id ? { ...occurrence, event: { ...occurrence.event, guests } } : occurrence));
+  }, ["calendar", "mail"], "Your answer was sent.");
   return (
     <ButtonGroup aria-label="Your answer">
       {WORDS.map(([value, label]) => (
