@@ -291,6 +291,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Check the shared React app and native host
         run: pnpm --filter @twodb/keeper-app check && pnpm --filter @twodb/keeper-app test
+      - name: Verify the APK gate
+        run: |
+          test -z "$(git ls-files apps/keeper | grep -E '\.dart$|(^|/)pubspec\.yaml$')"
+          python3 -m unittest discover -s apps/keeper/scripts -p '*_test.py' -v
       - name: Build the React/Tauri ARM64 release
         working-directory: apps/keeper
         # Actions does not expand $ANDROID_HOME inside an `env` mapping.
@@ -318,21 +322,20 @@ jobs:
           trap 'rm -f "$key" "$unsigned"' EXIT
           printf '%s' "$KEYSTORE" | base64 -d > "$key"
           tools="$ANDROID_HOME/build-tools/37.0.0"
+          llvm="$ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin"
           cp apps/keeper/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk "$unsigned"
           if "$tools/apksigner" verify "$unsigned" >/dev/null 2>&1; then
             echo "Gradle must leave the Keeper release unsigned" >&2
             exit 1
           fi
-          unzip -l "$unsigned" | grep -F 'lib/arm64-v8a/libkeeper_app.so'
-          if unzip -l "$unsigned" | grep -E 'lib/(armeabi-v7a|x86|x86_64)/libkeeper_app.so'; then
-            echo "Only the ARM64 Keeper native bridge belongs in this APK" >&2
-            exit 1
-          fi
+          python3 apps/keeper/scripts/verify-apk.py "$unsigned" \
+            --aapt "$tools/aapt" --nm "$llvm/llvm-nm" --version "${GITHUB_REF_NAME#v}"
           "$tools/zipalign" -P 16 -f 4 "$unsigned" "$out"
           "$tools/zipalign" -c -P 16 4 "$out"
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$out"
-          "$tools/apksigner" verify --verbose "$out"
-          "$tools/aapt" dump badging "$out" | grep -F "package: name='io.twodb.keeper'" | grep -F "versionName='${GITHUB_REF_NAME#v}'"
+          "$tools/apksigner" verify --verbose --print-certs "$out"
+          python3 apps/keeper/scripts/verify-apk.py "$out" \
+            --aapt "$tools/aapt" --nm "$llvm/llvm-nm" --version "${GITHUB_REF_NAME#v}"
       - uses: actions/upload-artifact@v4
         with:
           name: release-keeper

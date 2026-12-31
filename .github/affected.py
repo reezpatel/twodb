@@ -216,6 +216,11 @@ class Change:
         for a, (folder, _) in APPS.items():
             if f.startswith(folder) and not f.endswith(".md") and not f.startswith(folder + "test/"):
                 self.apps.add(a)
+        if f.startswith("crates/twodb-app/"):
+            # Tauri apps link this native host, but their Cargo workspaces are intentionally
+            # outside the server dependency graph. Never skip their APKs after a host change.
+            self.apps |= set(APPS)
+            return
         if f.startswith(IGNORED):
             return
         if f.startswith(".github/"):
