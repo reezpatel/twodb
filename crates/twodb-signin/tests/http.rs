@@ -407,6 +407,16 @@ async fn signing_in_to_the_hub() {
     assert_eq!(page.hub_token(&headers(Some(&s.url))).as_deref(), Some(&*token));
     assert_eq!(page.hub_token(&headers(Some("https://evil.org"))), None);
     assert_eq!(page.hub_token(&headers(None)), None);
+    // Only the fixed safe-read edge may use the cookie without an Origin header.
+    assert_eq!(page.browser_read_token(&headers(None)).as_deref(), Some(&*token));
+    assert_eq!(page.browser_read_token(&headers(Some(&s.url))).as_deref(), Some(&*token));
+    let without = || {
+        let mut h = header::HeaderMap::new();
+        h.insert(header::ORIGIN, s.url.parse().unwrap());
+        h
+    };
+    assert_eq!(page.hub_token(&without()), None);
+    assert_eq!(page.browser_read_token(&without()), None);
 
     // For an app, the page is no way into the hub.
     let mut other = Browser::open(&s).await;

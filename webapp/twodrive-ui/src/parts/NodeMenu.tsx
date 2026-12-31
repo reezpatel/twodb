@@ -1,6 +1,6 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, IconButton } from "@twodb/blocks";
 import { useToasts } from "@twodb/app-kit";
-import { Archive, Copy, Download, FolderInput, MoreHorizontal, Pencil, RefreshCw, Share2, Star, Trash2 } from "lucide-react";
+import { Archive, Copy, Download, FolderInput, Info, MoreHorizontal, Pencil, RefreshCw, Share2, Star, Trash2 } from "lucide-react";
 import { useDrive, useActionError } from "../context.tsx";
 import { useNodeActions } from "../hooks/actions.ts";
 import type { NodeInfo } from "../api/twodrive.ts";
@@ -8,6 +8,8 @@ import type { NodeInfo } from "../api/twodrive.ts";
 export interface MenuContext {
   selected: NodeInfo[];
   onPreview(node: NodeInfo): void;
+  /** Small screens open on tap, so details have an explicit menu action. */
+  onInspect?(node: NodeInfo): void;
   onChanged?(): void;
 }
 
@@ -25,6 +27,7 @@ export function NodeMenu({ node, context, label = `Actions for ${node.name}` }: 
     <DropdownMenu>
       <DropdownMenuTrigger asChild><IconButton label={label} size="lg" onClick={(event) => event.stopPropagation()}><MoreHorizontal /></IconButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+        {context.onInspect ? <DropdownMenuItem onSelect={() => context.onInspect!(node)}><Info />Info</DropdownMenuItem> : null}
         {!trashed ? <>
           {node.kind === "file" ? <DropdownMenuItem onSelect={() => void actions.open(node).catch(problem)}>Preview</DropdownMenuItem> : null}
           {node.kind === "file" ? <DropdownMenuItem onSelect={() => run(actions.download(node), "Download started.")}><Download />Download</DropdownMenuItem> : null}

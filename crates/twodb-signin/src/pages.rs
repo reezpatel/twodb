@@ -106,6 +106,11 @@ impl SignInPage {
     pub fn hub_token(&self, h: &HeaderMap) -> Option<String> {
         self.is_from_hub(h).then(|| self.read_cookie(HUB, h))?
     }
+    /// The same cookie for an explicitly safe HTTP read. Ordinary same-origin GET and HEAD
+    /// requests need not carry Origin; callers must not use this for mutations.
+    pub fn browser_read_token(&self, h: &HeaderMap) -> Option<String> {
+        self.read_cookie(HUB, h)
+    }
     fn callback(&self, provider: &str) -> url::Url {
         self.public.join(&format!("api/auth/callback/{provider}")).expect("a valid path")
     }

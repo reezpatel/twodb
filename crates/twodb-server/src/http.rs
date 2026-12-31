@@ -371,7 +371,12 @@ async fn plugin_browser(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<
     if r.headers().contains_key(header::ORIGIN) && !s.0.page.is_from_hub(r.headers()) {
         return fail(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Other web pages cannot use this."));
     }
-    let hub = s.0.page.hub_token(r.headers());
+    if !r.method().is_safe() && !s.0.page.is_from_hub(r.headers()) {
+        return fail(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Only the TwoDB website can change files."));
+    }
+    // Fetch GET/HEAD has no Origin, unlike RPC POST and native app requests. Only this safe,
+    // fixed file edge accepts that browser read; every mutation still needs a verified hub Origin.
+    let hub = if r.method().is_safe() { s.0.page.browser_read_token(r.headers()) } else { s.0.page.hub_token(r.headers()) };
     // Public cookies are namespaced by link id, never the workspace hub cookie. Only the public
     // grant credential crosses the edge; ambient workspace cookies are not forwarded to the plugin.
     let public_cookie = if s.0.public_cookie_secure { "__Host-twodrive-public" } else { "twodrive-public" };

@@ -1,6 +1,7 @@
 import { ApiError, rpc } from "@twodb/session";
 import { HostError, type Host, type MethodsOf, type SpaceId } from "../lib/index.ts";
 import { stream } from "./stream.ts";
+import { fileCredentials } from "./files.ts";
 
 const EVERY = 15_000;
 
@@ -14,7 +15,7 @@ async function known<T>(work: Promise<unknown>): Promise<T> {
 }
 const storageProblem = () => new HostError("offline", "The file storage cannot be reached.");
 
-/** The screens in a browser: calls with the cookie of the hub, and files straight to and from S3. `areas` are all of the app. */
+/** The screens in a browser: calls with the cookie of the hub, and ticketed streams from our file edge or S3. */
 export function webHost<M extends MethodsOf<M>, A extends string>(workspace: string, spaces: SpaceId[], areas: A[]): Host<M, A> {
   return {
     canWorkOffline: false,
@@ -44,7 +45,9 @@ export function webHost<M extends MethodsOf<M>, A extends string>(workspace: str
       a.click();
     },
     async readFile(link) {
-      const reply = await fetch(link, { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" }).catch(() => Promise.reject(storageProblem()));
+      // Ticketed TwoDrive streams are authenticated at our own HTTP edge. Never send those
+      // cookies to S3 or to another origin; the edge strips them before plugin dispatch.
+      const reply = await fetch(link, { credentials: fileCredentials(link, location.origin), cache: "no-store", referrerPolicy: "no-referrer" }).catch(() => Promise.reject(storageProblem()));
       if (!reply.ok) throw new HostError("file.not_found", "The file could not be read.");
       return reply.blob();
     },
