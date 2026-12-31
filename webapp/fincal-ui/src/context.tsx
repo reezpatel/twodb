@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { Me, Member } from "@twodb/app-kit/lib";
 import type { Overview, Who } from "./api/fincal.ts";
+import type { Period, PeriodBounds } from "./lib/period.ts";
 import type { Host } from "./host.ts";
 
 export interface FincalContext {
@@ -15,7 +16,9 @@ export interface FincalContext {
   setPerson: (user: string | null) => void;
   base: string;
   month: string;
-  setMonth: (month: string) => void;
+  period: Period;
+  range: PeriodBounds;
+  setPeriod: (period: Period) => void;
   nameOf: (id: string | null) => string;
   phone: boolean;
   offline: boolean;
@@ -35,12 +38,11 @@ export function useFincalNavigation(base: string) {
   const location = useLocation();
   const query = new URLSearchParams(location.search);
   const person = query.get("person");
-  const month = query.get("month");
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(location.search);
     if (value) next.set(key, value); else next.delete(key);
     void navigate(`${location.pathname}${next.size ? `?${next}` : ""}`, { replace: true });
   };
   const path = location.pathname.startsWith(base) ? location.pathname.slice(base.length) || "/" : location.pathname;
-  return { path, query, person, month, set, go: (suffix: string) => void navigate(`${base}${suffix}${location.search}`), relative: path };
+  return { path, query, person, set, go: (suffix: string) => void navigate(`${base}${suffix}${location.search}`), relative: path };
 }

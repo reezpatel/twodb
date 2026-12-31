@@ -54,3 +54,8 @@ export function periodBounds(period: Period, earliest?: string): PeriodBounds {
 export function periodLabel(period: Period): string {
   return PERIODS.find((item) => item.value === period)?.label ?? "Current month";
 }
+
+/** Existing month links retain their meaning; a new range replaces them. */
+export function legacyPeriod(search: string): Period | null {
+  return new URLSearchParams(search).has("period") || new URLSearchParams(search).has("month") ? null : readPeriod(search);
+}

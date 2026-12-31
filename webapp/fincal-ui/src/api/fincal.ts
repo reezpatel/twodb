@@ -757,6 +757,8 @@ export type NetWorthRow = {
 export type Overview = {
   accounts: AccountInfo[];
   categories: CategoryRow[];
+  /** First financial day known on this device; lifetime reports start here. */
+  earliest_day: string | null;
   envelopes: EnvelopeInfo[];
   preference: (PreferenceRow | null);
   setting: (SettingRow | null);

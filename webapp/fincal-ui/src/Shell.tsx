@@ -1,8 +1,9 @@
-import { ArrowLeftRight, Calculator, CircleUser, Eye, EyeOff, Goal, Landmark, LayoutDashboard, ListFilter, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards } from "lucide-react";
+import { ArrowLeftRight, Calculator, CircleUser, Eye, EyeOff, Goal, Landmark, LayoutDashboard, ListFilter, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards, CalendarRange } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Alert, Fab, IconButton, Page, Select, SidebarShell, Stack } from "@twodb/blocks";
 import { useFincal } from "./context.tsx";
+import { PERIODS } from "./lib/period.ts";
 
 const groups = [
   { id: "everyday", label: "Everyday", items: [
@@ -33,7 +34,7 @@ export function Shell({ suffix, above, notice, links, hidden, onHidden, onAdd, c
   links?: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];
   hidden: boolean; onHidden: () => void; onAdd: () => void; children: ReactNode;
 }) {
-  const { base, start, members, person, setPerson, openAccount, offline } = useFincal();
+  const { base, start, members, person, setPerson, openAccount, offline, period, setPeriod } = useFincal();
   const navigate = useNavigate();
   const first = suffix.split("/").filter(Boolean)[0] ?? "";
   const title = labels[first] ?? "This month";
@@ -54,7 +55,7 @@ export function Shell({ suffix, above, notice, links, hidden, onHidden, onAdd, c
       onSelect: (item) => item.id.startsWith("account:") ? links?.find((l) => `account:${l.id}` === item.id)?.onSelect() : item.id === "account" ? openAccount?.() : go(item.id),
     }}
     way={[{ label: "Fincal", href: base || "/", onOpen: () => go("/") }, { label: title }]}
-    actions={<IconButton label={hidden ? "Show amounts" : "Hide amounts"} onClick={onHidden}>{hidden ? <EyeOff /> : <Eye />}</IconButton>}
+    actions={<><Select aria-label="Financial period" value={period} onValueChange={(value) => setPeriod(value as typeof period)} options={PERIODS.map((item) => ({ value: item.value, label: item.label, icon: <CalendarRange /> }))} span="sm" /><IconButton label={hidden ? "Show amounts" : "Hide amounts"} onClick={onHidden}>{hidden ? <EyeOff /> : <Eye />}</IconButton></>}
   >
     <Stack gap="md">
       {above}

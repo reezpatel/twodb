@@ -2,7 +2,7 @@ import { HostProvider, ToastProvider, useAnyHost, useToasts } from "@twodb/app-k
 import type { Me } from "@twodb/app-kit/lib";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { changed, useRead } from "./parts/data.ts";
 import { FincalProvider } from "./context.tsx";
 import { Loading, Problem } from "./parts/show.tsx";
@@ -19,7 +19,8 @@ import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { Dialogs } from "./parts/Dialogs.tsx";
 import type { Host } from "./host.ts";
 import type { Who } from "./api/fincal.ts";
-import { monthToday } from "./lib/format.ts";
+import { monthBounds } from "./lib/format.ts";
+import { readPeriod, writePeriod, periodBounds, type Period } from "./lib/period.ts";
 
 export interface FincalProps {
   host: Host;
@@ -48,7 +49,18 @@ function Frame({ me, base = "", above, notice, links, phone, offline, openAccoun
   const params = new URLSearchParams(location.search);
   const person = params.get("person");
   const who: Who = person ? { Person: { user: person } } : "Household";
-  const month = params.get("month") ?? monthToday();
+  const [period, setPeriodState] = useState<Period>(() => {
+    if (params.has("month") && !params.has("period")) return "last";
+    return readPeriod(location.search);
+  });
+  const setPeriod = (value: Period) => {
+    writePeriod(value);
+    setPeriodState(value);
+    const next = new URLSearchParams(location.search);
+    next.set("period", value);
+    next.delete("month");
+    void navigate(`${location.pathname}?${next}`);
+  };
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(location.search);
     if (value) next.set(key, value); else next.delete(key);
@@ -72,14 +84,23 @@ function Frame({ me, base = "", above, notice, links, phone, offline, openAccoun
   };
   const client = queryClient;
   useEffect(() => host.onChange((areas) => { for (const area of areas) void client.invalidateQueries({ queryKey: [area] }); }), [client, host]);
+  const earliest = start.data?.earliest_day ?? undefined;
+  const range = useMemo(() => {
+    const legacy = params.get("month");
+    if (legacy && !params.has("period") && /^\d{4}-\d{2}$/.test(legacy)) {
+      const bounds = monthBounds(legacy);
+      return { ...periodBounds("last"), month: legacy, firstMonth: legacy, lastMonth: legacy, firstDay: bounds.first, lastDay: bounds.last };
+    }
+    return periodBounds(period, earliest);
+  }, [period, earliest, location.search]);
+  const month = range.month;
   if (start.error) return <Problem error={start.error} retry={() => void start.refetch()} />;
   if (!start.data || !members.data) return <Loading />;
   const names = new Map(members.data.map((p) => [p.user as string, p.name]));
   const ctx = {
     host,
     me, start: start.data, members: members.data, who, person,
-    setPerson: (user: string | null) => setParam("person", user), base, month,
-    setMonth: (value: string) => setParam("month", value === monthToday() ? null : value),
+    setPerson: (user: string | null) => setParam("person", user), base, month, period, range, setPeriod,
     nameOf: (id: string | null) => id ? names.get(id) ?? "Former member" : "Household",
     phone: !!phone, offline: !!offline, openAccount, openDialog,
   };

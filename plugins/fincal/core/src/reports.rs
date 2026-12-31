@@ -27,7 +27,15 @@ pub fn start(s: &impl Rows, _: Start) -> Result<Overview> {
     let setting = s.get(&crate::setting_id())?;
     let waiting =
         s.count(SuggestionRow::query().filter(SuggestionRow::OWNER_ID.eq(s.user()?)).filter(SuggestionRow::STATE.eq("waiting")))? as u32;
-    Ok(Overview { accounts, categories, envelopes, preference, setting, waiting })
+    let earliest_day = s
+        .all(AccountRow::query())?
+        .into_iter()
+        .map(|row| row.opened_on)
+        .chain(s.all(TransactionRow::query())?.into_iter().map(|row| row.day))
+        .chain(s.all(TradeRow::query())?.into_iter().map(|row| row.day))
+        .chain(s.all(LoanRow::query())?.into_iter().map(|row| row.balance_on))
+        .min();
+    Ok(Overview { accounts, categories, envelopes, preference, setting, waiting, earliest_day })
 }
 
 fn matches_filter(s: &impl Rows, info: &TransactionInfo, filter: &Filter) -> Result<bool> {

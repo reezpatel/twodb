@@ -19,7 +19,7 @@ export function PlanningPage({ kind }: { kind: "budgets" | "envelopes" | "goals"
   if (kind === "budgets") {
     const rows = budgets.data!;
     const total = rows.reduce((s, b) => s + b.budget.amount, 0); const spent = rows.reduce((s, b) => s + b.spent, 0);
-    return <><PageHeader title={`${monthName(month)} budgets`} description="Every budget includes spending across the household." actions={<Button onClick={() => dialog("budget")}><Plus /> New budget</Button>} />
+    return <><PageHeader title={`${monthName(month)} budgets`} description="Every budget includes spending across the household. Multi-month selections use the ending month." actions={<Button onClick={() => dialog("budget")}><Plus /> New budget</Button>} />
       {!rows.length ? <Nothing title="Give a category a limit" description="A budget answers one simple question: am I spending too much here?" action={<Button onClick={() => dialog("budget")}>New budget</Button>} /> : <><Figures><Figure label="Budgeted" value={<Money value={total} />} hint={`${rows.length} household categories`} /><Figure label="Spent" value={<Money value={spent} />} hint={total ? `${Math.round(spent / total * 100)}% across all budgets` : "No limit set"} /><Figure label="Remaining" value={<Money value={Math.max(0, total - spent)} signed />} hint="Across budgeted categories" /><Figure label="Needs attention" value={String(rows.filter((b) => b.budget.amount && b.spent >= b.budget.amount * 0.8).length)} hint="At 80% or more" /></Figures><Grid columns="up-to-2" gap="lg" className="mt-6">{rows.map((info) => <BudgetCard key={info.budget.id} info={info} onEdit={() => dialog("budget", info.budget.category_id)} />)}</Grid></>}</>;
   }
   if (kind === "envelopes") {

@@ -118,6 +118,13 @@ try {
     await pause(80);
   };
   const select = async (label, option) => {
+    const clicked = await evaluate(`(() => { const trigger = document.querySelector('[aria-label='+JSON.stringify(${JSON.stringify(label)})+']'); if (!trigger) return false; trigger.click(); return true; })()`);
+    assert.equal(clicked, true, `Open ${label} select`);
+    await waitFor("[...document.querySelectorAll('[role=option]')].some(e=>e.textContent.trim()==="+JSON.stringify(option)+")", `${option} select option`);
+    await evaluate(`[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.trim()===${JSON.stringify(option)}).click()`);
+    await pause(200);
+  };
+  const selectField = async (label, option) => {
     const clicked = await evaluate(`(() => { const label = [...document.querySelectorAll('label')].find(l => l.textContent.trim() === ${JSON.stringify(label)}); const control = label?.control || document.getElementById(label?.htmlFor); if (!control) return false; control.click(); return true; })()`);
     assert.equal(clicked, true, `Open ${label} select`);
     await waitFor("[...document.querySelectorAll('[role=option]')].some(e=>e.textContent.trim()==="+JSON.stringify(option)+")", `${option} select option`);
@@ -244,7 +251,7 @@ try {
   await open("/investments");
   await click("Add investment");
   await fill("Name", "Family gold");
-  await select("Kind", "Gold");
+  await selectField("Kind", "Gold");
   await fill("Institution", "Safe deposit");
   await click("Save");
   await waitFor("document.body.innerText.includes('Family gold')", "investment persisted");
@@ -327,6 +334,28 @@ try {
   const gutter = await evaluate("(() => { const r = document.querySelector('[data-slot=dialog-content]').getBoundingClientRect(); return { left:r.left, right:innerWidth-r.right, width:r.width, viewport:innerWidth }; })()");
   assert.ok(gutter.left >= 11.5 && gutter.right >= 11.5, `mobile dialog keeps a 12px gutter: ${JSON.stringify(gutter)}`);
   await click("Close");
+  await open("/home");
+  const periodIs = async (label) => waitFor(`document.querySelector('[aria-label="Financial period"]')?.textContent.trim() === ${JSON.stringify(label)}`, `${label} period label`);
+  await periodIs("Current month");
+  for (const option of ["Last month", "3 months", "6 months", "1 year", "5 years", "Lifetime"]) {
+    await select("Financial period", option);
+    await waitFor(`location.search.includes('period=')`, `selected ${option}`);
+    await periodIs(option);
+  }
+  await open("/transactions");
+  await periodIs("Lifetime");
+  assert.equal(await evaluate("document.querySelector('[aria-label=\"Transaction month\"]')"), null, "transactions use the global range");
+  await select("Financial period", "Current month");
+  await call("Page.reload", {}, sessionId);
+  await waitFor("document.body.innerText.includes('Fincal') && document.querySelector('[aria-label=\"Financial period\"]')", "app after reload");
+  await periodIs("Current month");
+  await select("Financial period", "6 months");
+  assert.equal(await evaluate("localStorage.getItem('fincal.period')"), "6m");
+  await call("Page.reload", {}, sessionId);
+  await waitFor("document.body.innerText.includes('Fincal') && document.querySelector('[aria-label=\"Financial period\"]')", "app after second reload");
+  await periodIs("6 months");
+  await select("Financial period", "Current month");
+  console.log("Browser: global period presets, navigation and reload persistence passed");
   console.log("Fincal real hub: account/transaction create and edit, transaction details, all responsive routes, axe checks and mobile dialog gutters passed.");
 } finally {
   socket?.close();

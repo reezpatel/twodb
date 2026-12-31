@@ -20,6 +20,8 @@ pub struct Overview {
     pub preference: Option<PreferenceRow>,
     pub setting: Option<SettingRow>,
     pub waiting: u32,
+    /// First financial day known on this device; lifetime reports start here.
+    pub earliest_day: Option<String>,
 }
 #[data]
 pub struct AccountInfo {
