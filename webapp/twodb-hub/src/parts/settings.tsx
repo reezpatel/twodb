@@ -1,25 +1,66 @@
-import { Avatar, Dialog, DialogContent, SidebarHeader, SidebarItemList, Stack, Text, useLargeViewport, type SidebarItem } from "@twodb/blocks";
+import { Dialog, DialogContent, SidebarHeader, SidebarSection, Stack, Text, useLargeViewport } from "@twodb/blocks";
 import { Boxes, Building2, KeyRound, Plug, ScrollText, Settings, User, Users } from "lucide-react";
-import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
-import { useAccount, useHereId } from "./data.ts";
+import { createContext, useContext, type ReactNode } from "react";
+import { AdminLog } from "../pages/AdminLog.tsx";
+import { AdminPlugins } from "../pages/AdminPlugins.tsx";
+import { AdminUsers } from "../pages/AdminUsers.tsx";
+import { AdminWorkspaces } from "../pages/AdminWorkspaces.tsx";
+import { AccountPage } from "../pages/AccountPage.tsx";
+import { KeysPage } from "../pages/KeysPage.tsx";
+import { MembersPage } from "../pages/MembersPage.tsx";
+import { SettingsPage } from "../pages/SettingsPage.tsx";
+import { SpacesPage } from "../pages/SpacesPage.tsx";
+import { AccountContext, useAccount, useRead } from "./data.ts";
+import { Loaded } from "./Loaded.tsx";
 
-/**
- * A large dialog with a sidenav at the left and a page at the right. On a phone the sidenav is above the page.
- * Closing it opens the page of `workspace`, where the apps are. Not "/": that opens the Workspaces dialog.
- */
-export function AppDialog({ label, title, logo, nav, workspace, children }: { label: string; title: string; logo: ReactNode; nav: ReactNode; workspace?: string; children: ReactNode }) {
+/** A page of the Settings dialog. */
+export type SettingsTab =
+  | { kind: "workspace"; page: "spaces" | "members" | "keys" | "settings" }
+  | { kind: "account" }
+  | { kind: "server"; page: ServerPage };
+
+type ServerPage = "users" | "workspaces" | "plugins" | "log";
+
+/** What an old address says to show: the last part of it, or `undefined` for the Home. `server`: it names a page of the server. */
+export function settingsTabOf(page: string | undefined, server = false): SettingsTab | undefined {
+  if (server) return serverPages.find((p) => p.page === page) ? { kind: "server", page: page as ServerPage } : undefined;
+  if (page === "spaces" || page === "members" || page === "keys" || page === "settings") return { kind: "workspace", page };
+  if (page === "account") return { kind: "account" };
+  return undefined;
+}
+
+/** The pages of the server, for super admins. */
+export const serverPages = [
+  { page: "users", label: "Users", icon: <Users /> },
+  { page: "workspaces", label: "Workspaces", icon: <Building2 /> },
+  { page: "plugins", label: "Plugins", icon: <Plug /> },
+  { page: "log", label: "Log", icon: <ScrollText /> },
+] as const;
+
+/** The label of a page, for the title of the window. */
+export function labelOf(tab: SettingsTab): string {
+  if (tab.kind === "account") return "Account";
+  if (tab.kind === "server") return serverPages.find((p) => p.page === tab.page)!.label;
+  return tab.page === "settings" ? "Workspace settings" : tab.page === "keys" ? "API keys" : tab.page[0]!.toUpperCase() + tab.page.slice(1);
+}
+
+/** Which page of the Settings dialog is open, and opening or closing it. `null`: closed. The address does not change. */
+export const SettingsContext = createContext<{ tab: SettingsTab | null; open: (tab: SettingsTab | null) => void }>({ tab: null, open: () => {} });
+export const useSettings = () => useContext(SettingsContext);
+
+/** A large dialog with a sidenav at the left and a page at the right. On a phone the sidenav is above the page. */
+export function AppDialog({ label, title, logo, nav, children }: { label: string; title: string; logo: ReactNode; nav: ReactNode; children: ReactNode }) {
   const large = useLargeViewport();
-  const navigate = useNavigate();
+  const { open } = useSettings();
   const { user } = useAccount();
   return (
-    <Dialog open onOpenChange={(next) => { if (!next) navigate(workspace ? `/w/${workspace}` : "/workspaces"); }}>
+    <Dialog open onOpenChange={(next) => { if (!next) open(null); }}>
       <DialogContent size="app" aria-describedby={undefined}>
         {/* The dialog content is a flex box; this row must take all of its width, or it shrinks to what the sidenav needs. */}
         <Stack direction={large ? "row" : "col"} fill grow className="w-full">
           <Stack direction="col" gap="sm" className={large ? "w-60 shrink-0 border-r border-outline bg-card p-3" : "shrink-0 border-b border-outline bg-card p-3"}>
             <SidebarHeader title={title} logo={logo} />
-            <nav aria-label={label} className={large ? "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" : "flex max-h-40 flex-row flex-wrap gap-1 overflow-y-auto"}>
+            <nav aria-label={label} className={large ? "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto" : "flex max-h-40 flex-row flex-wrap gap-1 overflow-y-auto"}>
               {nav}
             </nav>
             <Stack direction="row" gap="sm" align="center" className={large ? "border-t border-outline pt-3" : "hidden"}>
@@ -38,90 +79,57 @@ export function AppDialog({ label, title, logo, nav, workspace, children }: { la
   );
 }
 
-/** The pages of a workspace that the Workspaces dialog shows. */
-export const workspacePages = [
-  { path: "spaces", label: "Spaces", icon: <Boxes /> },
-  { path: "members", label: "Members", icon: <Users /> },
-  { path: "keys", label: "API keys", icon: <KeyRound /> },
-  { path: "settings", label: "Workspace settings", icon: <Settings /> },
-] as const;
-export type WorkspacePage = (typeof workspacePages)[number]["path"];
-
-/** Where the Workspaces dialog is: the open workspace, and one of its pages. */
-export interface WorkspaceTab {
-  id?: string;
-  page: WorkspacePage;
+/** The page of the dialog. The workspace's pages need the open workspace, which `AppDialog` has in its context; the others do not. */
+function Page({ tab }: { tab: SettingsTab }) {
+  if (tab.kind === "account") return <AccountPage />;
+  if (tab.kind === "server") return tab.page === "users" ? <AdminUsers /> : tab.page === "workspaces" ? <AdminWorkspaces /> : tab.page === "plugins" ? <AdminPlugins /> : <AdminLog />;
+  return tab.page === "spaces" ? <SpacesPage /> : tab.page === "members" ? <MembersPage /> : tab.page === "keys" ? <KeysPage /> : <SettingsPage />;
 }
 
-/** The address of the Workspaces dialog. Without a workspace it is the first page of the hub, which opens the one that is open. */
-export const workspacesPath = (tab: WorkspaceTab) => (tab.id ? `/workspaces/${tab.id}/${tab.page}` : "/workspaces");
+const keyOf = (tab: SettingsTab) => (tab.kind === "account" ? "account" : `${tab.kind}/${tab.page}`);
 
-/** What the address of the Workspaces dialog says. Unknown pages fall back to its settings. */
-export function workspaceTabOf(id: string | undefined, page: string | undefined): WorkspaceTab {
-  const known = workspacePages.find((p) => p.path === page);
-  return { id, page: known?.path ?? "settings" };
-}
-
-/** The pages of the server, for super admins. */
-export const serverPages = [
-  { page: "users", label: "Users", icon: <Users /> },
-  { page: "workspaces", label: "Workspaces", icon: <Building2 /> },
-  { page: "plugins", label: "Plugins", icon: <Plug /> },
-  { page: "log", label: "Log", icon: <ScrollText /> },
-] as const;
-export type ServerPage = (typeof serverPages)[number]["page"];
-
-/** Where the Settings dialog is: the account, or a page of the server. */
-export type SettingsTab = { kind: "account" } | { kind: "server"; page: ServerPage };
-export const settingsPath = (tab: SettingsTab) => (tab.kind === "account" ? "/settings/account" : `/settings/${tab.page}`);
-
-/** What the address of the Settings dialog says. Unknown or forbidden pages fall back to the account. */
-export function settingsTabOf(page: string | undefined, superAdmin: boolean): SettingsTab {
-  const known = serverPages.find((p) => p.page === page);
-  return known && superAdmin ? { kind: "server", page: known.page } : { kind: "account" };
-}
-
-/** The Workspaces dialog: one workspace at a time, the one that is open, with its pages at the left. Another one: switch workspace first. */
-export function WorkspacesDialog({ tab, children }: { tab: WorkspaceTab; children: ReactNode }) {
+/** The Settings dialog, over whatever is open: the pages of the open workspace, the account, and the server for super admins, in groups. */
+export function SettingsDialog({ tab }: { tab: SettingsTab }) {
   const account = useAccount();
-  const navigate = useNavigate();
-  const here = useHereId(account);
-  const w = account.workspaces.find((x) => x.id === tab.id);
-  // Without a workspace there are no pages to show.
-  const items: SidebarItem[] = w ? workspacePages.map((p) => ({ id: p.path, label: p.label, icon: p.icon, active: tab.page === p.path })) : [];
-  return (
-    <AppDialog
-      workspace={w?.id ?? here}
-      label={w ? w.name : "Workspaces"}
-      title={w?.name ?? "Workspaces"}
-      logo={w ? <Avatar name={w.name} shape="square" size="sm" /> : <Building2 />}
-      nav={<SidebarItemList items={items} onSelect={(item) => void navigate(workspacesPath({ id: w?.id, page: item.id as WorkspacePage }))} />}
-    >
-      {children}
-    </AppDialog>
-  );
-}
-
-/** The Settings dialog: the account, and the server for super admins. */
-export function SettingsDialog({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
-  const navigate = useNavigate();
-  const account = useAccount();
-  const { user } = account;
-  const here = useHereId(account);
-  const items: SidebarItem[] = [
-    { id: "account", label: "Account", icon: <User />, active: tab.kind === "account" },
-    ...(user.super_admin ? serverPages.map((s) => ({ id: s.page, label: s.label, icon: s.icon, active: tab.kind === "server" && tab.page === s.page })) : []),
+  const { here, me: known } = useContext(AccountContext)!;
+  // The workspace's pages need the open workspace, also beside an app, where nothing else has loaded it.
+  const me = useRead("kernel.me", {}, here, !!here);
+  const openWorkspace = known ?? me.data;
+  const { open } = useSettings();
+  const at = keyOf(tab);
+  const workspace = account.workspaces.find((w) => w.id === here);
+  const sections = [
+    ...(openWorkspace && workspace
+      ? [{
+          id: "workspace", label: workspace.name,
+          items: [
+            { id: "workspace/spaces", label: "Spaces", icon: <Boxes />, active: at === "workspace/spaces" },
+            { id: "workspace/members", label: "Members", icon: <Users />, active: at === "workspace/members" },
+            { id: "workspace/keys", label: "API keys", icon: <KeyRound />, active: at === "workspace/keys" },
+            { id: "workspace/settings", label: "Workspace settings", icon: <Settings />, active: at === "workspace/settings" },
+          ],
+        }]
+      : []),
+    { id: "you", label: "You", items: [{ id: "account", label: "Account", icon: <User />, active: at === "account" }] },
+    ...(account.user.super_admin
+      ? [{ id: "server", label: "Server", items: serverPages.map((s) => ({ id: `server/${s.page}`, label: s.label, icon: s.icon, active: at === `server/${s.page}` })) }]
+      : []),
   ];
+  // A page that cannot be shown now, such as a workspace's after leaving it, is the account.
+  const shown = sections.some((section) => section.items.some((item) => item.active)) ? tab : ({ kind: "account" } as SettingsTab);
   return (
-    <AppDialog
-      workspace={here}
-      label="Settings"
-      title="Settings"
-      logo={<Settings />}
-      nav={<SidebarItemList items={items} onSelect={(item) => void navigate(item.id === "account" ? settingsPath({ kind: "account" }) : settingsPath({ kind: "server", page: item.id as ServerPage }))} />}
-    >
-      {children}
+    <AppDialog label="Settings" title="Settings" logo={<Settings />} nav={sections.map((section) => <SidebarSection key={section.id} {...section} onSelectItem={(item) => open(tabOf(item.id, account.user.super_admin))} />)}>
+      <AccountContext.Provider value={{ account, here, me: openWorkspace }}>
+        {here && !openWorkspace ? <Loaded of={me}>{() => null}</Loaded> : null}
+        {openWorkspace || !here ? <Page tab={shown} /> : null}
+      </AccountContext.Provider>
     </AppDialog>
   );
 }
 
+/** The tab of an item of the sidenav. The server's pages are for super admins; the others get the account. */
+function tabOf(id: string, superAdmin: boolean): SettingsTab {
+  if (id === "account") return { kind: "account" };
+  const [kind, page] = id.split("/") as ["workspace" | "server", string];
+  return kind === "server" && !superAdmin ? { kind: "account" } : ({ kind, page } as SettingsTab);
+}

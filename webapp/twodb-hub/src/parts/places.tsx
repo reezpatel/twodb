@@ -1,10 +1,10 @@
-import { Bookmark, Boxes, Building2, CalendarDays, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, LayoutDashboard, Mail, MessagesSquare, Plug, Repeat, ScrollText, Server, Settings, Sparkles, SquareKanban, Users, Workflow, Zap } from "lucide-react";
+import { Bookmark, CalendarDays, CircleCheckBig, Contact, FileText, Folder, Globe2, LayoutDashboard, Mail, MessagesSquare, Repeat, Server, Sparkles, SquareKanban, Workflow, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
 import { inHub } from "./plugins.ts";
 
-/** A page in the menu. `path` follows the address of the workspace, or is a whole one for the server. */
+/** A page of an app. `path` follows the address of the workspace, or is a whole one for the server. */
 export interface Place {
   path: string;
   /** Another website of the server; it is told the workspace. */
@@ -13,13 +13,6 @@ export interface Place {
   about: string;
   icon: ReactNode;
 }
-export const home: Place = { path: "", label: "Home", about: "", icon: <House /> };
-export const inWorkspace: Place[] = [
-  { path: "/spaces", label: "Spaces", about: "Sort what is in the workspace", icon: <Boxes /> },
-  { path: "/members", label: "Members", about: "See, add and invite people", icon: <Users /> },
-  { path: "/keys", label: "API keys", about: "Access for scripts", icon: <KeyRound /> },
-  { path: "/settings", label: "Settings", about: "Name and more", icon: <Settings /> },
-];
 /** Plugins with screens, in the hub or on a website of their own. The ribbon shows all of them; the first page of each opens it. */
 export const apps: { id: string; label: string; about: string; icon: ReactNode; pages: Place[] }[] = [
   {
@@ -119,34 +112,9 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
   // Those inside the hub say themselves what they are.
   ...inHub.map(({ id, label, about, icon }) => ({ id, label, about, icon, pages: [{ path: `/${id}`, label, about, icon }] })),
 ];
-export const forAdmins: Place[] = [
-  { path: "/admin/users", label: "Users", about: "", icon: <Users /> },
-  { path: "/admin/workspaces", label: "Workspaces", about: "", icon: <Building2 /> },
-  { path: "/admin/plugins", label: "Plugins", about: "", icon: <Plug /> },
-  { path: "/admin/log", label: "Log", about: "", icon: <ScrollText /> },
-];
-
 export const placeIn = (workspace: WorkspaceId, p: Pick<Place, "path" | "site">) => (p.site ? `${p.site}?workspace=${workspace}` : `/w/${workspace}${p.path}`);
 /** Whether an address belongs to another website, so the browser has to load it. */
 export const isSite = (to: string) => apps.some((a) => a.pages.some((p) => p.site && to.split(/[/?#]/)[1] === p.site.split("/")[1]));
 export const appsOf = (plugins?: PluginInfo[]) => apps.filter((a) => plugins?.some((p) => p.id === a.id && p.enabled));
 /** Pages without a place of their own belong to the one above. */
 export const placeOf = (pathname: string) => pathname.replace(/\/jobs\/.*/, "").replace(/\/+$/, "");
-
-/** The way to a page, for the top of the screen. */
-export function wayTo(pathname: string, workspaces: { id: string; name: string }[]): { label: string; href?: string }[] {
-  const [, id, rest = ""] = pathname.match(/^\/w\/([^/]+)(\/.*)?$/) ?? [];
-  if (!id) {
-    const admin = forAdmins.find((p) => pathname.startsWith(p.path));
-    if (admin) return [{ label: "Server" }, { label: admin.label }];
-    return [{ label: pathname.startsWith("/account") ? "Account" : "Your workspaces" }];
-  }
-  const way = [{ label: workspaces.find((w) => w.id === id)?.name ?? "Workspace", href: `/w/${id}` }];
-  const place = placeOf(rest);
-  const app = apps.find((a) => a.pages.some((p) => !p.site && p.path === place));
-  if (app) way.push({ label: app.label, href: `/w/${id}${app.pages[0]!.path}` });
-  const page = (app?.pages ?? inWorkspace).find((p) => p.path === place);
-  if (page) way.push({ label: page.label, href: `/w/${id}${page.path}` });
-  // The page itself needs no link, but the list above a single connection does.
-  return way.map((w, i) => (i === way.length - 1 && placeOf(pathname) === pathname.replace(/\/+$/, "") ? { label: w.label } : w));
-}

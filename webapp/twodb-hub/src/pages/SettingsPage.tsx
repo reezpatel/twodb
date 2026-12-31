@@ -1,9 +1,9 @@
 import { Button, PageHeader, Row, Rows, Section, Switch, Text } from "@twodb/blocks";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import { call } from "../api/client.ts";
 import { useAccount, useHere, useQuickAction } from "../parts/data.ts";
+import { useSettings } from "../parts/settings.tsx";
 import { AskDialog, TextDialog } from "../parts/dialogs.tsx";
 
 export function SettingsPage() {
@@ -13,7 +13,7 @@ export function SettingsPage() {
   const setDefault = useQuickAction<void>(() => call("kernel.account.set_default_workspace", { workspace: me.workspace }));
   const [open, setOpen] = useState<"rename" | "remove" | "new">();
   const close = () => setOpen(undefined);
-  const navigate = useNavigate();
+  const settings = useSettings();
   return (
     <>
       <PageHeader
@@ -73,7 +73,7 @@ export function SettingsPage() {
           onClose={close}
           run={async () => {
             await call("kernel.account.delete_workspace", { workspace: me.workspace });
-            navigate("/");
+            settings.open(null); // back to the Home, of the workspace that opens first
           }}
           done="The workspace is deleted."
         >

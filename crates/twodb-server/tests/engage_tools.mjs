@@ -70,8 +70,8 @@ export function tools(b) {
     await type("Your name", "Root");
     await type("Setup code", SETUP);
     await press("Create account with a passkey");
-    // The first page is the Home of the first workspace: a card for every app.
-    await until("the first page", `location.pathname.startsWith("/w/") && document.body.innerText.includes("Everything in this workspace.")`);
+    // The first page is the Home of the hub: a card for every app of the first workspace.
+    await until("the first page", `location.pathname === "/" && document.body.innerText.includes("Everything in this workspace.")`);
   };
   return { ...b, pick, js, wait, same, state, keys, click, clickAt, row, listed, unlisted, frame, mail, inMail, openMail, editor, field, draft, write, say, closed, signUp, URL_START };
 }

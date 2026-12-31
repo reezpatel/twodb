@@ -1,63 +1,26 @@
-import { Boxes, Building2, KeyRound, Server, Settings, Users } from "lucide-react";
-import { useEffect } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
-import { SidebarShell } from "@twodb/blocks";
-import { useDialog } from "./DialogFrame.tsx";
-import { useAccount, useHereId } from "./data.ts";
-import { wayTo } from "./places.tsx";
-import { SettingsDialog, WorkspacesDialog, workspacePages } from "./settings.tsx";
+import { useContext, useEffect } from "react";
+import { HomePage, NoWorkspace } from "../pages/HomePage.tsx";
+import { AccountContext, useAccount, useRead } from "./data.ts";
+import { Loaded } from "./Loaded.tsx";
+import { labelOf, useSettings } from "./settings.tsx";
 
-/** The pages of a workspace, in its menu. `Settings` is the big dialog. */
-const inWorkspace = [
-  { path: "", label: "Home", icon: <Building2 /> },
-  { path: "/spaces", label: "Spaces", icon: <Boxes /> },
-  { path: "/members", label: "Members", icon: <Users /> },
-  { path: "/keys", label: "API keys", icon: <KeyRound /> },
-  { path: "/dispatch", label: "Machines", icon: <Server /> },
-];
-
-/** Around the pages of the hub itself, with their menu. Plugins bring their own. */
+/**
+ * The hub is one page: the cards of the apps in the open workspace, beside the ribbon. It has no menu of
+ * its own; everything else is in the menu of the user icon, which opens the Settings dialog over whatever is open.
+ */
 export function Frame() {
   const account = useAccount();
-  const here = useHereId(account);
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  // While one of the two dialogs is open, the way says where it is inside it.
-  const dialog = useDialog();
-  const way = wayOf(dialog, pathname, account.workspaces.map((w) => ({ id: w.id, name: w.name })));
-  const title = [...way.map((w) => w.label).reverse(), "TwoDB"].join(" · ");
+  const here = useContext(AccountContext)?.here;
+  const me = useRead("kernel.me", {}, here, !!here);
+  // The Home names the dialog's page while it is open; an app under it keeps its own title.
+  const { tab } = useSettings();
+  const title = [tab ? "Settings · " + labelOf(tab) : "Home", "TwoDB"].join(" · ");
   useEffect(() => void (document.title = title), [title]);
-
-  // The dialog shows one of the workspace's pages over it, so that page's item is the active one.
-  const shown = dialog?.kind === "workspaces" && dialog.tab.id ? `/w/${dialog.tab.id}${dialog.tab.page === "settings" ? "/settings" : `/${dialog.tab.page}`}` : dialog?.kind === "settings" ? null : pathname.replace(/\/+$/, "").replace(/\/jobs\/[^/]+$/, "");
-  const atSettings = pathname.startsWith("/settings/") || pathname.startsWith("/admin/");
-  const items = [
-    ...(here
-      ? inWorkspace.map((p) => ({ id: `/w/${here}${p.path}`, label: p.label, icon: p.icon, active: shown === `/w/${here}${p.path}` }))
-      : [{ id: "/workspaces", label: "Your workspaces", icon: <Building2 />, active: pathname.startsWith("/workspaces") }]),
-    { id: "/settings/account", label: "Settings", icon: <Settings />, active: atSettings && !dialog },
-  ];
-  const page = <Outlet context={{ account }} />;
   return (
-    <SidebarShell sidebar={{ title: "TwoDB", resizable: false, defaultWidth: 232, items, onSelect: (i) => void navigate(i.id) }} way={way.map((w) => ({ ...w, onOpen: w.href ? () => void navigate(w.href!) : undefined }))}>
-      {/* A dialog shows the page that is under it; nothing else is seen meanwhile. */}
-      {dialog?.kind === "workspaces" && dialog.tab.id ? <WorkspacesDialog tab={dialog.tab}><Outlet context={{ account }} /></WorkspacesDialog> : null}
-      {dialog?.kind === "settings" ? <SettingsDialog tab={dialog.tab}><Outlet context={{ account }} /></SettingsDialog> : null}
-      {dialog ? null : page}
-    </SidebarShell>
+    <AccountContext.Provider value={{ account, here, me: me.data }}>
+        {here && !me.data ? <Loaded of={me}>{() => null}</Loaded> : null}
+        {!here ? <NoWorkspace /> : null}
+        {me.data ? <HomePage /> : null}
+    </AccountContext.Provider>
   );
 }
-
-/** The way to a page, for the top of the screen. The dialogs are in it too. */
-function wayOf(dialog: ReturnType<typeof useDialog>, pathname: string, workspaces: { id: string; name: string }[]) {
-  if (dialog?.kind === "workspaces" && dialog.tab.id) {
-    const name = workspaces.find((w) => w.id === dialog.tab.id)?.name ?? "Workspaces";
-    return [{ label: name }, { label: workspacePages.find((p) => p.path === dialog.tab.page)?.label ?? "Settings" }];
-  }
-  if (dialog?.kind === "settings") {
-    const { tab } = dialog;
-    return [{ label: "Settings" }, { label: tab.kind === "account" ? "Account" : tab.page[0]!.toUpperCase() + tab.page.slice(1) }];
-  }
-  return wayTo(pathname, workspaces);
-}
-

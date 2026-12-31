@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState, Field, FormDialog, Input, OpenRow, OpenRows, PageHeader, Row, Rows, Section, Select, Stack, StateDot, Text, Textarea } from "@twodb/blocks";
+import { Badge, Button, EmptyState, Field, FormDialog, Input, OpenRow, OpenRows, Page, PageHeader, Row, Rows, Section, Select, Stack, StateDot, Text, Textarea } from "@twodb/blocks";
 import { useQuery } from "@tanstack/react-query";
 import { Play, Server } from "lucide-react";
 import { useState } from "react";
@@ -28,7 +28,7 @@ export function JobsPage() {
     setLast(all.length < 100);
   });
   return (
-    <>
+    <Page>
       <PageHeader
         title="Machines"
         description="Every member can run commands on every machine here, as the user that its worker runs as."
@@ -78,7 +78,7 @@ export function JobsPage() {
         </Section>
       </Stack>
       {asks ? <NewJob machines={usable} onClose={() => setAsks(false)} onStarted={open} /> : null}
-    </>
+    </Page>
   );
 }
 

@@ -121,8 +121,8 @@ export function tools(b, own = "tacktick-workspace") {
     await type("Your name", "Asha Rao");
     await type("Setup code", SETUP);
     await b.press("Create account with a passkey");
-    // The first page is the Home of the first workspace: a card for every app.
-    await b.until("the first page", `location.pathname.startsWith("/w/") && document.body.innerText.includes("Everything in this workspace.")`);
+    // The first page is the Home of the hub: a card for every app of the first workspace.
+    await b.until("the first page", `location.pathname === "/" && document.body.innerText.includes("Everything in this workspace.")`);
   };
   /** As the page itself asks the server. */
   const call = (method, params = {}) =>

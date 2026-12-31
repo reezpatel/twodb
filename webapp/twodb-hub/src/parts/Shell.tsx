@@ -5,15 +5,15 @@ import {
 } from "@twodb/blocks";
 import { ConfirmItIsYou } from "@twodb/session";
 import { Building2, House, LogOut, Shield, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { auth, codeOf, messageOf } from "../api/client.ts";
 import type { AccountInfo, MeInfo } from "../api/kernel.ts";
-import { useAccount, useHereId, useQuickAction, useRead } from "./data.ts";
+import { AccountContext, useAccount, useChosenWorkspace, useQuickAction, useRead } from "./data.ts";
 import { Loaded } from "./Loaded.tsx";
 import { endNotifications } from "./notifications.ts";
 import { appsOf, isSite, placeIn, placeOf } from "./places.tsx";
-import { serverPages, settingsPath, workspacesPath } from "./settings.tsx";
+import { serverPages, SettingsDialog, SettingsContext, type SettingsTab } from "./settings.tsx";
 
 /** A smaller icon with a thinner stroke, for entries that lead somewhere rather than act: lighter than the ones beside them. */
 function Light({ children }: { children: ReactNode }) {
@@ -40,10 +40,24 @@ export function Shell() {
 
 function Ribbon({ account }: { account: AccountInfo }) {
   const { user, workspaces } = account;
-  const here = useHereId(account);
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  // The open workspace: the one in the address, else the one chosen in the menu, else the one that opens first.
+  const [chosen, choose] = useChosenWorkspace(user.id, workspaces);
+  const asked = pathname.match(/^\/w\/([^/]+)/)?.[1];
+  // The chosen one counts only while it is still one of this account's, such as after leaving it.
+  const here = workspaces.find((w) => w.id === asked)?.id ?? workspaces.find((w) => w.id === chosen)?.id ?? workspaces.find((w) => w.is_default)?.id ?? workspaces[0]?.id;
   const navigate = useNavigate();
   const client = useQueryClient();
+  // Which page of the Settings dialog is open, or none. It is not the address: closing the dialog is what was open, and back goes to what was before it.
+  const [tab, setTab] = useState<SettingsTab | null>(null);
+  // An old address (`/settings/…`, `/w/<id>/<page>`) comes with its page in the router state: it opens the dialog once, and the state is dropped, so that closing it stays closed. The server's pages are for super admins; the others get the account.
+  const fromAddress = (state as { page?: SettingsTab } | null)?.page;
+  useEffect(() => {
+    if (!fromAddress) return;
+    setTab(fromAddress.kind === "server" && !user.super_admin ? { kind: "account" } : fromAddress);
+    void navigate(".", { replace: true, state: null });
+  }, [fromAddress, user.super_admin, navigate]);
+  const settings = { tab, open: setTab };
   const plugins = useRead("kernel.plugins", {}, here, !!here);
   const leave = useQuickAction(async () => {
     await auth("leave", {});
@@ -59,20 +73,22 @@ function Ribbon({ account }: { account: AccountInfo }) {
         return { id: a.id, label: a.label, icon: a.icon, href, active, onOpen: isSite(href) ? undefined : () => void navigate(href) };
       })
     : [];
-  // The ribbon's first icon: the hub, on the workspace that is open.
-  const homePage = "/workspaces";
-  // The same page in the other workspace. What is below it, such as one connection, is only in this one.
+  // The ribbon's first icon: the Home of the hub, the cards of the workspace that is open.
+  const homePage = "/";
+  // The same in the other workspace: the Home stays where it is and shows the other apps; an app that is open opens there. What is below it, such as one connection, is only in this one.
   const switchTo = (w: string) => {
+    // Which workspace is open stays chosen for the pages of the hub.
+    choose(w);
+    if (!pathname.startsWith("/w/")) return;
     const app = apps.find((a) => a.active);
     if (app) navigate(`/w/${w}/${app.id}`);
-    else if (pathname.startsWith("/w/")) navigate(placeOf(pathname).replace(/^\/w\/[^/]+/, `/w/${w}`));
-    else navigate(`/w/${w}`);
+    else navigate(placeOf(pathname).replace(/^\/w\/[^/]+/, `/w/${w}`));
   };
   return (
     <>
       <RibbonShell
         label="Apps"
-        items={[{ id: "home", label: "Your workspaces", icon: <House />, href: homePage, active: !apps.some((a) => a.active), onOpen: () => void navigate(homePage) }, ...apps]}
+        items={[{ id: "home", label: "Home", icon: <House />, href: homePage, active: !apps.some((a) => a.active), onOpen: () => void navigate(homePage) }, ...apps]}
         end={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -102,11 +118,13 @@ function Ribbon({ account }: { account: AccountInfo }) {
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
-              <DropdownMenuItem onSelect={() => void navigate(workspacesPath({ id: here, page: "settings" }))}>
-                <Building2 /> Your workspaces
+              <DropdownMenuItem onSelect={() => settings.open({ kind: "workspace", page: "settings" })}>
+                <Light>
+                  <Building2 />
+                </Light>
+                Workspace settings
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void navigate(settingsPath({ kind: "account" }))}>
+              <DropdownMenuItem onSelect={() => settings.open({ kind: "account" })}>
                 <Light>
                   <UserRound />
                 </Light>
@@ -122,7 +140,7 @@ function Ribbon({ account }: { account: AccountInfo }) {
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     {serverPages.map((p) => (
-                      <DropdownMenuItem key={p.page} onSelect={() => void navigate(settingsPath({ kind: "server", page: p.page }))}>
+                      <DropdownMenuItem key={p.page} onSelect={() => settings.open({ kind: "server", page: p.page })}>
                         {p.icon}
                         {p.label}
                       </DropdownMenuItem>
@@ -144,7 +162,13 @@ function Ribbon({ account }: { account: AccountInfo }) {
             The apps could not be loaded. {messageOf(plugins.error)}
           </Alert>
         ) : null}
-        <Outlet context={{ account }} />
+        <AccountContext.Provider value={{ account, here }}>
+          <SettingsContext.Provider value={settings}>
+            <Outlet context={{ account }} />
+            {/* The Settings dialog is over whatever is open: the Home or an app. */}
+            {tab ? <SettingsDialog tab={tab} /> : null}
+          </SettingsContext.Provider>
+        </AccountContext.Provider>
       </RibbonShell>
       <ConfirmItIsYou user={user.id} onAnotherWay={() => navigate("/sign-in?back=" + encodeURIComponent(pathname))} />
     </>
@@ -174,15 +198,5 @@ export function OpenWorkspace({ alone, children }: { alone?: boolean; children: 
 export function Workspace() {
   const account = useAccount();
   // The key starts each page anew, so nothing typed goes to another workspace.
-  return <OpenWorkspace>{(me) => <Outlet key={me.workspace} context={{ account, me }} />}</OpenWorkspace>;
-}
-
-/** The server checks it again; this only avoids pages full of errors. `to`: where the others go. */
-export function AdminOnly({ to = "/" }: { to?: string }) {
-  const account = useAccount();
-  const { page } = useParams();
-  const { pathname } = useLocation();
-  // The old addresses `/admin/<page>` lead to the same page in Settings.
-  if (pathname.startsWith("/admin/")) return <Navigate to={`/settings/${page ?? "users"}`} replace />;
-  return account.user.super_admin ? <Outlet context={{ account }} /> : <Navigate to={to} replace />;
+  return <OpenWorkspace>{(me) => <AccountContext.Provider value={{ account, me }}><Outlet key={me.workspace} context={{ account, me }} /></AccountContext.Provider>}</OpenWorkspace>;
 }
