@@ -341,8 +341,8 @@ impl Schema {
         let ok = |s: &str| {
             s.starts_with(|c: char| c.is_ascii_lowercase()) && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         };
-        if self.tables.len() > 127 {
-            return err("more than 127 tables".into());
+        if self.tables.len() > 255 {
+            return err("more than 255 tables".into());
         }
         for (i, t) in self.tables.iter().enumerate() {
             let n = &t.name;
@@ -455,5 +455,17 @@ impl Schema {
             c.execute_batch(&triggers(self, i))?;
         }
         Ok(changed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_schema_uses_all_eight_table_bits() {
+        let schema = |n| (0..n).fold(Schema::new(), |s, i| s.table(Table::new(&format!("table_{i}"), &["id"])));
+        schema(255).validate().unwrap();
+        assert_eq!(schema(256).validate().unwrap_err().to_string(), "schema: more than 255 tables");
     }
 }

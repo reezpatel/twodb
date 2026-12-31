@@ -40,7 +40,7 @@ impl App {
     pub fn read(description: &[u8], s: &Schema, paused: &HashSet<String>) -> Result<App> {
         let mut r = Reader(description);
         let count = r.uint()?;
-        if count > 127 {
+        if count > 255 {
             return Err(Error::Protocol("too many tables"));
         }
         let mut tables: Vec<AppTable> = vec![];
