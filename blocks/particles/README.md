@@ -19,6 +19,9 @@ Open them in the docs: `pnpm blocks`, then <http://localhost:5174/#tworouter>. E
 | `kinetic` | `webapp/kinetic-ui`: projects that are each linked to a space, with folders and workflows in one list, the editor with every kind of trigger and step, runs, approvals and credentials. Detached while the look is refined |
 | `twodrive` | `webapp/twodrive-ui`: personal and shared drives, browsing, uploads, previews, sharing, public links, archives, trash, storage and approved host mounts. Detached while the look is refined |
 | `cord` | `webapp/cord-ui`: direct and group chats, threads, voice messages, files, calls, people, search and settings. Detached while the look is refined |
+| `membrain` | `webapp/membrain-ui`: private Nora messenger, thinking inspector, background Niris, Glance interactive surfaces, and settings. Detached while the look is refined |
+
+Open Membrain at <http://localhost:5174/#membrain>, or a state directly, such as <http://localhost:5174/#membrain?show=thinking.t-m5> or <http://localhost:5174/#membrain/glance/sprint-triage>. Unlike the current plugin, Membrain uses one collapsible sidebar (with Nora, active Niris, and pinned Glance surfaces) instead of a second vertical rail beside the hub ribbon, plus a Glance card gallery and push side drawer beside Nora. No production Membrain code is changed by this particle.
 
 Open TwoDrive at <http://localhost:5174/#twodrive>, or a state directly, such as <http://localhost:5174/#twodrive/d/personal/f/projects?dialog=share&item=atlas-brand>. Its screens cover the main file-management flows, administration, public links and loading, empty, failed and offline states. No production TwoDrive code is changed by this particle.
 

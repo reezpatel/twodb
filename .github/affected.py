@@ -20,7 +20,10 @@ APPS = {
     "twodrive": ("apps/twodrive/", ["twodrive-api", "twodb-client", "twodb-contract"]),
     "unpack": ("apps/unpack/", ["unpack-client"]),
     "keeper": ("apps/keeper/", ["keeper-client", "twodb-client", "twodb-contract"]),
+    "engage": ("apps/engage-android/", ["engage-client", "twodb-client", "twodb-contract", "twodb-mobile"]),
+    "membrain": ("apps/membrain/", ["membrain-api", "twodb-client", "twodb-contract"]),
 }
+NATIVE_ANDROID = {a for a, (folder, _) in APPS.items() if os.path.exists(f"{ROOT}/{folder}settings.gradle.kts")}
 # Tests that look at files of others: the start of the file, and the package.
 LOOKS_AT = [(".env.sample", SERVER)]
 USES_WEB = {"twodb-agent": "@twodb/agent-chat"}  # Its test runs the code of this package.
@@ -220,6 +223,18 @@ class Change:
             # Tauri apps link this native host, but their Cargo workspaces are intentionally
             # outside the server dependency graph. Never skip their APKs after a host change.
             self.apps |= set(APPS)
+            return
+        if f.startswith("apps/android-kit/"):
+            # Native Kotlin/Compose apps include this shared Gradle module and its bridge sources.
+            self.apps |= NATIVE_ANDROID
+            return
+        if f == "logos/twodrive.png":
+            # The checked-in Tauri and Android launcher assets are generated from this source.
+            self.apps.add("twodrive")
+            return
+        if f == "logos/membrain.png":
+            # The checked-in Tauri and Android launcher assets are generated from this source.
+            self.apps.add("membrain")
             return
         if f.startswith(IGNORED):
             return

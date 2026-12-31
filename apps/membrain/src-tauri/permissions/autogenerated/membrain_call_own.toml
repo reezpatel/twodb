@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-membrain-call-own"
+description = "Enables the membrain_call_own command without any pre-configured scope."
+commands.allow = ["membrain_call_own"]
+
+[[permission]]
+identifier = "deny-membrain-call-own"
+description = "Denies the membrain_call_own command without any pre-configured scope."
+commands.deny = ["membrain_call_own"]

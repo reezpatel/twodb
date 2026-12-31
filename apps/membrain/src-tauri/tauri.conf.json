@@ -1,0 +1,41 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Membrain",
+  "version": "0.1.0",
+  "identifier": "io.twodb.membrain",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5186",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Membrain",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 360,
+        "minHeight": 500,
+        "dragDropEnabled": false,
+        "backgroundThrottling": "disabled"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src ipc: http://ipc.localhost https:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "Productivity",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png"]
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": { "schemes": ["twodb-membrain"] },
+      "mobile": [{ "scheme": ["twodb-membrain"], "appLink": false }]
+    }
+  }
+}

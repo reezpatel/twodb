@@ -39,7 +39,13 @@ pub struct Window {
 
 impl Window {
     pub fn new(kind: Kind, menu: &'static [(&'static str, &'static [Entry])]) -> Self {
-        Self { kind, menu, commands: None, #[cfg(target_os = "android")] android: None }
+        Self {
+            kind,
+            menu,
+            commands: None,
+            #[cfg(target_os = "android")]
+            android: None,
+        }
     }
 }
 
@@ -185,16 +191,11 @@ impl Window {
         if let Some(commands) = commands {
             let own = commands();
             builder = builder.invoke_handler(move |invoke| {
-                let custom = matches!(
-                    invoke.message.command(),
-                    "twodrive_read"
-                        | "twodrive_save"
-                        | "twodrive_upload_start"
-                        | "twodrive_upload_chunk"
-                        | "twodrive_upload_finish"
-                        | "twodrive_upload_cancel"
-                );
-                if custom { own(invoke) } else { common(invoke) }
+                if crate::commands::COMMANDS.contains(&invoke.message.command()) {
+                    common(invoke)
+                } else {
+                    own(invoke)
+                }
             });
         } else {
             builder = builder.invoke_handler(common);

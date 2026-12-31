@@ -8,6 +8,7 @@ packages:
   - "apps/twodrive"
   - "apps/unpack"
   - "apps/keeper"
+  - "apps/membrain"
 onlyBuiltDependencies:
   - esbuild
 strictDepBuilds: false

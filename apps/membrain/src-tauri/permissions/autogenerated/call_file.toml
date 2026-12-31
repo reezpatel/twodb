@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-call-file"
+description = "Enables the call_file command without any pre-configured scope."
+commands.allow = ["call_file"]
+
+[[permission]]
+identifier = "deny-call-file"
+description = "Denies the call_file command without any pre-configured scope."
+commands.deny = ["call_file"]

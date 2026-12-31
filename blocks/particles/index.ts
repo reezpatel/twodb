@@ -17,6 +17,7 @@ import { folio } from "./folio";
 import { kinetic } from "./kinetic";
 import { twoDrive } from "./twodrive";
 import { cord } from "./cord";
+import { membrain } from "./membrain";
 
 export type { Particle, ParticleScreen } from "./particle";
-export const particles: Particle[] = [twoRouter, decode, publish, keeper, unpack, fincal, layers, tacktick, hub, folio, engage, kinetic, twoDrive, cord];
+export const particles: Particle[] = [twoRouter, decode, publish, keeper, unpack, fincal, layers, tacktick, hub, folio, engage, kinetic, twoDrive, cord, membrain];

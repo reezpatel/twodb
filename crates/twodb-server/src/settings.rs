@@ -6,7 +6,7 @@ use twodb_kernel::{FileLimits, MasterKey};
 use twodb_signin::Provider;
 
 /// Where the browser returns to after signing in, unless `TWODB_APPS` says something else.
-const APP: &str = "twodb://signed-in,twodb-decode://signed-in,twodb-fincal://signed-in,twodb-twodrive://signed-in,unpack://signed-in,twodb-engage://signed-in,twodb-cord://signed-in,keeper://signed-in";
+const APP: &str = "twodb://signed-in,twodb-decode://signed-in,twodb-fincal://signed-in,twodb-twodrive://signed-in,unpack://signed-in,twodb-engage://signed-in,twodb-cord://signed-in,keeper://signed-in,twodb-membrain://signed-in";
 
 pub struct Settings {
     pub folder: PathBuf,
@@ -160,7 +160,7 @@ mod tests {
             .unwrap_or_else(|e| panic!("{e:?}"))
             .apps
         };
-        let usual = ["twodb://signed-in", "twodb-decode://signed-in", "twodb-fincal://signed-in", "twodb-twodrive://signed-in", "unpack://signed-in", "twodb-engage://signed-in", "twodb-cord://signed-in", "keeper://signed-in"];
+        let usual = ["twodb://signed-in", "twodb-decode://signed-in", "twodb-fincal://signed-in", "twodb-twodrive://signed-in", "unpack://signed-in", "twodb-engage://signed-in", "twodb-cord://signed-in", "keeper://signed-in", "twodb-membrain://signed-in"];
         assert_eq!(read(None), usual);
         assert_eq!(read(Some(" ")), usual, "an empty line is as none");
         assert_eq!(read(Some("one://signed-in, two://signed-in")), ["one://signed-in", "two://signed-in"], "instead of ours");

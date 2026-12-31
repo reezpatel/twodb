@@ -1,0 +1,8 @@
+@import "@twodb/blocks/styles.css";
+@source ".";
+@source "../../webapp/membrain-ui/src";
+@source "../../webapp/agent-chat/src";
+@source "../../webapp/decode-ui/src";
+
+html, body, #root { height: 100%; }
+body { margin: 0; overscroll-behavior: none; }

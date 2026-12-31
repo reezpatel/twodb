@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-membrain-stream-stop"
+description = "Enables the membrain_stream_stop command without any pre-configured scope."
+commands.allow = ["membrain_stream_stop"]
+
+[[permission]]
+identifier = "deny-membrain-stream-stop"
+description = "Denies the membrain_stream_stop command without any pre-configured scope."
+commands.deny = ["membrain_stream_stop"]
