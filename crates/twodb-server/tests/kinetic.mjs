@@ -109,6 +109,12 @@ await browser(async (b) => {
   await until("the newest run", `/\\/runs\\/\\w+$/.test(location.pathname)`);
   await press("Approvals", "aside button");
   await see("Is 42 fine?");
+  // Approvals are of no project: a new workflow goes where the user was before.
+  await keys("c");
+  await until("the last place", `document.querySelector("[role=dialog]")?.innerText.includes("In Support / Mail")`);
+  same("no question about the project", await run(`!!byName("[role=combobox]", "Project")`), false);
+  await keys("Escape");
+  await until("the dialog closing", `!document.querySelector("[role=dialog]")`);
   await press("Add a note");
   await fill("Note", "Go ahead");
   await look("kinetic-approvals");

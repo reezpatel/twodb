@@ -2,7 +2,7 @@ import { HostProvider, KeysHelp, messageOf, useFirstKey, useKeys, useToasts, typ
 import { Alert, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IconButton, Page, SidebarShell, Text, useLargeViewport, type BreadcrumbItem } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheckBig, Ellipsis, FolderKanban, History, KeyRound, Plus, Workflow } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useParams } from "react-router";
 import type { Overview, ProjectInfo } from "./api/kinetic.ts";
 import type { Area, Host } from "./host.ts";
@@ -110,8 +110,12 @@ function Frame({ host }: Pick<KineticProps, "host">) {
 
   const { page, workflow, info, folder, project } = placeOf(pathname, start.data);
   useEffect(() => setName(undefined), [workflow]);
-  const here = { project: project?.id, folder };
-  const add = () => setDialog(start.data?.projects.length ? { add: here } : "new project");
+  // Runs, approvals and credentials belong to no project. A new workflow then goes where the user was before.
+  const last = useRef<{ project?: string; folder?: string | null }>({});
+  useEffect(() => {
+    if (project) last.current = { project: project.id, folder };
+  }, [project, folder]);
+  const add = () => setDialog(start.data?.projects.length ? { add: project ? { project: project.id, folder } : last.current } : "new project");
   useKeys({ c: () => (start.data ? add() : false), "g p": () => go("/"), "g r": () => go("/runs"), "g a": () => go("/approvals"), z: runLast, "?": () => setHelp(true) });
   useFirstKey();
 
