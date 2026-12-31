@@ -31,9 +31,9 @@ export function WorkspacePage() {
   return <SettingsPage />;
 }
 
-/** The first page after signing in: the open workspace's settings, or the list when there is none. */
+/** The first page after signing in: the Home of the workspace that opens first, or the list when there is none. */
 export function First() {
   const here = useHereId(useAccount());
-  return <Navigate to={here ? `/workspaces/${here}/settings` : "/workspaces"} replace />;
+  return <Navigate to={here ? `/w/${here}` : "/workspaces"} replace />;
 }
 

@@ -1,4 +1,4 @@
-import { Building2, Settings } from "lucide-react";
+import { Boxes, Building2, KeyRound, Server, Settings, Users } from "lucide-react";
 import { useEffect } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { SidebarShell } from "@twodb/blocks";
@@ -7,7 +7,16 @@ import { useAccount, useHereId } from "./data.ts";
 import { wayTo } from "./places.tsx";
 import { SettingsDialog, WorkspacesDialog, workspacePages } from "./settings.tsx";
 
-/** Around the pages of the hub itself, with their menu. Plugins bring their own. The menu has two: Your workspaces and Settings. */
+/** The pages of a workspace, in its menu. `Settings` is the big dialog. */
+const inWorkspace = [
+  { path: "", label: "Home", icon: <Building2 /> },
+  { path: "/spaces", label: "Spaces", icon: <Boxes /> },
+  { path: "/members", label: "Members", icon: <Users /> },
+  { path: "/keys", label: "API keys", icon: <KeyRound /> },
+  { path: "/dispatch", label: "Machines", icon: <Server /> },
+];
+
+/** Around the pages of the hub itself, with their menu. Plugins bring their own. */
 export function Frame() {
   const account = useAccount();
   const here = useHereId(account);
@@ -19,11 +28,14 @@ export function Frame() {
   const title = [...way.map((w) => w.label).reverse(), "TwoDB"].join(" · ");
   useEffect(() => void (document.title = title), [title]);
 
-  const atWorkspaces = pathname === "/workspaces" || pathname.startsWith("/workspaces/");
+  // The dialog shows one of the workspace's pages over it, so that page's item is the active one.
+  const shown = dialog?.kind === "workspaces" && dialog.tab.id ? `/w/${dialog.tab.id}${dialog.tab.page === "settings" ? "/settings" : `/${dialog.tab.page}`}` : dialog?.kind === "settings" ? null : pathname.replace(/\/+$/, "").replace(/\/jobs\/[^/]+$/, "");
   const atSettings = pathname.startsWith("/settings/") || pathname.startsWith("/admin/");
   const items = [
-    { id: here ? `/workspaces/${here}/settings` : "/workspaces", label: "Your workspaces", icon: <Building2 />, active: atWorkspaces },
-    { id: "/settings/account", label: "Settings", icon: <Settings />, active: atSettings },
+    ...(here
+      ? inWorkspace.map((p) => ({ id: `/w/${here}${p.path}`, label: p.label, icon: p.icon, active: shown === `/w/${here}${p.path}` }))
+      : [{ id: "/workspaces", label: "Your workspaces", icon: <Building2 />, active: pathname.startsWith("/workspaces") }]),
+    { id: "/settings/account", label: "Settings", icon: <Settings />, active: atSettings && !dialog },
   ];
   const page = <Outlet context={{ account }} />;
   return (
@@ -31,7 +43,7 @@ export function Frame() {
       {/* A dialog shows the page that is under it; nothing else is seen meanwhile. */}
       {dialog?.kind === "workspaces" && dialog.tab.id ? <WorkspacesDialog tab={dialog.tab}><Outlet context={{ account }} /></WorkspacesDialog> : null}
       {dialog?.kind === "settings" ? <SettingsDialog tab={dialog.tab}><Outlet context={{ account }} /></SettingsDialog> : null}
-      {page}
+      {dialog ? null : page}
     </SidebarShell>
   );
 }
@@ -48,5 +60,4 @@ function wayOf(dialog: ReturnType<typeof useDialog>, pathname: string, workspace
   }
   return wayTo(pathname, workspaces);
 }
-
 

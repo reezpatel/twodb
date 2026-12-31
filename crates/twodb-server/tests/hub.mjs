@@ -7,11 +7,23 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   // The user icon at the bottom of the ribbon opens workspaces and settings in one menu.
   const user = `${JSON.stringify("Root <b>x</b> · workspaces and settings")}`;
   const userButton = "[data-slot=ribbon-shell] nav button";
-  /** Closes the open dialog. It leads to the page of the workspace, where the apps are. */
+  /** Closes the open dialog. It leads to the Home of the workspace it is about, where the apps are. */
   const closeDialog = async () => {
     await until("a close button", `!!document.querySelector('[data-slot=dialog-close-x]')`);
     await run(`document.querySelector('[data-slot=dialog-close-x]').click()`);
-    await until("the dialog closing", `!document.querySelector("[role=dialog]") && location.pathname.startsWith("/w/")`);
+    await until("the dialog closing", `!document.querySelector('[role=dialog]') && location.pathname.startsWith("/w/")`);
+  };
+  /** The Workspaces dialog of the open workspace, from the menu of the user icon. */
+  const userMenu = () => `(() => { const b = named(${JSON.stringify("[data-slot=ribbon-shell] nav button")}, ${user}); if (!b) return false; b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 })); return true; })()`;
+  const openWorkspacesBen = async (name) => {
+    await press("Ben · workspaces and settings", "[data-slot=ribbon-shell] nav button");
+    await press("Your workspaces", menu);
+    await until(`the dialog of ${name}`, `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(name)})`);
+  };
+  const openWorkspaces = async (name) => {
+    await press("Root <b>x</b> · workspaces and settings", "[data-slot=ribbon-shell] nav button");
+    await press("Your workspaces", menu);
+    await until(`the dialog of ${name}`, `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(name)})`);
   };
   const menu = "[role=menuitem]";
   const radio = "[role=menuitemradio]";
@@ -26,9 +38,9 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await type("Setup code", SETUP);
   await press("Create account with a passkey");
   await see("Root <b>x</b>"); // not read as HTML
-  // The first page is the Workspaces dialog on the open workspace, at its settings.
+  // The first page is the Home of the workspace that opens first: a card for every app.
   const mine = "Root <b>x</b>'s workspace";
-  await until("the Workspaces dialog", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(mine)})`);
+  await until("the Home of the first workspace", `location.pathname.startsWith("/w/") && document.body.innerText.includes("Everything in this workspace.")`);
   const workspace = await run("location.pathname.split('/')[2]");
   if (!workspace) throw new Error("the first page is not a workspace");
   await until("the menu", `(() => { const m = document.querySelector("aside"); return !m.inert && m.getBoundingClientRect().width > 200 && getComputedStyle(m).opacity === "1"; })()`);
@@ -36,17 +48,18 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
 
   // Escape and the cross close it, and then nothing covers the apps.
   for (const close of [() => key("Escape"), closeDialog]) {
+    await openWorkspaces(mine);
     await close();
     await at(`/w/${workspace}`);
-    await until("the dialog closing", `!document.querySelector("[role=dialog]")`);
     await until("the apps in reach", `(() => { const a = document.querySelector("[data-slot=ribbon-shell] nav a"); const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`);
-    await press("Your workspaces", "aside button");
-    await at(`/workspaces/${workspace}/settings`);
   }
 
-  // Spaces, in the dialog.
+  // Spaces, in the Workspaces dialog.
+  await openWorkspaces(mine);
+  await at(`/workspaces/${workspace}/settings`);
   await press("Spaces", dialogNav);
   await at(`/workspaces/${workspace}/spaces`);
+
   await press("New space");
   await type("Name", "Garden");
   await press("Create");
@@ -230,33 +243,26 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Allow");
   await see("The device is signed in.");
   await picture("account");
-  // A new workspace, from the settings of the open one. Closing the dialog lands there.
+  // A new workspace, from the settings of the open one, in the Workspaces dialog.
   await closeDialog();
   await at(`/w/${workspace}`);
-  await press("Your workspaces", "aside button");
-  await until("the Workspaces dialog again", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === ${JSON.stringify(mine)})`);
+  await openWorkspaces(mine);
+  await at(`/workspaces/${workspace}/settings`);
   await press("New workspace");
   await type("Name", "Family");
-  await run(`new Promise((r) => setTimeout(r, 300))`);
-  const before = await run(`JSON.stringify({ dialogs: document.querySelectorAll('[role=dialog]').length, inputs: [...document.querySelectorAll('[role=dialog] input')].map((i) => i.value), creates: [...document.querySelectorAll('[role=dialog] button')].filter((b) => b.textContent.trim() === 'Create').map((b) => b.disabled) })`);
   await press("Create");
-  await run(`new Promise((r) => setTimeout(r, 1200))`);
-  const after = await run(`JSON.stringify({ toasts: [...document.querySelectorAll('[data-slot=toast], [data-slot=toaster] li, [role=status]')].map((t) => t.textContent.trim()).slice(0, 4), dialogs: document.querySelectorAll('[role=dialog]').length, title: document.querySelector('[role=dialog] [data-slot=dialog-title]')?.textContent })`);
-  // The dialog covers the ribbon; closing it lands on the open workspace's page, without a dialog.
-  await open(`/w/${workspace}`);
-  await until("Family known", `document.body.innerText.includes("Family")`, ).catch(() => {});
-  await press("Root <b>x</b> · workspaces and settings", userButton);
-  await run(`new Promise((r) => setTimeout(r, 500))`);
-  const menuItems = await run(`[...document.querySelectorAll('[role=menu] [role=menuitemradio], [role=menu] [role=menuitem]')].map((i) => i.textContent.trim()).join(' | ')`);
-  if (!menuItems.includes("Family")) throw new Error("Family is not in the menu: " + menuItems);
+  await see("The workspace was created.");
+  // The dialog covers the ribbon; closing it lands on the Home of the open workspace, without a dialog.
+  await closeDialog();
+  await at(`/w/${workspace}`);
+  await until("Family in the menu", `${find} (() => { ${userMenu()}; return !!named(${JSON.stringify(radio)}, "Family"); })()`);
   await press("Family", radio);
   await until("Family's Home", `location.pathname.startsWith("/w/") && location.pathname !== ${JSON.stringify(`/w/${workspace}`)} && document.body.innerText.includes("Everything in this workspace.")`);
   const family = await run("location.pathname.split('/')[2]");
   if (!family || family === workspace) throw new Error("Family was not opened: " + family);
   // Its settings, in the dialog: the default workspace, and the name.
-  await press("Your workspaces", "aside button");
+  await openWorkspaces("Family");
   await at(`/workspaces/${family}/settings`);
-  await until("Family's dialog", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Family")`);
   await press("Default workspace", "[role=switch]");
   await until("the new default", `document.querySelector('[role=switch][aria-label="Default workspace"]').getAttribute("aria-checked") === "true"`);
   await press("Rename");
@@ -347,10 +353,13 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await type("Your name", "Ben");
   await press("Create account with a passkey");
   await see("Ben's workspace");
-  // Ben's own workspace opens first. Family is reached by switching to it, then its dialog.
-  await until("Ben's dialog", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Ben's workspace")`);
-  await open(`/workspaces/${family}/settings`);
-  await until("Family's settings", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Family")`);
+  // Ben's own workspace opens first, at its Home.
+  await until("Ben's Home", `location.pathname.startsWith("/w/") && document.body.innerText.includes("Everything in this workspace.")`);
+  await press("Ben · workspaces and settings", userButton);
+  await press("Family", radio);
+  await until("Family's Home", `location.pathname === ${JSON.stringify(`/w/${family}`)}`);
+  await openWorkspacesBen("Family");
+  await at(`/workspaces/${family}/settings`);
   await gone("New space");
   await press("Members", dialogNav);
   await at(`/workspaces/${family}/members`);
@@ -358,11 +367,9 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   if (await run(`${find} !!named("button", "Add")`)) throw new Error("a member can add somebody");
   await press("Leave");
   await press("Leave");
-  // Back at Ben's own workspace, and Family is nowhere any more.
-  await until("Ben's own workspace again", `[...document.querySelectorAll("[role=dialog] nav")].some((n) => n.getAttribute("aria-label") === "Ben's workspace")`);
-  await until("Family gone from the dialog", `!document.querySelector('[role=dialog]').innerText.includes("Family")`);
+  // Back at the Home of Ben's own workspace, without a dialog, and Family is nowhere any more.
+  await until("Ben's own workspace again", `location.pathname.startsWith("/w/") && !document.querySelector('[role=dialog]') && document.body.innerText.includes("Everything in this workspace.")`);
   const bens = await run("location.pathname.split('/')[2]");
-  await open(`/w/${bens}`);
   await press("Ben · workspaces and settings", userButton);
   await gone("Family");
   await press("Sign out", menu);
@@ -433,9 +440,10 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await open(`/w/${workspace}`);
   await press("Show menu");
   await picture("phone-menu");
-  await press("Your workspaces", "aside button");
-  await until("the dialog on the phone", `!!document.querySelector('[role=dialog]') && !document.querySelector("aside:not([inert])")`);
-  await picture("phone-workspaces-dialog");
+  await press("Spaces", "aside button");
+  await until("the menu closing", `!!document.querySelector("aside[inert]")`);
+  await at(`/w/${workspace}/spaces`);
+  await picture("phone-spaces");
   await open(`/w/${workspace}`);
   await press("TwoRouter", ribbon);
   await see("No connections yet");

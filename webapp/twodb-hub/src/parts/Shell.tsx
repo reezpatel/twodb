@@ -66,7 +66,7 @@ function Ribbon({ account }: { account: AccountInfo }) {
     const app = apps.find((a) => a.active);
     if (app) navigate(`/w/${w}/${app.id}`);
     else if (pathname.startsWith("/w/")) navigate(placeOf(pathname).replace(/^\/w\/[^/]+/, `/w/${w}`));
-    else navigate(workspacesPath({ id: w, page: "settings" }));
+    else navigate(`/w/${w}`);
   };
   return (
     <>
