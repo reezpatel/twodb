@@ -183,7 +183,7 @@ importers:
         specifier: ^8.4.5
         version: 8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
 
-  apps/unpack:
+  apps/keeper:
     dependencies:
       '@tanstack/react-query':
         specifier: ^5.108.9
@@ -197,9 +197,9 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
-      '@twodb/unpack-ui':
+      '@twodb/keeper-ui':
         specifier: workspace:*
-        version: link:../../webapp/unpack-ui
+        version: link:../../webapp/keeper-ui
       lucide-react:
         specifier: ^1.29.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -240,7 +240,8 @@ importers:
       vite:
         specifier: ^8.4.5
         version: 8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
-  apps/keeper:
+
+  apps/unpack:
     dependencies:
       '@tanstack/react-query':
         specifier: ^5.108.9
@@ -254,9 +255,9 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
-      '@twodb/keeper-ui':
+      '@twodb/unpack-ui':
         specifier: workspace:*
-        version: link:../../webapp/keeper-ui
+        version: link:../../webapp/unpack-ui
       lucide-react:
         specifier: ^1.29.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -455,9 +456,6 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
-      '@twodb/session':
-        specifier: workspace:*
-        version: link:../twodb-session
       lucide-react:
         specifier: ^1.29.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -786,6 +784,9 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
+      '@twodb/session':
+        specifier: workspace:*
+        version: link:../twodb-session
       lucide-react:
         specifier: ^1.29.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
