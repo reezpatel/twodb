@@ -8,6 +8,7 @@ pub mod window;
 
 pub use app::{App, Device, Event, HomeInfo, News, Outside, Sync, System, is_web_or_mail};
 pub use twodb_client as client;
+pub use twodb_http;
 
 use serde_json::Value;
 use std::{future::Future, pin::Pin, sync::Arc};

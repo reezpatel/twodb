@@ -120,7 +120,7 @@ pub fn run() {
         ("Go", &[e("mail", "Mail", "CmdOrCtrl+1"), e("calendar", "Calendar", "CmdOrCtrl+2"), e("contacts", "Contacts", "CmdOrCtrl+3"), e("sms", "SMS", "CmdOrCtrl+4")]),
         ("Window", &[e("keys", "Keyboard Shortcuts", "CmdOrCtrl+/")]),
     ];
-    Window { kind: KIND, menu: MENU }.run(tauri::generate_context!())
+    Window::new(KIND, MENU).run(tauri::generate_context!())
 }
 
 #[cfg(test)]

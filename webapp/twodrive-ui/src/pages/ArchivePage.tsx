@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import { useDrive, useActionError } from "../context.tsx";
 import { formatBytes, formatDate, totalProgress } from "../domain.ts";
 import { LoadingRows } from "../parts/Status.tsx";
+import { openDownload } from "../downloads.ts";
 
 export function ArchivePage() {
   const { archiveId } = useParams();
@@ -18,7 +19,9 @@ export function ArchivePage() {
     refetchInterval: (query) => query.state.data && ["queued", "running"].includes(query.state.data.state) ? 1000 : false,
   });
   const archive = query.data;
-  const download = async () => { const link = await host.call("twodrive.archive.download", { archive_id: archiveId! }); host.openFile(link.url); };
+  const download = async () => {
+    await openDownload(host, "twodrive.archive.download", { archive_id: archiveId! });
+  };
   return <Page width="narrow" padding="lg" className="td-page">
     <Stack gap="lg">
       <div><Button variant="ghost" size="compact" onClick={() => void navigate("/operations")}><ArrowLeft />Activity</Button></div>

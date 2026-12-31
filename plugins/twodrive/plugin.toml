@@ -2,7 +2,7 @@ id = "twodrive"
 version = "0.1.0"
 hosts = ["server"]
 requires = []
-capabilities = ["blob", "db", "db.ddl", "fs.mount", "http.browser", "queue", "scheduler"]
+capabilities = ["blob", "db", "db.ddl", "fs.mount", "http.api", "http.browser", "queue", "scheduler"]
 
 [scope]
 spaces = "none"

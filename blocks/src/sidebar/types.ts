@@ -12,8 +12,6 @@ export interface SidebarAction {
   disabled?: boolean;
   /** A notification indicator, as used by chat and agent sidebars. */
   dot?: boolean;
-  /** A popup trigger supplies the button, keeping the standard action styling. */
-  asChild?: boolean;
 }
 
 export type SidebarItemVariant = NonNullable<VariantProps<typeof sidebarRowVariants>["variant"]>;

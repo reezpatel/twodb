@@ -40,7 +40,7 @@ export async function exchangePublicSecret(fragment: string): Promise<{ url: str
   const link = parameters.get("l") ?? "";
   const secret = parameters.get("k") ?? "";
   if (!workspace || !link || !secret) throw new Error("This shared link is incomplete. Ask the sender for the original link.");
-  const response = await fetch(`${endpoint}/session`, {
+  const response = await fetch(`${endpoint}/session?workspace=${encodeURIComponent(workspace)}`, {
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",

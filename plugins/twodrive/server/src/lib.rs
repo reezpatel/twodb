@@ -4,7 +4,9 @@ mod archives;
 mod batches;
 mod browse;
 mod drives;
-mod http;
+/// Browser and interactive-device HTTP helpers. `native_file_link` seals the exact transfer,
+/// and `app`/`browser` both recheck it against the current user and node.
+pub mod http;
 mod idempotency;
 mod mounts;
 mod operations;
@@ -27,6 +29,7 @@ type Tx<'a> = twodb_sdk::prelude::Tx<'a, TwoDrive>;
 
 impl Plugin for TwoDrive {
     fn register(r: &mut Registrar<Self>) {
+        r.http_api(http::app);
         tables::register(r);
         drives::register(r);
         browse::register(r);

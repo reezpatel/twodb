@@ -17,6 +17,7 @@ IGNORED = ("archived-v3/", "apps/", "crates/twodb-app/", ".gitignore", ".gitattr
 APPS = {
     "decode": ("apps/decode/", ["decode-client", "twodb-client", "twodb-contract"]),
     "fincal": ("apps/fincal/", ["fincal-client", "twodb-client", "twodb-contract"]),
+    "twodrive": ("apps/twodrive/", ["twodrive-api", "twodb-client", "twodb-contract"]),
     "unpack": ("apps/unpack/", ["unpack-client"]),
     "keeper": ("apps/keeper/", ["keeper-client", "twodb-client", "twodb-contract"]),
 }
@@ -247,6 +248,10 @@ class Change:
             name = next((n for n, (folder, _) in WEB.items() if f.startswith(folder)), None)
             if name and not f.endswith(".md"):
                 self.web.add(name)
+        elif f.startswith("crates/twodb-app/"):
+            # Every Tauri app statically links this separate workspace; it is not
+            # in the root Cargo graph, so Cargo dependency discovery cannot see it.
+            self.apps.update(APPS)
         elif f.startswith(("crates/", "contracts/", "plugins/")):
             name = max((n for n, folder in FOLDER.items() if f.startswith(folder)), key=lambda n: len(FOLDER[n]), default=None)
             plugin = "/".join(f.split("/")[:2]) + "/server/"

@@ -1,0 +1,44 @@
+import { Activity, Archive, ArrowLeft, Check, ChevronRight, CircleX, Copy, Download, FileArchive, RefreshCw, Server, X } from "lucide-react";
+import { useState } from "react";
+import { Alert, Badge, Button, Card, CardContent, EmptyState, Meter, Stack, Text } from "../../src";
+import type { ScreenProps } from "./types";
+import { MainPage } from "./Shell";
+import { LoadingFiles, PageHeading } from "./Files";
+
+export function ActivityPage(props: ScreenProps) {
+  const requested = props.query.get("tab");
+  const [selected, setSelected] = useState<"operations" | "uploads" | "archives">(requested === "uploads" || requested === "archives" ? requested : "operations");
+  const tab = requested === "operations" || requested === "uploads" || requested === "archives" ? requested : selected;
+  const choose = (next: typeof tab) => { setSelected(next); props.change({ tab: next === "operations" ? null : next }); };
+  return <MainPage><Stack gap="lg"><PageHeading eyebrow="Background work" title="Activity" description="Copies, moves, uploads, mount scans and server-made ZIP archives in one place." actions={<Button variant="outline" onClick={() => props.toast("Activity refreshed with mock data.", "info")}><RefreshCw />Refresh</Button>} />
+    <div className="flex max-w-full gap-1 overflow-x-auto border-b border-outline">{[{ value: "operations", label: "Operations", count: 4 }, { value: "uploads", label: "Uploads", count: 3 }, { value: "archives", label: "Archives", count: 3 }].map((item) => <Button key={item.value} variant={tab === item.value ? "tabActive" : "tab"} onClick={() => choose(item.value as typeof tab)}>{item.label}<Badge size="sm">{item.count}</Badge></Button>)}</div>
+    {props.state === "empty" ? <EmptyState icon={<Activity />} title="No background activity" description="Copies, moves and uploads will appear here with their current state." /> : props.state === "loading" ? <LoadingFiles /> : tab === "operations" ? <Operations props={props} /> : tab === "uploads" ? <UploadHistory /> : <Archives props={props} />}
+  </Stack></MainPage>;
+}
+
+function Operations({ props }: { props: ScreenProps }) {
+  const operations = [
+    { id: "copy", title: "Copy to Atlas launch", detail: "12 items · Projects / Atlas", state: "Running", tone: "info" as const, value: 0.64, amount: "1.8 GB of 2.8 GB", icon: <Copy /> },
+    { id: "scan", title: "Scan Media archive", detail: "Server mount · 1,248 files indexed", state: "Running", tone: "info" as const, value: 0.38, amount: "476 of 1,248 files", icon: <Server /> },
+    { id: "move", title: "Move to Projects", detail: "3 items · My Files", state: "Complete", tone: "success" as const, value: 1, amount: "3 of 3 items · 24.8 MB", icon: <Check /> },
+    { id: "failed", title: "Copy Research library", detail: "Stopped at the item that changed on the host", state: "Failed", tone: "danger" as const, value: 0.42, amount: "8 of 19 items · completed copies retained", icon: <CircleX /> },
+  ];
+  return <Stack gap="md">{operations.map((operation) => <Card key={operation.id}><CardContent className="grid gap-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><span className="typ-body grid size-10 shrink-0 place-items-center rounded-md bg-elevation-3">{operation.icon}</span><div className="min-w-0"><Text type="body-bold">{operation.title}</Text><Text type="caption" className="mt-1">{operation.detail}</Text></div></div><Badge tone={operation.tone}>{operation.state}</Badge></div><Meter label={`${operation.title} progress`} part={operation.value} value={operation.amount} /><div className="flex flex-wrap items-center justify-between gap-2"><Text type="caption">Started Dec 31, 2026 · 10:{operation.id === "copy" ? "42" : operation.id === "scan" ? "38" : "24"}</Text><div className="flex gap-2">{operation.state === "Running" ? <Button variant="outlineDanger" size="sm" onClick={() => props.toast("Mock cancellation requested. Completed host work is retained.", "info")}><X />Cancel</Button> : null}{operation.state === "Failed" ? <Button variant="outline" size="sm" onClick={() => props.toast("Review the source and start a fresh copy. This is a mock action.", "info")}>Review error</Button> : null}</div></div></CardContent></Card>)}</Stack>;
+}
+
+function UploadHistory() {
+  return <Stack gap="md"><Card><CardContent className="grid gap-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><Text type="body-bold">Launch assets</Text><Text type="caption" className="mt-1">My Files / Projects / Atlas · started just now</Text></div><Badge tone="info">Uploading</Badge></div><Meter label="Launch asset uploads" part={0.68} value="18 of 26 files · 148 MB of 218 MB" /><Text type="caption">2 active · 6 waiting · browser cancellation stops pending entries</Text></CardContent></Card><Card><CardContent className="grid gap-3"><div className="flex items-center justify-between gap-3"><Text type="body-bold">Design research</Text><Badge tone="success">Complete</Badge></div><Text type="caption">12 files ready · 48.2 MB · completed Dec 30, 2026</Text></CardContent></Card><Card><CardContent className="grid gap-3"><div className="flex items-center justify-between gap-3"><Text type="body-bold">Product screenshots</Text><Badge tone="danger">1 failed</Badge></div><Alert tone="warning" title="Completed files are saved">Old brief.pdf was interrupted. Select it again to restart its bytes; a refresh cannot resume a browser stream.</Alert></CardContent></Card></Stack>;
+}
+
+function Archives({ props }: { props: ScreenProps }) {
+  return <Stack gap="md">{[{ id: "atlas-launch", name: "Atlas launch assets.zip", detail: "24 files · 1.8 GB", state: "Ready" }, { id: "photos", name: "Team photos.zip", detail: "86 files · 4.2 GB", state: "Preparing" }, { id: "old", name: "Research export.zip", detail: "18 files · 92 MB", state: "Expired" }].map((archive) => <Card key={archive.id}><CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center"><span className="typ-body grid size-11 shrink-0 place-items-center rounded-md bg-elevation-3"><FileArchive /></span><div className="min-w-0 flex-1"><Text type="body-bold">{archive.name}</Text><Text type="caption" className="mt-1">{archive.detail}</Text></div><Badge tone={archive.state === "Ready" ? "success" : archive.state === "Expired" ? "neutral" : "info"}>{archive.state}</Badge><Button variant="secondary" size="sm" onClick={() => props.go(`/twodrive/archives/${archive.id}`)}>View archive<ChevronRight /></Button></CardContent></Card>)}</Stack>;
+}
+
+export function ArchivePage(props: ScreenProps) {
+  const id = props.page.split("/").at(-1);
+  const archive = id === "photos" ? { name: "Team photos.zip", state: "Preparing", files: "31 of 86 files processed", bytes: "1.5 GB of 4.2 GB", progress: 0.36 } : id === "old" ? { name: "Research export.zip", state: "Expired", files: "18 of 18 files processed", bytes: "92 MB of 92 MB", progress: 1 } : id === "atlas-launch" ? { name: "Atlas launch assets.zip", state: "Ready", files: "24 of 24 files processed", bytes: "1.8 GB of 1.8 GB", progress: 1 } : null;
+  if (!archive) return <MainPage><EmptyState icon={<Archive />} title="This archive is not here" description="Return to Activity to choose an available mock archive." action={<Button variant="secondary" onClick={() => props.go("/twodrive/activity?tab=archives")}>View archives</Button>} /></MainPage>;
+  const ready = archive.state === "Ready";
+  const preparing = archive.state === "Preparing";
+  return <MainPage><div className="mx-auto max-w-3xl"><Stack gap="lg"><Button variant="ghost" size="compact" className="self-start" onClick={() => props.go("/twodrive/activity?tab=archives")}><ArrowLeft />Activity</Button><PageHeading eyebrow="Server-made archive" title={archive.name} description="Created Dec 31, 2026 · safe, unique paths for every included file" /><Card hatched><CardContent className="grid gap-5"><div className="flex items-center justify-between gap-3"><span className="typ-body grid size-12 place-items-center rounded-md bg-elevation-3"><Archive /></span><Badge tone={ready ? "success" : preparing ? "info" : "neutral"}>{archive.state}</Badge></div><div><Text type="body-bold">{archive.files}</Text><Text type="caption" className="mt-1">{archive.bytes}</Text></div><Meter label="Archive progress" part={archive.progress} value={ready || archive.state === "Expired" ? "100%" : "36%"} hint={ready ? "This download is ready for 24 hours." : preparing ? "The server is building this archive. You can leave and return later." : "This mock download has expired. Create a new ZIP from your files."} />{ready ? <Button size="lg" onClick={() => props.toast("Mock ZIP download started.")}><Download />Download ZIP</Button> : preparing ? <Button variant="outlineDanger" onClick={() => props.toast("Mock archive cancelled.", "info")}><X />Cancel archive</Button> : null}</CardContent></Card></Stack></div></MainPage>;
+}

@@ -5,6 +5,7 @@ packages:
   - "apps/decode"
   - "apps/engage-mac"
   - "apps/fincal"
+  - "apps/twodrive"
   - "apps/unpack"
   - "apps/keeper"
 onlyBuiltDependencies:

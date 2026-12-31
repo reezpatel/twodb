@@ -1,5 +1,5 @@
-//! Signed-in browser file streams. The hub cookie authorizes a fixed file operation; the encrypted
-//! ticket only narrows it to a node and a short expiry. No workspace cookie or API key reaches here.
+//! Signed-in browser and interactive-device file streams. The server edge authenticates the member;
+//! a short-lived ticket narrows one fixed operation. No workspace cookie or API key reaches the handler.
 use crate::{
     Cx,
     access::{Role, live_node},
@@ -33,7 +33,73 @@ pub fn mount_ticket(cx: &Cx, id: Id<Upload>, me: UserId) -> Result<String> {
     ticket(cx, "mount-upload", id, me, None)
 }
 
-fn check_ticket(cx: &Cx, raw: &str, action: &str, resource: impl ToString, actor: impl ToString, bytes: Option<u64>) -> Result<()> {
+/// An opaque IPC value binds the original ticket to this exact path and operation. The WebView never
+/// learns its contents; native Rust may only redeem it against the same authenticated member.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeTransfer {
+    pub path: String,
+    pub ticket: String,
+    pub download: bool,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SealedTransfer {
+    transfer: NativeTransfer,
+    expires_at: i64,
+}
+
+pub fn native_file_link(cx: &Cx, node: &NodeRow, download: bool, _image: Option<ImagePreview>) -> Result<FileLink> {
+    let link = file_link(cx, node, download, None)?;
+    let sealed = SealedTransfer {
+        transfer: NativeTransfer {
+            path: format!("/file/{}", node.id),
+            ticket: parameter(&link.url, "ticket").ok_or_else(not_found)?,
+            download,
+        },
+        expires_at: link.expires_at,
+    };
+    let plain = serde_json::to_vec(&sealed).map_err(Error::internal)?;
+    let sealed = cx.seal("native-transfer-v1", &plain)?;
+    Ok(FileLink { url: format!("twodrive-native:{}", hex(&sealed)), ..link })
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+fn unhex(text: &str) -> Result<Vec<u8>> {
+    if text.len() % 2 != 0 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(not_found());
+    }
+    (0..text.len()).step_by(2).map(|at| u8::from_str_radix(&text[at..at + 2], 16).map_err(|_| not_found())).collect()
+}
+fn native_transfer(cx: &Cx, url: &str) -> Result<NativeTransfer> {
+    let encoded = url.strip_prefix("twodrive-native:").ok_or_else(not_found)?;
+    if encoded.len() > 4096 {
+        return Err(not_found());
+    }
+    let raw = unhex(encoded)?;
+    let bytes = cx.unseal("native-transfer-v1", &raw).map_err(|_| not_found())?;
+    let sealed: SealedTransfer = serde_json::from_slice(&bytes).map_err(|_| not_found())?;
+    if sealed.expires_at < cx.now() {
+        return Err(not_found());
+    }
+    let transfer = sealed.transfer;
+    if transfer.path.strip_prefix("/file/").is_none_or(|id| id.parse::<Id<Node>>().is_err() || id.contains('/')) {
+        return Err(not_found());
+    }
+    Ok(transfer)
+}
+
+pub(crate) fn check_ticket(
+    cx: &Cx,
+    raw: &str,
+    action: &str,
+    resource: impl ToString,
+    actor: impl ToString,
+    bytes: Option<u64>,
+) -> Result<()> {
     let claims = twodb_sdk::verify_ticket(cx, raw)?;
     if claims.action != action
         || claims.resource != resource.to_string()
@@ -65,8 +131,33 @@ pub fn file_link(cx: &Cx, node: &NodeRow, download: bool, image: Option<ImagePre
     })
 }
 
+pub async fn app(cx: Cx, request: HttpRequest) -> HttpReply {
+    app_transfer(cx, request).await
+}
+
+/// Runs the same device edge in integration tests without constructing an HTTP server.
+#[doc(hidden)]
+pub async fn app_transfer(cx: Cx, request: HttpRequest) -> HttpReply {
+    if cx.caller_origin() != twodb_sdk::runtime::Origin::Person || !matches!(cx.caller(), Principal::User(_)) {
+        return browser_result(Err(Error::new("interactive_only", "Only an interactive device can transfer mounted-drive files.")));
+    }
+    let reply = route(cx, request).await;
+    browser_result(reply)
+}
+
+/// Used by tests of the device-key edge; an app never constructs or modifies this value itself.
+pub async fn native_request(cx: &Cx, url: &str) -> Result<(String, String)> {
+    let transfer = native_transfer(cx, url)?;
+    Ok((transfer.path.clone(), format!("ticket={}&native=1", url.trim_start_matches("twodrive-native:"))))
+}
+
 pub async fn browser(cx: Cx, request: HttpRequest) -> HttpReply {
-    match route(cx, request).await {
+    let reply = route(cx, request).await;
+    browser_result(reply)
+}
+
+pub fn browser_result(reply: Result<HttpReply>) -> HttpReply {
+    match reply {
         Ok(reply) => reply,
         Err(error) => HttpReply::json(
             if error.code == "twodrive.not_found" { StatusCode::NOT_FOUND } else { StatusCode::BAD_REQUEST },
@@ -81,6 +172,28 @@ async fn route(cx: Cx, request: HttpRequest) -> Result<HttpReply> {
     let me = cx.user()?;
     let path = request.path.clone();
     let query = request.query.clone();
+    let native = parameter(&query, "native").as_deref() == Some("1");
+    if native && request.method == Method::GET {
+        if path != "/file/ticket" {
+            return Err(not_found());
+        }
+        let transfer = native_transfer(&cx, &format!("twodrive-native:{}", parameter(&query, "ticket").ok_or_else(not_found)?))?;
+        let id: Id<Node> = transfer.path.strip_prefix("/file/").and_then(|v| v.parse().ok()).ok_or_else(not_found)?;
+        let node = run(&cx, move |tx| Ok(live_node(tx, id, me, Role::View)?.0)).await?;
+        if node.kind != "file" || node.state != "ready" {
+            return Err(not_found());
+        }
+        check_ticket(
+            &cx,
+            &transfer.ticket,
+            if transfer.download { "file-download" } else { "file-preview" },
+            id,
+            me,
+            Some(size(node.size)?),
+        )?;
+        let range = request.headers.get(header::RANGE).and_then(|v| v.to_str().ok()).map(str::to_owned);
+        return app_download(cx, node, range, transfer.download).await;
+    }
     if request.method == Method::PUT && path.starts_with("/mount-upload/") {
         let id: Id<Upload> = path.rsplit('/').next().and_then(|v| v.parse().ok()).ok_or_else(not_found)?;
         return mount_upload(cx, me, id, &query, request).await;
@@ -131,6 +244,15 @@ async fn route(cx: Cx, request: HttpRequest) -> Result<HttpReply> {
     } else {
         cx.files().unfiltered("member file ACL and scoped ticket checked").stream(&node, file, range).await?
     };
+    let mut reply =
+        HttpReply::stream(if selection.is_partial() { StatusCode::PARTIAL_CONTENT } else { StatusCode::OK }, safe_mime(&node.mime), stream);
+    file_headers(&mut reply, &node.name, download, selection)?;
+    Ok(reply)
+}
+
+/// Device HTTP reuses this already-authenticated, ticket-checked member stream. Script API keys never reach it.
+pub async fn app_download(cx: Cx, node: NodeRow, range: Option<String>, download: bool) -> Result<HttpReply> {
+    let (stream, selection) = crate::mounts::member_stream(&cx, node.clone(), cx.user()?, range).await?;
     let mut reply =
         HttpReply::stream(if selection.is_partial() { StatusCode::PARTIAL_CONTENT } else { StatusCode::OK }, safe_mime(&node.mime), stream);
     file_headers(&mut reply, &node.name, download, selection)?;

@@ -13,7 +13,7 @@ export function PublicDrive() {
     document.title = "Shared with you · TwoDrive";
     let alive = true;
     exchangePublicSecret(location.hash).then(({ url }) => {
-      // Remove the long-lived bearer before loading data or creating browser history entries.
+      // Remove the bearer immediately, before React can replay this effect in Strict Mode.
       history.replaceState(null, "", url || `${location.pathname}${location.search}`);
     }).then(() => { if (alive) setBooting(false); }).catch((error) => { if (alive) { setProblem(error); setBooting(false); } });
     return () => { alive = false; };

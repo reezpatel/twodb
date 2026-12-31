@@ -69,5 +69,5 @@ impl Plugin for Here {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    Window { kind: KIND, menu: &[] }.run(tauri::generate_context!())
+    Window::new(KIND, &[]).run(tauri::generate_context!())
 }

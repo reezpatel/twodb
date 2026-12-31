@@ -5,11 +5,14 @@ import { useDrive } from "../context.tsx";
 /** One current listing for conflict preflight and the destination picker. */
 export function useFolder(driveId: DriveId | undefined, parentId: NodeId | null, sort: SortKey, direction: SortDirection) {
   const { host } = useDrive();
+  // The API treats a root drive and a descendant folder as mutually exclusive destinations.
+  // During navigation `driveId` can still be the previous drive, so the explicit parent wins.
+  const at = parentId ? { drive_id: null, parent_id: parentId } : { drive_id: driveId!, parent_id: null };
   const query = useInfiniteQuery({
     queryKey: ["nodes", "folder", driveId, parentId, sort, direction],
-    enabled: !!driveId,
+    enabled: !!parentId || !!driveId,
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => host.call("twodrive.nodes.list", { drive_id: driveId!, parent_id: parentId, sort, descending: direction === "desc", limit: 200, cursor: pageParam }),
+    queryFn: ({ pageParam }) => host.call("twodrive.nodes.list", { ...at, sort, descending: direction === "desc", limit: 200, cursor: pageParam }),
     getNextPageParam: (page) => page.next ?? undefined,
   });
   const pages = query.data?.pages ?? [];

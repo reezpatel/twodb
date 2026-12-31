@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-twodrive-read"
+description = "Enables the twodrive_read command without any pre-configured scope."
+commands.allow = ["twodrive_read"]
+
+[[permission]]
+identifier = "deny-twodrive-read"
+description = "Denies the twodrive_read command without any pre-configured scope."
+commands.deny = ["twodrive_read"]

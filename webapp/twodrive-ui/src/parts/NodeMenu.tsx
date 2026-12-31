@@ -30,7 +30,7 @@ export function NodeMenu({ node, context, label = `Actions for ${node.name}` }: 
           {node.kind === "file" ? <DropdownMenuItem onSelect={() => run(actions.download(node), "Download started.")}><Download />Download</DropdownMenuItem> : null}
           <DropdownMenuItem onSelect={() => setDialog({ kind: "archive", nodes: selection })}><Archive />Download as ZIP</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(actions.star(node), node.starred ? "Removed from Starred." : "Added to Starred.")}><Star />{node.starred ? "Remove star" : "Add star"}</DropdownMenuItem>
-          <DropdownMenuItem disabled={!editable || currentDrive?.kind === "mount" && currentDrive.read_only} onSelect={() => setDialog({ kind: "share", node })}><Share2 />Share & links</DropdownMenuItem>
+          <DropdownMenuItem disabled={!editable} onSelect={() => setDialog({ kind: "share", node })}><Share2 />Share & links</DropdownMenuItem>
           {editable ? <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setDialog({ kind: "rename", node })}><Pencil />Rename</DropdownMenuItem>

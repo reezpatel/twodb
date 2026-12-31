@@ -3,6 +3,7 @@ mod archives;
 mod batches;
 mod methods;
 mod mounts;
+mod native;
 mod operations;
 mod resolve;
 mod types;
@@ -10,6 +11,7 @@ pub use archives::*;
 pub use batches::*;
 pub use methods::*;
 pub use mounts::*;
+pub use native::*;
 pub use operations::*;
 pub use resolve::*;
 use twodb_contract::prelude::*;
@@ -48,6 +50,9 @@ contract!(
         AbortUpload,
         DownloadFile,
         PreviewFile,
+        NativeDownloadFile,
+        NativePreviewFile,
+        NativeStartUpload,
         ListShares,
         ListEffectiveAccess,
         SetShare,

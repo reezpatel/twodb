@@ -63,6 +63,12 @@ export interface Methods {
   "twodrive.file.download": { params: DownloadFile; result: FileLink; error: never };
   /** Gives a link to look at a picture, video, sound, PDF or text in the browser. It works for 5 minutes, only for the user. */
   "twodrive.file.preview": { params: PreviewFile; result: FileLink; error: never };
+  /** Not with an API key. */
+  "twodrive.native.file.download": { params: NativeDownloadFile; result: FileLink; error: never };
+  /** Not with an API key. */
+  "twodrive.native.file.preview": { params: NativePreviewFile; result: FileLink; error: never };
+  /** Not with an API key. */
+  "twodrive.native.upload.start": { params: NativeStartUpload; result: TransferLink; error: never };
   /** With whom a file or folder is shared, also through a folder above it. Only for those who can change it. */
   "twodrive.shares.list": { params: ListShares; result: SharesInfo; error: never };
   /** Which members can open a file or folder, and what they may do, also through the drive or a folder above it. Only for those who can change it. */
@@ -491,6 +497,20 @@ export type MoveNodes = {
   ids: Id<"Node">[];
   /** Made by the caller, new for each request. The same request with the same key is done only once. */
   operation_key: string;
+};
+
+export type NativeDownloadFile = {
+  node_id: Id<"Node">;
+};
+
+export type NativePreviewFile = {
+  /** A smaller version of an image. Mounted files use their original bytes. */
+  image?: (ImagePreview | null);
+  node_id: Id<"Node">;
+};
+
+export type NativeStartUpload = {
+  upload: StartUpload;
 };
 
 export type NodeDetail = {

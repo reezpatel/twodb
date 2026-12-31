@@ -28,6 +28,7 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"], option
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 tracing = "0.1"
 twodb-client = { path = "../twodb-client" }
+twodb-http = { path = "../twodb-http" }
 twodb-contract = { path = "../twodb-contract" }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]

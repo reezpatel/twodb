@@ -15,9 +15,36 @@ pub fn register(r: &mut Registrar<TwoDrive>) {
     r.method(abort_upload);
     r.method(download);
     r.method(preview);
+    r.method(native_download);
+    r.method(native_preview);
+    r.method(native_upload);
+}
+
+async fn native_download(cx: Cx, r: NativeDownloadFile) -> Result<FileLink> {
+    signed(&cx, r.node_id, None, true).await
+}
+
+async fn native_preview(cx: Cx, r: NativePreviewFile) -> Result<FileLink> {
+    // The app requests original mounted bytes. Ordinary storage previews keep
+    // the same smaller-image behavior as the website.
+    let node = run(&cx, {
+        let me = cx.user()?;
+        move |tx| Ok(live_node(tx, r.node_id, me, Role::View)?.0)
+    })
+    .await?;
+    may_preview(&node)?;
+    signed(&cx, r.node_id, r.image, true).await
+}
+
+async fn native_upload(cx: Cx, r: NativeStartUpload) -> Result<TransferLink> {
+    start_transfer(cx, r.upload, true).await
 }
 
 async fn start_upload(cx: Cx, r: StartUpload) -> Result<TransferLink> {
+    start_transfer(cx, r, false).await
+}
+
+async fn start_transfer(cx: Cx, r: StartUpload, device: bool) -> Result<TransferLink> {
     let me = cx.user()?;
     let expected = i64::try_from(r.size).map_err(|_| Error::new("file.too_large", "This file is too large."))?;
     let (name, key) = normalize_name(&r.name)?;
@@ -38,7 +65,7 @@ async fn start_upload(cx: Cx, r: StartUpload) -> Result<TransferLink> {
     })
     .await?;
     if is_mount {
-        return crate::mounts::start_upload(cx, r, request_hash).await;
+        return crate::mounts::start_upload(cx, r, request_hash, device).await;
     }
     let (node, file, upload) = run(&cx, move |tx| {
         crate::idempotency::validate(&r.operation_key)?;
@@ -267,25 +294,61 @@ async fn abort_upload(cx: Cx, r: AbortUpload) -> Result<UploadState> {
     .await
 }
 
-async fn signed(cx: &Cx, id: Id<Node>, image: Option<ImagePreview>) -> Result<FileLink> {
+async fn signed(cx: &Cx, id: Id<Node>, image: Option<ImagePreview>, device: bool) -> Result<FileLink> {
     let me = cx.user()?;
-    let node = run(cx, move |tx| {
-        let (node, _, _) = live_node(tx, id, me, Role::View)?;
+    let (node, mounted) = run(cx, move |tx| {
+        let (node, drive, _) = live_node(tx, id, me, Role::View)?;
         if node.kind != "file" || node.state != "ready" {
             return Err(not_found());
         }
-        Ok(node)
+        Ok((node, drive.kind == "mount"))
     })
     .await?;
+    if mounted {
+        // Native previews read original mounted bytes; there is no S3 thumbnail.
+        return if device {
+            crate::http::native_file_link(&cx, &node, image.is_none(), None)
+        } else {
+            crate::http::file_link(&cx, &node, image.is_none(), image)
+        };
+    }
+    if device {
+        let file = node.file_id.ok_or_else(not_found)?;
+        let files = cx.files().unfiltered("TwoDrive ACL checked before issuing a device download");
+        let url = match image {
+            None => files.download_link(&node, file, &node.name).await?,
+            Some(ImagePreview::Small) => files.image_link(&node, file, twodb_sdk::ImageSize::Small).await?,
+            Some(ImagePreview::Large) => files.image_link(&node, file, twodb_sdk::ImageSize::Large).await?,
+        };
+        return Ok(FileLink {
+            node_id: id,
+            url,
+            name: node.name,
+            size: size(node.size)?,
+            mime: node.mime,
+            expires_at: cx.now() + LINK_LIFETIME,
+        });
+    }
     crate::http::file_link(&cx, &node, image.is_none(), image)
 }
 
+fn may_preview(node: &NodeRow) -> Result<()> {
+    let safe_image = matches!(node.mime.as_str(), "image/jpeg" | "image/png" | "image/webp" | "image/gif");
+    let safe_text = node.mime == "text/plain" || node.mime.starts_with("text/x-") || node.mime == "application/json";
+    let safe_media = node.mime.starts_with("audio/") || node.mime.starts_with("video/") || node.mime == "application/pdf";
+    if safe_image || safe_text || safe_media {
+        Ok(())
+    } else {
+        Err(Error::new("twodrive.preview_unsupported", "This file can only be downloaded."))
+    }
+}
+
 async fn download(cx: Cx, r: DownloadFile) -> Result<FileLink> {
-    signed(&cx, r.node_id, None).await
+    signed(&cx, r.node_id, None, false).await
 }
 async fn preview(cx: Cx, r: PreviewFile) -> Result<FileLink> {
     if r.image.is_some() {
-        return signed(&cx, r.node_id, r.image).await;
+        return signed(&cx, r.node_id, r.image, false).await;
     }
     let node = run(&cx, {
         let me = cx.user()?;
@@ -295,11 +358,6 @@ async fn preview(cx: Cx, r: PreviewFile) -> Result<FileLink> {
         }
     })
     .await?;
-    let safe_image = matches!(node.mime.as_str(), "image/jpeg" | "image/png" | "image/webp" | "image/gif");
-    let safe_text = node.mime == "text/plain" || node.mime.starts_with("text/x-") || node.mime == "application/json";
-    let safe_media = node.mime.starts_with("audio/") || node.mime.starts_with("video/") || node.mime == "application/pdf";
-    if !(safe_image || safe_text || safe_media) {
-        return Err(Error::new("twodrive.preview_unsupported", "This file can only be downloaded."));
-    }
-    signed(&cx, r.node_id, None).await
+    may_preview(&node)?;
+    signed(&cx, r.node_id, None, false).await
 }

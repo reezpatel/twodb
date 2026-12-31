@@ -22,7 +22,7 @@ export function UploadControls({ drive, iconOnly = false }: { drive?: DriveInfo;
   };
   return <>
     <input ref={(input) => { folder.current = input; if (input) { input.webkitdirectory = true; input.setAttribute("directory", ""); } }} hidden type="file" aria-label="Choose a folder to upload" onChange={folderChoose} />
-    {iconOnly ? <FilePicker onFiles={choose}>{(open) => <IconButton label="Upload files" size="xl" variant="solid" disabled={disabled} onClick={open}><Upload /></IconButton>}</FilePicker> : <DropdownMenu>
+    {iconOnly ? <FilePicker onFiles={choose}>{(open) => <IconButton data-twodrive-upload label="Upload files" size="md" variant="outline" disabled={disabled} onClick={open}><Upload className="size-3.5" strokeWidth={1.5} /></IconButton>}</FilePicker> : <DropdownMenu>
       <DropdownMenuTrigger asChild><Button size="lg" disabled={disabled} title={disabled ? "This drive is read-only or you have viewer access." : "Upload files or a folder"}><Plus /><span className="hidden sm:inline">New upload</span><span className="sm:hidden">Upload</span><ChevronDown /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <FilePicker onFiles={choose}>{(open) => <DropdownMenuItem onSelect={open}><FileUp />Choose files</DropdownMenuItem>}</FilePicker>

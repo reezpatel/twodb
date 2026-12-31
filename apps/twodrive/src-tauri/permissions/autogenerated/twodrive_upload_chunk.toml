@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-twodrive-upload-chunk"
+description = "Enables the twodrive_upload_chunk command without any pre-configured scope."
+commands.allow = ["twodrive_upload_chunk"]
+
+[[permission]]
+identifier = "deny-twodrive-upload-chunk"
+description = "Denies the twodrive_upload_chunk command without any pre-configured scope."
+commands.deny = ["twodrive_upload_chunk"]

@@ -31,6 +31,14 @@ const MAIN: &str = "main";
 pub struct Window {
     pub kind: Kind,
     pub menu: &'static [(&'static str, &'static [Entry])],
+    /// Additional app-scoped IPC commands. Existing apps need no custom handler.
+    pub commands: Option<fn() -> Box<dyn Fn(tauri::ipc::Invoke<Wry>) -> bool + Send + Sync>>,
+}
+
+impl Window {
+    pub fn new(kind: Kind, menu: &'static [(&'static str, &'static [Entry])]) -> Self {
+        Self { kind, menu, commands: None }
+    }
 }
 
 struct Tauri(AppHandle);
@@ -54,15 +62,24 @@ struct Quitting(Mutex<Option<JoinHandle<()>>>);
 
 /// The app once it is open. If that does not work, e.g. because the disk is full, the window is there anyway: the page shows why,
 /// and each try opens it again.
-struct Running {
-    kind: Kind,
+pub struct Running {
+    pub kind: Kind,
     handle: AppHandle,
-    app: OnceLock<App>,
+    pub(crate) app: OnceLock<App>,
     opening: AsyncMutex<()>,
     /// Links that came before.
     early: Mutex<Vec<String>>,
 }
 impl Running {
+    /// For an app-scoped command: the same authenticated workspace used by the standard commands.
+    pub async fn workspace(&self, home: twodb_client::HomeId) -> Result<twodb_client::Workspace> {
+        self.app().await?.workspace(home).await
+    }
+
+    pub async fn app_handle(&self) -> Result<App> {
+        self.app().await
+    }
+
     fn now(&self) -> Option<&App> {
         self.app.get()
     }
@@ -130,8 +147,26 @@ impl Window {
     /// Runs the app until it is quit. `context` is `tauri::generate_context!()`; the window in its settings needs `"create": false`
     /// and the label `main`.
     pub fn run(self, context: Context<Wry>) {
-        let Window { kind, menu } = self;
+        let Window { kind, menu, commands } = self;
         let mut builder = tauri::Builder::default();
+        let common = commands::all();
+        if let Some(commands) = commands {
+            let own = commands();
+            builder = builder.invoke_handler(move |invoke| {
+                let custom = matches!(
+                    invoke.message.command(),
+                    "twodrive_read"
+                        | "twodrive_save"
+                        | "twodrive_upload_start"
+                        | "twodrive_upload_chunk"
+                        | "twodrive_upload_finish"
+                        | "twodrive_upload_cancel"
+                );
+                if custom { own(invoke) } else { common(invoke) }
+            });
+        } else {
+            builder = builder.invoke_handler(common);
+        }
         // Phones have no application menu, tray or single-instance plugin. Android delivers the deep link to this activity.
         #[cfg(not(target_os = "android"))]
         {
@@ -147,7 +182,6 @@ impl Window {
             .plugin(tauri_plugin_deep_link::init())
             .plugin(tauri_plugin_notification::init())
             .plugin(tauri_plugin_opener::init())
-            .invoke_handler(commands::all())
             .setup(move |app| {
                 let handle = app.handle().clone();
                 app.manage(Running {

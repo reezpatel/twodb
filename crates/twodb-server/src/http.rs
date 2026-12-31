@@ -11,7 +11,7 @@ use axum::{
         ConnectInfo, DefaultBodyLimit, Path, State, WebSocketUpgrade,
         ws::{CloseFrame, Message, WebSocket},
     },
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
     response::{
         IntoResponse, Response,
@@ -381,6 +381,15 @@ async fn plugin_browser(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<
     head.headers.remove(header::AUTHORIZATION);
     let body = body.into_data_stream().map(|p| p.map_err(|e| Error::new("body.broken", e.to_string()))).boxed();
     let mut request = HttpRequest { method: head.method, path: format!("/{path}"), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, browser_credential: None, body };
+    // Only the fixed public session exchange is available before any cookie exists. Its body
+    // carries the fragment secret; the query has just the non-secret workspace selector.
+    // The plugin revalidates both before issuing the narrow public cookie below.
+    if plugin == "twodrive" && request.path == "/public/session" && request.method == Method::POST {
+        let Some(workspace) = request.query.split('&').find_map(|p| p.strip_prefix("workspace=")).and_then(|id| id.parse().ok()) else {
+            return fail(StatusCode::BAD_REQUEST, Error::new("workspace.required", "Select a workspace first."));
+        };
+        return browser_reply(&s, s.0.kernel.http_browser(&plugin, None, workspace, request).await);
+    }
     if let Some(grant) = public {
         let Some((workspace, link_id, secret)) = grant.split_once(':').and_then(|(w, rest)| {
             let (link, secret) = rest.split_once(':')?;

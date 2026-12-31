@@ -398,7 +398,7 @@ impl App {
         lock(&self.0.open).insert(home, Opened { plugin: plugin.clone(), tasks });
         Ok(plugin)
     }
-    async fn workspace(&self, home: HomeId) -> Result<Workspace> {
+    pub async fn workspace(&self, home: HomeId) -> Result<Workspace> {
         Ok(self.plugin(home).await?.workspace().clone())
     }
     pub async fn sync_state(&self, home: HomeId) -> Result<Sync> {
@@ -505,6 +505,13 @@ impl App {
     /// Row attachments always use `here:` and stay in the encrypted local cache. Only a fresh
     /// presigned HTTPS link returned by the current workspace may take the remote-download path.
     pub async fn save_linked_file(&self, home: HomeId, link: &str) -> Result<String> {
+        self.save_linked_file_named(home, link, None).await
+    }
+    /// Saves a plugin download, optionally with the display name already authorized by its method.
+    pub async fn save_linked_file_named(&self, home: HomeId, link: &str, name: Option<&str>) -> Result<String> {
+        if link.starts_with("twodrive-native:") || link.starts_with("/api/b/twodrive/") {
+            return Err(Error::new("file.native_unavailable", "This TwoDrive transfer must be redeemed by its native app."));
+        }
         if link.starts_with("here:") {
             return self.save_file(home, link).await;
         }
@@ -515,17 +522,18 @@ impl App {
         if url.username() != "" || url.password().is_some() {
             return Err(Error::new("address.invalid", "This download link is not valid."));
         }
-        let name = url
-            .query_pairs()
-            .find(|(key, _)| key.eq_ignore_ascii_case("response-content-disposition"))
-            .map(|(_, value)| {
-                value
-                    .split("filename*=UTF-8''")
-                    .nth(1)
-                    .and_then(|encoded| percent_encoding::percent_decode_str(encoded).decode_utf8().ok().map(|name| name.into_owned()))
-                    .unwrap_or_else(|| "fincal-download".into())
-            })
-            .unwrap_or_else(|| "fincal-download".into());
+        let name = name.map(str::to_owned).unwrap_or_else(|| {
+            url.query_pairs()
+                .find(|(key, _)| key.eq_ignore_ascii_case("response-content-disposition"))
+                .map(|(_, value)| {
+                    value
+                        .split("filename*=UTF-8''")
+                        .nth(1)
+                        .and_then(|encoded| percent_encoding::percent_decode_str(encoded).decode_utf8().ok().map(|name| name.into_owned()))
+                        .unwrap_or_else(|| "twodb-download".into())
+                })
+                .unwrap_or_else(|| "twodb-download".into())
+        });
         let w = self.workspace(home).await?;
         let (bytes, _) = w.asset_bytes(link, 200 << 20).await.map_err(needs_network)?;
         self.save_open_file(std::io::Cursor::new(bytes), &name).await
@@ -534,7 +542,7 @@ impl App {
     pub async fn save_data(&self, _home: HomeId, name: &str, bytes: Vec<u8>) -> Result<String> {
         self.save_open_file(std::io::Cursor::new(bytes), name).await
     }
-    async fn save_open_file(&self, file: impl std::io::Read + Send + 'static, name: &str) -> Result<String> {
+    pub async fn save_open_file(&self, file: impl std::io::Read + Send + 'static, name: &str) -> Result<String> {
         let folder = self.0.device.downloads.clone();
         let name = name.to_owned();
         let path = blocking(move || files::save(file, &folder, &name)).await?;

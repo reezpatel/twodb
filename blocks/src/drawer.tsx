@@ -115,7 +115,10 @@ function PushDrawer({ open, onOpenChange, title, description, actions, children,
     >
       <div className={cn("flex flex-col overflow-hidden", variant !== "flush" && "p-5")} style={horizontal ? { width: pixels, height: "100%" } : { width: "100%", height: pixels }}>
         {variant === "flush" ? (
-          children
+          <>
+            {description ? <span className="sr-only">{description}</span> : null}
+            {children}
+          </>
         ) : (
           <>
             <DrawerHeader title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />
@@ -249,7 +252,10 @@ function OverlayDrawer({ open, onOpenChange, title, description, actions, childr
         )}
       >
         {variant === "flush" ? (
-          children
+          <>
+            {description ? <span className="sr-only">{description}</span> : null}
+            {children}
+          </>
         ) : (
           <>
             <DrawerHeader title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />

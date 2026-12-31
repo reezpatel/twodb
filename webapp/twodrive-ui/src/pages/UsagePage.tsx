@@ -1,29 +1,43 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, EmptyState, Page, Stack, Text } from "@twodb/blocks";
-import { Database, HardDrive, Users } from "lucide-react";
+import { Alert, Badge, Button, Card, CardContent, Page, Stack, Text } from "@twodb/blocks";
+import { AllocationSlider, StorageOverview, type AllocationSegment, type StorageFile, type StorageKind } from "@twodb/blocks/compound";
+import { Server } from "lucide-react";
+import { useNavigate } from "react-router";
 import { useDrive } from "../context.tsx";
 import { formatBytes } from "../domain.ts";
 import { LoadingRows } from "../parts/Status.tsx";
+import type { UsageRow } from "../api/twodrive.ts";
 
+const colors: AllocationSegment["color"][] = ["info", "success", "warning", "transmute", "ion"];
+
+/** Real workspace accounting, with no invented personal quota. */
 export function UsagePage() {
   const { host } = useDrive();
+  const navigate = useNavigate();
   const usage = useQuery({ queryKey: ["usage", "twodrive.usage"], queryFn: () => host.call("twodrive.usage", {}) });
   const rows = usage.data?.items ?? [];
-  const personal = rows.filter((row) => row.kind === "personal");
-  const shared = rows.filter((row) => row.kind === "shared");
+  const managed = rows.filter((row) => row.kind !== "mount");
   const mounts = rows.filter((row) => row.kind === "mount");
-  return <Page width="wide" padding="lg" className="td-page"><Stack gap="lg">
-    <div><Text variant="label">Workspace-wide physical usage</Text><h1 className="td-page-title mt-2">Storage use</h1><p className="td-page-description">Member totals, shared drives and measured mount indexes. No private file or folder names are included.</p></div>
-    <div className="td-usage-totals"><div><Database aria-hidden /><span><strong>{usage.data ? formatBytes(usage.data.total_bytes) : "—"}</strong><small>total physical bytes</small></span></div><div><HardDrive aria-hidden /><span><strong>{usage.data?.total_files.toLocaleString() ?? "—"}</strong><small>files and indexed entries</small></span></div><div><Users aria-hidden /><span><strong>{personal.length}</strong><small>members with usage</small></span></div></div>
-    <Alert tone="neutral">Personal storage is unlimited here; no fake quota percentage is shown. Active, pending and trashed bytes are included in physical totals.</Alert>
-    {usage.error && !usage.data ? <Alert tone="danger" action={{ label: "Try again", onClick: () => void usage.refetch() }}>{usage.error instanceof Error ? usage.error.message : "Usage could not be read."}</Alert> : usage.isPending ? <LoadingRows /> : <>
-      <UsageSection title="Members" description="Personal My Files usage by member display name. Shared-drive bytes are not charged to a user." rows={personal} personal />
-      <UsageSection title="Shared drives" description="Workspace-managed storage, attributed to the drive and its manager." rows={shared} />
-      <UsageSection title="Server & NAS mounts" description="Measured index totals, not managed TwoDB allocations. An unavailable mount retains its last good total." rows={mounts} />
+  const total = usage.data?.total_bytes ?? managed.reduce((sum, row) => sum + row.bytes, 0);
+  const segments: AllocationSegment[] = managed.map((row, index) => ({ id: row.id, label: row.name, color: colors[index % colors.length] }));
+  const values = managed.map((row) => total ? Math.max(1, Math.round(row.bytes / total * 100)) : 0);
+  const sum = values.reduce((a, b) => a + b, 0);
+  if (sum > 0 && values.length) values[0] = Math.max(0, values[0]! + 100 - sum);
+  const kinds = breakdown(managed);
+  const files: StorageFile[] = [];
+  return <Page width="wide" padding="lg" className="td-page"><Stack gap="xl" className="mx-auto max-w-6xl">
+    <div className="flex flex-wrap items-end justify-between gap-4"><div><Text type="label">Workspace</Text><Text as="h1" type="heading-3" className="mt-2">Storage use</Text><Text type="body-muted" className="mt-2">A clear account of the files your workspace keeps.</Text></div><Badge tone="success" size="sm">Live workspace usage</Badge></div>
+    {usage.error && !usage.data ? <Alert tone="danger" action={{ label: "Try again", onClick: () => void usage.refetch() }}>Usage could not be read.</Alert> : usage.isPending ? <LoadingRows /> : <>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
+        <Card><CardContent className="p-5 sm:p-6"><AllocationSlider title="Managed storage" segments={segments} value={values} total={total} formatAmount={(value) => formatBytes(value)} mode="readOnly" showReset={false} /></CardContent></Card>
+        <Card><CardContent className="grid content-start gap-4 p-6"><div className="flex items-start gap-3"><span className="typ-body grid size-10 shrink-0 place-items-center rounded-md bg-elevation-3"><Server /></span><div><Text type="body-bold">Host storage</Text><Text type="caption" className="mt-1">Indexed, not copied to TwoDB</Text></div></div><div><Text as="strong" type="heading-2">{formatBytes(mounts.reduce((sum, row) => sum + row.bytes, 0))}</Text><Text type="body-muted" className="mt-1">on approved host mounts</Text></div><div className="border-t border-outline pt-4"><Text type="caption">{mounts.reduce((sum, row) => sum + row.files, 0).toLocaleString()} indexed files</Text></div><Button variant="outline" size="md" onClick={() => void navigate("/mounts")}>Manage mounts</Button></CardContent></Card>
+      </div>
+      <StorageOverview title="Files by drive" plan="managed workspace storage" mode="unlimited" upgradeHint=" " limit={Math.max(total, 1)} breakdown={kinds} largestFiles={files} />
+      <Text type="caption">{formatBytes(total)} across {usage.data?.total_files.toLocaleString() ?? managed.reduce((sum, row) => sum + row.files, 0).toLocaleString()} managed files. Active files, pending uploads and Trash are included; host mounts are reported separately.</Text>
     </>}
   </Stack></Page>;
 }
 
-function UsageSection({ title, description, rows, personal = false }: { title: string; description: string; rows: import("../api/twodrive.ts").UsageRow[]; personal?: boolean }) {
-  return <section className="td-usage-section"><div><Text as="h2" variant="heading">{title}</Text><Text variant="caption">{description}</Text></div>{rows.length ? <div className="td-usage-table-wrap"><table className="td-usage-table"><thead><tr><th>Name</th><th>Physical</th><th>Active</th><th>Trash</th><th>Pending</th><th>Files</th><th>State</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id}><td><strong>{personal ? row.name : row.name}</strong>{row.manager_name ? <small>Managed by {row.manager_name}</small> : null}</td><td>{formatBytes(row.bytes)}</td><td>{formatBytes(row.active_bytes)}</td><td>{formatBytes(row.trash_bytes)}</td><td>{formatBytes(row.pending_bytes)}</td><td>{row.files.toLocaleString()}</td><td>{row.state ?? "managed"}</td></tr>)}</tbody></table></div> : <EmptyState size="sm" title={`No ${title.toLowerCase()} usage`} />}</section>;
+function breakdown(rows: UsageRow[]): StorageKind[] {
+  return rows.map((row) => ({ kind: "folder", label: `${row.name} · ${row.files.toLocaleString()} files`, size: row.bytes }));
 }

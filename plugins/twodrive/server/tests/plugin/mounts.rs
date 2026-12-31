@@ -49,6 +49,23 @@ impl T {
             .unwrap()
             .items
     }
+    async fn signed_bytes(&self, name: &str, key: bool, request: HttpRequest) -> Result<Vec<u8>> {
+        let signed = if key {
+            twodb_kernel::SignedIn::ApiKey { key: twodb_sdk::ApiKeyId::new(), user: user(name) }
+        } else {
+            twodb_kernel::SignedIn::User(user(name))
+        };
+        let mut reply = self.k.kernel().http_from_outside("twodrive", signed, self.k.workspace().id(), request).await?;
+        let mut out = Vec::new();
+        while let Some(piece) = futures_util::StreamExt::next(&mut reply.body).await {
+            out.extend_from_slice(&piece?);
+        }
+        if reply.status.is_success() {
+            Ok(out)
+        } else {
+            Err(twodb_sdk::Error::internal(format!("{}: {}", reply.status, String::from_utf8_lossy(&out))))
+        }
+    }
     async fn bytes(&self, request: HttpRequest) -> Result<Vec<u8>> {
         let mut reply = self
             .k
@@ -64,6 +81,46 @@ impl T {
         } else {
             Err(twodb_sdk::Error::internal(format!("{}: {}", reply.status, String::from_utf8_lossy(&out))))
         }
+    }
+    async fn native_bytes(
+        &self,
+        name: &str,
+        link: &str,
+        range: Option<&str>,
+        key: bool,
+    ) -> Result<(twodb_sdk::http_types::StatusCode, Vec<u8>)> {
+        let query = format!("ticket={}&native=1", link.strip_prefix("twodrive-native:").unwrap());
+        let mut headers = twodb_sdk::http_types::HeaderMap::new();
+        if let Some(range) = range {
+            headers.insert(twodb_sdk::http_types::header::RANGE, range.parse().unwrap());
+        }
+        let signed = if key {
+            twodb_kernel::SignedIn::ApiKey { key: twodb_sdk::ApiKeyId::new(), user: user(name) }
+        } else {
+            twodb_kernel::SignedIn::User(user(name))
+        };
+        let mut reply = self
+            .k
+            .kernel()
+            .http_from_outside(
+                "twodrive",
+                signed,
+                self.k.workspace().id(),
+                HttpRequest {
+                    method: Method::GET,
+                    path: "/file/ticket".into(),
+                    query,
+                    headers,
+                    browser_credential: None,
+                    body: Box::pin(futures_util::stream::empty()),
+                },
+            )
+            .await?;
+        let mut bytes = Vec::new();
+        while let Some(piece) = futures_util::StreamExt::next(&mut reply.body).await {
+            bytes.extend_from_slice(&piece?);
+        }
+        Ok((reply.status, bytes))
     }
 }
 #[track_caller]
@@ -316,4 +373,81 @@ async fn mounted_files_support_public_links_archives_and_independent_copies() {
     fs::write(t.host.path().join("folder/existing.txt"), b"host-only").unwrap();
     let link = t.member().call(DownloadFile { node_id: destination.id }).await.unwrap();
     assert_eq!(t.k.browser_bytes("bob", &link.url).await.unwrap(), b"existing");
+}
+
+#[tokio::test]
+async fn native_mount_transfers_are_scoped_to_the_live_device_acl_and_ticket() {
+    let t = T::start().await;
+    let mount = t.mount(MountMode::Rw).await;
+    t.scan().await;
+    let existing = t.list(mount.drive.id, None).await.into_iter().find(|n| n.name == "existing.txt").unwrap();
+    let ordinary = t.member().call(DownloadFile { node_id: existing.id }).await.unwrap();
+    assert!(ordinary.url.starts_with("/api/b/twodrive/file/"), "browser behavior stays unchanged");
+    assert_eq!(t.k.browser_bytes("bob", &ordinary.url).await.unwrap(), b"existing");
+    refused(t.member().api_key().call(NativeDownloadFile { node_id: existing.id }).await, "interactive_only");
+    let link = t.member().call(NativeDownloadFile { node_id: existing.id }).await.unwrap();
+    assert!(link.url.starts_with("twodrive-native:"));
+    let (status, bytes) = t.native_bytes("bob", &link.url, None, false).await.unwrap();
+    assert_eq!(status, twodb_sdk::http_types::StatusCode::OK);
+    assert_eq!(bytes, b"existing");
+    let (status, bytes) = t.native_bytes("bob", &link.url, Some("bytes=1-3"), false).await.unwrap();
+    assert_eq!(status, twodb_sdk::http_types::StatusCode::PARTIAL_CONTENT);
+    assert_eq!(bytes, b"xis");
+    let (status, _) = t.native_bytes("bob", &link.url, Some("bytes=1-3,5-6"), false).await.unwrap();
+    assert!(!status.is_success());
+    let error = t.native_bytes("asha", &link.url, None, false).await.unwrap_err();
+    assert_eq!(error.code, "workspace.not_found");
+    t.k.workspace().add_member(user("the owner"), user("asha")).await.unwrap();
+    let borrowed = t.k.as_user("asha").call(NativeDownloadFile { node_id: existing.id }).await.unwrap();
+    let (status, _) = t.native_bytes("asha", &borrowed.url, None, false).await.unwrap();
+    assert!(status.is_success());
+    t.k.workspace().remove_member(user("the owner"), user("asha")).await.unwrap();
+    let error = t.native_bytes("asha", &borrowed.url, None, false).await.unwrap_err();
+    assert_eq!(error.code, "workspace.not_found");
+    let (status, _) = t.native_bytes("bob", &link.url, None, true).await.unwrap();
+    assert!(!status.is_success());
+    let mut changed = link.url.clone();
+    let last = changed.pop().unwrap();
+    changed.push(if last == '0' { '1' } else { '0' });
+    let (status, _) = t.native_bytes("bob", &changed, None, false).await.unwrap();
+    assert!(!status.is_success());
+    t.k.wait(std::time::Duration::from_secs(301));
+    let (status, _) = t.native_bytes("bob", &link.url, None, false).await.unwrap();
+    assert!(!status.is_success());
+}
+
+#[tokio::test]
+async fn native_mount_upload_uses_the_existing_atomic_writer_and_size_limits() {
+    let t = T::start().await;
+    let mount = t.mount(MountMode::Rw).await;
+    t.scan().await;
+    let request = StartUpload {
+        parent_id: mount.drive.root_id,
+        name: "native.txt".into(),
+        size: 6,
+        mime: "text/plain".into(),
+        replace_node_id: None,
+        confirm_replace: None,
+        batch_id: None,
+        operation_key: "native-upload".into(),
+    };
+    refused(t.member().api_key().call(NativeStartUpload { upload: request.clone() }).await, "interactive_only");
+    let link = t.member().call(NativeStartUpload { upload: request }).await.unwrap();
+    assert!(link.url.starts_with("/api/x/twodrive/mount-upload/"));
+    let query = link.url.split_once('?').unwrap().1.to_owned();
+    let send = |body: &'static [u8]| HttpRequest {
+        method: Method::PUT,
+        path: format!("/mount-upload/{}", link.upload_id),
+        query: query.clone(),
+        headers: Default::default(),
+        browser_credential: None,
+        body: Box::pin(futures_util::stream::once(async move { Ok(twodb_sdk::bytes::Bytes::from_static(body)) })),
+    };
+    let error = t.signed_bytes("bob", false, send(b"toolong")).await.unwrap_err();
+    assert!(error.code.contains("twodrive.upload_size") || error.code == "internal", "{error:?}");
+    assert!(!t.host.path().join("native.txt").exists());
+    let bytes = t.signed_bytes("bob", false, send(b"native")).await.unwrap();
+    assert_eq!(bytes, b"{\"ready\":true}");
+    t.member().call(FinishUpload { upload_id: link.upload_id, operation_key: "native-finish".into() }).await.unwrap();
+    assert_eq!(std::fs::read(t.host.path().join("native.txt")).unwrap(), b"native");
 }

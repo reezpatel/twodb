@@ -1,12 +1,12 @@
 import { useDrive } from "../context.tsx";
 import { operationKey } from "../domain.ts";
 import type { NodeInfo } from "../api/twodrive.ts";
+import { openDownload } from "../downloads.ts";
 
 export function useNodeActions() {
   const { host, refresh, setDialog } = useDrive();
   const download = async (node: NodeInfo) => {
-    const link = await host.call("twodrive.file.download", { node_id: node.id });
-    host.openFile(link.url);
+    await openDownload(host, "twodrive.file.download", { node_id: node.id });
   };
   const open = async (node: NodeInfo) => {
     await host.call("twodrive.nodes.open", { node_id: node.id });

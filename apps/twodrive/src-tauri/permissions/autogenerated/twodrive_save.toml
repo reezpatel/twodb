@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-twodrive-save"
+description = "Enables the twodrive_save command without any pre-configured scope."
+commands.allow = ["twodrive_save"]
+
+[[permission]]
+identifier = "deny-twodrive-save"
+description = "Denies the twodrive_save command without any pre-configured scope."
+commands.deny = ["twodrive_save"]

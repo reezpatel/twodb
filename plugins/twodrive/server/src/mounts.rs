@@ -992,7 +992,7 @@ pub async fn copy_from_storage(cx: &Cx, source: NodeRow, dest: NodeRow, me: User
     .await
 }
 
-pub async fn start_upload(cx: Cx, r: StartUpload, request_hash: String) -> Result<TransferLink> {
+pub async fn start_upload(cx: Cx, r: StartUpload, request_hash: String, device: bool) -> Result<TransferLink> {
     let me = cx.user()?;
     let expected = size(i64::try_from(r.size).map_err(|_| invalid("This file is too large."))?)?;
     if expected > cx.file_limits().one_file {
@@ -1083,7 +1083,11 @@ pub async fn start_upload(cx: Cx, r: StartUpload, request_hash: String) -> Resul
     })
     .await?;
     let ticket = crate::http::mount_ticket(&cx, upload.id, me)?;
-    let url = format!("/api/b/twodrive/mount-upload/{}?workspace={}&ticket={}", upload.id, cx.scope().workspace, ticket);
+    let url = if device {
+        format!("/api/x/twodrive/mount-upload/{}?ticket={}", upload.id, ticket)
+    } else {
+        format!("/api/b/twodrive/mount-upload/{}?workspace={}&ticket={}", upload.id, cx.scope().workspace, ticket)
+    };
     let _ = node;
     Ok(TransferLink {
         upload_id: upload.id,

@@ -1,5 +1,6 @@
 import { Alert, Field, Input } from "@twodb/blocks";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { useDrive } from "../context.tsx";
 import { cleanName, operationKey } from "../domain.ts";
 import { ActionForm } from "../parts/ActionForm.tsx";
@@ -16,10 +17,12 @@ export function NewFolderDialog({ onClose }: { onClose(): void }) {
 
 export function NewDriveDialog({ onClose }: { onClose(): void }) {
   const { host, refresh } = useDrive();
+  const navigate = useNavigate();
   const [name, setName] = useState("");
   return <ActionForm title="Create a shared drive" description="Every workspace member can browse and edit its contents. You will be its manager." submit="Create shared drive" onClose={onClose} disabled={!name.trim()} onRun={async () => {
-    await host.call("twodrive.drives.create", { name: cleanName(name, "Drive name"), operation_key: operationKey("drive") });
+    const created = await host.call("twodrive.drives.create", { name: cleanName(name, "Drive name"), operation_key: operationKey("drive") });
     await refresh();
+    void navigate(`/d/${created.id}`);
   }}><Field label="Drive name" htmlFor="new-drive-name"><Input id="new-drive-name" autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Design team" /></Field></ActionForm>;
 }
 
