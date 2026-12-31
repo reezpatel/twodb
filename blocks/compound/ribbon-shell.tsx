@@ -26,7 +26,7 @@ export interface RibbonShellProps {
 }
 
 const button =
-  "relative flex size-10 shrink-0 cursor-default items-center justify-center rounded-md outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep pointer-coarse:size-11 [&_svg]:size-4 [&_svg]:stroke-[1.5]";
+  "relative flex size-8 shrink-0 cursor-default items-center justify-center rounded-md outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep pointer-coarse:size-10 [&_svg]:size-4 [&_svg]:stroke-[1.5]";
 
 function Hint({ label, side, children }: { label: string; side: "right" | "top"; children: React.ReactNode }) {
   return (
@@ -57,7 +57,7 @@ export function RibbonShell({ label, items, start, end, children }: RibbonShellP
   return (
     <Tooltip.Provider delayDuration={200}>
       <div data-slot="ribbon-shell" className="flex h-full w-full flex-col-reverse overflow-hidden bg-paper lg:flex-row">
-        <nav aria-label={label} className="flex shrink-0 items-center gap-1 border-t border-outline bg-card px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:w-13 lg:flex-col lg:border-t-0 lg:border-r lg:px-0 lg:py-1.5">
+        <nav aria-label={label} className="flex shrink-0 items-center gap-1 border-t border-outline bg-card px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:w-11 lg:flex-col lg:border-t-0 lg:border-r lg:px-0 lg:py-1.5">
           {start}
           <ul className="flex min-h-0 min-w-0 flex-1 gap-1 overflow-auto p-0.5 [scrollbar-width:none] lg:flex-col">
             {items.map((i) => (

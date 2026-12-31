@@ -4,7 +4,7 @@ import { cn } from "./utils";
 
 const textareaVariants = cva(
   [
-    "flex w-full rounded-sm border border-outline bg-elevation-4 px-3 py-2 typ-body outline-none transition-[background-color,border-color]",
+    "flex w-full rounded-sm border border-outline bg-elevation-4 px-3 py-2 outline-none transition-[background-color,border-color]",
     "placeholder:typ-hint",
     "focus-visible:outline-1 focus-visible:outline-[color-mix(in_srgb,var(--ion-deep)_50%,transparent)] focus-visible:outline-offset-1",
     "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
@@ -12,7 +12,7 @@ const textareaVariants = cva(
   ],
   {
     variants: {
-      font: { sans: "typ-base leading-[22px]", mono: "typ-code leading-5", title: "typ-base-strong leading-snug" },
+      font: { sans: "typ-base leading-[22px]", mono: "typ-code leading-5", title: "typ-base-strong leading-snug", "heading-6": "typ-heading-6 leading-5" },
       height: { sm: "min-h-20", md: "min-h-40", lg: "min-h-72", auto: "", /** As high as its text, up to maxLines. */ content: "min-h-0 overflow-y-auto [field-sizing:content]" },
       /** Compact in-place editor drawn over a canvas node. */
       appearance: {
@@ -54,7 +54,7 @@ function Textarea({ className, font, height, resize, appearance, density, minLin
     <textarea
       data-slot="textarea"
       data-height={height}
-      className={cn(textareaVariants({ font, height, resize, appearance, density }), className)}
+      className={cn(!font && "typ-body", textareaVariants({ font, height, resize, appearance, density }), className)}
       style={style}
       ref={grow}
       onInput={(event) => {

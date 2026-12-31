@@ -7,7 +7,7 @@ import { Drawer } from "../src/drawer";
 import { IconButton } from "../src/icon-button";
 import { Input } from "../src/input";
 import { ChatRow } from "../src/chat-row";
-import { ChatThread, type ChatCommand, type ChatConversation, type ChatSend } from "./chat-thread";
+import { ChatThread, type ChatCommand, type ChatConversation, type ChatSend, type ChatThreadControls } from "./chat-thread";
 import { cn } from "../src/utils";
 export type { ChatCommand, ChatConversation, ChatMember, ChatMessage, ChatReaction, ChatSend, ChatThreadProps } from "./chat-thread";
 
@@ -38,10 +38,24 @@ export interface ChatSurfaceProps {
   className?: string;
   /** Replaces the normal conversation list, for a single-chat embedding. */
   hideInbox?: boolean;
+  /** Turns off member details, or the complete details column and its button. */
+  details?: boolean;
+  /** `flush` fills an existing split view without another frame around it. */
+  variant?: "card" | "flush";
+  /** Shared with each conversation, e.g. no calls or reactions for SMS. */
+  controls?: ChatThreadControls;
+  /** Below the composer, such as which SIM or connected phone will send. */
+  footer?: React.ReactNode;
+  /** Extra controls immediately before the send button. */
+  sendActions?: React.ReactNode;
+  /** Extra actions in the conversation header. */
+  actions?: React.ReactNode;
+  /** Replaces the generic conversation list toolbar. */
+  inboxActions?: React.ReactNode;
 }
 
 /** A complete chat workspace. Data and persistence stay in the calling app. */
-export function ChatSurface({ conversations, activeId, viewerId, onSelect, onSend, onReaction, onMessageAction, commands, onCommand, onDismissEphemeral, renderWidget, onCall, onBack, label = "Conversations", className, hideInbox = false }: ChatSurfaceProps) {
+export function ChatSurface({ conversations, activeId, viewerId, onSelect, onSend, onReaction, onMessageAction, commands, onCommand, onDismissEphemeral, renderWidget, onCall, onBack, label = "Conversations", className, hideInbox = false, details = true, variant = "card", controls, footer, sendActions, actions, inboxActions }: ChatSurfaceProps) {
   const active = conversations.find((conversation) => conversation.id === activeId) ?? conversations[0];
   const [query, setQuery] = React.useState("");
   const [inboxOpen, setInboxOpen] = React.useState(false);
@@ -71,23 +85,23 @@ export function ChatSurface({ conversations, activeId, viewerId, onSelect, onSen
       <div className="flex flex-col items-center gap-2 border-b border-outline pb-5 text-center">
         {active.avatar ?? <Avatar name={active.title} size="xl" shape="square" />}
         <div><h3 className="typ-heading-4">{active.title}</h3><p className="typ-body-muted mt-1">{active.description ?? `${active.members.length} members`}</p></div>
-        <div className="mt-2 flex gap-2"><Button size="sm" variant="secondary" onClick={() => onCall?.("audio")}><Phone /> Call</Button><Button size="sm" variant="secondary" onClick={() => onCall?.("video")}><Video /> Video</Button></div>
+        {controls?.calls !== false ? <div className="mt-2 flex gap-2"><Button size="sm" variant="secondary" onClick={() => onCall?.("audio")}><Phone /> Call</Button><Button size="sm" variant="secondary" onClick={() => onCall?.("video")}><Video /> Video</Button></div> : null}
       </div>
       <section aria-label="Conversation members">
         <div className="mb-2 flex items-center justify-between"><h3 className="typ-caption-strong uppercase tracking-wide">Members</h3><Badge size="sm">{active.members.length}</Badge></div>
         <div className="flex flex-col gap-1">{active.members.map((member) => <div key={member.id} className="flex items-center gap-3 rounded-md px-2 py-2"><Avatar name={member.name} status={member.status} /><div className="min-w-0 flex-1"><p className="typ-body-bold truncate">{member.name}{member.id === viewerId ? " (you)" : ""}</p><p className="typ-caption truncate">{member.role ?? (member.status === "online" ? "Online" : "Member")}</p></div></div>)}</div>
       </section>
-      <section aria-label="Shared content"><h3 className="typ-caption-strong mb-2 uppercase tracking-wide">Shared</h3><button type="button" className="typ-body flex w-full items-center gap-3 rounded-md border border-outline bg-elevation-4 p-3 text-left outline-none hover:bg-stone focus-visible:outline-2 focus-visible:outline-ion-deep"><FileText className="size-5 shrink-0" /><span className="min-w-0 flex-1"><span className="typ-body-bold block truncate">Launch checklist.md</span><span className="typ-caption block">Shared in this conversation</span></span></button></section>
+      {controls?.attachments !== false ? <section aria-label="Shared content"><h3 className="typ-caption-strong mb-2 uppercase tracking-wide">Shared</h3><button type="button" className="typ-body flex w-full items-center gap-3 rounded-md border border-outline bg-elevation-4 p-3 text-left outline-none hover:bg-stone focus-visible:outline-2 focus-visible:outline-ion-deep"><FileText className="size-5 shrink-0" /><span className="min-w-0 flex-1"><span className="typ-body-bold block truncate">Launch checklist.md</span><span className="typ-caption block">Shared in this conversation</span></span></button></section> : null}
     </div>
   );
 
   return (
-    <section data-slot="chat-surface" aria-label={label} className={cn("flex h-full min-h-[32rem] overflow-hidden rounded-sm border border-outline bg-paper", className)}>
-      {!hideInbox ? <aside aria-label="Conversation list" className="hidden w-72 shrink-0 flex-col border-r border-outline bg-elevation-2 md:flex"><div className="flex min-h-0 flex-1 flex-col"><div className="flex items-center justify-between gap-3 px-4 pt-4"><h2 className="typ-heading-3">{label}</h2><IconButton label="Start a conversation" variant="outline"><Plus /></IconButton></div>{inbox}</div></aside> : null}
+    <section data-slot="chat-surface" aria-label={label} className={cn("flex h-full min-h-0 overflow-hidden bg-paper", variant === "card" && "min-h-[32rem] rounded-sm border border-outline", className)}>
+      {!hideInbox ? <aside aria-label="Conversation list" className="hidden w-72 shrink-0 flex-col border-r border-outline bg-elevation-2 md:flex"><div className="flex min-h-0 flex-1 flex-col"><div className="flex min-h-11 items-center justify-between gap-3 px-4 py-2"><h2 className="typ-heading-3">{label}</h2>{inboxActions ?? <IconButton label="Start a conversation" variant="outline"><Plus /></IconButton>}</div>{inbox}</div></aside> : null}
       <div className="flex min-w-0 flex-1">
-        <ChatThread conversation={active} viewerId={viewerId} onSend={onSend} onReaction={onReaction} onMessageAction={onMessageAction} commands={commands} onCommand={onCommand} onDismissEphemeral={onDismissEphemeral} renderWidget={renderWidget} onCall={onCall} onShowInbox={!hideInbox ? () => setInboxOpen(true) : undefined} onBack={onBack} showDetailsButton className="rounded-none border-0" />
+        <ChatThread conversation={active} viewerId={viewerId} onSend={onSend} onReaction={onReaction} onMessageAction={onMessageAction} commands={commands} onCommand={onCommand} onDismissEphemeral={onDismissEphemeral} renderWidget={renderWidget} onCall={onCall} onShowInbox={!hideInbox ? () => setInboxOpen(true) : undefined} onBack={onBack} showDetailsButton={details} controls={controls} footer={footer} sendActions={sendActions} actions={actions} variant="flush" />
 
-        <aside aria-label="Conversation details" className="hidden w-64 shrink-0 overflow-y-auto border-l border-outline bg-elevation-2 p-4 xl:block">{members}</aside>
+        {details ? <aside aria-label="Conversation details" className="hidden w-64 shrink-0 overflow-y-auto border-l border-outline bg-elevation-2 p-4 xl:block">{members}</aside> : null}
       </div>
       <Drawer open={inboxOpen} onOpenChange={setInboxOpen} title={label} side="left" className="w-[min(20rem,calc(100vw-2rem))]">{inbox}</Drawer>
     </section>

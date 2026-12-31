@@ -9,6 +9,7 @@ import { initialTickets } from "./mock";
 import { BoardSettingsPage, HabitsPage, NoticesPage, SearchPage, SettingsPage } from "./More";
 import { Shell } from "./Shell";
 import { TicketDetails, TicketPage } from "./Ticket";
+import { TicketSidebar } from "./TicketSidebar";
 import { TodoBoard } from "./TodoBoard";
 import { initialSubtasks, TodoDetails } from "./TodoDetails";
 import type { ScreenProps, Ticket } from "./types";
@@ -16,6 +17,7 @@ import type { ScreenProps, Ticket } from "./types";
 function View({ path }: { path: string }) {
   const [page = "/tacktick/today", search = ""] = path.split("?");
   const query = new URLSearchParams(search);
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const [tickets, setTickets] = useState<Ticket[]>(() => initialTickets.map((ticket) => ({ ...ticket, items: initialSubtasks[ticket.id] ?? [] })));
   const toast = useToast();
   const state = query.get("state");
@@ -67,8 +69,14 @@ function View({ path }: { path: string }) {
   const ticketId = query.get("ticket");
   const sideTicket = tickets.find((t) => t.id === ticketId);
   const todoMode = page === "/tacktick/boards/home/list";
-  const detail = ticketId ? sideTicket ? todoMode ? <TodoDetails ticket={sideTicket} onChange={(change) => updateTodo(sideTicket.id, change)} /> : <TicketDetails {...props} ticket={sideTicket} /> : <EmptyState size="fill" icon={<SearchX />} title="This ticket does not exist" description="It was deleted, or belongs to another workspace." action={<Button onClick={() => openTicket(null)}>Close</Button>} /> : undefined;
+  const fullTicket = sideTicket && !todoMode ? sideTicket : page.startsWith("/tacktick/tickets/") ? tickets.find((ticket) => ticket.id === page.split("/").at(-1)) : undefined;
+  const aside = fullTicket ? <TicketSidebar {...props} ticket={fullTicket} open={detailsOpen} onOpenChange={setDetailsOpen} /> : undefined;
+  const detailProps: ScreenProps = { ...props, detailsOpen, onDetailsOpenChange: setDetailsOpen };
+  const detail = ticketId ? sideTicket ? todoMode ? <TodoDetails ticket={sideTicket} onChange={(change) => updateTodo(sideTicket.id, change)} /> : <TicketDetails {...detailProps} ticket={sideTicket} /> : <EmptyState size="fill" icon={<SearchX />} title="This ticket does not exist" description="It was deleted, or belongs to another workspace." action={<Button onClick={() => openTicket(null)}>Close</Button>} /> : undefined;
   const large = useLargeViewport();
+  if (sideTicket && !todoMode) {
+    return <Shell page={page} offline={state === "offline"} ticket={sideTicket} aside={aside}><TicketDetails {...detailProps} ticket={sideTicket} onBack={() => openTicket(null)} /><Dialogs {...props} close={() => openDialog(null)} /></Shell>;
+  }
   const withDetail = (list: React.ReactNode) => <SplitView width="rest" list={list} detail={detail} />;
   const withTodoDetail = (list: React.ReactNode) => <SplitView
     list={list}
@@ -86,10 +94,10 @@ function View({ path }: { path: string }) {
   else if (page.startsWith("/tacktick/habits")) content = withDetail(<HabitsPage {...props} />);
   else if (page === "/tacktick/notices") content = withDetail(<NoticesPage {...props} />);
   else if (page === "/tacktick/search") content = withDetail(<SearchPage {...props} />);
-  else if (page.startsWith("/tacktick/tickets/")) content = <TicketPage {...props} />;
+  else if (page.startsWith("/tacktick/tickets/")) content = <TicketPage {...detailProps} />;
   else if (page === "/tacktick/settings") content = <SettingsPage {...props} />;
   else content = <EmptyState size="fill" title="This Tacktick screen does not exist" description="Choose a real route from the screen selector." action={<Button onClick={() => go("/tacktick/today")}>Back to Today</Button>} />;
-  return <Shell page={page} offline={state === "offline"}><div key={page} className="relative flex min-h-0 flex-1 flex-col">{content}</div><Dialogs {...props} close={() => openDialog(null)} /></Shell>;
+  return <Shell page={page} offline={state === "offline"} ticket={fullTicket} aside={aside}><div key={page} className="relative flex min-h-0 flex-1 flex-col">{content}</div><Dialogs {...props} close={() => openDialog(null)} /></Shell>;
 }
 
 const group = (name: string, screens: [path: string, label: string][]) => screens.map(([path, label]) => ({ path: `/tacktick${path}`, label, group: name }));

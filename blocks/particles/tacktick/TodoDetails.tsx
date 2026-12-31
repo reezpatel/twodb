@@ -69,6 +69,7 @@ export function TodoDetails({ ticket, onChange }: Props) {
       <Stack direction="row" align="center" gap="sm"><ContextMeter variant="done" used={items.length ? completed : ticket.done ? 1 : 0} limit={items.length || 1} label={`Done: ${ticket.title}`} unitLabel="complete" onDoneChange={() => { const done = items.length ? completed !== items.length : !ticket.done; onChange({ done, items: items.map((item) => ({ ...item, done })) }); }} />
       <Textarea
         aria-label="Todo title"
+        font="heading-6"
         value={ticket.title}
         onChange={(event) => onChange({ title: event.target.value.replace(/\n/g, " ") })}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
@@ -78,7 +79,7 @@ export function TodoDetails({ ticket, onChange }: Props) {
         maxLines={3}
         appearance="bare"
         resize="none"
-        className="typ-heading-5 min-h-7 py-0"
+        className="typ-heading-6 min-h-7 py-0"
       /></Stack>
       <Textarea aria-label="Todo content" placeholder="Add a note…" value={ticket.description} onChange={(event) => onChange({ description: event.target.value })} height="content" minLines={3} maxLines={14} appearance="bare" resize="none"  />
       <Stack gap="sm" divider="top" className="pt-4">

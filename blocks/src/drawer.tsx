@@ -66,15 +66,15 @@ function transforms(side: Side, mobileSheet: boolean): DrawerStyle {
 
 function DrawerHeader({ title, description, actions, onClose, showClose = true }: Pick<DrawerProps, "title" | "description" | "actions" | "onOpenChange" | "showClose"> & { onClose: () => void }) {
   return (
-    <div data-slot="drawer-header" className="mb-4 flex items-center justify-between gap-3">
+    <header className="mb-4 flex items-center justify-between gap-3">
       <div className="min-w-0"><h2 className="typ-heading-4">{title}</h2>{description ? <div className="typ-caption mt-0.5">{description}</div> : null}</div>
       <div className="flex shrink-0 items-center gap-1">{actions}{showClose ? <IconButton label="Close drawer" onClick={onClose}><X /></IconButton> : null}</div>
-    </div>
+    </header>
   );
 }
 
 /** An attached panel whose changing size moves the other flex children. */
-function PushDrawer({ open, onOpenChange, title, description, actions, children, side = "right", size, className, showClose, variant, resizable, minSize = 320, maxSize = 640, resizeLabel = "Resize the drawer" }: Omit<DrawerProps, "mode" | "mobileSheet" | "footer">) {
+function PushDrawer({ open, onOpenChange, title, description, actions, children, footer, side = "right", size, className, showClose, variant, resizable, minSize = 320, maxSize = 640, resizeLabel = "Resize the drawer" }: Omit<DrawerProps, "mode" | "mobileSheet">) {
   /** Push panels are attached regions, not modal dialogs. Escape is overlay-only. */
   const horizontal = side === "left" || side === "right";
   const [chosen, setChosen] = React.useState<number>();
@@ -118,9 +118,10 @@ function PushDrawer({ open, onOpenChange, title, description, actions, children,
         ) : (
           <>
             <DrawerHeader title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />
-            <div className="min-h-0 overflow-y-auto">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
           </>
         )}
+        {footer ? <footer className="shrink-0 pt-3">{footer}</footer> : null}
       </div>
       {resizable && horizontal ? (
         <div
@@ -264,4 +265,3 @@ function OverlayDrawer({ open, onOpenChange, title, description, actions, childr
 export function Drawer({ mode = "overlay", ...props }: DrawerProps) {
   return mode === "push" ? <PushDrawer {...props} /> : <OverlayDrawer {...props} />;
 }
-

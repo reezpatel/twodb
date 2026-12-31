@@ -88,6 +88,8 @@ export interface ScreenProps {
   updateTodo: (id: string, change: Partial<Pick<Ticket, "title" | "description" | "items" | "done">>) => void;
   toggleSelected: (id: string) => void;
   toast: (message: string, tone?: "success" | "error" | "info") => void;
+  detailsOpen?: boolean;
+  onDetailsOpenChange?: (open: boolean) => void;
   onBack?: () => void;
 }
 

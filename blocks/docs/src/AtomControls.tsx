@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Accordion, Breadcrumb, Chip, Input, Checkbox, Switch, Textarea, Select } from "@twodb/blocks/atoms";
-import { Search, Star } from "lucide-react";
+import { Accordion, Breadcrumb, Chip, IconButton, Input, Checkbox, Switch, Textarea, Select } from "@twodb/blocks/atoms";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@twodb/blocks/compound";
+import { Ellipsis, Search, Star } from "lucide-react";
 import { AtomSection, AtomShowcase, AtomUsage } from "./AtomShowcase";
 
 export function AccordionExample() {
@@ -15,7 +16,7 @@ export function ChipsExample() {
 }
 
 export function BreadcrumbExample() {
- return <AtomShowcase title="Breadcrumb" description="Links that show where the current page belongs."><AtomSection id="breadcrumb-default" title="Default"><div className="px-4 py-5"><Breadcrumb items={[{ label: "Workspace", href: "#" }, { label: "Design system", href: "#" }, { label: "Components" }]} /></div></AtomSection><AtomSection id="breadcrumb-long" title="Long path"><div className="max-w-md px-4 py-5"><Breadcrumb items={[{ label: "TwoDB", href: "#" }, { label: "A workspace with a long name", href: "#" }, { label: "Component library", href: "#" }, { label: "Buttons" }]} /></div></AtomSection><AtomUsage label="Breadcrumb" code={`<Breadcrumb items={[{ label: "Workspace", href: "/" }, { label: "Current page" }]} />`} /></AtomShowcase>;
+ return <AtomShowcase title="Breadcrumb" description="Links that show where the current page belongs."><AtomSection id="breadcrumb-default" title="Default"><div className="px-4 py-5"><Breadcrumb items={[{ label: "Workspace", href: "#" }, { label: "Design system", href: "#" }, { label: "Components" }]} /></div></AtomSection><AtomSection id="breadcrumb-actions" title="Current page actions"><div className="px-4 py-5"><Breadcrumb items={[{ label: "Workspace", href: "#" }, { label: "Current page", actions: <DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Page actions" size="sm"><Ellipsis /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem>Copy URL</DropdownMenuItem><DropdownMenuItem>Copy ID</DropdownMenuItem></DropdownMenuContent></DropdownMenu> }]} /></div></AtomSection><AtomSection id="breadcrumb-long" title="Long path"><div className="max-w-md px-4 py-5"><Breadcrumb items={[{ label: "TwoDB", href: "#" }, { label: "A workspace with a long name", href: "#" }, { label: "Component library", href: "#" }, { label: "Buttons" }]} /></div></AtomSection><AtomUsage label="Breadcrumb" code={`<Breadcrumb items={[{ label: "Workspace", href: "/" }, { label: "Current page", actions: <PageMenu /> }]} />`} /></AtomShowcase>;
 }
 
 export function InputExample() {

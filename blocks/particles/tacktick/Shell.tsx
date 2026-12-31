@@ -1,10 +1,11 @@
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Bell, CalendarDays, ChevronDown, CircleDot, CloudOff, Folder, Keyboard, ListChecks, Plus, Repeat2, Search, Settings, Sun, Sunrise, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUp, Bell, CalendarDays, ChevronDown, CircleDot, CloudOff, Copy, Ellipsis, Folder, Keyboard, Link, ListChecks, Plus, Repeat2, Search, Settings, Sun, Sunrise, Trash2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Chip, ColorDot, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Fab, IconButton, SidebarShell, Spacer } from "../../src";
 import { open } from "../particle";
+import { useToast } from "../parts/toasts";
 import { Toasts } from "../parts/toasts";
 import { boards, lists } from "./mock";
-import type { ScreenProps } from "./types";
+import type { ScreenProps, Ticket } from "./types";
 
 export const root = "/tacktick";
 const icons: Record<string, ReactNode> = { today: <Sun />, tomorrow: <Sunrise />, week: <CalendarDays />, month: <CalendarDays />, open: <CircleDot /> };
@@ -17,7 +18,8 @@ export function titleOf(page: string) {
   return { calendar: "Calendar", notices: "Notices", settings: "Settings", search: "Search", today: "Today", tomorrow: "Tomorrow", week: "This week", month: "This month", open: "All open" }[part] ?? "Tacktick";
 }
 
-export function Shell({ page, offline, children }: { page: string; offline: boolean; children: ReactNode }) {
+export function Shell({ page, offline, children, ticket, aside }: { page: string; offline: boolean; children: ReactNode; ticket?: Ticket; aside?: ReactNode }) {
+  const toast = useToast();
   const add = () => open(`${page}${page.includes("?") ? "&" : "?"}dialog=quick-add`);
   const main = [
     { id: `${root}/calendar`, label: "Calendar", icon: <CalendarDays /> },
@@ -25,6 +27,9 @@ export function Shell({ page, offline, children }: { page: string; offline: bool
     { id: `${root}/notices`, label: "Notices", icon: <Bell />, badge: "2" },
   ];
   const boardId = page.split("/")[3];
+  const ticketBoard = ticket && boards.find((board) => board.id === ticket.board);
+  const ticketId = ticketBoard && `${ticketBoard.prefix}-${ticket.number}`;
+  const ticketMenu = ticket && ticketId ? <DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Copy ticket information" size="sm"><Ellipsis /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => { void navigator.clipboard?.writeText(location.href); toast("Ticket URL copied."); }}><Link />Copy URL</DropdownMenuItem><DropdownMenuItem onSelect={() => { void navigator.clipboard?.writeText(ticketId); toast(`${ticketId} copied.`); }}><Copy />Copy ID</DropdownMenuItem></DropdownMenuContent></DropdownMenu> : null;
   const active = page.startsWith(`${root}/boards/`) ? `${root}/boards/${boardId}/list` : page.startsWith(`${root}/habits/`) ? `${root}/habits` : page;
   return <Toasts><SidebarShell
     sidebar={{
@@ -42,8 +47,9 @@ export function Shell({ page, offline, children }: { page: string; offline: bool
       ],
       activeId: active, onSelect: (item) => open(item.id),
     }}
-    way={[{ label: "Tacktick", href: `#${root}/today` }, ...(page.startsWith(`${root}/boards/`) ? [{ label: "Boards" }, { label: titleOf(page) }] : [{ label: titleOf(page) }])]}
-    actions={<>{offline ? <Chip readOnly dot size="sm" tone="warning" icon={<CloudOff />}>Offline</Chip> : <Chip readOnly dot size="sm" tone="success">Synced</Chip>}<IconButton label="Search all tickets" onClick={() => open(`${root}/search`)}><Search /></IconButton><IconButton label="New ticket" onClick={add}><Plus /></IconButton></>}
+    way={ticket && ticketBoard && ticketId ? [{ label: "Tacktick", href: `#${root}/today` }, { label: ticketBoard.name, href: `#${root}/boards/${ticket.board}/list` }, { label: ticketId }, { label: ticket.title, actions: ticketMenu }] : [{ label: "Tacktick", href: `#${root}/today` }, ...(page.startsWith(`${root}/boards/`) ? [{ label: "Boards" }, { label: titleOf(page) }] : [{ label: titleOf(page) }])]}
+    aside={aside}
+    actions={ticket ? null : <>{offline ? <Chip readOnly dot size="sm" tone="warning" icon={<CloudOff />}>Offline</Chip> : <Chip readOnly dot size="sm" tone="success">Synced</Chip>}<IconButton label="Search all tickets" onClick={() => open(`${root}/search`)}><Search /></IconButton><IconButton label="New ticket" onClick={add}><Plus /></IconButton></>}
   >{children}</SidebarShell></Toasts>;
 }
 
@@ -68,7 +74,7 @@ export function SelectAction({ label, options, onSelect }: { label: string; opti
 }
 
 export function TicketMenu({ onArchive, onDelete, onMove }: { onArchive: () => void; onDelete: () => void; onMove: () => void }) {
-  return <DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Ticket actions"><ArrowDown /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={onArchive}><Archive />Archive</DropdownMenuItem><DropdownMenuItem onSelect={onMove}><Folder />Move to another board</DropdownMenuItem><DropdownMenuItem onSelect={onArchive}><ArchiveRestore />Restore archived ticket</DropdownMenuItem><DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 />Delete ticket</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
+  return <DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Ticket actions"><Ellipsis /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={onArchive}><Archive />Archive</DropdownMenuItem><DropdownMenuItem onSelect={onMove}><Folder />Move to another board</DropdownMenuItem><DropdownMenuItem onSelect={onArchive}><ArchiveRestore />Restore archived ticket</DropdownMenuItem><DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 />Delete ticket</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
 }
 
 export function AddButton({ onClick }: { onClick: () => void }) {

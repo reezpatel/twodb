@@ -14,9 +14,15 @@ Open them in the docs: `pnpm blocks`, then <http://localhost:5174/#tworouter>. E
 | `tacktick` | `webapp/tacktick-ui`: smart lists, task and todo boards, ticket details, calendar and timeline, habits, notices, search, and settings |
 | `layers` | `webapp/layers-ui`: boards of diagrams, the agent chat beside them, texts, comments, changes, sharing, the agent's settings and the guest page. The drawings are from the real renderer |
 | `hub` | `webapp/twodb-hub`: the website of a server. Sign-in, and two large dialogs with a sidenav at the left: **Workspaces** (the open workspace with its pages: spaces, members, API keys, and its settings; to see another, switch workspace first) and **Settings** (the account, and the server for super admins). The menu has only those two. Inside a workspace: a card for every app, then its pages, machines and jobs. The ribbon with the app icons is shown, but never an app: each has its own particle |
+| `folio` | `webapp/folio-ui`: nested pages, the block editor, linked pages and backlinks, database views and records, history, search, trash and exports. Detached while the look is refined |
+| `engage` | `webapp/engage-ui`: mail, writing and drafts, calendars, contacts, two-SIM SMS, global search and settings. Detached while the look is refined |
+| `kinetic` | `webapp/kinetic-ui`: projects that are each linked to a space, with folders and workflows in one list, the editor with every kind of trigger and step, runs, approvals and credentials. Detached while the look is refined |
 
+Open Engage at <http://localhost:5174/#engage>, or a state directly, such as <http://localhost:5174/#engage/mail/inbox/launch?write=reply>. Its screens cover every production area, all calendar views, the main dialogs and loading, empty, failed and offline states. No production Engage code is changed by this particle.
 
+Open Kinetic at <http://localhost:5174/#kinetic>, or a state directly, such as <http://localhost:5174/#kinetic/w/support-mail?item=draft>. Its screens cover the settings of all kinds of steps and triggers, publishing, versions, runs in every state, approvals, credentials, and loading, empty, failed and offline states. The canvas really works, but nothing is kept. No production Kinetic code is changed by this particle.
 
+Open Folio at <http://localhost:5174/#folio>, or a state directly, such as <http://localhost:5174/#folio/db/projects/table?row=atlas>. Its screens cover writing, all five database layouts, row details, editing conflicts, page history, search, recovery and exports. No production Folio code is changed by this particle.
 
 Open Tacktick at <http://localhost:5174/#tacktick>, or one state directly, such as <http://localhost:5174/#tacktick/boards/product/columns?ticket=t-checkout>. Its 81 screens cover smart lists, all board views, ticket and habit details, the main dialogs, and loading, empty, failed, and offline states.
 
@@ -26,14 +32,11 @@ Open Keeper at <http://localhost:5174/#keeper>, or a route such as <http://local
 
 A particle shows the whole plugin with its own menu. **The hub is not part of it**, nor the thin bar with the icons of all apps that it will show beside each plugin (the `hub` particle is the one that shows that bar). The workspace is chosen in the hub too, so a particle has no picker for it. `parts` has what particles share, such as messages and loading.
 
-Open Kinetic at <http://localhost:5174/#kinetic>, or a state directly, such as <http://localhost:5174/#kinetic/w/support-mail?item=draft>. The canvas really works, but nothing is kept.
-
 Open Layers at <http://localhost:5174/#layers>, or one state directly, such as <http://localhost:5174/#layers/b/shop?state=question&panel=on>.
 
 Open the hub at <http://localhost:5174/#hub>, or one screen directly, such as <http://localhost:5174/#hub/w/w-unpatch/members?dialog=invite>. Its 69 screens cover sign-in in every situation, the Workspaces dialog, the Settings dialog (account and server), each page of a workspace as owner and as member, machines and a job.
 
 | `unpack` | `webapp/unpack-ui` and `apps/unpack`: dashboard, rich items, nested places, labels and print layouts, scanner workflows, activity, archive and CSV import/export |
-| `kinetic` | `webapp/kinetic-ui`: projects that are each linked to a space, with folders and workflows in one list, the editor with every kind of trigger and step, runs, approvals and credentials |
 
 Open Unpack at <http://localhost:5174/#unpack>, or a state directly, such as <http://localhost:5174/#unpack/items/resistors?dialog=quantity>. Its screens cover onboarding, editors, nested trees, scanning modes, printing, import errors, and loading, empty, failed, not-found and offline states.
 

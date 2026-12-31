@@ -10,12 +10,14 @@ export const TASK_GROUP_HEIGHT = 40;
 
 export interface TaskRowProps {
   title: string;
+  /** A single title line, without the metadata line. */
+  variant?: "task" | "plain";
   /** Such as `TT-42`. */
   name?: string;
   icon?: React.ReactNode;
   done: boolean;
-  /** Without it, it can only be read. */
-  onDone?: (done: boolean) => void;
+  /** Without it, it can only be read. Set false when status, not completion, drives the task. */
+  onDone?: ((done: boolean) => void) | false;
   /** Shows a box for selecting instead. */
   onSelect?: (selected: boolean, range: boolean) => void;
   selected?: boolean;
@@ -36,11 +38,12 @@ export interface TaskRowProps {
 }
 
 /** One thing to do in a list. Opening it is one button over the whole row. */
-export function TaskRow({ title, name, icon, done, onDone, onSelect, selected, state, tags, marks, when, end, menu, active, current, onOpen }: TaskRowProps) {
+export function TaskRow({ title, variant = "task", name, icon, done, onDone, onSelect, selected, state, tags, marks, when, end, menu, active, current, onOpen }: TaskRowProps) {
   const whole = name ? `${name} ${title}` : title;
   return (
     <div
       data-slot="task-row"
+      data-variant={variant}
       data-current={current || undefined}
       className={cn(
         "typ-body relative flex h-full items-center gap-2.5 overflow-hidden border-b border-outline px-3 transition-colors hover:bg-ink/[0.04]",
@@ -61,24 +64,25 @@ export function TaskRow({ title, name, icon, done, onDone, onSelect, selected, s
             }}
           />
         </span>
-      ) : (
+      ) : onDone === false ? null : (
         <DoneButton name={whole} done={done} onDone={onDone} />
       )}
-      <span role="presentation" className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-0.5">
-        <span role="presentation" className="flex min-w-0 items-center gap-2">
+      <span role="presentation" className={variant === "plain" ? "pointer-events-none relative flex min-w-0 flex-1 items-center gap-2" : "pointer-events-none relative flex min-w-0 flex-1 flex-col gap-0.5"}>
+        {variant === "plain" ? <>{icon}{name ? <span className="typ-caption shrink-0">{name}</span> : null}</> : null}
+        <span role="presentation" className={variant === "plain" ? "flex min-w-0 flex-1 items-center gap-2" : "flex min-w-0 items-center gap-2"}>
           <span className={cn("typ-body min-w-0 flex-1 truncate leading-5", done ? "typ-hint line-through" : "typ-body")}>{title}</span>
           <span className="typ-caption flex shrink-0 items-center gap-1.5 ">{when}</span>
         </span>
         {/* What does not fit goes to a second line, which nobody sees, so nothing is cut in half. */}
-        <span className="typ-caption flex h-5 min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden [&_svg]:size-3.5 [&_svg]:shrink-0">
+        {variant === "task" ? <span className="typ-caption flex h-5 min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden [&_svg]:size-3.5 [&_svg]:shrink-0">
           {icon}
           {name ? <span role="presentation" className="h-5 shrink-0 leading-5">{name}</span> : null}
           {state ? <span role="presentation" className="h-5 max-w-40 truncate leading-5">{state}</span> : null}
           <span className="contents [&>*]:h-5">{marks}</span>
           {tags ? <span role="presentation" className="flex min-w-0 gap-1 overflow-hidden">{tags}</span> : null}
-        </span>
+        </span> : null}
       </span>
-      {end ? <span role="presentation" className="pointer-events-none relative flex shrink-0">{end}</span> : null}
+      {end ? <span role="presentation" className={variant === "plain" ? "pointer-events-none relative flex shrink-0 items-center gap-2" : "pointer-events-none relative flex shrink-0"}>{end}</span> : null}
       {menu ? <span role="presentation" className="relative z-10 flex shrink-0">{menu}</span> : null}
     </div>
   );
@@ -137,11 +141,11 @@ export function ColorIcon({ color, children }: { color: string; children: React.
 }
 
 /** A few rows as a list, without `VirtualList`. */
-export function TaskRows({ label, children }: { label: string; children: React.ReactNode }) {
+export function TaskRows({ label, variant = "task", children }: { label: string; variant?: "task" | "plain"; children: React.ReactNode }) {
   return (
-    <ul aria-label={label} data-slot="task-rows" className="overflow-hidden rounded-[10px] border border-outline [&>li:last-child>div]:border-b-0">
+    <ul aria-label={label} data-slot="task-rows" data-variant={variant} className={cn("overflow-hidden border-outline", variant === "task" && "rounded-[10px] border [&>li:last-child>div]:border-b-0", variant === "plain" && "border-y")}>
       {React.Children.map(children, (row) => (
-        <li style={{ height: TASK_ROW_HEIGHT }}>{row}</li>
+        <li style={{ height: variant === "plain" ? 40 : TASK_ROW_HEIGHT }}>{row}</li>
       ))}
     </ul>
   );

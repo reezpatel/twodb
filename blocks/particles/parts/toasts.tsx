@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Toaster, type ToastData, type ToastTone } from "../../src";
 
-type ShowToast = (message: string, tone?: ToastTone) => void;
+export type ShowToast = (message: string, tone?: ToastTone) => void;
 const Show = createContext<ShowToast>(() => {});
 export const useToast = () => useContext(Show);
 
