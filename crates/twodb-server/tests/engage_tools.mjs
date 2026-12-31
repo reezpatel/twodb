@@ -56,7 +56,8 @@ export function tools(b) {
   const draft = async (subject) => (await state()).drafts.find((d) => d.subject === subject);
   /** Opens a panel for a new mail. */
   const write = async () => {
-    await press("Write", "aside button");
+    // The account switcher replaced the old compose icon. Compose remains a keyboard action.
+    await keys("c");
     await until("the editor", `!!${editor}`);
   };
   /** Types into the text of the mail. */
