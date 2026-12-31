@@ -677,7 +677,9 @@ jobs:
           identity="$RUNNER_TEMP/engage-signing-identity"
           signing_env="$RUNNER_TEMP/engage-signing.env"
           mkdir -m 700 "$work"
-          trap 'rm -rf "$work" "$identity" "$signing_env" "$RUNNER_TEMP/engage-signing.tar"' EXIT
+          # The next step uses the keystore. Only the identity and temporary inputs
+          # can be removed here; the keystore is removed by the final cleanup step.
+          trap 'rm -rf "$identity" "$signing_env" "$RUNNER_TEMP/engage-signing.tar"' EXIT
           printf '%s\n' "$ENGAGE_SSH_KEY" > "$identity"
           echo "Decrypting the Engage signing archive"
           age -d -i "$identity" archived-v3/apps/engage-android/signing/engage-signing.tar.age > "$RUNNER_TEMP/engage-signing.tar"
@@ -756,6 +758,9 @@ jobs:
           path: engage-*.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Remove signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/engage-signing"
 
   cord-android:
     # Native Kotlin/Compose, not the Tauri apps. Main runs only its checks; a tag also builds and signs.
