@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-homes"
+description = "Enables the homes command without any pre-configured scope."
+commands.allow = ["homes"]
+
+[[permission]]
+identifier = "deny-homes"
+description = "Denies the homes command without any pre-configured scope."
+commands.deny = ["homes"]

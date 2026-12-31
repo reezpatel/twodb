@@ -16,6 +16,8 @@ use tauri_plugin_opener::OpenerExt;
 use twodb_client::{HomeId, RefusedEdit};
 use twodb_contract::{Error, Result, SpaceId};
 
+pub use crate::commands::COMMANDS;
+
 pub fn all() -> impl Fn(Invoke<Wry>) -> bool + Send + std::marker::Sync + 'static {
     tauri::generate_handler![
         about,

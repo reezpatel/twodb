@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-links-here"
+description = "Enables the open_links_here command without any pre-configured scope."
+commands.allow = ["open_links_here"]
+
+[[permission]]
+identifier = "deny-open-links-here"
+description = "Denies the open_links_here command without any pre-configured scope."
+commands.deny = ["open_links_here"]

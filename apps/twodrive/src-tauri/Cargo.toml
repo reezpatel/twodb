@@ -13,6 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+twodb-app = { path = "../../../crates/twodb-app", default-features = false }
 
 [dependencies]
 serde = "1"

@@ -345,6 +345,156 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the about command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-about",
+          "markdownDescription": "Enables the about command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the call command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-call",
+          "markdownDescription": "Enables the call command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the call_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-call-file",
+          "markdownDescription": "Enables the call_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dismiss_refused command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dismiss-refused",
+          "markdownDescription": "Enables the dismiss_refused command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the forget_workspace command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-forget-workspace",
+          "markdownDescription": "Enables the forget_workspace command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the homes command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-homes",
+          "markdownDescription": "Enables the homes command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_links_here command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-links-here",
+          "markdownDescription": "Enables the open_links_here command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-page",
+          "markdownDescription": "Enables the open_page command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the print_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-print-page",
+          "markdownDescription": "Enables the print_page command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the quit command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-quit",
+          "markdownDescription": "Enables the quit command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the read_asset command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-asset",
+          "markdownDescription": "Enables the read_asset command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the read_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-file",
+          "markdownDescription": "Enables the read_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the refused command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-refused",
+          "markdownDescription": "Enables the refused command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remember_workspace command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remember-workspace",
+          "markdownDescription": "Enables the remember_workspace command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the save_data command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-save-data",
+          "markdownDescription": "Enables the save_data command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the save_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-save-file",
+          "markdownDescription": "Enables the save_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the send_files_again command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-send-files-again",
+          "markdownDescription": "Enables the send_files_again command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the show_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-show-file",
+          "markdownDescription": "Enables the show_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sign_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sign-in",
+          "markdownDescription": "Enables the sign_in command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sign_in_with_code command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sign-in-with-code",
+          "markdownDescription": "Enables the sign_in_with_code command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sign_out command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sign-out",
+          "markdownDescription": "Enables the sign_out command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the stop_signing_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-stop-signing-in",
+          "markdownDescription": "Enables the stop_signing_in command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_now command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-now",
+          "markdownDescription": "Enables the sync_now command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sync_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-state",
+          "markdownDescription": "Enables the sync_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the take_news command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-take-news",
+          "markdownDescription": "Enables the take_news command without any pre-configured scope."
+        },
+        {
           "description": "Enables the twodrive_read command without any pre-configured scope.",
           "type": "string",
           "const": "allow-twodrive-read",
@@ -381,6 +531,162 @@
           "markdownDescription": "Enables the twodrive_upload_start command without any pre-configured scope."
         },
         {
+          "description": "Enables the write_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-write-file",
+          "markdownDescription": "Enables the write_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the about command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-about",
+          "markdownDescription": "Denies the about command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the call command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-call",
+          "markdownDescription": "Denies the call command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the call_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-call-file",
+          "markdownDescription": "Denies the call_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dismiss_refused command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dismiss-refused",
+          "markdownDescription": "Denies the dismiss_refused command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the forget_workspace command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-forget-workspace",
+          "markdownDescription": "Denies the forget_workspace command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the homes command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-homes",
+          "markdownDescription": "Denies the homes command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_links_here command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-links-here",
+          "markdownDescription": "Denies the open_links_here command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-page",
+          "markdownDescription": "Denies the open_page command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the print_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-print-page",
+          "markdownDescription": "Denies the print_page command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the quit command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-quit",
+          "markdownDescription": "Denies the quit command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_asset command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-asset",
+          "markdownDescription": "Denies the read_asset command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-file",
+          "markdownDescription": "Denies the read_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the refused command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-refused",
+          "markdownDescription": "Denies the refused command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remember_workspace command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remember-workspace",
+          "markdownDescription": "Denies the remember_workspace command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the save_data command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-save-data",
+          "markdownDescription": "Denies the save_data command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the save_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-save-file",
+          "markdownDescription": "Denies the save_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the send_files_again command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-send-files-again",
+          "markdownDescription": "Denies the send_files_again command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the show_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-show-file",
+          "markdownDescription": "Denies the show_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sign_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sign-in",
+          "markdownDescription": "Denies the sign_in command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sign_in_with_code command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sign-in-with-code",
+          "markdownDescription": "Denies the sign_in_with_code command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sign_out command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sign-out",
+          "markdownDescription": "Denies the sign_out command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the stop_signing_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-stop-signing-in",
+          "markdownDescription": "Denies the stop_signing_in command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_now command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-now",
+          "markdownDescription": "Denies the sync_now command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-state",
+          "markdownDescription": "Denies the sync_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the take_news command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-take-news",
+          "markdownDescription": "Denies the take_news command without any pre-configured scope."
+        },
+        {
           "description": "Denies the twodrive_read command without any pre-configured scope.",
           "type": "string",
           "const": "deny-twodrive-read",
@@ -415,6 +721,12 @@
           "type": "string",
           "const": "deny-twodrive-upload-start",
           "markdownDescription": "Denies the twodrive_upload_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the write_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-write-file",
+          "markdownDescription": "Denies the write_file command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",
