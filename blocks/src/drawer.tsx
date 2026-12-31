@@ -66,10 +66,11 @@ function transforms(side: Side, mobileSheet: boolean): DrawerStyle {
 
 function DrawerHeader({ title, description, actions, onClose, showClose = true }: Pick<DrawerProps, "title" | "description" | "actions" | "onOpenChange" | "showClose"> & { onClose: () => void }) {
   return (
-    <header className="mb-4 flex items-center justify-between gap-3">
+    // Not a <header>: a drawer is a region beside the page, and a banner landmark in it makes a second one next to the page's own.
+    <div data-slot="drawer-header" role="group" aria-label={typeof title === "string" ? title : undefined} className="mb-4 flex items-center justify-between gap-3">
       <div className="min-w-0"><h2 className="typ-heading-4">{title}</h2>{description ? <div className="typ-caption mt-0.5">{description}</div> : null}</div>
       <div className="flex shrink-0 items-center gap-1">{actions}{showClose ? <IconButton label="Close drawer" onClick={onClose}><X /></IconButton> : null}</div>
-    </header>
+    </div>
   );
 }
 
