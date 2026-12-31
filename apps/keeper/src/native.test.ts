@@ -71,3 +71,22 @@ void test("cold Share keeps the native bootstrap in the foreground until it is r
   assert.match(intake, /NativeBootstrap\.complete\(ok\)/);
   assert.match(share, /val request = request \?: Incoming\.fromShare\(this, intent\)/);
 });
+
+void test("the Quick Settings tile closes the shade before consented capture", async () => {
+  const base = fileURLToPath(new URL("../src-tauri/gen/android/app/src/main/", import.meta.url));
+  const [tile, manifest] = await Promise.all([
+    readFile(join(base, "java/io/twodb/keeper/ScreenshotTileService.kt"), "utf8"),
+    readFile(join(base, "AndroidManifest.xml"), "utf8"),
+  ]);
+  assert.match(tile, /class ScreenshotTileService : TileService\(\)/);
+  assert.match(tile, /Intent\(this, CaptureActivity::class\.java\)/);
+  assert.match(tile, /keeper:\/\/capture/);
+  assert.match(tile, /PendingIntent\.FLAG_IMMUTABLE/);
+  assert.match(tile, /startActivityAndCollapse\(/);
+  const service = manifest.match(/<service\s+android:name="\.ScreenshotTileService"[\s\S]*?<\/service>/)?.[0] ?? "";
+  assert.match(service, /android:permission="android\.permission\.BIND_QUICK_SETTINGS_TILE"/);
+  assert.match(service, /android\.service\.quicksettings\.action\.QS_TILE/);
+  assert.doesNotMatch(service, /TOGGLEABLE_TILE/);
+  assert.match(tile, /Tile\.STATE_INACTIVE/);
+  assert.doesNotMatch(tile, /STATE_ACTIVE|KeeperTile/);
+});

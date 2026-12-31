@@ -33,10 +33,6 @@
                 <data android:scheme="keeper" android:host="signed-in" />
             </intent-filter>
 
-
-
-
-
         </activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">
           <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
@@ -59,10 +55,6 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
 
-
-
-
-
         </activity>
         <activity
             android:name=".CaptureActivity"
@@ -78,14 +70,20 @@
                 <data android:scheme="keeper" android:host="capture" />
             </intent-filter>
 
-
-
-
-
         </activity>
         <service
             android:name=".CaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <service
+            android:name=".ScreenshotTileService"
+            android:exported="true"
+            android:icon="@drawable/keeper_capture"
+            android:label="@string/pin_screenshot"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

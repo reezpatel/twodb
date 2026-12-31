@@ -79,6 +79,25 @@ def route(activity, action, scheme=None, host=None):
     return False
 
 
+def verify_quick_settings_tile(application):
+    """The release must retain the one-shot, system-bound screenshot action."""
+    services = children(application, "service")
+    tiles = named(services, f"{PACKAGE}.ScreenshotTileService")
+    assert len(tiles) == 1, "The Pin screenshot Quick Settings tile is missing"
+    tile = tiles[0]
+    assert tile.attributes.get("permission") == "android.permission.BIND_QUICK_SETTINGS_TILE", (
+        "Quick Settings must bind the screenshot tile"
+    )
+    assert tile.attributes.get("exported") == "true", "SystemUI must be able to bind the screenshot tile"
+    assert tile.attributes.get("icon"), "The screenshot tile needs an icon"
+    assert tile.attributes.get("label"), "The screenshot tile needs a label"
+    assert route(tile, "android.service.quicksettings.action.QS_TILE"), "The QS_TILE action is missing"
+    metadata = {item.attributes.get("name") for item in children(tile, "meta-data")}
+    assert "android.service.quicksettings.TOGGLEABLE_TILE" not in metadata, (
+        "Screenshot capture is a one-shot action, not a toggle"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("apk", type=Path)
@@ -137,6 +156,7 @@ def main():
     assert route(share[0], "android.intent.action.SEND_MULTIPLE"), "Multiple-file Share is missing"
     assert projection[0].attributes.get("foregroundServiceType") == "32", "MediaProjection foreground service is required"
     assert projection[0].attributes.get("exported") == "false", "CaptureService must remain private"
+    verify_quick_settings_tile(application)
     assert not any(
         "accessibility" in str(value).lower()
         for component in [*activities, *services, *children(application, "receiver")]
