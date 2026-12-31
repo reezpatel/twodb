@@ -133,15 +133,15 @@ function ProjectDialog({ project: p, close, done }: Ends & { project?: Project }
   );
 }
 
-function NewWorkflow({ close, done, ...place }: Ends & { project: string; folder?: string }) {
+/** It is made where the user is. */
+function NewWorkflow({ close, done, project, folder }: Ends & { project: string; folder?: string }) {
   const [name, setName] = useState("");
   const [from, setFrom] = useState("none");
   return (
-    <FormDialog open onOpenChange={close} title="New workflow" submitLabel="Create" submitDisabled={!name.trim()} onSubmit={done}>
+    <FormDialog open onOpenChange={close} title="New workflow" description={`In ${wayTo(project, folder).map((c) => c.label).join(" / ")}`} submitLabel="Create" submitDisabled={!name.trim()} onSubmit={done}>
       <Field label="Name">
         <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Place {...place} />
       <Field label="Begin with" hint={templates.find((t) => t.value === from)?.about}>
         <Select value={from} onValueChange={setFrom} options={templates.map(({ value, label }) => ({ value, label }))} />
       </Field>

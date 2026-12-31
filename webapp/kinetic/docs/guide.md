@@ -16,6 +16,7 @@ A workflow does work by itself: something starts it, then its steps run one afte
 - A project holds workflows that belong together. It is linked to **one space**, and all its workflows and runs are there.
 - With another space, everything in the project moves along. Its workflows then only hear of what happens in that space.
 - In a project, folders can hold workflows and other folders. The search looks in all of them.
+- A new workflow is made in the folder that is open. **Name and place** in its menu moves it.
 - Runs, approvals and credentials are shared by all projects.
 - Workflows from before there were projects are in one project for each space, with the name of the space.
 

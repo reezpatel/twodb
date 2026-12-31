@@ -38,7 +38,9 @@ await browser(async (b) => {
   await see("This folder is empty");
   await press("New workflow");
   await fill("Name", "Sort mail");
-  await until("the folder", `byName("[role=combobox]", "Folder")?.textContent.includes("Mail")`);
+  // It is made in the open folder, without asking.
+  await until("the place", `document.querySelector("[role=dialog]")?.innerText.includes("In Support / Mail")`);
+  same("no question about the place", await run(`!!(byName("[role=combobox]", "Folder") || byName("[role=combobox]", "Project"))`), false);
   await press("Create");
   await see("What starts it?");
   await look("kinetic-new");
