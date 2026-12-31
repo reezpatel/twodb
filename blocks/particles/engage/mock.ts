@@ -30,11 +30,11 @@ export const contacts: Contact[] = [
 ];
 
 export const smsThreads: SmsThread[] = [
-  { id: "elena", name: "Elena Rossi", labels: ["Personal", "Friends"], snippet: "Perfect, see you at the station at 10!", time: "09:34", unread: true, sim: "Personal" },
-  { id: "bank", name: "Aster Bank", labels: ["Work", "Codes"], snippet: "Your verification code is 482 913. It expires in 10 minutes.", time: "09:12", unread: true, sim: "Work", code: "482913" },
-  { id: "jonas", name: "Jonas Weber", labels: ["Personal", "Friends"], snippet: "I left the book with Sarah. You can pick it up whenever suits you.", time: "Yesterday", sim: "Personal" },
-  { id: "delivery", name: "PostNord", labels: ["Personal", "Deliveries"], snippet: "Your parcel will arrive today between 14:00 and 16:00.", time: "Yesterday", sim: "Work" },
-  { id: "maya", name: "Maya Chen", labels: ["Work", "Studio"], snippet: "Could you send the link when you have a moment?", time: "Tue", sim: "Work" },
+  { id: "elena", name: "Elena Rossi", snippet: "Perfect, see you at the station at 10!", time: "09:34", unread: true, sim: "Personal" },
+  { id: "bank", name: "Aster Bank", snippet: "Your verification code is 482 913. It expires in 10 minutes.", time: "09:12", unread: true, sim: "Work", code: "482913" },
+  { id: "jonas", name: "Jonas Weber", snippet: "I left the book with Sarah. You can pick it up whenever suits you.", time: "Yesterday", sim: "Personal" },
+  { id: "delivery", name: "PostNord", snippet: "Your parcel will arrive today between 14:00 and 16:00.", time: "Yesterday", sim: "Work" },
+  { id: "maya", name: "Maya Chen", snippet: "Could you send the link when you have a moment?", time: "Tue", sim: "Work" },
 ];
 
 export const week = [

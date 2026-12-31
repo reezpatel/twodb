@@ -292,7 +292,7 @@ export function SceneView({ label, scenes, colors, ground, ink, chosen, onChoose
         <IconButton label="Smaller" onClick={() => zoomAt(0.8)}>
           <Minus />
         </IconButton>
-        <output aria-label="Size" className="typ-code w-11 text-center ">
+        <output aria-label="Size" className="typ-chip w-11 text-center tabular-nums">
           {Math.round(view.zoom * 100)}%
         </output>
         <IconButton label="Larger" onClick={() => zoomAt(1.25)}>

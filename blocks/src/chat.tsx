@@ -53,7 +53,7 @@ export function ChatBubble({ side, children, meta, tone = "normal", actions }: C
         {children}
       </div>
       {meta || actions ? (
-        <div className={cn("typ-code flex flex-wrap items-center gap-2 ", tone === "failed" ? "typ-danger" : "typ-hint", side === "mine" && "justify-end")}>
+        <div className={cn("flex flex-wrap items-center gap-2 ", tone === "failed" ? "typ-danger" : "typ-hint", side === "mine" && "justify-end")}>
           {meta}
           {actions}
         </div>

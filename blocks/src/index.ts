@@ -131,3 +131,4 @@ export * from "../compound/model-picker";
 export * from "../compound/task-card";
 export * from "../compound/task-board";
 export * from "../compound/global-search";
+export * from "../compound/simple-markdown-editor";

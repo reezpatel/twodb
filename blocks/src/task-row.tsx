@@ -21,6 +21,10 @@ export interface TaskRowProps {
   /** Shows a box for selecting instead. */
   onSelect?: (selected: boolean, range: boolean) => void;
   selected?: boolean;
+  /** Replaces the standard round completion control, such as a checklist progress ring. */
+  completion?: React.ReactNode;
+  /** Inline editor for the title; `title` remains its accessible name. */
+  titleContent?: React.ReactNode;
   /** Before the labels, such as its status. */
   state?: React.ReactNode;
   tags?: React.ReactNode;
@@ -38,7 +42,7 @@ export interface TaskRowProps {
 }
 
 /** One thing to do in a list. Opening it is one button over the whole row. */
-export function TaskRow({ title, variant = "task", name, icon, done, onDone, onSelect, selected, state, tags, marks, when, end, menu, active, current, onOpen }: TaskRowProps) {
+export function TaskRow({ title, variant = "task", name, icon, done, onDone, completion, titleContent, onSelect, selected, state, tags, marks, when, end, menu, active, current, onOpen }: TaskRowProps) {
   const whole = name ? `${name} ${title}` : title;
   return (
     <div
@@ -64,13 +68,15 @@ export function TaskRow({ title, variant = "task", name, icon, done, onDone, onS
             }}
           />
         </span>
+      ) : completion ? (
+        <span role="presentation" className="relative z-10 flex shrink-0">{completion}</span>
       ) : onDone === false ? null : (
         <DoneButton name={whole} done={done} onDone={onDone} />
       )}
       <span role="presentation" className={variant === "plain" ? "pointer-events-none relative flex min-w-0 flex-1 items-center gap-2" : "pointer-events-none relative flex min-w-0 flex-1 flex-col gap-0.5"}>
         {variant === "plain" ? <>{icon}{name ? <span className="typ-caption shrink-0">{name}</span> : null}</> : null}
         <span role="presentation" className={variant === "plain" ? "flex min-w-0 flex-1 items-center gap-2" : "flex min-w-0 items-center gap-2"}>
-          <span className={cn("typ-body min-w-0 flex-1 truncate leading-5", done ? "typ-hint line-through" : "typ-body")}>{title}</span>
+          <span className={cn("typ-body min-w-0 flex-1 leading-5", !titleContent && "truncate", done ? "typ-hint line-through" : "typ-body")}>{titleContent ?? title}</span>
           <span className="typ-caption flex shrink-0 items-center gap-1.5 ">{when}</span>
         </span>
         {/* What does not fit goes to a second line, which nobody sees, so nothing is cut in half. */}
@@ -121,7 +127,7 @@ export function TaskGroup({ title, count, tone = "normal" }: { title: string; co
 /** A small icon with a number or word, such as how many comments there are. */
 export function Mark({ icon, label, tone = "normal", children }: { icon: React.ReactNode; /** For those who cannot see the icon. */ label: string; tone?: "normal" | "danger" | "warning"; children?: React.ReactNode }) {
   return (
-    <span data-slot="mark" title={label} className={cn("typ-code inline-flex shrink-0 items-center gap-1 leading-4 [&_svg]:size-3.5", tone === "danger" ? "typ-danger" : tone === "warning" ? "typ-warning" : "typ-hint")}>
+    <span data-slot="mark" title={label} className={cn("inline-flex shrink-0 items-center gap-1 leading-4 [&_svg]:size-3.5", tone === "danger" ? "typ-danger" : tone === "warning" ? "typ-warning" : "typ-hint")}>
       <span aria-hidden className="flex">
         {icon}
       </span>

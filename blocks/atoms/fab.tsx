@@ -32,7 +32,7 @@ export const fabVariants = cva(
         "above-bottom-bar": "right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
       },
     },
-    defaultVariants: { tone: "primary", size: "md", extended: false, placement: "viewport", position: "bottom-right" },
+    defaultVariants: { tone: "primary", size: "sm", extended: false, placement: "viewport", position: "bottom-right" },
   },
 );
 

@@ -67,8 +67,8 @@ export function DatabaseScreen(props: ScreenProps & { database?: string; view?: 
 
   return <SplitView width="rest" list={<Stack grow fill>
     <Stack direction="row" align="center" gap="md" padding="md" className="shrink-0">
-      <span aria-hidden className="typ-heading-1 leading-none">{database === "all" ? "🗂️" : isResearch ? "🔎" : "◫"}</span>
-      <Stack gap="xs"><Text as="h1" variant="heading">{title}</Text><Text variant="muted">{database === "all" ? "Every page and its properties in this space" : isResearch ? "Evidence that keeps product decisions grounded" : "Plan the work, keep the context, see what is moving"}</Text></Stack>
+      <span aria-hidden className="typ-heading-1 leading-none">{database === "all" ? "🗂️" : isResearch ? "🔎" : "🗂️"}</span>
+      <Stack gap="xs"><Text as="h1" variant="heading">{title}</Text></Stack>
     </Stack>
     <ViewTabs label="Database views" tabs={isResearch ? [{ id: "table", name: "All research", icon: <Table2 /> }] : views} active={view} onPick={(id) => go(`${root}/db/${database}/${id}${query.size ? `?${query}` : ""}`)} after={<IconButton label="Add a view" size="sm" onClick={() => openDialog("view")}><Plus /></IconButton>} actions={<>
       <IconButton label="Search this database" active={searching} onClick={() => props.setQuery({ search: searching ? null : "on", q: searching ? null : query.get("q") })}><Search /></IconButton>
@@ -94,8 +94,8 @@ function Cell({ row, column }: { row: Project; column: string }) {
   if (column === "area") return <TagValues tags={[{ id: row.area, name: row.area, color: areaColor[row.area] }]} />;
   if (column === "owner") return <PeopleValues names={[row.owner]} />;
   if (column === "due") return <TextValue>{day(row.due)}</TextValue>;
-  if (column === "progress") return <TextValue tone="number">{row.progress}%</TextValue>;
-  if (column === "budget") return <TextValue tone="number">${row.budget.toLocaleString("en")}</TextValue>;
+  if (column === "progress") return <TextValue>{row.progress}%</TextValue>;
+  if (column === "budget") return <TextValue>${row.budget.toLocaleString("en")}</TextValue>;
   return <TextValue>{row.icon} {row.title}</TextValue>;
 }
 

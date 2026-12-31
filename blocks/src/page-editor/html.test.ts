@@ -27,6 +27,14 @@ test("Markdown becomes blocks, a list inside of a list only a depth", () => {
     b("text", "a | b"), b("text", "1 | 2"),
   ]));
   assert.ok(looksLikeMarkdown("a\n- b") && looksLikeMarkdown("a **b** c") && !looksLikeMarkdown("a - b * c\nhttps://a.b"));
+  assert.deepEqual(bare(markdownToBlocks("### three\n#### four\n##### five\n###### six\nnormal", fresh)), bare([
+    b("heading", { text: [{ text: "three" }], level: 3 }),
+    b("heading", { text: [{ text: "four" }], level: 4 }),
+    b("heading", { text: [{ text: "five" }], level: 4 }),
+    b("heading", { text: [{ text: "six" }], level: 4 }),
+    b("text", { text: [{ text: "normal" }] }),
+  ]));
+  assert.deepEqual(bare(markdownToBlocks(blocksToMarkdown([b("heading", { text: [{ text: "four" }], level: 4 })], names), fresh)), bare([b("heading", { text: [{ text: "four" }], level: 4 })]));
   assert.deepEqual(linesToBlocks("a\r\n\r\n # b", fresh).map((x) => x.content), [{ text: [{ text: "a" }] }, { text: [{ text: " # b" }] }]);
 });
 

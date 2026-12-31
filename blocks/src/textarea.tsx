@@ -17,7 +17,7 @@ const textareaVariants = cva(
       /** Compact in-place editor drawn over a canvas node. */
       appearance: {
         box: "",
-        bare: "min-h-0 border-transparent bg-transparent px-0 py-0 focus-visible:outline-0",
+        bare: "min-h-0 min-w-0 flex-1 border-transparent bg-transparent px-0 py-0 focus-visible:outline-0",
         /** In a frame with buttons, for a message: as high as its text, up to a third of the window. */
         message: "typ-base max-h-[33dvh] min-h-9 overflow-y-auto border-transparent bg-transparent px-1.5 py-[6px] [field-sizing:content] focus-visible:outline-0",
         inline: "h-full min-h-0 rounded-sm border-ion-deep bg-popover p-1 text-center focus-visible:outline-0",

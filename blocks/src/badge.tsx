@@ -12,16 +12,21 @@ export type BadgeTone = (typeof BADGE_TONES)[number];
  * labels aren't interactive.
  */
 const badgeVariants = cva(
-  "typ-body inline-flex max-w-full items-center gap-1 border leading-none transition-colors disabled:pointer-events-none disabled:opacity-45",
+  "typ-body inline-flex max-w-full items-center gap-1 leading-none transition-colors disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
       tone: {
-        neutral: "border-stone-hatch bg-paper typ-body-muted",
-        info: "border-info/25 bg-info/[0.07] typ-info-body",
-        danger: "border-destructive/25 bg-destructive/[0.07] typ-danger-body",
-        success: "border-success/25 bg-success/[0.07] typ-success-body",
-        warning: "border-warning/25 bg-warning/[0.07] typ-warning-body",
-        solid: "border-ink bg-ink typ-body-bold-inverse",
+        neutral: "bg-ink/[0.07] typ-body-muted",
+        info: "bg-info/12 typ-info-body",
+        danger: "bg-destructive/12 typ-danger-body",
+        success: "bg-success/12 typ-success-body",
+        warning: "bg-warning/15 typ-warning-body",
+        solid: "bg-ink typ-body-bold-inverse",
+      },
+      /** The only treatment with a border; every other badge uses a fill. */
+      variant: {
+        tinted: "",
+        outline: "border border-outline bg-transparent",
       },
       size: {
         /** For two or three letters in a dense list. Two letters are equally wide, whichever they are. */
@@ -37,7 +42,8 @@ const badgeVariants = cva(
       width: { auto: "", short: "min-w-0 max-w-32" },
     },
     defaultVariants: {
-      tone: "solid",
+      tone: "neutral",
+      variant: "tinted",
       size: "md",
       shape: "square",
       font: "sans",
@@ -49,14 +55,14 @@ const badgeVariants = cva(
 export interface BadgeProps extends Omit<React.ComponentProps<"span">, "children">, VariantProps<typeof badgeVariants> {
   /** Optional leading glyph — an icon, a dot, anything small. */
   icon?: React.ReactNode;
-  /** Softens the border and fill without reducing text contrast. */
+  /** Softens the fill without reducing text contrast or adding a border. */
   subtle?: boolean;
   children?: React.ReactNode;
 }
 
-function Badge({ className, tone = "neutral", size, shape, font, casing, width, icon, subtle = false, children, ...props }: BadgeProps) {
+function Badge({ className, tone = "neutral", variant, size, shape, font, casing, width, icon, subtle = false, children, ...props }: BadgeProps) {
   return (
-    <span data-slot="badge" data-subtle={subtle || undefined} className={cn(badgeVariants({ tone, size, shape, font, casing, width }), subtle && "border-current/50 bg-current/[0.035]", className)} {...props}>
+    <span data-slot="badge" data-subtle={subtle || undefined} className={cn(badgeVariants({ tone, variant, size, shape, font, casing, width }), subtle && "opacity-75", className)} {...props}>
       {icon ? (
         <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5">
           {icon}

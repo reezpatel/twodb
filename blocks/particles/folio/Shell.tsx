@@ -1,58 +1,98 @@
-import { CircleHelp, FileStack, FileText, History, MoreHorizontal, Plus, Search, Star, Trash2, WifiOff } from "lucide-react";
+import { FileStack, FileText, History, MoreHorizontal, Plus, Search, Star, Trash2, WifiOff } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, SidebarShell, Text, useLargeViewport, type SidebarItem } from "../../src";
+import { Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, SidebarShell, Text, useLargeViewport, type SidebarItem, type SidebarSectionData } from "../../src";
 import { newPagePath } from "./index";
-import { pages, personalPages, root, type PageItem } from "./mock";
+import { personalPages, pages, root, type PageItem } from "./mock";
 import { flatten, type ScreenProps } from "./types";
-import { SpacePicker } from "./SpacePicker";
+
+export interface FolioSection {
+  id: string;
+  name: string;
+  space: string;
+  spaceId: "atlas" | "personal";
+  pages: PageItem[];
+}
+const sections: FolioSection[] = [
+  { id: "product", name: "Product", space: "Atlas team", spaceId: "atlas", pages: pages[0]!.children ?? [] },
+  { id: "projects", name: "Projects", space: "Atlas team", spaceId: "atlas", pages: [pages[1]!] },
+  { id: "company", name: "Company", space: "Atlas team", spaceId: "atlas", pages: pages[2]!.children ?? [] },
+  { id: "personal", name: "Personal", space: "Personal space", spaceId: "personal", pages: personalPages },
+];
 
 export function FolioShell(props: ScreenProps & { children: ReactNode }) {
   const { page, state, go, openDialog, toast, children } = props;
-  const [filter, setFilter] = useState("");
-  const newPage = (parent?: string) => { props.go(newPagePath(props.query.get("space"), parent)); toast("New blank page created."); };
-  const personal = props.query.get("space") === "personal";
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(sections.map((section) => section.id)));
+  const id = page.startsWith(`${root}/p/`) || page.startsWith(`${root}/db/`) ? page.split("/")[3] : undefined;
+  const personal = props.query.get("section") === "personal";
+  const inferred = id && sections.find((section) => section.spaceId === (personal ? "personal" : "atlas") && flatten(section.pages).some((item) => item.id === id))?.id;
+  const active = sections.find((section) => section.id === props.query.get("section")) ?? sections.find((section) => section.id === (personal ? "personal" : inferred)) ?? sections[0]!;
   const large = useLargeViewport();
+  const newPage = (parent?: string) => {
+    props.go(newPagePath(active.id, parent));
+    toast(`New blank page in ${active.name}.`);
+  };
+  const addPage = (section: FolioSection) => {
+    setExpanded((all) => new Set([...all, section.id]));
+    props.go(newPagePath(section.id));
+    toast(`New blank page in ${section.name}.`);
+  };
   useEffect(() => {
     let prefix = false;
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
       const typing = event.target instanceof Element ? event.target.closest("input, textarea, select, [contenteditable=true]") : null;
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
-        event.preventDefault(); go(`${root}/search`); return;
-      }
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") { event.preventDefault(); go(`${root}/search?section=${active.id}`); return; }
       if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
       const letter = event.key.toLowerCase();
-      if (prefix && letter === "a") { event.preventDefault(); go(`${root}/all`); prefix = false; return; }
-      if (prefix && letter === "t") { event.preventDefault(); go(`${root}/trash`); prefix = false; return; }
+      if (prefix && letter === "a") { event.preventDefault(); go(`${root}/all?section=${active.id}`); prefix = false; return; }
+      if (prefix && letter === "t") { event.preventDefault(); go(`${root}/trash?section=${active.id}`); prefix = false; return; }
       prefix = letter === "g";
       if (letter === "c") { event.preventDefault(); newPage(); }
       else if (event.key === "?") { event.preventDefault(); openDialog("help"); }
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [go, newPage]);
-  const id = page.startsWith(`${root}/p/`) || page.startsWith(`${root}/db/`) ? page.split("/")[3] : undefined;
-  const tree = personal ? personalPages : pages;
-  const isNewPage = id === "new-page" || !!id?.startsWith("new-page-");
-  const spaceQuery = personal ? "?space=personal" : "";
-  const all = flatten(tree);
+  }, [go, active.id]);
+  const all = flatten(active.pages);
   const current = all.find((item) => item.id === id);
+  const isNewPage = id === "new-page" || !!id?.startsWith("new-page-");
   const project = id?.startsWith("row-") ? id.slice(4) : undefined;
   const projectName = project ? ({ atlas: "Atlas mobile", onboarding: "Onboarding refresh" } as Record<string, string>)[project] : undefined;
-  const title = page.startsWith(`${root}/db/research`) ? "Research repository" : page.startsWith(`${root}/db/projects`) ? "Projects" : page.startsWith(`${root}/db/meeting-notes`) ? (personal ? "Ideas to revisit" : "Meeting notes") : current?.title ?? projectName ?? (page.startsWith(`${root}/all`) ? "All pages" : page.startsWith(`${root}/search`) ? "Search" : page.startsWith(`${root}/trash`) ? "Trash" : "Folio");
+  const title = current?.title ?? (isNewPage ? "Untitled" : projectName) ?? (page.startsWith(`${root}/all`) ? "All pages" : page.startsWith(`${root}/search`) ? "Search" : page.startsWith(`${root}/trash`) ? "Trash" : active.name);
   const history = page.endsWith("/history");
-  const asItems = (items: PageItem[]): SidebarItem[] => items.filter((item) => !filter || `${item.title} ${item.children?.map((child) => child.title).join(" ")}`.toLowerCase().includes(filter.toLowerCase())).map((item) => ({
-    id: item.kind === "database" || item.id === "meeting-notes" ? `${root}/db/${item.id}` : `${root}/p/${item.id}`,
+  const sectionQuery = (section: FolioSection) => `?section=${section.id}`;
+  const pagePath = (item: PageItem, section: FolioSection) => `${root}/${item.kind === "database" ? "db" : "p"}/${item.id}${sectionQuery(section)}`;
+  const asItems = (items: PageItem[], section: FolioSection): SidebarItem[] => items.map((item) => ({
+    id: pagePath(item, section),
     label: item.title,
     icon: <span aria-hidden className="typ-body">{item.icon}</span>,
-    children: item.children ? asItems(item.children) : undefined,
+    children: item.children ? asItems(item.children, section) : undefined,
     expanded: true,
     meta: item.template ? <Text variant="hint">Template</Text> : undefined,
   }));
-  const way = page.startsWith(`${root}/db/`) ? [{ label: title }] : current?.id === "launch-brief" || current?.id === "research" || current?.id === "meeting-notes"
-    ? [{ label: "Product", href: `#${root}/p/product${spaceQuery}` }, { label: title }]
-    : projectName ? [{ label: "Projects", href: `#${root}/db/projects${spaceQuery}` }, { label: projectName }]
-      : [{ label: title }];
+  const sectionData: SidebarSectionData[] = [
+    { id: "favourites", label: "Favourites", collapsible: true, items: [{ id: `${root}/p/launch-brief?section=product`, label: "Spring launch brief", icon: <span aria-hidden>🌱</span> }, { id: `${root}/db/projects?section=projects`, label: "Projects", icon: <span aria-hidden>🗂️</span> }] },
+    ...(state === "empty" ? [] : sections.map((section): SidebarSectionData => ({
+      id: section.id,
+      label: section.name,
+      collapsible: true,
+      expanded: expanded.has(section.id),
+      onExpandedChange: (next) => setExpanded((all) => { const copy = new Set(all); if (next) copy.add(section.id); else copy.delete(section.id); return copy; }),
+      onSelect: () => {
+        setExpanded((all) => new Set([...all, section.id]));
+        const first = section.pages[0];
+        go(first ? pagePath(first, section) : `${root}/section/${section.id}${sectionQuery(section)}`);
+      },
+      actions: [
+        { label: `New page in ${section.name}`, icon: <Plus />, onClick: () => addPage(section) },
+        { label: `Section settings · linked to ${section.space}`, icon: <MoreHorizontal />, onClick: () => props.setQuery({ section: section.id, dialog: "section-settings" }) },
+      ],
+      items: [...(isNewPage && active.id === section.id ? [{ id: `${root}/p/${id}${sectionQuery(section)}`, label: "Untitled", icon: <FileText /> }] : []), ...asItems(section.pages, section)],
+      empty: <Text variant="caption">No pages. Use + to write the first one.</Text>,
+    }))),
+  ];
+  const activeItem = id ? current ?? { id, title, icon: "", kind: props.query.get("converted") === "yes" || page.startsWith(`${root}/db/`) ? "database" as const : "page" as const } : undefined;
+  const activeId = activeItem ? pagePath(activeItem, active) : undefined;
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       {state === "offline" ? <Banner tone="warning" icon={<WifiOff />}>You are offline. Changes stay here and will sync when the connection returns.</Banner> : null}
@@ -60,30 +100,25 @@ export function FolioShell(props: ScreenProps & { children: ReactNode }) {
       <SidebarShell
         sidebar={{
           title: "Folio",
-          defaultWidth: 248,
-          minWidth: 216,
-          maxWidth: 340,
+          defaultWidth: 272,
+          minWidth: 240,
+          maxWidth: 360,
           resizable: true,
-          actions: [{ label: "New page", icon: <Plus />, onClick: () => newPage() }],
-          toolbar: <SpacePicker query={props.query} setQuery={props.setQuery} toast={toast} />,
-          search: { value: filter, onChange: setFilter, placeholder: "Filter pages…", label: "Filter the page tree" },
+          actions: [{ label: "New section", icon: <Plus />, onClick: () => openDialog("section") }],
           items: [
-            { id: `${root}/search`, label: "Search", icon: <Search />, shortcut: "⌘ K" },
-            { id: `${root}/all`, label: "All pages", icon: <FileStack /> },
+            { id: `${root}/all${sectionQuery(active)}`, label: "All pages", icon: <FileStack /> },
           ],
-          sections: [
-            { id: "favourites", label: "Favourites", collapsible: true, items: [{ id: `${root}/p/launch-brief`, label: "Spring launch brief", icon: <span aria-hidden>🌱</span> }, { id: `${root}/db/projects`, label: "Projects", icon: <span aria-hidden>◫</span> }] },
-            { id: "pages", label: "Pages", actions: [{ label: "New page", icon: <Plus />, onClick: () => newPage() }], items: state === "empty" ? [] : [...(isNewPage ? [{ id: `${root}/p/${id}`, label: "Untitled", icon: <FileText /> }] : []), ...asItems(tree)], empty: <Text variant="caption">No page yet. Create one to begin.</Text> },
-          ],
-          activeId: id === "meeting-notes" ? `${root}/db/meeting-notes` : page.startsWith(`${root}/db/`) ? page : id === "projects" ? `${root}/db/projects` : `${root}/p/${id}`,
+          sections: sectionData,
+          activeId,
           onSelect: (item) => go(item.id),
           footerItems: [
-            { id: `${root}/trash`, label: "Trash", icon: <Trash2 /> },
-            { id: "help", label: "Help & shortcuts", icon: <CircleHelp />, onSelect: () => openDialog("help") },
+            { id: `${root}/trash${sectionQuery(active)}`, label: "Trash", icon: <Trash2 /> },
           ],
         }}
-        way={[{ label: "Folio", href: `#${root}/p/launch-brief${spaceQuery}` }, ...(history ? [...way.slice(0, -1), { label: title, href: `#${root}/p/${id}${spaceQuery}` }, { label: "History" }] : way)]}
-        actions={id && !history ? <>
+        way={[{ label: active.name }, ...(history ? [{ label: title }, { label: "History" }] : [{ label: title }])]}
+        actions={<>
+          <IconButton label="Search" size={large ? "md" : "lg"} active={page === `${root}/search`} onClick={() => go(`${root}/search${sectionQuery(active)}`)}><Search /></IconButton>
+          {id && !history ? <>
           {large ? <Text variant="hint">{state === "saving" ? "Saving…" : state === "unsaved" ? "Not saved" : "Saved"}</Text> : null}
           <IconButton label="Favourite this page" size={large ? "md" : "lg"} active={id === "launch-brief"} onClick={() => toast("Favourite updated in this preview.")}><Star /></IconButton>
           <DropdownMenu>
@@ -96,12 +131,13 @@ export function FolioShell(props: ScreenProps & { children: ReactNode }) {
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => toast("The page link was copied.")}>Copy link</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => openDialog("export")}>Export</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => go(`${root}/p/${id}/history`)}><History /> History</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => go(`${root}/p/${id}/history${sectionQuery(active)}`)}><History /> History</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => openDialog("delete")}><Trash2 /> Move to trash</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </> : null}
+          </> : null}
+        </>}
       >
         {children}
       </SidebarShell>

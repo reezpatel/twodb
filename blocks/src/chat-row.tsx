@@ -53,7 +53,7 @@ export function ChatRow({ href, title, avatar, badge, time, preview, state, unre
           <span className={cn("typ-body min-w-0 truncate leading-5 ", isNew ? "typ-body-bold " : "typ-body-bold ")}>{title}</span>
           {badge}
           <span role="presentation" className="flex-1" />
-          {time ? <span className={cn("typ-code shrink-0 ", isNew ? "typ-body-bold  " : "typ-hint")}>{time}</span> : null}
+          {time ? <span className={cn("shrink-0 tabular-nums", isNew ? "typ-body-bold  " : "typ-hint")}>{time}</span> : null}
         </span>
         <span className="typ-body-muted flex min-h-5 items-center gap-1 leading-5 ">
           {state}

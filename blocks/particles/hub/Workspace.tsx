@@ -205,7 +205,7 @@ export function SettingsPage({ me, openDialog }: { me: Me; openDialog: (d: strin
             description="Opens first after signing in, and when an app does not name one."
             actions={<Switch aria-label="Default workspace" checked={isDefault} onCheckedChange={(on) => on && setDefault.run()} />}
           />
-          <Row title="Id" description={<Text as="span" variant="mono">{me.workspace}</Text>} />
+          <Row title="Id" description={<Text as="span">{me.workspace}</Text>} />
         </Rows>
       </Section>
       {me.is_owner ? (

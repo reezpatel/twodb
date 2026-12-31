@@ -47,7 +47,7 @@ function Release({ release, state, dialog, onDialog }: ScreenProps & { release: 
       </Section>
       <Stack gap="lg">
         <Card><CardHeader><CardTitle>Where it is served</CardTitle></CardHeader><CardContent>{release.channels.length ? <Rows>{release.channels.map((name) => <Row key={name} media={<Rocket />} title={name} badges={<StateBadge state={name === "Live" ? "live" : "preview"} />} description={name === "Live" ? "acme-studio.sites.twodb.io" : `${name.toLowerCase()}--acme-studio.sites.twodb.io`} />)}</Rows> : <EmptyState size="sm" icon={<PackageCheck />} title="Not on a channel" description="Promote it to make this snapshot public." />}</CardContent></Card>
-        <Facts label="Immutable release details"><Fact name="Manifest SHA-256" font="mono">b3f4c8d1…a18e42c0</Fact><Fact name="Configuration SHA-256" font="mono">91ca728e…1b8dd905</Fact><Fact name="Retention">{release.kept ? "Kept indefinitely" : "Standard retention"}</Fact></Facts>
+        <Facts label="Immutable release details"><Fact name="Manifest SHA-256">b3f4c8d1…a18e42c0</Fact><Fact name="Configuration SHA-256">91ca728e…1b8dd905</Fact><Fact name="Retention">{release.kept ? "Kept indefinitely" : "Standard retention"}</Fact></Facts>
       </Stack>
     </Grid>
     {dialog === "manifest" ? <Manifest release={release} onClose={() => onDialog(null)} /> : null}

@@ -83,7 +83,7 @@ export function Options({ id, label, options, active, wide, onActive, onPick }: 
               <span role="presentation" className="block truncate">{o.label}</span>
               {o.about ? <span className="typ-caption block truncate ">{o.about}</span> : null}
             </span>
-            {o.keys ? <kbd className="typ-code shrink-0 pointer-coarse:hidden">{o.keys}</kbd> : null}
+            {o.keys ? <kbd className="typ-chip shrink-0 pointer-coarse:hidden">{o.keys}</kbd> : null}
           </div>
         </React.Fragment>
       ))}

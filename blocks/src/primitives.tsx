@@ -6,7 +6,7 @@ import { cn } from "./utils";
 export interface KbdProps extends React.ComponentProps<"kbd"> {
  variant?: "default" | "faded";
 }
-export function Kbd({ className, variant = "default", ...props }: KbdProps) { return <kbd data-slot="kbd" data-variant={variant} className={cn("typ-code inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1", variant === "default" ? "border border-outline bg-paper" : "border border-outline/70 bg-elevation-3", className)} {...props} />; }
+export function Kbd({ className, variant = "default", ...props }: KbdProps) { return <kbd data-slot="kbd" data-variant={variant} className={cn("typ-chip inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1", variant === "default" ? "border border-outline bg-paper" : "border border-outline/70 bg-elevation-3", className)} {...props} />; }
 export function Separator({ orientation = "horizontal", className, ...props }: React.ComponentProps<"div"> & { orientation?: "horizontal" | "vertical" }) { return <div role="separator" aria-orientation={orientation} data-slot="separator" className={cn("shrink-0 bg-outline", orientation === "horizontal" ? "h-px w-full" : "h-[1em] min-h-4 w-px self-center", className)} {...props} />; }
 export function Skeleton({ className, ...props }: React.ComponentProps<"div">) { return <div aria-hidden data-slot="skeleton" className={cn("animate-pulse rounded-sm bg-elevation-3 motion-reduce:animate-none", className)} {...props} />; }
 export function Spinner({ label = "Loading", className }: { label?: string; className?: string }) { return <Loader2 role="status" aria-label={label} data-slot="spinner" className={cn("size-4 animate-spin motion-reduce:animate-none", className)} />; }

@@ -88,7 +88,7 @@ export function blocksToMarkdown(blocks: PageBlock[], names: PageNames): string 
 }
 
 //== In, from Markdown
-const looksLike = /^(#{1,3} |[-*+] |\d+[.)] |> |```|\| )/m;
+const looksLike = /^(#{1,6} |[-*+] |\d+[.)] |> |```|\| )/m;
 export const looksLikeMarkdown = (text: string) => looksLike.test(text) || /\*\*[^\s*][^*]*\*\*|\[[^\]\n]+\]\(https?:[^)\s]+\)/.test(text);
 export function markdownToBlocks(text: string, fresh: Fresh): PageBlock[] {
   const out: PageBlock[] = [];
@@ -113,7 +113,7 @@ export function markdownToBlocks(text: string, fresh: Fresh): PageBlock[] {
   const walk = (tokens: Token[], depth: number, kind = "text") => {
     for (const t of tokens) {
       if (t.type === "space" || t.type === "def") continue;
-      if (t.type === "heading") add("heading", depth, { text: inline((t as Tokens.Heading).tokens), level: Math.min(3, (t as Tokens.Heading).depth) });
+      if (t.type === "heading") add("heading", depth, { text: inline((t as Tokens.Heading).tokens), level: Math.min(4, (t as Tokens.Heading).depth) });
       else if (t.type === "code") add("code", depth, { code: (t as Tokens.Code).text, language: ((t as Tokens.Code).lang ?? "").split(/\s/)[0] });
       else if (t.type === "hr") add("divider", depth, {});
       else if (t.type === "blockquote") walk((t as Tokens.Blockquote).tokens, depth, "quote");
@@ -214,7 +214,7 @@ export function htmlToBlocks(body: Element, fresh: Fresh): PageBlock[] {
         end();
         const language = (e.querySelector("code") ?? e).className.match(/language-([\w+#-]+)/)?.[1] ?? "";
         out.push(cleanBlock({ id: fresh(), kind: "code", depth: how.depth, content: { code: (e.textContent ?? "").replace(/\n$/, ""), language } }));
-      } else if (/^H[1-6]$/.test(tag)) block({ ...how, kind: "heading", more: { level: Math.min(3, Number(tag[1])) } }, () => walk(e, { ...how, kind: "heading", more: { level: Math.min(3, Number(tag[1])) } }));
+      } else if (/^H[1-6]$/.test(tag)) block({ ...how, kind: "heading", more: { level: Math.min(4, Number(tag[1])) } }, () => walk(e, { ...how, kind: "heading", more: { level: Math.min(4, Number(tag[1])) } }));
       else if (tag === "BLOCKQUOTE") block({ ...how, kind: "quote", more: {} }, () => walk(e, { ...how, kind: "quote", more: {} }));
       else if (tag === "UL" || tag === "OL") {
         end();

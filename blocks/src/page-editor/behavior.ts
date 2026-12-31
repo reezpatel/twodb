@@ -156,7 +156,7 @@ function onKey(view: EditorView, e: KeyboardEvent, o: BehaviorOptions): boolean 
   if (k === "d" && !e.shiftKey) return full(c.copyBlocks(o.fresh));
   if (k === "/" || k === ".") return openMenu(view, ground), true;
   if (e.altKey && /^[0-8]$/.test(e.code.replace("Digit", ""))) {
-    const kinds: c.Kind[] = [{ kind: "text" }, { kind: "heading", level: 1 }, { kind: "heading", level: 2 }, { kind: "heading", level: 3 }, { kind: "todo" }, { kind: "bullet" }, { kind: "number" }, { kind: "toggle" }, { kind: "code" }];
+    const kinds: c.Kind[] = [{ kind: "text" }, { kind: "heading", level: 1 }, { kind: "heading", level: 2 }, { kind: "heading", level: 3 }, { kind: "heading", level: 4 }, { kind: "todo" }, { kind: "bullet" }, { kind: "number" }, { kind: "toggle" }, { kind: "code" }];
     return run(c.turnInto(kinds[Number(e.code.slice(-1))]!, (p) => ground.titleOf(p) ?? "")), true;
   }
   return false;

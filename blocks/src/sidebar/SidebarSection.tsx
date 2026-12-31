@@ -160,6 +160,8 @@ export interface SidebarSectionProps extends SidebarStatusProps {
   defaultExpanded?: boolean;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  /** Expand on primary selection instead of toggling it closed. */
+  expandOnSelect?: boolean;
   onSelect?: () => void;
   items?: SidebarItem[];
   activeId?: string | null;
@@ -181,6 +183,7 @@ function SidebarSection({
   defaultExpanded = true,
   expanded,
   onExpandedChange,
+  expandOnSelect = false,
   onSelect,
   items = [],
   activeId,
@@ -198,6 +201,13 @@ function SidebarSection({
     const next = !isExpanded;
     if (expanded === undefined) setUncontrolledExpanded(next);
     onExpandedChange?.(next);
+  };
+  const select = () => {
+    if (expandOnSelect && !isExpanded) {
+      if (expanded === undefined) setUncontrolledExpanded(true);
+      onExpandedChange?.(true);
+    }
+    onSelect?.();
   };
   const hasItems = Boolean(children || items.length);
 
@@ -221,7 +231,7 @@ function SidebarSection({
             <a
               id={labelId}
               href={href}
-              onClick={onSelect}
+              onClick={select}
               className="typ-caption-strong flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 uppercase tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               {icon}
@@ -231,7 +241,7 @@ function SidebarSection({
             <button
               id={labelId}
               type="button"
-              onClick={onSelect}
+              onClick={select}
               className="typ-caption-strong flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-left uppercase tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               {icon}

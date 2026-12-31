@@ -51,7 +51,7 @@ export function TokenInput({ id, label, tokens, onAdd, onPick, onRemove, suggest
           <span
             key={`${i} ${t.title}`}
             title={t.title}
-            className={cn("typ-code inline-flex h-6 max-w-full items-center gap-1 rounded-[4px] border px-1.5 ", t.invalid ? "border-destructive/50 typ-danger" : "border-outline bg-stone typ-body")}
+            className={cn("inline-flex h-6 max-w-full items-center gap-1 rounded-[4px] border px-1.5 ", t.invalid ? "border-destructive/50 typ-danger" : "border-outline bg-stone typ-body")}
           >
             <span role="presentation" className="truncate">{t.label}</span>
             <button type="button" aria-label={`Remove ${t.label}`} onClick={() => onRemove(i)} className="flex size-5 shrink-0 items-center justify-center rounded-[3px] outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep">

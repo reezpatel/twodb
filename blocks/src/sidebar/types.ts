@@ -74,6 +74,8 @@ export interface SidebarSectionData {
   defaultExpanded?: boolean;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  /** Expand on primary selection instead of toggling it closed. */
+  expandOnSelect?: boolean;
   onSelect?: (section: SidebarSectionData) => void;
   items?: SidebarItem[];
   children?: ReactNode;

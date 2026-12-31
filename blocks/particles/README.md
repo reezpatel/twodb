@@ -18,8 +18,11 @@ Open them in the docs: `pnpm blocks`, then <http://localhost:5174/#tworouter>. E
 | `engage` | `webapp/engage-ui`: mail, writing and drafts, calendars, contacts, two-SIM SMS, global search and settings. Detached while the look is refined |
 | `kinetic` | `webapp/kinetic-ui`: projects that are each linked to a space, with folders and workflows in one list, the editor with every kind of trigger and step, runs, approvals and credentials. Detached while the look is refined |
 | `twodrive` | `webapp/twodrive-ui`: personal and shared drives, browsing, uploads, previews, sharing, public links, archives, trash, storage and approved host mounts. Detached while the look is refined |
+| `cord` | `webapp/cord-ui`: direct and group chats, threads, voice messages, files, calls, people, search and settings. Detached while the look is refined |
 
 Open TwoDrive at <http://localhost:5174/#twodrive>, or a state directly, such as <http://localhost:5174/#twodrive/d/personal/f/projects?dialog=share&item=atlas-brand>. Its screens cover the main file-management flows, administration, public links and loading, empty, failed and offline states. No production TwoDrive code is changed by this particle.
+
+Open Cord at <http://localhost:5174/#cord>, or a state directly, such as <http://localhost:5174/#cord/chat/launch/thread/l5>. One can write, react, quote, answer in threads, make groups and go through a call, but nothing is kept or sent. Unlike in the plugin, the places (Chats, Threads, Calls) are above the list instead of in a rail, which would stand beside the ribbon of the hub. No production Cord code is changed by this particle.
 
 Open Engage at <http://localhost:5174/#engage>, or a state directly, such as <http://localhost:5174/#engage/mail/inbox/launch?write=reply>. Its screens cover every production area, all calendar views, the main dialogs and loading, empty, failed and offline states. No production Engage code is changed by this particle.
 

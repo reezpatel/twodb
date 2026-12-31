@@ -32,7 +32,7 @@ export function StepSettings({ step, onChange, ...dialog }: { step: Step; onChan
           <Code label="Command" language="shell" value={d.command} onChange={(command) => set({ command })} hint={'Bash. Write values as variables, such as "$TITLE". The result has code and output.'} />
           <PairList label="Variables" add="Add a variable" value={d.env} onChange={(env) => set({ env })} />
           <PairList label="Secrets" secret add="Add a secret" value={d.secrets} onChange={(secrets) => set({ secrets })} hint="Credentials as environment variables. They are never shown in runs." />
-          <Words label="Folder" font="mono" value={d.folder} placeholder="~" onChange={(folder) => set({ folder })} />
+          <Words label="Folder" value={d.folder} placeholder="~" onChange={(folder) => set({ folder })} />
           <Machine value={d.machine} onChange={(machine) => set({ machine })} />
         </>
       );
@@ -169,7 +169,7 @@ function Http({ does: d, set }: Props<"http">) {
           <Select aria-label="Method" span="xs" value={d.method} disabled={readOnly} onValueChange={(method) => set({ method })} options={["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].map((m) => ({ value: m, label: m }))} />
         </Field>
         <Stack grow>
-          <Words label="Address" required font="mono" value={d.url} placeholder="https://api.example.com/things" onChange={(url) => set({ url })} />
+          <Words label="Address" required value={d.url} placeholder="https://api.example.com/things" onChange={(url) => set({ url })} />
         </Stack>
       </Stack>
       <CredentialSelect value={d.credential} onChange={(credential) => set({ credential })} hint="It is only sent to the servers that it is for." />
@@ -298,16 +298,16 @@ export function TriggerSettings({ on, onChange, go }: { on: On; onChange: (on: O
         {on.signed ? (
           <>
             <Field label="Header" error={wrong} hint="HMAC with SHA-256 over the body, in hex. GitHub uses X-Hub-Signature-256.">
-              <Input font="mono" defaultValue="X-Hub-Signature-256" disabled={readOnly} />
+              <Input defaultValue="X-Hub-Signature-256" disabled={readOnly} />
             </Field>
             <Field label="In front of the signature">
-              <Input font="mono" defaultValue="sha256=" disabled={readOnly} />
+              <Input defaultValue="sha256=" disabled={readOnly} />
             </Field>
             <CredentialSelect label="Secret" plain value="Registry" onChange={() => {}} />
           </>
         ) : null}
         <Field label="Header with the number of a delivery" hint="Optional. If the same number comes twice, only the first one starts a run.">
-          <Input font="mono" placeholder="X-GitHub-Delivery" disabled={readOnly} />
+          <Input placeholder="X-GitHub-Delivery" disabled={readOnly} />
         </Field>
       </>
     );

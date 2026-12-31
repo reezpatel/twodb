@@ -80,7 +80,7 @@ export function cleanContent(kind: string, content: unknown): Record<string, unk
     case "text": case "bullet": case "number": case "toggle": case "quote":
       return { text: text() };
     case "heading":
-      return { text: text(), level: [1, 2, 3].includes(c["level"] as number) ? c["level"] : 1 };
+      return { text: text(), level: [1, 2, 3, 4].includes(c["level"] as number) ? c["level"] : 1 };
     case "todo":
       return { text: text(), done: c["done"] === true };
     case "callout":

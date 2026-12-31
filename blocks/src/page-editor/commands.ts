@@ -349,7 +349,7 @@ export const forward: Run = (state, dispatch) => {
 
 //== Markdown while typing
 const BEGINS: [RegExp, (m: RegExpMatchArray) => Kind & { done?: boolean }][] = [
-  [/^(#{1,3}) $/, (m) => ({ kind: "heading", level: m[1]!.length })],
+  [/^(#{1,4}) $/, (m) => ({ kind: "heading", level: m[1]!.length })],
   [/^[-*+] $/, () => ({ kind: "bullet" })],
   [/^\d{1,4}[.)] $/, () => ({ kind: "number" })],
   [/^\[( |x|X)?\] $/, (m) => ({ kind: "todo", done: m[1]?.toLowerCase() === "x" })],

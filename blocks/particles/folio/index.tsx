@@ -14,10 +14,10 @@ function View({ path }: { path: string }) {
   return <Toasts><Routed path={path} /></Toasts>;
 }
 
-export function newPagePath(space: string | null, parent?: string) {
+export function newPagePath(section: string | null, parent?: string) {
   const id = `new-page-${Date.now()}`;
   const query = new URLSearchParams({ fresh: "yes" });
-  if (space === "personal") query.set("space", "personal");
+  if (section && section !== "atlas") query.set("section", section);
   if (parent && parent !== "new-page" && !parent.startsWith("new-page-") && !parent.startsWith("row-")) query.set("parent", parent);
   return `${root}/p/${id}?${query}`;
 }
@@ -30,11 +30,11 @@ function Routed({ path }: { path: string }) {
   const go = (next: string) => open(next);
   const setQuery = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(query);
-    if (Object.prototype.hasOwnProperty.call(changes, "space")) for (const key of [...next.keys()]) if (key !== "space") next.delete(key);
+    if (Object.prototype.hasOwnProperty.call(changes, "section")) for (const key of [...next.keys()]) if (key !== "section") next.delete(key);
     for (const [key, value] of Object.entries(changes)) value === null ? next.delete(key) : next.set(key, value);
     open(`${page}${next.size ? `?${next}` : ""}`);
   };
-  const newPage = () => open(newPagePath(query.get("space")));
+  const newPage = () => open(newPagePath(query.get("section")));
   const openDialog = (next: string | null) => setQuery({ dialog: next });
   const toast = useToast();
   const props: ScreenProps = { page, state, dialog, query, go, setQuery, openDialog, toast };
@@ -43,6 +43,7 @@ function Routed({ path }: { path: string }) {
   if (page === root || page === `${root}/`) content = state === "empty" ? <EmptyPage onNew={newPage} onDatabase={() => openDialog("new-database")} /> : <PageScreen {...props} id="launch-brief" />;
   else if (page === `${root}/search`) content = <SearchPage {...props} />;
   else if (page === `${root}/trash`) content = <TrashPage {...props} />;
+  else if (page.startsWith(`${root}/section/`)) content = <EmptyPage onNew={newPage} onDatabase={() => openDialog("new-database")} />;
   else if (page === `${root}/all`) content = <AllPagesScreen {...props} />;
   else if (page.startsWith(`${root}/db/`)) {
     const database = parts[2] ?? "projects";
@@ -61,7 +62,12 @@ export const folioParticle: Particle = {
   id: "folio", name: "Folio", View,
   screens: [
     ...group("Pages & writing", [
-      ["/p/launch-brief", "Spring launch brief · default"],
+      ["/p/launch-brief", "Space-linked sections · default"],
+      ["/p/launch-brief?dialog=section", "Add a section and link its space"],
+      ["/p/launch-brief?dialog=link-space", "Change the section’s linked space"],
+      ["/p/launch-brief?dialog=delete-section", "Delete a section, keep its space"],
+      ["/p/launch-brief?section=personal", "Personal section · another space"],
+      ["/p/launch-brief?section=product&dialog=section-settings", "Section settings and linked space"],
       ["/p/meeting-notes", "Meeting notes · short document"],
       ["/p/launch-brief?state=conflict", "Resolve an editing conflict"],
       ["/p/launch-brief?state=saving", "Saving changes"],

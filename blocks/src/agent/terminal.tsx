@@ -132,7 +132,7 @@ export function TerminalView({ label, height = "fill", onReady, onInput, onSize 
       t?.dispose();
     };
   }, []);
-  const key = "typ-code flex h-10 min-w-10 flex-1 items-center justify-center active:bg-ion aria-pressed:bg-ion";
+  const key = "typ-chip flex h-10 min-w-10 flex-1 items-center justify-center active:bg-ion aria-pressed:bg-ion";
   // The keyboard of the phone stays only as long as the terminal has the focus.
   const stay = (e: React.PointerEvent) => e.preventDefault();
   return (

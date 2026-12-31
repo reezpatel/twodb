@@ -688,7 +688,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
           <div className="flex shrink-0" style={{ width: wide }}>
             {gutter ? <div aria-hidden className="sticky left-0 z-10 shrink-0 bg-elevation-2" style={{ width: gutter }} /> : null}
             {shown.map((c, i) => (
-              <div key={c.id} role="gridcell" aria-colindex={i + own} aria-label={`Total of ${c.name}`} className={cn("typ-code flex min-w-0 shrink-0 items-center justify-end overflow-hidden px-1 ", i === 0 && "sticky z-10 bg-elevation-2")} style={{ width: c.width, ...(i === 0 ? { left: gutter } : {}) }}>
+              <div key={c.id} role="gridcell" aria-colindex={i + own} aria-label={`Total of ${c.name}`} className={cn("typ-body flex min-w-0 shrink-0 items-center justify-end overflow-hidden px-1 ", i === 0 && "sticky z-10 bg-elevation-2")} style={{ width: c.width, ...(i === 0 ? { left: gutter } : {}) }}>
                 {props.totals![c.id]}
               </div>
             ))}

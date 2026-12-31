@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
-import { Button } from "../src/button";
+import { Button, type ButtonProps } from "../src/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../src/card";
 import { Popover, PopoverContent, PopoverTrigger } from "../src/popover";
 import { Progress } from "../src/primitives";
@@ -13,7 +13,13 @@ export function Combobox({ value, onChange, options, label, placeholder = "Choos
  return <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button variant="outline" aria-label={label}>{selected?.label ?? placeholder}<ChevronDown /></Button></PopoverTrigger><PopoverContent size="md" padding="sm"><div className="mb-1 flex items-center gap-2 border-b border-outline px-2 pb-2"><Search className="size-4" /><input role="combobox" aria-label={`Search ${label}`} aria-expanded="true" value={query} onChange={(event) => setQuery(event.target.value)} className="typ-body h-8 min-w-0 flex-1 bg-transparent outline-none" placeholder="Search…" /></div><ul role="listbox" aria-label={label}>{filtered.map((option) => <li key={option.value} role="option" aria-selected={value === option.value}><button type="button" className="typ-body flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left outline-none hover:bg-stone focus-visible:outline-2 focus-visible:outline-ion-deep" onClick={() => { onChange?.(option.value); setOpen(false); }}>{value === option.value ? <Check className="size-4" /> : <span className="size-4" />}<span role="presentation">{option.label}{option.description ? <span className="typ-caption block">{option.description}</span> : null}</span></button></li>)}</ul>{!filtered.length ? <p className="typ-caption px-2 py-3">No matching options.</p> : null}</PopoverContent></Popover>;
 }
 
-export function MenuButton({ label, items, children }: { label: string; items: { id: string; label: string; onSelect?: () => void }[]; children: React.ReactNode }) { const [open, setOpen] = React.useState(false); return <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button variant="secondary" aria-label={label}>{children}<ChevronDown /></Button></PopoverTrigger><PopoverContent size="sm" padding="sm"><div role="menu" aria-label={label}>{items.map((item) => <button key={item.id} type="button" role="menuitem" className="typ-body flex w-full rounded-sm px-2 py-2 text-left hover:bg-stone" onClick={() => { item.onSelect?.(); setOpen(false); }}>{item.label}</button>)}</div></PopoverContent></Popover>; }
+export interface MenuButtonItem { id: string; label: string; onSelect?: () => void }
+export function MenuButton({ label, items, children, variant = "secondary", size = "md" }: { label: string; items: MenuButtonItem[]; children: React.ReactNode; variant?: ButtonProps["variant"]; size?: ButtonProps["size"] }) {
+ const [open, setOpen] = React.useState(false);
+ const menu = React.useRef<HTMLDivElement>(null);
+ const onOpen = (next: boolean) => { setOpen(next); if (next) requestAnimationFrame(() => menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()); };
+ return <Popover open={open} onOpenChange={onOpen}><PopoverTrigger asChild><Button variant={variant} size={size} aria-label={label} aria-haspopup="menu">{children}<ChevronDown /></Button></PopoverTrigger><PopoverContent size="sm" padding="sm"><div ref={menu} role="menu" aria-label={label} onKeyDown={(event) => { const choices = [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]; const at = choices.indexOf(document.activeElement as HTMLButtonElement); if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); choices[(at + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length]?.focus(); } else if (event.key === "Escape") { event.preventDefault(); setOpen(false); } }}>{items.map((item) => <button key={item.id} type="button" role="menuitem" tabIndex={-1} className="typ-body flex w-full rounded-sm px-2 py-2 text-left outline-none hover:bg-stone focus:bg-stone" onClick={() => { item.onSelect?.(); setOpen(false); }}>{item.label}</button>)}</div></PopoverContent></Popover>;
+}
 
 export interface ContextMenuEntry { id: string; label: string; children?: ContextMenuEntry[]; onSelect?: () => void }
 export function ContextMenu({ label, items, children }: { label: string; items: ContextMenuEntry[]; children: React.ReactNode }) {

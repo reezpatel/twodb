@@ -11,7 +11,8 @@ function titleOf(id: string) {
 
 export function PageScreen(props: ScreenProps & { id: string; beside?: boolean }) {
   const { id, state, beside, go, toast } = props;
-  const personal = props.query.get("space") === "personal";
+  const section = props.query.get("section") ?? "product";
+  const personal = section === "personal";
   const fresh = id === "new-page" || id.startsWith("new-page-");
   const known = flatten(personal ? personalPages : pages).some((page) => page.id === id && page.kind !== "database") || fresh || (!personal && id.startsWith("row-"));
   const [blocks, setBlocks] = useState<PageBlock[]>(() => fresh ? [{ id: "new-page-first-line", kind: "text", depth: 0, content: { text: [] } }] : blocksFor(id));
@@ -71,7 +72,7 @@ export function PageScreen(props: ScreenProps & { id: string; beside?: boolean }
         draw={(block, how) => {
           if (block.kind === "page") {
             const linked = String(block.content.page);
-            return <PageCard title={nameOf(linked) ?? "Unavailable in this space"} icon={flatten(personal ? personalPages : pages).find((page) => page.id === linked)?.icon} href={`#${root}/${linked === "projects" || linked === "research" ? `db/${linked}` : `p/${linked}`}`} onOpen={() => go(linked === "projects" || linked === "research" ? `${root}/db/${linked}` : `${root}/p/${linked}`)} />;
+            return <PageCard title={nameOf(linked) ?? "Unavailable in this space"} icon={flatten(personal ? personalPages : pages).find((page) => page.id === linked)?.icon} href={`#${root}/${linked === "projects" || linked === "research" ? `db/${linked}` : `p/${linked}`}`} onOpen={() => go(`${linked === "projects" || linked === "research" ? `${root}/db/${linked}` : `${root}/p/${linked}`}?section=${linked === "research" ? "product" : linked === "projects" ? "projects" : section}`)} />;
           }
           if (block.kind === "database") return <InlineDatabase block={block} how={how} go={go} toast={toast} />;
           if (block.kind === "file") return <FileCard name={String(block.content.name)} kind="application/pdf" size={1284000} actions={<IconButton label="Download file" onClick={() => toast("The file download began in this preview.")}><Download /></IconButton>} />;

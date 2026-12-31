@@ -41,6 +41,8 @@ export interface DrawerProps {
   /** Smallest and largest width in pixels when `resizable`. */
   minSize?: number;
   maxSize?: number;
+  /** Stay within the app shell even when a flush child is taller. */
+  contained?: boolean;
   /** Accessible name of the edge that is dragged. */
   resizeLabel?: string;
   /** Hide the built-in close icon when a custom header action is supplied. */
@@ -75,7 +77,7 @@ function DrawerHeader({ title, description, actions, onClose, showClose = true }
 }
 
 /** An attached panel whose changing size moves the other flex children. */
-function PushDrawer({ open, onOpenChange, title, description, actions, children, footer, side = "right", size, className, showClose, variant, resizable, minSize = 320, maxSize = 640, resizeLabel = "Resize the drawer" }: Omit<DrawerProps, "mode" | "mobileSheet">) {
+function PushDrawer({ contained = false, open, onOpenChange, title, description, actions, children, footer, side = "right", size, className, showClose, variant, resizable, minSize = 320, maxSize = 640, resizeLabel = "Resize the drawer" }: Omit<DrawerProps, "mode" | "mobileSheet">) {
   /** Push panels are attached regions, not modal dialogs. Escape is overlay-only. */
   const horizontal = side === "left" || side === "right";
   const [chosen, setChosen] = React.useState<number>();
@@ -103,6 +105,7 @@ function PushDrawer({ open, onOpenChange, title, description, actions, children,
       data-state={open ? "open" : "closed"}
       className={cn(
         "relative min-h-0 min-w-0 shrink-0 overflow-hidden bg-paper transition-[width,height,opacity] duration-250 ease-out motion-reduce:transition-none motion-reduce:duration-0",
+        contained && "max-h-full",
         dragging && "select-none transition-none",
         open ? "border-outline opacity-100" : "pointer-events-none border-0 opacity-0",
         side === "right" && cn("border-l", !open && "border-l-0"),

@@ -7,6 +7,9 @@ const tones = ["neutral", "info", "success", "warning", "danger", "solid"] as co
 export function BadgesExample() {
  return (
   <AtomShowcase title="Badges" description="Small labels for status, metadata, and compact annotations.">
+   <AtomSection id="badge-outline" title="Outline badge" description="The only bordered treatment; use it when a fill is too loud.">
+    <div className="flex flex-wrap items-center gap-3 px-4 py-5"><Badge variant="outline">Neutral</Badge><Badge variant="outline" tone="info">Information</Badge><Badge variant="outline" tone="success">Verified</Badge></div>
+   </AtomSection>
    <AtomSection id="badge-tones" title="Badge tones" count={tones.length}>
     <div className="grid grid-cols-2 md:grid-cols-3">{tones.map((tone) => <div key={tone} className="flex items-center justify-between gap-3 border-b border-outline px-4 py-4"><code className="typ-code">{tone}</code><Badge tone={tone}>{tone === "neutral" ? "Neutral" : tone === "success" ? "Active" : tone === "warning" ? "Draft" : tone === "danger" ? "Failed" : tone === "info" ? "Info" : "Solid"}</Badge></div>)}</div>
    </AtomSection>

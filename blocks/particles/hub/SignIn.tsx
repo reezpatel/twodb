@@ -34,7 +34,7 @@ export function SignIn({ state }: { state?: string }) {
     <Stack as="form" gap="md" onSubmit={run("Creating the account")}>
       {state === "setup" ? (
         <Field label="Setup code" hint="From the log of the server">
-          <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" font="mono" required />
+          <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" required />
         </Field>
       ) : null}
       <Field label="Your name">
@@ -94,7 +94,7 @@ export function SignIn({ state }: { state?: string }) {
         <Disclosure label="Lost your passkey?" defaultOpen={state === "recovery"}>
           <Stack as="form" gap="md" onSubmit={run("The recovery code")}>
             <Field label="Recovery code" hint="Afterwards, add a new passkey in your account.">
-              <Input value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" font="mono" required />
+              <Input value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" required />
             </Field>
             <Button type="submit" variant="secondary" disabled={busy}>
               Use the recovery code

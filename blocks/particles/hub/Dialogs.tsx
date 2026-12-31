@@ -173,7 +173,7 @@ function Pair({ onClose }: { onClose: () => void }) {
   return (
     <FormDialog open onOpenChange={onClose} title="Enter a code" submitLabel="Continue" submitDisabled={code.trim().length < 6} onSubmit={onClose}>
       <Field label="Code" hint="Six letters, shown by the app on its other device.">
-        <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" font="mono" autoFocus />
+        <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoFocus />
       </Field>
     </FormDialog>
   );
@@ -401,7 +401,7 @@ function FailedJobs({ of, onClose }: About & { onClose: () => void }) {
         {all.length === 0 ? <Text variant="muted">None. No job was given up.</Text> : null}
         {all.map((j) => (
           <Alert key={j.id} tone="warning" action={{ label: "Try again", onClick: () => toast("It runs again.") }}>
-            <Text as="span" variant="mono">{j.name}</Text> · {time(j.ended)}, {j.tries} tries: {j.error}
+            <Text as="span">{j.name}</Text> · {time(j.ended)}, {j.tries} tries: {j.error}
           </Alert>
         ))}
       </Stack>

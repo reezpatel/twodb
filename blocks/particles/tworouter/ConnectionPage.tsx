@@ -72,10 +72,10 @@ function One({ of: c, dialog, onDialog }: ScreenProps & { of: Connection }) {
           </div>
           <Section title="Details">
             <Facts label="Details">
-              <Fact name="Address" font="mono">
+              <Fact name="Address">
                 {c.base_url}
               </Fact>
-              <Fact name="Default model" font={chosen ? "mono" : "sans"}>
+              <Fact name="Default model">
                 {chosen ?? "None. Requests have to name a model."}
               </Fact>
               {provider.signs_in ? <Fact name="Access">Signed in with a subscription</Fact> : null}
@@ -176,7 +176,7 @@ function Models({ of: c, chosen, onChoose }: { of: Connection; chosen: string | 
             <IconButton size="sm" label={is ? `${m.id} is the default` : `Make ${m.id} the default`} aria-pressed={is} onClick={() => onChoose(is ? null : m.id)}>
               <Star fill={is ? "currentColor" : "none"} />
             </IconButton>
-            <Text as="span" type="code">
+            <Text as="span" type="body">
               {m.id}
             </Text>
             {is ? <Badge size="sm" tone="neutral">Default</Badge> : null}

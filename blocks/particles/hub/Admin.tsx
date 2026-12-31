@@ -109,7 +109,7 @@ export function AdminPlugins({ state, openDialog }: { state?: string; openDialog
               key={p.id}
               media={<Plug />}
               title={p.label}
-              badges={<Badge size="sm" font="mono">{p.version}</Badge>}
+              badges={<Badge size="sm">{p.version}</Badge>}
               description={p.enabled ? "On" : "Off. Its data stays."}
               actions={<Switch aria-label={p.id} checked={p.enabled} onCheckedChange={(yes) => (yes ? undefined : openDialog("switch-off", p.id))} />}
             />
@@ -146,7 +146,7 @@ export function AdminLog() {
               <TableCell className="whitespace-nowrap">{time(e.at)}</TableCell>
               <TableCell>{e.by === null ? "Command line" : named(e.by)}</TableCell>
               <TableCell>
-                <Text as="span" variant="mono">{e.what}</Text>
+                <Text as="span">{e.what}</Text>
               </TableCell>
               <TableCell>{named(e.about)}</TableCell>
             </TableRow>

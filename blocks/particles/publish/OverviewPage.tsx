@@ -43,7 +43,7 @@ function NewSite({ onClose }: { onClose: () => void }) {
   return <FormDialog open onOpenChange={(open) => !open && onClose()} title="Create a website" description="One home for every version of your static build." submitLabel="Create website" busy={save.busy} submitDisabled={!name.trim()} onSubmit={save.run}>
     <Field label="Website name" hint="You can change this later."><Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="My new website" /></Field>
     <Field label="Space" hint="Every website belongs to exactly one space."><Select value={space} onValueChange={setSpace} options={spaces.map((item) => ({ value: item.id, label: item.name }))} /></Field>
-    <Field label="Built-in address"><div className="flex items-center gap-2 rounded-sm border border-outline bg-elevation-3 px-3 py-2"><Globe2 className="size-4 shrink-0" /><Text type="code" wrap="anywhere">{slug}.sites.twodb.io</Text><Check className="ml-auto size-4 shrink-0" /></div></Field>
+    <Field label="Built-in address"><div className="flex items-center gap-2 rounded-sm border border-outline bg-elevation-3 px-3 py-2"><Globe2 className="size-4 shrink-0" /><Text type="body" wrap="anywhere">{slug}.sites.twodb.io</Text><Check className="ml-auto size-4 shrink-0" /></div></Field>
     <Alert tone="neutral" icon={<HardDrive />}>Nothing goes public until you deploy and promote a release.</Alert>
     {name.toLowerCase() === "acme" ? <Alert tone="danger" icon={<AlertTriangle />}>This built-in address is already taken. Try another name.</Alert> : null}
   </FormDialog>;

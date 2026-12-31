@@ -161,12 +161,12 @@ export function MessageBubble({ label, side, first, author, avatar, forwarded, i
                 </span>
               ) : null}
               {inThread ? (
-                <button type="button" onClick={inThread} className="typ-code flex items-center gap-1 self-start rounded-[3px] underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3.5">
+                <button type="button" onClick={inThread} className="typ-caption flex items-center gap-1 self-start rounded-[3px] underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3.5">
                   <MessagesSquare aria-hidden /> In a thread
                 </button>
               ) : null}
               {forwarded ? (
-                <span className="typ-code flex items-center gap-1 italic [&_svg]:size-3.5">
+                <span className="typ-caption flex items-center gap-1 italic [&_svg]:size-3.5">
                   <Forward aria-hidden /> Forwarded
                 </span>
               ) : null}
@@ -241,7 +241,7 @@ export function ReactionChip({ emoji, count, mine, names, onPress }: ReactionChi
       disabled={!onPress}
       onClick={onPress}
       data-slot="reaction-chip"
-      className={cn("typ-code flex h-6 items-center gap-1 rounded-full border px-1.5 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", mine ? "border-ion-deep bg-popover shadow-[inset_0_0_0_99px_color-mix(in_oklab,var(--ion-deep)_14%,transparent)]" : "border-outline bg-popover hover:bg-elevation-5")}
+      className={cn("typ-chip flex h-6 items-center gap-1 rounded-full border px-1.5 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", mine ? "border-ion-deep bg-popover shadow-[inset_0_0_0_99px_color-mix(in_oklab,var(--ion-deep)_14%,transparent)]" : "border-outline bg-popover hover:bg-elevation-5")}
     >
       <span aria-hidden className="typ-body  leading-none">{emoji}</span>
       {count > 1 ? <span aria-hidden className="tabular-nums">{count}</span> : null}
@@ -256,7 +256,7 @@ export function ThreadLink({ replies, people, time, unread, onOpen }: { replies:
       type="button"
       onClick={onOpen}
       data-slot="thread-link"
-      className="typ-code flex max-w-full items-center gap-2 rounded-full border border-outline bg-elevation-3 py-0.5 pr-3 pl-1 outline-none hover:bg-elevation-5 focus-visible:outline-2 focus-visible:outline-ion-deep"
+      className="typ-caption flex max-w-full items-center gap-2 rounded-full border border-outline bg-elevation-3 py-0.5 pr-3 pl-1 outline-none hover:bg-elevation-5 focus-visible:outline-2 focus-visible:outline-ion-deep"
     >
       <span aria-hidden className="flex -space-x-1.5">{people}</span>
       <span className="typ-body-bold  whitespace-nowrap">{replies === 1 ? "1 reply" : `${replies} replies`}</span>

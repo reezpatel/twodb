@@ -20,7 +20,7 @@ export const pages: PageItem[] = [
     ],
   },
   {
-    id: "projects", title: "Projects", icon: "◫", kind: "database", children: [
+    id: "projects", title: "Projects", icon: "🗂️", kind: "database", children: [
       { id: "row-atlas", title: "Atlas mobile", icon: "📱" },
       { id: "row-onboarding", title: "Onboarding refresh", icon: "✨" },
     ],
@@ -61,10 +61,10 @@ export const projects: Project[] = [
   { id: "atlas", title: "Atlas mobile", icon: "📱", status: "In progress", area: "Product", owner: "Maya Chen", due: "2027-03-12", priority: "High", progress: 72, budget: 48000, description: "Bring the core capture, review and sharing flows to mobile without losing the calm of the desktop experience.", updated: "12 min ago" },
   { id: "onboarding", title: "Onboarding refresh", icon: "✨", status: "Review", area: "Design", owner: "Jon Bell", due: "2027-03-16", priority: "High", progress: 88, budget: 18500, description: "A shorter first-run journey built around one useful outcome and a small, inviting sample workspace.", updated: "Yesterday" },
   { id: "search", title: "Universal search", icon: "🔎", status: "In progress", area: "Engineering", owner: "Priya Nair", due: "2027-03-19", priority: "Medium", progress: 46, budget: 32000, description: "One fast place to find pages, database records and the text inside attached documents.", updated: "2 days ago" },
-  { id: "templates", title: "Template gallery", icon: "▦", status: "Planned", area: "Design", owner: "Maya Chen", due: "2027-03-24", priority: "Low", progress: 18, budget: 12000, description: "A carefully edited collection of starting points for projects, meetings, research and personal planning.", updated: "3 days ago" },
-  { id: "billing", title: "Usage-based billing", icon: "◒", status: "Planned", area: "Engineering", owner: "Noah Williams", due: "2027-03-26", priority: "Medium", progress: 8, budget: 27500, description: "Transparent usage, predictable invoices and a clear path between individual and team plans.", updated: "4 days ago" },
-  { id: "accessibility", title: "Accessibility audit", icon: "◉", status: "Complete", area: "Product", owner: "Jon Bell", due: "2027-03-02", priority: "High", progress: 100, budget: 9500, description: "Keyboard, screen reader, contrast and reduced-motion review across the primary workspace journeys.", updated: "1 week ago" },
-  { id: "api", title: "Public API", icon: "⌘", status: "Review", area: "Engineering", owner: "Priya Nair", due: "2027-03-09", priority: "Medium", progress: 93, budget: 22000, description: "Stable endpoints, focused scopes and practical examples for connecting everyday tools.", updated: "1 week ago" },
+  { id: "templates", title: "Template gallery", icon: "🧩", status: "Planned", area: "Design", owner: "Maya Chen", due: "2027-03-24", priority: "Low", progress: 18, budget: 12000, description: "A carefully edited collection of starting points for projects, meetings, research and personal planning.", updated: "3 days ago" },
+  { id: "billing", title: "Usage-based billing", icon: "💳", status: "Planned", area: "Engineering", owner: "Noah Williams", due: "2027-03-26", priority: "Medium", progress: 8, budget: 27500, description: "Transparent usage, predictable invoices and a clear path between individual and team plans.", updated: "4 days ago" },
+  { id: "accessibility", title: "Accessibility audit", icon: "♿", status: "Complete", area: "Product", owner: "Jon Bell", due: "2027-03-02", priority: "High", progress: 100, budget: 9500, description: "Keyboard, screen reader, contrast and reduced-motion review across the primary workspace journeys.", updated: "1 week ago" },
+  { id: "api", title: "Public API", icon: "🔌", status: "Review", area: "Engineering", owner: "Priya Nair", due: "2027-03-09", priority: "Medium", progress: 93, budget: 22000, description: "Stable endpoints, focused scopes and practical examples for connecting everyday tools.", updated: "1 week ago" },
 ];
 
 export const statusColor: Record<Project["status"], string> = {

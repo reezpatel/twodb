@@ -101,12 +101,12 @@ export function PageTitle({ title, icon, onTitle, onIcon, onLeave, readOnly, mos
   return (
     <div data-slot="page-title" className="typ-body mb-3 ">
       {readOnly ? (
-        icon ? <span aria-hidden className="typ-heading-1 mb-1 block leading-12">{icon}</span> : null
+        icon ? <span aria-hidden className="typ-heading-3 mb-1 block leading-12">{icon}</span> : null
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             {icon ? (
-              <button type="button" aria-label={`Icon ${icon}, change it`} className="typ-heading-1 mb-1 -ml-1 flex size-12 items-center justify-center rounded-md leading-none outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep">
+              <button type="button" aria-label={`Icon ${icon}, change it`} className="typ-heading-3 mb-1 -ml-1 flex size-12 items-center justify-center rounded-md leading-none outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep">
                 {icon}
               </button>
             ) : (
@@ -145,7 +145,7 @@ export function PageTitle({ title, icon, onTitle, onIcon, onLeave, readOnly, mos
             e.preventDefault();
             onLeave?.();
           }}
-          className="typ-heading-1 block w-full resize-none overflow-hidden bg-transparent leading-10 tracking-tight outline-none "
+          className="typ-heading-3 block w-full resize-none overflow-hidden bg-transparent leading-8 tracking-tight outline-none "
         />
       </h1>
     </div>

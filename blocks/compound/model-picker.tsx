@@ -210,7 +210,7 @@ function Finder({ groups, value, start, onPick }: { groups: ModelGroup[]; value:
               className={cn("flex cursor-default items-center gap-2.5 rounded-sm px-2.5 py-2 pointer-coarse:py-2.5", i === active && "bg-ink/8")}
             >
               {tab === ALL && group.icon ? <span aria-hidden className="flex shrink-0 [&_svg]:size-4">{group.icon}</span> : null}
-              <span className="typ-code min-w-0 flex-1 truncate leading-5" title={model.label ?? model.id}>{model.label ?? model.id}</span>
+              <span className="typ-body min-w-0 flex-1 truncate leading-5" title={model.label ?? model.id}>{model.label ?? model.id}</span>
               {tab === ALL ? <span className="typ-hint hidden max-w-32 shrink-0 truncate sm:block">{group.label}</span> : null}
               {model.thinks ? (
                 <span role="presentation" className="flex shrink-0" title="Thinks">

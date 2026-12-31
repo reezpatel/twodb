@@ -200,7 +200,7 @@ export function MonthGrid({ days, onOpen, onDay, nouns = ["event", "events"] }: 
                 onClick={() => onDay(i)}
                 className="absolute inset-0 outline-none hover:bg-ink/[0.03] focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]"
               />
-              <span className={cn("typ-code pointer-events-none relative mx-auto flex size-6 shrink-0 items-center justify-center rounded-full ", d.today ? "bg-ink typ-inverse" : d.outside ? "typ-hint" : "typ-body")}>{d.number}</span>
+              <span className={cn("pointer-events-none relative mx-auto flex size-6 shrink-0 items-center justify-center rounded-full ", d.today ? "bg-ink typ-inverse" : d.outside ? "typ-hint" : "typ-body")}>{d.number}</span>
               <span role="presentation" className="pointer-events-none relative flex justify-center gap-0.5 sm:hidden">
                 {d.events.slice(0, 4).map((e) => (
                   <span role="presentation" key={e.id} className="size-1.5 rounded-full" style={{ background: safeColor(e.color) }} />
@@ -240,9 +240,9 @@ export function Agenda({ days, onOpen }: { days: AgendaDay[]; onOpen: (id: strin
           <h3 className={cn("typ-body-bold  ", d.today ? "typ-info" : "typ-body")}>{d.name}</h3>
           {d.events.map((e) => (
             <button key={e.id} type="button" onClick={() => onOpen(e.id)} className={cn(eventClass, "typ-body flex items-baseline gap-3 px-3 py-2 leading-5")} style={look(e.color, e.look)}>
-              <span className="typ-code w-28 shrink-0 ">{e.time}</span>
+              <span className="typ-caption w-28 shrink-0 tabular-nums">{e.time}</span>
               <span role="presentation" className="min-w-0 flex-1 truncate">{e.title}</span>
-              {e.place ? <span className="typ-code hidden max-w-40 truncate sm:block">{e.place}</span> : null}
+              {e.place ? <span className="typ-caption hidden max-w-40 truncate sm:block">{e.place}</span> : null}
             </button>
           ))}
         </section>

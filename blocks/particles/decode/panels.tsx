@@ -121,7 +121,7 @@ function Changes({ of: s, state, dialog, item, go }: PanelProps) {
   return (
     <Body>
       <Stack direction="row" gap="sm" align="center">
-        <Text variant="mono" truncate>{s.id}</Text>
+        <Text truncate>{s.id}</Text>
         <Chip readOnly size="sm">1 commit not pushed</Chip>
         <Spacer />
         <IconButton label="Read again" disabled={refresh.busy} onClick={refresh.run}>
@@ -136,7 +136,7 @@ function Changes({ of: s, state, dialog, item, go }: PanelProps) {
                 {commands ? <Checkbox aria-label={`Commit ${f.path}`} checked={!out.includes(f.path)} onCheckedChange={(on) => setOut(on ? out.filter((p) => p !== f.path) : [...out, f.path])} /> : null}
                 <Stack grow>
                   <Button variant="subtle" size="field" width="full" align="start" title={f.path} aria-expanded={item === f.path} onClick={() => go({ item: item === f.path ? null : f.path })}>
-                    <Text as="span" variant="mono" truncate>{f.path.split("/").at(-1)}</Text>
+                    <Text as="span" truncate>{f.path.split("/").at(-1)}</Text>
                     <Text as="span" variant="hint" truncate>{f.from ? `before ${f.from}` : f.path.split("/").slice(0, -1).join("/")}</Text>
                   </Button>
                 </Stack>
@@ -226,7 +226,7 @@ function Editor({ of: s, state }: PanelProps) {
   return (
     <Stack grow fill>
       <Toolbar label="Editor">
-        <Text variant="mono" truncate>{s.folder}</Text>
+        <Text truncate>{s.folder}</Text>
         <Spacer />
         <Button variant="secondary" size="sm"><ExternalLink /> In the browser</Button>
       </Toolbar>
@@ -322,7 +322,7 @@ function Inspector({ item, go }: PanelProps) {
       <Stack grow fill>
         <Toolbar label="Request">
           <IconButton label="All requests" onClick={() => go({ item: null })}><ArrowLeft /></IconButton>
-          <Text variant="mono" truncate>{time(r.at)}</Text>
+          <Text truncate>{time(r.at)}</Text>
         </Toolbar>
         <Body>
           <Stack gap="xs">

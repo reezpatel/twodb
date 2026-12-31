@@ -1,4 +1,4 @@
-import { ArrowRightLeft, CalendarDays, Ellipsis, MoreHorizontal, Pencil, Plus, Target, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Ellipsis, MoreHorizontal, Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { cloneElement } from "react";
 import { Button, Card, CardContent, Chip, ContextMeter, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Figure, Figures, Grid, IconButton, ItemCard, KVField, PageHeader, Scrubber, Stack, Text } from "../../src";
 import { budgets, envelopes, goals, people } from "./mock.tsx";
@@ -7,11 +7,12 @@ import type { ScreenProps } from "./types";
 
 const ownerLabel = (owner: string) => owner === "all" ? "Household" : people.find((person) => person.id === owner)?.short ?? owner;
 
-export function BudgetsPage({ state, openDialog }: ScreenProps) {
+export function BudgetsPage({ state, fixture, openDialog }: ScreenProps) {
   const add = <Button onClick={() => openDialog("budget")}><Plus /> New budget</Button>;
+  const month = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${fixture.range.month}-01T00:00:00Z`));
   const shownBudgets = budgets.filter((budget) => budget.owner === "all");
   return <>
-    <PageHeader title="December budgets" description="A monthly check on category spending. Every budget includes spending across the household." actions={<><Button variant="outline"><CalendarDays /> December</Button>{add}</>} />
+    <PageHeader title={`${month} budgets`} description={`Monthly limits at the end of ${fixture.range.label.toLowerCase()}. Every budget includes spending across the household.`} actions={add} />
     <PageState state={state} emptyTitle="Give a category a limit" emptyText="A budget answers one simple question: am I spending too much here?" action={add}>
       <Figures><Figure label="Budgeted" value={money(52000)} hint="3 household categories" /><Figure label="Spent" value={money(34500)} hint="66% across all budgets" /><Figure label="Remaining" value={money(17500)} hint="16 days left" /><Figure label="Needs attention" value="1" hint="Dining at 81%" /></Figures>
       <Grid columns="up-to-2" gap="lg" className="mt-6">{shownBudgets.map((budget) => { const percent = Math.round(budget.spent / budget.limit * 100); return <Card key={budget.id} hatched><CardContent><Stack gap="lg"><Stack direction="row" align="center" gap="md"><span className="typ-body">{cloneElement(budget.icon, { width: 16, height: 16, strokeWidth: 1.25 })}</span><Stack grow><Text as="h3" type="heading-6">{budget.name}</Text></Stack><ContextMeter label={`${budget.name} budget`} breakdownLabel="Budget summary" used={budget.spent} limit={budget.limit} display="total" formatValue={(value) => money(value)} breakdown={[{ label: "Total budget", tokens: budget.limit }, { label: "Left", tokens: Math.max(0, budget.limit - budget.spent) }]} dangerAt={1} placement="top-end" /><IconButton label={`More actions for ${budget.name}`}><MoreHorizontal /></IconButton></Stack><Scrubber label={`${budget.name} budget`} readOnly size="sm" min={0} max={budget.limit} value={Math.min(budget.spent, budget.limit)} startValue={money(budget.limit)} displayValue={`${percent}%`} tone={percent > 100 ? "danger" : percent >= 80 ? "warning" : "neutral"} ticks={0} /></Stack></CardContent></Card>; })}</Grid>

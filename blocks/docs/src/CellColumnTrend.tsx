@@ -14,6 +14,9 @@ export function CellColumnTrendExample() {
     <AtomSection id="cell-column-trend-example" title="Automation health" description="Choose a metric, then a supported period. Focus the chart and use Left/Right to inspect values; Escape clears the selection. Reduced-motion preferences disable the cell animation.">
       <div className="p-4"><CellColumnTrend metrics={metrics} labels={labels} title="Automation health" caption="A generic metric surface for operational or financial reports." defaultPeriod="6m" /></div>
     </AtomSection>
-    <AtomUsage label="CellColumnTrend" code={`<CellColumnTrend\n  title="Financial trends"\n  metrics={metrics}\n  labels={labels}\n  defaultPeriod="6m"\n  onPeriodChange={(period) => load(period)}\n/>`} />
+    <AtomSection id="cell-column-trend-mobile" title="Frameless with mobile carousel" description="On phones, each metric card occupies 80% of its container. Swipe or use the previous/next buttons; desktop keeps the metric list.">
+      <div className="p-4"><CellColumnTrend metrics={metrics} labels={labels} title="Financial trends" frameless mobileCarousel /></div>
+    </AtomSection>
+    <AtomUsage label="CellColumnTrend" code={`<CellColumnTrend\n  title="Financial trends"\n  metrics={metrics}\n  labels={labels}\n  defaultPeriod="6m"\n  frameless\n  mobileCarousel\n  onPeriodChange={(period) => load(period)}\n/>`} />
   </AtomShowcase>;
 }

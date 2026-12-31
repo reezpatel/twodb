@@ -21,7 +21,7 @@ export const Line = Node.create({
     { tag: "[data-line]", priority: 60, getAttrs: (e) => attributesOf(e as HTMLElement), contentElement: (e) => (e as HTMLElement).querySelector<HTMLElement>("[data-text]") ?? (e as HTMLElement) },
     { tag: "p, h1, h2, h3, h4, h5, h6, li, div" },
   ],
-  renderHTML: ({ node }) => [node.attrs["kind"] === "heading" ? `h${(node.attrs["level"] as number) + 1}` : "p", {}, 0],
+  renderHTML: ({ node }) => [node.attrs["kind"] === "heading" ? `h${Math.min(6, (node.attrs["level"] as number) + 2)}` : "p", {}, 0],
 });
 export const Code = Node.create({
   name: "codeBlock",

@@ -178,7 +178,7 @@ function BrowseFolders({ worker: w, start, onPick, onClose }: { worker: Worker; 
       <Stack direction="row" gap="sm" align="center">
         <Button type="button" size="sm" variant="secondary" disabled={load.busy} onClick={() => go("~")}><House /> Home</Button>
         <Button type="button" size="sm" variant="secondary" disabled={load.busy || path === "/"} onClick={() => go(above(path, home))}><ArrowUp /> Up</Button>
-        <Text variant="mono" truncate>{path}</Text>
+        <Text truncate>{path}</Text>
       </Stack>
       {load.busy ? (
         <Text variant="muted" role="status">Loading…</Text>

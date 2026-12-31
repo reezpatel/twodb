@@ -112,7 +112,7 @@ export function App() {
      sections={catalog.map((entry) => {
       return { id: entry.id, label: entry.title, onSelect: () => selectCategory(entry.id), items: [...entry.items].sort((a, b) => a.name.localeCompare(b.name)).filter((item) => !query || visible.some((group) => group.items.some((example) => example.id === item.id))).map((item) => ({ id: item.id, label: item.name })) };
      })}
-     footer={<Stack gap="xs"><Text variant="tiny">TwoDB design library</Text><Text as="div" variant="mono">@twodb/blocks · v0.1.0</Text></Stack>}
+     footer={<Stack gap="xs"><Text variant="tiny">TwoDB design library</Text><Text as="div" variant="caption">@twodb/blocks · v0.1.0</Text></Stack>}
     />
     <AppShellMain>
      <AppShellHeader bordered size="lg" inset="wide" weight="normal">

@@ -6,7 +6,7 @@ import { AccountPage, AccountsPage, SuggestionsPage } from "./Accounts";
 import { Dialogs } from "./Dialogs";
 import { CalculatorsPage, PlanPage, PlansPage } from "./Future";
 import { NetWorthPage } from "./Insights";
-import { transactions as initialTransactions } from "./mock.tsx";
+import { transactions as initialTransactions, novemberTransactions, octoberTransactions } from "./mock.tsx";
 import { MonthPage } from "./MonthPage";
 import { BudgetsPage, EnvelopesPage, GoalsPage } from "./Planning";
 import { Shell } from "./Shell";
@@ -15,24 +15,31 @@ import { SettingsPage } from "./Settings";
 import { TransactionsPage } from "./Transactions";
 import { Fab } from "../../src";
 import { Plus } from "lucide-react";
+import { periodIn } from "./period";
+import { within } from "./period";
 import type { Fixture, PersonId, ScreenProps } from "./types";
 
 function View({ path }: { path: string }) {
   const [page = "/fincal", search = ""] = path.split("?");
   const query = new URLSearchParams(search);
-  const [fixture, setFixture] = useState<Fixture>({ person: (query.get("person") as PersonId | null) ?? "all", transactions: initialTransactions, dismissed: [], accepted: [], transactionAdded: false, reconciled: false });
+  const range = periodIn(search);
+  const period = range.period;
+  const [fixture, setFixture] = useState<Fixture>({ person: (query.get("person") as PersonId | null) ?? "all", transactions: initialTransactions, dismissed: [], accepted: [], transactionAdded: false, reconciled: false, period, range });
   const person = (query.get("person") as PersonId | null) ?? "all";
-  if (fixture.person !== person) setFixture((current) => ({ ...current, person }));
+  if (fixture.person !== person || fixture.period !== period) setFixture((current) => ({ ...current, person, period, range }));
+  const history = [...fixture.transactions, ...novemberTransactions, ...octoberTransactions].filter((item) => within(item.date, range));
+  const income = history.filter((item) => item.kind === "income").reduce((sum, item) => sum + item.amount, 0);
+  const spent = history.filter((item) => item.kind === "expense").reduce((sum, item) => sum + item.amount, 0);
   const toast = useToast();
   const state = query.get("state");
   const dialog = query.get("dialog");
   const go = (next: string) => open(next);
   const openDialog = (next: string | null) => { const q = new URLSearchParams(query); if (next) q.set("dialog", next); else q.delete("dialog"); open(`${page}${q.size ? `?${q}` : ""}`); };
   const update = (change: (fixture: Fixture) => Fixture) => setFixture((current) => change(current));
-  const props: ScreenProps = { state, dialog, query, fixture, update, go, openDialog, toast };
+  const props: ScreenProps = { state, dialog, query, fixture, update, go, openDialog, toast, summary: { income, spent, history } };
   let content;
-  if (page === "/fincal" || page === "/fincal/") content = <MonthPage {...props} />;
-  else if (page === "/fincal/home" || page === "/fincal/net-worth" || page === "/fincal/spending") content = <NetWorthPage {...props} />;
+  if (page === "/fincal" || page === "/fincal/" || page === "/fincal/home" || page === "/fincal/net-worth" || page === "/fincal/spending") content = <NetWorthPage {...props} />;
+  else if (page === "/fincal/month") content = <MonthPage {...props} />;
   else if (page === "/fincal/transactions") content = <div className="relative min-h-full flex-1"><TransactionsPage {...props} /><Fab label="Add transaction" icon={<Plus />} placement="container" onClick={() => openDialog("transaction")} /></div>;
   else if (page.startsWith("/fincal/transactions/")) { const next = new URLSearchParams(query); next.set("transaction", page.split("/")[3] ?? "t1"); content = <div className="relative min-h-full flex-1"><TransactionsPage {...{ ...props, query: next }} /><Fab label="Add transaction" icon={<Plus />} placement="container" onClick={() => openDialog("transaction")} /></div>; }
   else if (page === "/fincal/suggestions") content = <SuggestionsPage {...props} />;
@@ -50,7 +57,7 @@ function View({ path }: { path: string }) {
   else if (page === "/fincal/calculators") content = <CalculatorsPage {...props} />;
   else if (page.startsWith("/fincal/settings")) content = <SettingsPage {...{ ...props, query: new URLSearchParams({ ...Object.fromEntries(query), section: page.split("/")[3] ?? "general" }) }} />;
   else content = <EmptyState title="This Fincal screen does not exist" description="Choose a real route from the screen selector." action={<Button onClick={() => go("/fincal")}>This month</Button>} />;
-  return <Shell page={page} fixture={fixture}><div key={page} className="contents">{content}</div><Dialogs {...props} closeDialog={() => openDialog(null)} /></Shell>;
+  return <Shell page={path} fixture={fixture}><div key={page} className="contents">{content}</div><Dialogs {...props} closeDialog={() => openDialog(null)} /></Shell>;
 }
 
 const group = (name: string, screens: [path: string, label: string][]) => screens.map(([path, label]) => ({ path: `/fincal${path}`, label, group: name }));
@@ -59,16 +66,17 @@ export const fincal: Particle = {
   id: "fincal", name: "Fincal", View,
   screens: [
     ...group("Home", [
-      ["/home", "Home · wealth and spending"],
-      ["/home?state=loading", "Loading home"],
+      ["", "Home · wealth and spending"],
+      ["/home", "Home at its explicit address"],
+      ["?state=loading", "Loading home"],
     ]),
     ...group("This month", [
-      ["", "Household month overview"],
-      ["?person=arjun", "Arjun’s personal view"],
-      ["?state=loading", "Loading the month"],
-      ["?state=empty", "A new household"],
-      ["?state=error", "Could not load"],
-      ["?state=offline", "Offline with saved data"],
+      ["/month", "Household month overview"],
+      ["/month?person=arjun", "Arjun’s personal view"],
+      ["/month?state=loading", "Loading the month"],
+      ["/month?state=empty", "A new household"],
+      ["/month?state=error", "Could not load"],
+      ["/month?state=offline", "Offline with saved data"],
     ]),
     ...group("Transactions", [
       ["/transactions", "Searchable household ledger"],

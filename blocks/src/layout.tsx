@@ -11,10 +11,12 @@ const stackVariants = cva("", {
     align: { stretch: "items-stretch", start: "items-start", center: "items-center", end: "items-end", baseline: "items-baseline" },
     justify: { start: "justify-start", center: "justify-center", end: "justify-end", between: "justify-between" },
     wrap: { true: "flex-wrap", false: "" },
+    shrink: { true: "shrink", false: "shrink-0" },
     grow: { true: "min-w-0 flex-1", /** With others in a row that wraps: not narrower than a field. */ wide: "min-w-0 flex-1 basis-44", false: "" },
     scroll: { none: "", y: "min-h-0 overflow-y-auto", hidden: "min-h-0 overflow-hidden" },
     padding: { none: "", sm: "p-2", md: "p-4", lg: "p-6" },
-    divider: { none: "", top: "border-t border-outline", bottom: "border-b border-outline" },
+    width: { full: "", reading: "mx-auto w-full max-w-4xl" },
+    divider: { none: "", both: "border-y border-outline", top: "border-t border-outline", bottom: "border-b border-outline" },
     inset: { none: "", bar: "px-4 py-1.5", /** In line with the text of a `PageEditor`, which has its handles at the left. */ handles: "pl-7 sm:pl-13" },
     fill: { true: "h-full min-h-0", false: "" },
   },
@@ -27,13 +29,13 @@ export interface StackProps extends Omit<React.HTMLAttributes<HTMLElement>, "col
 
 /** Flex container. Replaces ad-hoc `flex gap-N items-…` class strings. */
 const Stack = React.forwardRef<HTMLElement, StackProps>(function Stack(
-  { as = "div", direction, gap, align, justify, wrap, grow, scroll, padding, divider, inset, fill, className, ...props },
+  { as = "div", direction, gap, align, justify, wrap, grow, scroll, padding, width, divider, inset, fill, shrink, className, ...props },
   ref,
 ) {
   return React.createElement(as, {
     ref,
     "data-slot": "stack",
-    className: cn(stackVariants({ direction, gap, align, justify, wrap, grow, scroll, padding, divider, inset, fill }), className),
+    className: cn(stackVariants({ direction, gap, align, justify, wrap, grow, scroll, padding, width, divider, inset, fill, shrink }), className),
     ...props,
   });
 });
@@ -63,6 +65,8 @@ const gridVariants = cva("grid", {
       "split": "grid-cols-1 md:grid-cols-[minmax(220px,1fr)_minmax(280px,1.5fr)]",
     },
     gap: { none: "gap-0", xs: "gap-1", sm: "gap-2", md: "gap-3", lg: "gap-4", xl: "gap-6" },
+    padding: { none: "", y: "py-4" },
+    divider: { none: "", both: "border-y border-outline" },
     align: { stretch: "items-stretch", start: "items-start", center: "items-center" },
   },
   defaultVariants: { columns: 1, gap: "md", align: "stretch" },
@@ -73,8 +77,8 @@ export interface GridProps extends Omit<React.HTMLAttributes<HTMLElement>, "colo
 }
 
 /** CSS grid with named column presets. */
-function Grid({ columns, gap, align, className, as = "div", ...props }: GridProps) {
-  return React.createElement(as, { "data-slot": "grid", className: cn(gridVariants({ columns, gap, align }), className), ...props });
+function Grid({ columns, gap, padding, divider, align, className, as = "div", ...props }: GridProps) {
+  return React.createElement(as, { "data-slot": "grid", className: cn(gridVariants({ columns, gap, padding, divider, align }), className), ...props });
 }
 
 const pageVariants = cva("min-w-0 flex-1 overflow-y-auto", {

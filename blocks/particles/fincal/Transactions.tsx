@@ -1,9 +1,10 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Ellipsis, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronRight, Download, Ellipsis, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Attachments, Avatar, Badge, KVField, Button, Card, CardContent, Checkbox, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, Field, FloatingToolbar, Grid, IconButton, Input, PageHeader, Select, Stack, Table, Textarea, TableBody, TableCell, TableHead, TableHeader, TableRow, Text } from "../../src";
 import { novemberTransactions, octoberTransactions, transactions as seedTransactions } from "./mock.tsx";
 import { Money, PageState } from "./show";
 import type { ScreenProps, Transaction } from "./types";
+import { within } from "./period";
 import type { AttachmentItem } from "../../src";
 
 export function TransactionsPage({ state, fixture, query, go, toast }: ScreenProps) {
@@ -12,12 +13,11 @@ export function TransactionsPage({ state, fixture, query, go, toast }: ScreenPro
   const text = query.get("q") ?? "";
   const kind = query.get("kind") ?? "";
   const owner = query.get("owner") ?? "";
-  const month = query.get("month") ?? "2026-12";
-  const period = month === "all" ? "All time" : month === "2026-11" ? "November 2026" : month === "2026-10" ? "October 2026" : "December 2026";
-  const changeMonth = (direction: number) => { if (month === "all") return; const [year, number] = month.split("-").map(Number); const next = new Date(Date.UTC(year!, number! - 1 + direction, 1)); set("month", `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`); };
+  const range = fixture.range;
+  const period = range.label;
   const closeTransaction = () => { const next = new URLSearchParams(query); next.delete("transaction"); go(`/fincal/transactions${next.size ? `?${next}` : ""}`); };
   const selectedTransaction = [...fixture.transactions, ...novemberTransactions, ...octoberTransactions].find((item) => item.id === (query.get("transaction") ?? "t1")) ?? seedTransactions[0]!;
-  const periodTransactions = month === "all" ? [...fixture.transactions, ...novemberTransactions, ...octoberTransactions] : month === "2026-11" ? novemberTransactions : month === "2026-10" ? octoberTransactions : fixture.transactions;
+  const periodTransactions = [...fixture.transactions, ...novemberTransactions, ...octoberTransactions].filter((item) => within(item.date, range));
   const shown = (state === "empty" ? [] : periodTransactions).filter((item) => (fixture.person === "all" || item.owner === fixture.person) && `${item.payee} ${item.category} ${item.note ?? ""}`.toLowerCase().includes(text.toLowerCase()) && (!kind || item.kind === kind) && (!owner || item.owner === owner));
 
   return <>
@@ -30,7 +30,7 @@ export function TransactionsPage({ state, fixture, query, go, toast }: ScreenPro
         <Field label="Type"><Select value={kind} onValueChange={(value) => set("kind", value)} options={[{ value: "", label: "Income, expenses and transfers" }, { value: "expense", label: "Expenses" }, { value: "income", label: "Income" }, { value: "transfer", label: "Transfers" }]} /></Field>
         <Field label="Person"><Select value={owner} onValueChange={(value) => set("owner", value)} options={[{ value: "", label: "Everyone" }, { value: "arjun", label: "Arjun" }, { value: "meera", label: "Meera" }]} /></Field>
       </Grid>
-      <Stack direction="row" align="center" justify="between" className="mb-3"><Text type="caption">{shown.length} transactions · {period}</Text><Stack direction="row" align="center" gap="xs"><IconButton label="Previous month" size="sm" onClick={() => changeMonth(-1)}><ChevronLeft /></IconButton><Select className="w-40 shrink-0" aria-label="Transaction period" value={month} onValueChange={(value) => set("month", value)} options={[{ value: "2026-12", label: "December 2026" }, { value: "2026-11", label: "November 2026" }, { value: "2026-10", label: "October 2026" }, { value: "all", label: "All time" }]} /><IconButton label="Next month" size="sm" disabled={month === "2026-12" || month === "all"} onClick={() => changeMonth(1)}><ChevronRight /></IconButton><IconButton label="Calendar period" size="sm"><CalendarDays /></IconButton></Stack></Stack>
+      <Stack direction="row" align="center" justify="between" className="mb-3"><Text type="caption">{shown.length} transactions · {period}</Text></Stack>
       {shown.length ? <Card><CardContent className="p-0"><Table>
         <TableHeader><TableRow><TableHead className="w-10"><Checkbox size="sm" aria-label="Select all transactions" checked={selected.length === shown.length && shown.length > 0} onCheckedChange={(checked) => setSelected(checked ? shown.map((item) => item.id) : [])} /></TableHead><TableHead>Payee</TableHead><TableHead>Date</TableHead><TableHead>Category</TableHead><TableHead>Account</TableHead><TableHead>Person</TableHead><TableHead align="end">Amount</TableHead><TableHead><span className="sr-only">Open</span></TableHead></TableRow></TableHeader>
         <TableBody>{shown.map((item) => <TableRow key={item.id} data-state={selected.includes(item.id) ? "selected" : undefined}>

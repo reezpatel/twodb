@@ -281,7 +281,7 @@ function Optional({ value, onChange, clear, label, schema, children }: ControlPr
 function Leave({ label, onPress }: { label: string; onPress: () => void }) {
   const { disabled } = React.useContext(FormContext);
   return (
-    <button type="button" disabled={disabled} onClick={onPress} className="typ-code self-start rounded-sm leading-5 underline underline-offset-2 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep disabled:opacity-45">
+    <button type="button" disabled={disabled} onClick={onPress} className="typ-chip self-start rounded-sm leading-5 underline underline-offset-2 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep disabled:opacity-45">
       Leave out {label.toLowerCase()}
     </button>
   );

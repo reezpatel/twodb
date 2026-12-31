@@ -10,15 +10,15 @@ export function SearchPage(props: ScreenProps) {
   const found = useMemo(() => results.filter((result) => (!typed || `${result.title} ${result.path} ${result.excerpt}`.toLowerCase().includes(typed.toLowerCase())) && (kind === "All" || result.kind === kind)), [typed, kind]);
   const open = (id: string) => props.go(id === "research" ? `${root}/db/research` : results.find((result) => result.id === id)?.kind === "Record" ? `${root}/p/row-${id}` : `${root}/p/${id}`);
   return <Page width="wide" padding="lg"><Stack gap="lg">
-    <PageHeader title="Search" description="Find pages, records and the words inside them. Results stay within this space." />
+    <PageHeader title="Search" description="Find pages, records and the words inside them. Results come from the section’s linked space." />
     <Stack gap="md">
-      <Input aria-label="Search this space" autoFocus size="lg" appearance="filled" startIcon={<Search />} placeholder="Search pages and records…" value={typed} onChange={(event) => props.setQuery({ q: event.target.value || null })} />
+      <Input aria-label="Search this section" autoFocus size="lg" appearance="filled" startIcon={<Search />} placeholder="Search pages and records…" value={typed} onChange={(event) => props.setQuery({ q: event.target.value || null })} />
       <Stack direction="row" align="center" gap="sm" wrap>
         {["All", "Page", "Database", "Record"].map((option) => <Chip key={option} size="sm" selected={kind === option} onClick={() => props.setQuery({ kind: option === "All" ? null : option })}>{option}</Chip>)}
         <Text variant="caption">{found.length} results</Text>
       </Stack>
     </Stack>
-    {props.state === "loading" ? <Text variant="muted">Searching this space…</Text> : props.state === "error" ? <Alert tone="danger" icon action={{ label: "Try again", onClick: () => props.go(`${root}/search?q=${typed}`) }}>Search is unavailable right now. Your pages are still safe.</Alert> : found.length ? <OpenRows label="Search results">{found.map((result) => <OpenRow key={result.id} title={result.title} media={<span aria-hidden>{result.icon}</span>} time={result.edited} lines={2} description={<><Text as="span" variant="caption">{result.kind} · {result.path}</Text><br />{highlight(result.excerpt, typed)}</>} onOpen={() => open(result.id)} />)}</OpenRows> : <EmptyState icon={<Search />} title="Nothing matches" description={`There are no ${kind === "All" ? "pages or records" : `${kind.toLowerCase()}s`} containing “${typed}” in this space.`} action={<Button variant="secondary" onClick={() => props.setQuery({ q: null, kind: null })}>Clear search</Button>} />}
+    {props.state === "loading" ? <Text variant="muted">Searching this section…</Text> : props.state === "error" ? <Alert tone="danger" icon action={{ label: "Try again", onClick: () => props.go(`${root}/search?q=${typed}`) }}>Search is unavailable right now. Your pages are still safe.</Alert> : found.length ? <OpenRows label="Search results">{found.map((result) => <OpenRow key={result.id} title={result.title} media={<span aria-hidden>{result.icon}</span>} time={result.edited} lines={2} description={<><Text as="span" variant="caption">{result.kind} · {result.path}</Text><br />{highlight(result.excerpt, typed)}</>} onOpen={() => open(result.id)} />)}</OpenRows> : <EmptyState icon={<Search />} title="Nothing matches" description={`There are no ${kind === "All" ? "pages or records" : `${kind.toLowerCase()}s`} containing “${typed}” in this section’s linked space.`} action={<Button variant="secondary" onClick={() => props.setQuery({ q: null, kind: null })}>Clear search</Button>} />}
     <Text variant="hint">Tip: press ⌘ K from anywhere in Folio to find a page without leaving your place.</Text>
   </Stack></Page>;
 }

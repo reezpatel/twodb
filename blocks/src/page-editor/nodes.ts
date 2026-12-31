@@ -109,7 +109,7 @@ class LineView extends BlockView {
     const look = looks.text(kind, level, done);
     if (this.contentDOM.className !== look) this.contentDOM.className = look;
     put(this.contentDOM, "role", kind === "heading" ? "heading" : undefined);
-    put(this.contentDOM, "aria-level", kind === "heading" ? String(level + 1) : undefined);
+    put(this.contentDOM, "aria-level", kind === "heading" ? String(Math.min(6, level + 2)) : undefined);
     if (kind === "todo") put(this.sign!, "aria-checked", String(done));
     if (kind === "callout") this.sign!.textContent = icon;
     return true;
@@ -226,7 +226,7 @@ class PageLinkView implements NodeView {
     const text = title === undefined ? "Page that is gone" : title || "Untitled";
     if (this.dom.textContent !== text) this.dom.textContent = text;
     this.dom.dataset["page"] = this.page;
-    this.dom.className = title === undefined ? "rounded-[3px] text-ink-muted! no-underline!" : "rounded-[3px] font-medium";
+    this.dom.className = title === undefined ? "typ-base-muted rounded-[3px] no-underline!" : "typ-base-strong rounded-[3px]";
     this.dom.href = this.ground.addressOf(this.page);
   }
   ignoreMutation = () => true;

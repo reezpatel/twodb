@@ -8,7 +8,7 @@ interface NoteRow { id: string; name: string; text: string; edited: string }
 const defaultFields = [{ id: "name", name: "Name" }, { id: "text", name: "Page content" }, { id: "edited", name: "Last edited" }];
 
 export function ConvertedDatabaseScreen(props: ScreenProps & { id: string }) {
-  const personal = props.query.get("space") === "personal";
+  const personal = props.query.get("section") === "personal";
   const source = flatten(personal ? personalPages : pages).find((page) => page.id === props.id);
   const [fields, setFields] = useState(defaultFields);
   const [rows, setRows] = useState<NoteRow[]>([{ id: `${props.id}-first-row`, name: `${source?.title ?? "Page"} · original text`, text: "The complete content of the original page is preserved here.", edited: "Just now" }]);

@@ -20,6 +20,8 @@ export interface AttachmentsProps extends Omit<React.ComponentProps<"ul">, "onCh
   /** Applies a status to items that do not have an explicit one. */
   variant?: "default" | "uploading" | "failed";
   items: AttachmentItem[];
+  /** A single column, such as in a narrow details drawer. */
+  columns?: "auto" | "single";
   onRemove?: (id: string) => void;
   onRetry?: (id: string) => void;
   onOpen?: (id: string) => void;
@@ -28,8 +30,8 @@ export interface AttachmentsProps extends Omit<React.ComponentProps<"ul">, "onCh
 }
 
 /** A responsive file list with previews, upload progress, retry and removal. */
-export function Attachments({ className, items, onRemove, onRetry, onOpen, onDownload, variant = "default", ...props }: AttachmentsProps) {
-  return <ul aria-label="Attachments" data-slot="attachments" className={cn("grid gap-3 sm:grid-cols-2", className)} {...props}>
+export function Attachments({ className, items, columns = "auto", onRemove, onRetry, onOpen, onDownload, variant = "default", ...props }: AttachmentsProps) {
+  return <ul aria-label="Attachments" data-slot="attachments" className={cn("grid gap-3", columns === "auto" && "sm:grid-cols-2", className)} {...props}>
     {items.map((attachment) => {
       const item = { ...attachment, status: attachment.status ?? (variant === "failed" ? "error" : variant === "uploading" ? "uploading" : "ready") };
       return <li key={item.id} data-status={item.status} className="relative flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border border-outline bg-elevation-2 p-3 shadow-sm">

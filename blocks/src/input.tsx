@@ -14,7 +14,7 @@ const inputVariants = cva(
     variants: {
       size: {
         xs: "typ-body h-6 px-1 leading-4",
-        sm: "typ-code h-7 px-2 leading-4",
+        sm: "h-7 px-2 leading-4",
         compact: "typ-body h-8 px-2.5 leading-5",
         md: "typ-body h-8 px-3 py-1 leading-5",
         title: "typ-heading-3 h-8 px-0 leading-7 tracking-[-0.01em]",
@@ -34,7 +34,7 @@ const inputVariants = cva(
         /** Fills a table cell being edited in place. */
         cell: "rounded-none border-transparent bg-paper hover:bg-paper shadow-[inset_0_0_0_2px_var(--ion-deep)] focus-visible:outline-0",
         /** Compact in-place editor drawn over a canvas node (ion border, popover surface). */
-        inline: "typ-code h-full min-h-0 border-ion-deep bg-popover px-1.5 py-0 hover:bg-popover focus-visible:outline-0",
+        inline: "h-full min-h-0 border-ion-deep bg-popover px-1.5 py-0 hover:bg-popover focus-visible:outline-0",
       },
       /** Text treatment for in-place edited values. */
       emphasis: { normal: "", strong: "typ-body-bold ", done: "typ-hint line-through" },

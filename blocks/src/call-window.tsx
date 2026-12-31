@@ -95,7 +95,7 @@ export function CallWindow({ label, title, status, quality, notice, avatar, pict
       >
         <div className="min-w-0 flex-1">
           <h2 className={cn("typ-body-bold truncate ", small ? "typ-body  leading-4" : "typ-base ")}>{title}</h2>
-          <p role="timer" className={cn("truncate typ-inverse", small ? "typ-code  leading-4" : "typ-body ")}>{status}</p>
+          <p role="timer" className={cn("truncate typ-inverse", small ? "typ-hint-inverse leading-4 tabular-nums" : "typ-body tabular-nums")}>{status}</p>
         </div>
         {Quality ? (
           <span role="img" aria-label={QUALITY[quality!][0]} title={QUALITY[quality!][0]} className={cn("[&_svg]:size-5", quality === "poor" && "text-red-300")}>

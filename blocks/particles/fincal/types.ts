@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import type { LucideProps } from "lucide-react";
+import type { PeriodBounds, Period } from "./period";
 
 /** Design-only models. Fincal has no production plugin or API yet; these are never imported by one. */
 export type PersonId = "all" | "arjun" | "meera";
@@ -47,6 +48,8 @@ export interface Fixture {
   accepted: string[];
   transactionAdded: boolean;
   reconciled: boolean;
+  period: Period;
+  range: PeriodBounds;
 }
 
 export interface ScreenProps {
@@ -58,4 +61,5 @@ export interface ScreenProps {
   go: (path: string) => void;
   openDialog: (dialog: string | null) => void;
   toast: (message: string, tone?: "success" | "error" | "info") => void;
+  summary: { income: number; spent: number; history: Transaction[] };
 }

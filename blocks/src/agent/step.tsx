@@ -28,7 +28,7 @@ export function Step({ kind, title, state, meta, children, defaultOpen = false }
         {state === "running" ? <Loader2 aria-label={words} className="motion-safe:animate-spin" /> : state === "failed" ? <X aria-label={words} className="typ-danger" /> : <Sign aria-hidden />}
       </span>
       <span className={cn("min-w-0 flex-1 truncate text-left", state === "failed" && "typ-danger")}>{title}</span>
-      {meta ? <span className="typ-code shrink-0 tabular-nums">{meta}</span> : null}
+      {meta ? <span className="typ-hint shrink-0 tabular-nums">{meta}</span> : null}
     </>
   );
   const look = "typ-body-muted flex min-h-7 w-full min-w-0 items-center gap-2 rounded-sm px-1.5 ";
@@ -91,7 +91,7 @@ const MARKS = { same: " ", added: "+", removed: "-", gap: "⋯" };
 export function DiffView({ name, lines, actions, height = "limited" }: DiffViewProps) {
   return (
     <section data-slot="diff-view" className="min-w-0 overflow-hidden rounded-sm border border-outline bg-elevation-3">
-      <header className="typ-code flex min-h-8 items-center gap-2 border-b border-outline px-2.5 ">
+      <header className="typ-chip flex min-h-8 items-center gap-2 border-b border-outline px-2.5 ">
         <span role="presentation" className="min-w-0 flex-1 truncate">{name}</span>
         {actions}
       </header>
@@ -117,7 +117,7 @@ export function DiffView({ name, lines, actions, height = "limited" }: DiffViewP
 /** How many lines a change has. */
 export function LineCount({ added, removed }: { added: number; removed: number }) {
   return (
-    <span data-slot="line-count" className="typ-code  tabular-nums">
+    <span data-slot="line-count" className="typ-chip tabular-nums">
       <span className="typ-success">+{added}</span> <span className="typ-danger">−{removed}</span>
     </span>
   );
@@ -146,7 +146,7 @@ export function PlanSteps({ steps }: PlanStepsProps) {
 /** A quiet line between the messages, such as why a turn ended. */
 export function LogNote({ children, tone = "normal", actions }: { children: React.ReactNode; tone?: "normal" | "warning" | "danger"; actions?: React.ReactNode }) {
   return (
-    <div data-slot="log-note" className={cn("typ-code flex min-w-0 items-center gap-3 ", { normal: "typ-hint", warning: "typ-warning", danger: "typ-danger" }[tone])}>
+    <div data-slot="log-note" className={cn("flex min-w-0 items-center gap-3 ", { normal: "typ-hint", warning: "typ-warning", danger: "typ-danger" }[tone])}>
       <span aria-hidden className="h-px w-4 shrink-0 bg-current opacity-40" />
       <span role="presentation" className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
       {actions}

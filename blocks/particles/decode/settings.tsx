@@ -141,7 +141,7 @@ function AddMachine({ onClose }: { onClose: () => void }) {
     <FormDialog open onOpenChange={onClose} title="Add a machine" submitLabel="" hideSubmit cancelLabel="Close" onSubmit={() => {}}>
       <Text>On a Mac, install the Decode app and choose “Set up”.</Text>
       <Text>On Linux, start twodb-worker and sign it in with:</Text>
-      <CopyField label="Command" value="twodb-worker login app.twodb.io" />
+      <CopyField font="mono" label="Command" value="twodb-worker login app.twodb.io" />
       <Text variant="hint">It appears here by itself.</Text>
     </FormDialog>
   );

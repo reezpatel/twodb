@@ -267,7 +267,7 @@ function SidebarRow({
       </div>
       <span className={cn(trailingVariants({ variant: currentVariant }), "pr-2")}>
         {shortcut ? (
-          <kbd className="typ-code hidden rounded border border-outline bg-paper px-1 py-0.5 group-hover/row:inline-flex">
+          <kbd className="typ-chip hidden rounded border border-outline bg-paper px-1 py-0.5 group-hover/row:inline-flex">
             {shortcut}
           </kbd>
         ) : null}
