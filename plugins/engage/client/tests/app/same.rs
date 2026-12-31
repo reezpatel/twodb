@@ -198,7 +198,7 @@ impl Known {
             53 => dice.pick(&self.contacts).map(|c| call(DeleteContact { id: c.id })),
             54 => dice.pick(&self.groups).map(|g| if dice.roll(2) == 0 { call(DeleteGroup { id: g.id }) } else { call(SaveGroup { group: ContactGroupRow { name: title, ..g } }) }),
             55..=57 => dice.pick(&self.sms_threads).map(|t| {
-                call(ChangeSmsThreads { ids: vec![t.id], place: dice.some(2, |d| d.one(&["inbox", "archive", "trash", "spam"]).to_string()), read: dice.some(3, |d| d.roll(2) == 0), starred: dice.some(3, |d| d.roll(2) == 0), muted: dice.some(9, |d| d.roll(2) == 0) })
+                call(ChangeSmsThreads { add_labels: vec![], remove_labels: vec![], ids: vec![t.id], place: dice.some(2, |d| d.one(&["inbox", "archive", "trash", "spam"]).to_string()), read: dice.some(3, |d| d.roll(2) == 0), starred: dice.some(3, |d| d.roll(2) == 0), muted: dice.some(9, |d| d.roll(2) == 0) })
             }),
             58 | 59 => dice.pick(&self.sms).map(|s| call(DeleteSms { id: s.id })),
             60 => dice.pick(&self.lines).map(|l| call(SaveLine { line: SmsLineRow { phone: title, ..l } })),
@@ -237,7 +237,7 @@ impl Known {
             16 => call(GetEvent { id: dice.pick(&self.events).map_or(Id::new(), |e| e.id) }),
             17 => call(ListContacts { text: dice.some(2, |d| d.one(&["rent", "+91", "98765", "bob@", "gr", ""]).to_string()), group: dice.some(3, |d| d.pick(&self.groups)).flatten().map(|g| g.id), starred_only: dice.roll(4) == 0, after: None, count }),
             18 => call(GetContact { id: dice.pick(&self.contacts).map_or(Id::new(), |c| c.id) }),
-            19 => call(ListSmsThreads { view: dice.one(&["inbox", "archive", "spam", "trash", "codes", "wrong"]).to_string(), lines: vec![], after: None, count }),
+            19 => call(ListSmsThreads { label: None, view: dice.one(&["inbox", "archive", "spam", "trash", "codes", "wrong"]).to_string(), lines: vec![], after: None, count }),
             20 => call(ListSms { thread: dice.pick(&self.sms_threads).map_or(Id::new(), |t| t.id), after: None, count }),
             _ => call(Start {}),
         }
