@@ -1,5 +1,5 @@
 # kinetic
 
-The website of [Kinetic](../../plugins/kinetic/server/README.md) at `/kinetic`. The screens are in [`kinetic-ui`](../kinetic-ui/README.md); here is only what a browser needs: the start, and a service worker for notices.
+`/kinetic`, the old address of [Kinetic](../../plugins/kinetic/server/README.md). It leads to the same page in the [hub](../twodb-hub/README.md), where the screens of [`kinetic-ui`](../kinetic-ui/README.md) are. The service worker for notices is here too.
 
 For users: [the guide](docs/guide.md).

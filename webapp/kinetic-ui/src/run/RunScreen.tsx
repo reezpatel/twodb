@@ -3,7 +3,7 @@ import { Alert, Button, Drawer, EmptyState, FlowCanvas, IconButton, OpenRow, Ope
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronLeft, History, RotateCcw, Square, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import type { RunDetails, RunInfo, RunState, StepInfo } from "../api/kinetic.ts";
 import { iconOf, iconOfTrigger, linesOf, nameOfTrigger, nodesOf, subtitleOf } from "../editor/looks.tsx";
 import { stepOf } from "../lib/graph.ts";
@@ -18,6 +18,7 @@ import { Ready, RunChip } from "../parts/show.tsx";
 import { useRun } from "../parts/useRun.ts";
 import { StepValues } from "../parts/Values.tsx";
 import { WorkflowMenu } from "../parts/WorkflowMenu.tsx";
+import { Navigate, useNavigate } from "../parts/nav.tsx";
 
 const COUNT = 50;
 /** The runs of one workflow, the newest first. */
@@ -69,7 +70,7 @@ export default function RunScreen({ workflow, run: id }: { workflow: string; run
   const navigate = useNavigate();
   const start = useRead("start", "kinetic.start", {});
   const listed = start.data?.workflows.find((w) => w.id === workflow);
-  // One of a space that is not selected.
+  // One that is not in the lists yet.
   const other = useRead("workflow", "kinetic.workflow.get", { id: workflow as never }, !!start.data && !listed);
   const w = listed ?? other.data?.info;
   useName(w?.name);

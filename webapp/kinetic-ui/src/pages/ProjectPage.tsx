@@ -3,7 +3,6 @@ import { Button, Card, Chip, DropdownMenu, DropdownMenuContent, DropdownMenuItem
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Boxes, Ellipsis, Folder, FolderKanban, FolderPlus, Pencil, Plus, Search, SearchX, Trash2, Upload, Workflow } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
 import type { FolderInfo, Overview, Package, WorkflowInfo } from "../api/kinetic.ts";
 import { countIn, folderName, projectPath, workflowPath } from "../lib/projects.ts";
 import { useAsk } from "../parts/chrome.tsx";
@@ -12,6 +11,7 @@ import { useHost, useQuickAction } from "../parts/data.ts";
 import { ProjectMenuItems } from "../parts/projects.tsx";
 import { Ready, RunChip, WorkflowChip } from "../parts/show.tsx";
 import { WorkflowMenu } from "../parts/WorkflowMenu.tsx";
+import { Link, Navigate, useNavigate } from "../parts/nav.tsx";
 
 /** Kinetic opens with the first project. */
 export function FirstProject({ start }: { start: UseQueryResult<Overview> }) {
@@ -64,7 +64,7 @@ export function ProjectPage({ start, project: id, folder: at }: { start: UseQuer
         size="fill"
         icon={<SearchX />}
         title={project ? "This folder does not exist" : "This project does not exist"}
-        description={project ? "Maybe it was deleted." : "Maybe it was deleted, or it is in a space that is not selected."}
+        description="Maybe it was deleted, or it belongs to a space that you are not in."
         action={<Button onClick={() => void navigate(project ? projectPath(id) : "/")}>{project ? "To the project" : "To the first project"}</Button>}
       />
     );
@@ -119,11 +119,11 @@ export function ProjectPage({ start, project: id, folder: at }: { start: UseQuer
       />
       <input ref={file} type="file" accept=".json,application/json" hidden aria-label="File to import" onChange={(e) => (e.target.files?.[0] && bring.run(e.target.files[0]), (e.target.value = ""))} />
       {!typed && !folders.length && !workflows.length ? (
-        <EmptyState icon={<Workflow />} title={folder ? "This folder is empty" : "No workflow yet"} description="Begin with a template, or put the first steps together yourself." />
+        <EmptyState icon={<Workflow />} title={folder ? "This folder is empty" : "No workflow yet"} description="Begin with a template, or put the first steps together yourself." action={add} />
       ) : (
         <Stack gap="lg">
           <Input type="search" aria-label="Find in this project" placeholder={`Find in ${project.name}`} startIcon={<Search />} value={words} onChange={(e) => setWords(e.target.value)} />
-          {folders.length || workflows.length ? <List start={s} folders={folders} workflows={workflows} found={!!typed} onAsk={setDialog} /> : <EmptyState icon={<SearchX />} title="Nothing found" description={`No workflow or folder in ${project.name} has these words.`} />}
+          {folders.length || workflows.length ? <List start={s} folders={folders} workflows={workflows} found={!!typed} onAsk={setDialog} /> : <EmptyState icon={<Search />} title="Nothing found" description="Search with fewer words, or in another project." />}
         </Stack>
       )}
       {dialog === "folder" ? <TextDialog title="New folder" label="Name" submit="Create" areas={["start"]} run={(name) => host.call("kinetic.folder.save", { id: newId<"Folder">(), project: project.id, parent: folder?.id ?? null, name })} onClose={close} /> : null}

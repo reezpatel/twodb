@@ -6,7 +6,7 @@ import {
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, FlaskConical, ListTree, Pin, PinOff, Play, Plus, Redo2, SearchX, StickyNote, Trash2, Undo2, WandSparkles, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import type { Does, Graph, On, WorkflowDetails } from "../api/kinetic.ts";
 import { copied, pasted, tidy } from "../lib/arrange.ts";
 import { Draft, type Content, type SaveState } from "../lib/draft.ts";
@@ -30,6 +30,7 @@ import { iconOf, iconOfTrigger, KINDS, linesOf, nameOfTrigger, nodesOf, TRIGGERS
 import { StepPicker, TriggerPicker } from "./Picker.tsx";
 import { StepRules, StepSettings } from "./StepSettings.tsx";
 import { TriggerSettings } from "./TriggerSettings.tsx";
+import { useNavigate } from "../parts/nav.tsx";
 
 const keyOf = (id: string) => ["workflow", "editor", id];
 /** Drafts that are saved for the last time, by the id of the workflow. */
@@ -430,7 +431,7 @@ function Editor({ details, reload }: { details: WorkflowDetails; reload: () => P
           {list && large ? (
             <SidePanel side="left" defaultWidth={280} aria-label="Steps">
               <SidePanelContent>
-                <StepList label="Steps" items={items} open="all" selected={opened} onSelect={show} />
+                <StepList label="Steps of this workflow" items={items} open="all" selected={opened} onSelect={show} />
               </SidePanelContent>
             </SidePanel>
           ) : null}

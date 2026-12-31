@@ -1,11 +1,11 @@
 import { messageOf, newId } from "@twodb/app-kit";
 import { Field, FormDialog, Input, Select } from "@twodb/blocks";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import type { Overview } from "../api/kinetic.ts";
 import { workflowPath } from "../lib/projects.ts";
 import { useAction, useHost, useRead } from "./data.ts";
 import { WorkflowPlace, type PlaceValue } from "./projects.tsx";
+import { useNavigate } from "./nav.tsx";
 
 export function NewWorkflow({ start, project, folder = null, onClose }: { start: Overview; project?: string; folder?: string | null; onClose: () => void }) {
   const host = useHost();

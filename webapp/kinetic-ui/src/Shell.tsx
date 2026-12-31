@@ -1,9 +1,9 @@
-import { HostProvider, KeysHelp, messageOf, ToastProvider, useFirstKey, useKeys, useToasts, type Me, type Shortcuts, type Space } from "@twodb/app-kit";
-import { Alert, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IconButton, Page, SidebarShell, Stack, Text, useLargeViewport, type BreadcrumbItem } from "@twodb/blocks";
+import { HostProvider, KeysHelp, messageOf, useFirstKey, useKeys, useToasts, type Me, type Shortcuts, type Space } from "@twodb/app-kit";
+import { Alert, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IconButton, Page, SidebarShell, Text, useLargeViewport, type BreadcrumbItem } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheckBig, Ellipsis, FolderKanban, History, KeyRound, Plus, Workflow } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Navigate, Route, Routes, useHref, useLocation, useNavigate, useParams } from "react-router";
+import { Route, Routes, useLocation, useParams } from "react-router";
 import type { Overview, ProjectInfo } from "./api/kinetic.ts";
 import type { Area, Host } from "./host.ts";
 import { foldersTo, projectPath } from "./lib/projects.ts";
@@ -16,6 +16,7 @@ import { ChromeContext, useAsk, type FrameDialog } from "./parts/chrome.tsx";
 import { KineticProvider } from "./parts/context.tsx";
 import { changed, useRead } from "./parts/data.ts";
 import { useFreshLists } from "./parts/live.ts";
+import { BaseProvider, Navigate, useBase, useNavigate } from "./parts/nav.tsx";
 import { NewWorkflow } from "./parts/NewWorkflow.tsx";
 import { DeleteProject, ProjectDialog, ProjectMenuItems } from "./parts/projects.tsx";
 
@@ -27,25 +28,22 @@ export interface KineticProps {
   /** Must stay the same object while the workspace and the spaces are the same. */
   host: Host;
   me: Me;
-  /** Those that are selected. */
+  /** All of the workspace. */
   spaces: Space[];
-  allSpaces: Space[];
-  /** Above the menu: choosing the workspace and the spaces. */
-  above?: ReactNode;
-  /** At the end of the menu, such as the way back to the hub. */
-  links?: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];
+  /** What all addresses begin with. The route around it has to end with `/*`. */
+  base: string;
 }
-/** All of Kinetic. It needs a router and a `QueryClientProvider` around it. */
-export function Kinetic({ host, ...rest }: KineticProps) {
+/** All of Kinetic. It needs a router, a `QueryClientProvider` and a `ToastProvider` around it. */
+export function Kinetic({ host, base, ...rest }: KineticProps) {
   return (
     <HostProvider host={host}>
-      <ToastProvider>
+      <BaseProvider value={base}>
         <Begin {...rest} host={host} />
-      </ToastProvider>
+      </BaseProvider>
     </HostProvider>
   );
 }
-function Begin({ host, me, spaces, allSpaces, ...rest }: KineticProps) {
+function Begin({ host, me, spaces }: Omit<KineticProps, "base">) {
   const people = useRead("people", "kernel.members", {});
   const catalog = useRead("catalog", "kinetic.catalog", {});
   const client = useQueryClient();
@@ -55,20 +53,17 @@ function Begin({ host, me, spaces, allSpaces, ...rest }: KineticProps) {
     return (
       <Page width="narrow">
         {failed ? (
-          <Stack gap="md">
-            <Alert tone="danger" icon action={{ label: "Try again", onClick: () => (void people.refetch(), void catalog.refetch()) }}>
-              {messageOf(failed)}
-            </Alert>
-            {rest.above}
-          </Stack>
+          <Alert tone="danger" icon action={{ label: "Try again", onClick: () => (void people.refetch(), void catalog.refetch()) }}>
+            {messageOf(failed)}
+          </Alert>
         ) : (
           <Text type="body-muted">Loading…</Text>
         )}
       </Page>
     );
   return (
-    <KineticProvider me={me} spaces={allSpaces} selected={spaces} people={people.data} catalog={catalog.data}>
-      <Frame {...rest} host={host} />
+    <KineticProvider me={me} spaces={spaces} people={people.data} catalog={catalog.data}>
+      <Frame host={host} />
     </KineticProvider>
   );
 }
@@ -90,11 +85,11 @@ function placeOf(pathname: string, start: Overview | undefined) {
   return { page, workflow, info, folder, project: start?.projects.find((p) => p.id === (page === "p" ? id.toUpperCase() : info?.project)) };
 }
 
-function Frame({ host, above, links = [] }: Pick<KineticProps, "host" | "above" | "links">) {
+function Frame({ host }: Pick<KineticProps, "host">) {
   const large = useLargeViewport();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const base = useHref("/").replace(/\/$/, "");
+  const base = useBase();
+  const pathname = useLocation().pathname.slice(base.length);
   const { runLast } = useToasts();
   const [help, setHelp] = useState(false);
   const [dialog, setDialog] = useState<FrameDialog>();
@@ -136,7 +131,6 @@ function Frame({ host, above, links = [] }: Pick<KineticProps, "host" | "above" 
           title: "Kinetic",
           resizable: false,
           defaultWidth: 248,
-          toolbar: above,
           sections: [
             {
               id: "all",
@@ -155,9 +149,8 @@ function Frame({ host, above, links = [] }: Pick<KineticProps, "host" | "above" 
               items: (start.data?.projects ?? []).map((p) => ({ id: projectPath(p.id), label: p.name, icon: <FolderKanban />, actions: <ProjectMenu project={p} /> })),
             },
           ],
-          footerItems: links.map((l) => ({ id: `link:${l.id}`, label: l.label, icon: l.icon })),
           activeId: PAGES[page] ? `/${page}` : project ? projectPath(project.id) : null,
-          onSelect: (item) => (item.id.startsWith("link:") ? links.find((l) => `link:${l.id}` === item.id)?.onSelect() : go(item.id)),
+          onSelect: (item) => go(item.id),
         }}
         // Beside the buttons of a workflow, a phone has only room for its name.
         way={large || !workflow ? way : way.slice(-1)}

@@ -21,7 +21,7 @@ await browser(async (b) => {
 
   // From the hub to the first workflow.
   await press("Kinetic", '[aria-label="Apps"] a');
-  await at("/kinetic");
+  await until("Kinetic in the hub", `/^\\/w\\/\\w+\\/kinetic$/.test(location.pathname) && !!document.querySelector('[aria-label="Apps"]')`);
   await see("No project yet");
   await look("kinetic-empty");
   await press("New project", "aside button");
@@ -91,7 +91,7 @@ await browser(async (b) => {
   await until("the result", `document.querySelector('section[aria-label="Last result"]')?.innerText.includes("42")`);
   await look("kinetic-tried");
   await press("Show the whole run", `[aria-label="Settings of the step"] button`);
-  await until("the run", `/^\\/kinetic\\/w\\/\\w+\\/runs\\/\\w+$/.test(location.pathname)`);
+  await until("the run", `/^\\/w\\/\\w+\\/kinetic\\/w\\/\\w+\\/runs\\/\\w+$/.test(location.pathname)`);
   await until("the step", `document.querySelector('[aria-label="What this step did"]')?.innerText.includes("42")`);
   await see("Waiting");
   await look("kinetic-run");
@@ -110,6 +110,12 @@ await browser(async (b) => {
   await press("Add a note");
   await fill("Note", "Go ahead");
   await look("kinetic-approvals");
+  // The old address, which notices and bookmarks may still have.
+  await b.open("/kinetic/approvals");
+  await until("the page in the hub", `/^\\/w\\/\\w+\\/kinetic\\/approvals$/.test(location.pathname)`);
+  await see("Is 42 fine?");
+  await press("Add a note");
+  await fill("Note", "Go ahead");
   await press("Approve");
   await see("Nothing waits for you");
   await see("“Go ahead”");
@@ -146,7 +152,7 @@ await browser(async (b) => {
   // A loop, with a step in it by the keyboard and the list beside the canvas.
   await press("Close the settings");
   await press("List of steps");
-  await until("the list", `!!document.querySelector('[role=tree][aria-label="Steps"]')`);
+  await until("the list", `!!document.querySelector('[role=tree][aria-label="Steps of this workflow"]')`);
   await press("Step", "button");
   await pick("for each", "For each");
   await write("List", "{{ [1, 2] }}");

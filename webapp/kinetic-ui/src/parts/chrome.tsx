@@ -1,9 +1,9 @@
 import { Stack, Tabs } from "@twodb/blocks";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router";
 import type { ProjectInfo } from "../api/kinetic.ts";
 import { workflowPath } from "../lib/projects.ts";
+import { useNavigate } from "./nav.tsx";
 
 export type FrameDialog = { add: { project?: string; folder?: string | null } } | "new project" | { change: ProjectInfo } | { remove: ProjectInfo };
 /** What the frame around all pages gives them. It stays when the page changes. */
@@ -12,7 +12,7 @@ interface Chrome {
   actions: HTMLElement | null;
   /** Beside the page and its header, from the top to the bottom. */
   aside: HTMLElement | null;
-  /** Of a workflow that is not in the lists, as its space is not selected. */
+  /** Of a workflow that is not in the lists yet. */
   setName: (name: string) => void;
   ask: (dialog: FrameDialog) => void;
 }

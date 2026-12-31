@@ -1161,33 +1161,21 @@ importers:
 
   webapp/kinetic:
     dependencies:
-      '@tanstack/react-query':
-        specifier: ^5.108.9
-        version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
       '@twodb/app-kit':
         specifier: workspace:*
         version: link:../app-kit
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
-      '@twodb/kinetic-ui':
-        specifier: workspace:*
-        version: link:../kinetic-ui
       '@twodb/session':
         specifier: workspace:*
         version: link:../twodb-session
-      lucide-react:
-        specifier: ^1.29.0
-        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
-      react-router:
-        specifier: ^8.5.5
-        version: 8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.3.5
@@ -1228,6 +1216,9 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
+      '@twodb/session':
+        specifier: workspace:*
+        version: link:../twodb-session
       lucide-react:
         specifier: ^1.29.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -1660,6 +1651,9 @@ importers:
       '@twodb/fincal-ui':
         specifier: workspace:*
         version: link:../fincal-ui
+      '@twodb/kinetic-ui':
+        specifier: workspace:*
+        version: link:../kinetic-ui
       '@twodb/publish-ui':
         specifier: workspace:*
         version: link:../publish-ui

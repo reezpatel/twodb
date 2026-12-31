@@ -27,11 +27,12 @@ self.addEventListener("notificationclick", (event) => {
 });
 async function open({ page = "/", workspace }) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  const found = windows.filter((w) => /^\/kinetic(\/|$)/.test(new URL(w.url).pathname)).sort((a, b) => Number(b.focused) - Number(a.focused))[0];
+  const found = windows.filter((w) => /^\/w\/[^/]+\/kinetic(\/|$)/.test(new URL(w.url).pathname)).sort((a, b) => Number(b.focused) - Number(a.focused))[0];
   if (found) {
     // It goes there without loading anew, so nothing that is being written gets lost.
     found.postMessage({ open: page, workspace });
     return found.focus().catch(() => {});
   }
-  await self.clients.openWindow(`/kinetic${page}${workspace ? `?workspace=${workspace}` : ""}`);
+  // Without a workspace, the old address finds one.
+  await self.clients.openWindow(workspace ? `/w/${workspace}/kinetic${page}` : `/kinetic${page}`);
 }

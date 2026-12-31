@@ -24,12 +24,10 @@ export function ProjectMenuItems({ project }: { project: ProjectInfo }) {
 
 export function ProjectDialog({ project: p, onDone, onClose }: { project?: ProjectInfo; onDone?: (id: string) => void; onClose: () => void }) {
   const host = useHost();
-  const { spaces, selected } = useKinetic();
-  // A new one in a space that is not selected could not be seen.
-  const offered = p ? spaces : selected;
+  const { spaces } = useKinetic();
   const [id] = useState(() => p?.id ?? newId<"Project">());
   const [name, setName] = useState(p?.name ?? "");
-  const [space, setSpace] = useState<string>(p?.space ?? (offered.length === 1 ? offered[0]!.id : ""));
+  const [space, setSpace] = useState<string>(p?.space ?? (spaces.length === 1 ? spaces[0]!.id : ""));
   const save = useAction(() => host.call("kinetic.project.save", { id, name: name.trim(), space: space as never }), ["runs", "approvals"]);
   const spaceName = (s: string) => spaces.find((x) => x.id === s)?.name ?? "its space";
   return (
@@ -38,7 +36,7 @@ export function ProjectDialog({ project: p, onDone, onClose }: { project?: Proje
         <Input autoFocus value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label="Space" hint="The project, all its workflows and their runs are shown in this space.">
-        <Select value={space} placeholder="Choose a space" onValueChange={setSpace} options={offered.map((s) => ({ value: s.id as string, label: s.name }))} />
+        <Select value={space} placeholder="Choose a space" onValueChange={setSpace} options={spaces.map((s) => ({ value: s.id as string, label: s.name }))} />
       </Field>
       {p && space !== p.space ? (
         <Alert tone="warning" icon>

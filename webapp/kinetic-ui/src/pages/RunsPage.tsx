@@ -2,13 +2,14 @@ import { messageOf } from "@twodb/app-kit";
 import { Card, EmptyState, Button, Page, PageHeader, Pagination, Select, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, useLargeViewport } from "@twodb/blocks";
 import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { History, SearchX } from "lucide-react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import type { Overview, RunState } from "../api/kinetic.ts";
 import { byProject, runPath } from "../lib/projects.ts";
 import { duration, startedBy, STATES } from "../lib/words.ts";
 import { useKinetic } from "../parts/context.tsx";
 import { useHost, useRead } from "../parts/data.ts";
 import { Ready, RunChip } from "../parts/show.tsx";
+import { Link, Navigate, useNavigate } from "../parts/nav.tsx";
 
 const COUNT = 25;
 export const ANY_STATE = [{ value: "all", label: "Any state" }, ...Object.entries(STATES).map(([value, s]) => ({ value, label: s.label }))];

@@ -2,11 +2,11 @@ import { AskDialog, messageOf, newId, TextDialog } from "@twodb/app-kit";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Field, FormDialog, IconButton, Input, Textarea } from "@twodb/blocks";
 import { Copy, Download, Ellipsis, GitCommitVertical, LayoutTemplate, Pencil, Settings2, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import type { Overview, WorkflowInfo } from "../api/kinetic.ts";
 import { projectPath, workflowPath } from "../lib/projects.ts";
 import { useAction, useHost, useQuickAction, useRead } from "./data.ts";
 import { WorkflowPlace, type PlaceValue } from "./projects.tsx";
+import { useNavigate } from "./nav.tsx";
 
 export type EditorDialog = "versions" | "rules";
 /** Everything that can be done with a workflow as a whole. */

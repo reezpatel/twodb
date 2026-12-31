@@ -2,13 +2,14 @@ import { messageOf } from "@twodb/app-kit";
 import { Alert, Button, Card, CardContent, Chip, EmptyState, Field, Markdown, Page, PageHeader, Section, Stack, Table, TableBody, TableCell, TableRow, Text, Textarea } from "@twodb/blocks";
 import { Check, CircleCheckBig, X } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { ApprovalInfo } from "../api/kinetic.ts";
 import { runPath } from "../lib/projects.ts";
 import { useKinetic } from "../parts/context.tsx";
 import { useAction, useHost, useRead } from "../parts/data.ts";
 import { useNotices } from "../parts/Notices.tsx";
 import { Ready } from "../parts/show.tsx";
+import { Link, useNavigate } from "../parts/nav.tsx";
 
 /** What waits for an answer first. Everybody in the workspace may answer, and the first answer counts. */
 export function ApprovalsPage() {
