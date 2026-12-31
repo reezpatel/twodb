@@ -130,7 +130,7 @@ async fn legacy_archived_data_is_permanently_purged() -> Result<()> {
         db.execute("UPDATE _kernel_migration SET done = 1 WHERE plugin = 'unpack'", []).map_err(Error::internal)?;
         assert_eq!(db.query_row("SELECT count(*) FROM unpack__location WHERE archived", [], |row| row.get::<_, i64>(0)).map_err(Error::internal)?, 1);
         assert_eq!(db.query_row("SELECT count(*) FROM unpack__item WHERE archived", [], |row| row.get::<_, i64>(0)).map_err(Error::internal)?, 1);
-        Ok(())
+        Ok::<(), Error>(())
     }).await?;
     drop(device);
     drop(t);
