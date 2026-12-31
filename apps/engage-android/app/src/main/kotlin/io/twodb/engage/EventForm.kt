@@ -37,6 +37,11 @@ data class EventForm(
     val starts get() = if (allDay) dayUtc(from) else atTime(from, start, z)
     val ends get() = if (allDay) dayUtc(to) + DAY else atTime(to, end, z)
     val late get() = ends < if (allDay) starts + DAY else starts
+    /** A new all-day event is on its selected day; a timed event may end after midnight. */
+    fun wholeDay(on: Boolean) = when {
+        on -> copy(allDay = true, to = if (old == null) from else to)
+        else -> copy(allDay = false, to = if (old == null && end < start) from.plusDays(1) else to)
+    }
     /** The end moves with the start. */
     fun moveFrom(d: LocalDate) = copy(from = d, to = to.plusDays(daysBetween(from, d).toLong()))
     fun moveStart(t: LocalTime): EventForm {

@@ -103,7 +103,7 @@ fun EditEvent(begin: EventForm, onClose: () -> Unit) {
     }) {
         if (old?.repeats != null) PartField(f.part) { f = f.copy(part = it) }
         Field(f.title, { f = f.copy(title = it.take(500)) }, "Title", showLabel = true)
-        SwitchRow("Whole day", f.allDay, { f = f.copy(allDay = it) })
+        SwitchRow("Whole day", f.allDay, { f = f.wholeDay(it) })
         DateField("From", f.from, { f = f.moveFrom(it) })
         if (!f.allDay) TimeField("Starts at", f.start, { f = f.moveStart(it) })
         DateField("Until", f.to, { f = f.copy(to = it) })
