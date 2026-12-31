@@ -4,8 +4,8 @@
     affected.py <commit> [<commit it is compared with>]     without the second one: everything
     affected.py --explain <commit> <base>                   the same, to read
 
-It follows the dependencies in Cargo.toml and package.json, so a new crate or website needs no change here. If it does not know a file,
-it takes everything. What only it can know is at the top."""
+It follows the dependencies in Cargo.toml and package.json, so a new crate or website needs no change here. An app is built again only if
+a file has changed that its website imports, or one of its crates. If it does not know a file, it takes everything. What only it can know is at the top."""
 import json, os, re, subprocess, sys, tomllib
 from functools import cache
 
@@ -166,16 +166,45 @@ def pnpm_change(old, new):
         found = re.split(r"^  (\S+):$", own, flags=re.M)
         return head, dict(zip(found[1::2], found[2::2])), set(re.split(r"\n\n", below))
 
+    def versions(part):
+        found = re.split(r"^      (\S+):$", part or "", flags=re.M)
+        return {n.strip("'"): v for n, v in zip(found[1::2], found[2::2])}
+
     (h1, a, x), (h2, b, y) = parts(old), parts(new)
     if h1 != h2 or a.get(".") != b.get(".") or x - y - {""}:
-        return set(WEB)
-    return {NAME_OF[f + "/"] for f in b if a.get(f) != b[f] and f + "/" in NAME_OF}
+        return {n: None for n in WEB}
+    out = {}
+    for f in b:
+        if a.get(f) != b[f] and f + "/" in NAME_OF:
+            u, v = versions(a.get(f)), versions(b[f])
+            out[NAME_OF[f + "/"]] = {n for n in u.keys() | v.keys() if u.get(n) != v.get(n)}
+    return out
+
+
+JOBS = {"image": {"image", "worker image"}, "worker": {"worker image"}, "worker-mac": {"worker image"}}
+JOBS |= {"android": {"decode"}, "mac": {"decode"}, **{a + "-android": {a} for a in APPS}}
+
+
+def workflow_change(old, new):
+    """What is built by jobs that differ."""
+
+    def jobs(text):
+        head, _, rest = text.partition("\njobs:\n")
+        found = re.split(r"^  ([\w-]+):$", re.sub(r"^\s*#.*\n", "", rest, flags=re.M), flags=re.M)
+        return re.search(r"^env:\n((?:  .*\n)*)", re.sub(r"^\s*#.*\n", "", head, flags=re.M), re.M)[1], dict(zip(found[1::2], found[2::2]))
+
+    (e1, a), (e2, b) = jobs(old), jobs(new)
+    if e1 != e2:
+        return set().union(*JOBS.values())
+    return set().union(*(JOBS.get(n, set()) for n in b if a.get(n) != b[n]))
 
 
 class Change:
     def __init__(self, commit, base):
         self.files = run("git", "diff", "--name-only", "--no-renames", base, commit).split()
         self.crates, self.own, self.web, self.apps, self.others = set(), set(), set(), set(), set()
+        self.locked = {}
+        self.test_all = False
         for f in self.files:
             for start, n in LOOKS_AT:
                 if f.startswith(start):
@@ -184,21 +213,32 @@ class Change:
 
     def file(self, f, commit, base):
         for a, (folder, _) in APPS.items():
-            if f.startswith(folder) and not f.endswith(".md"):
+            if f.startswith(folder) and not f.endswith(".md") and not f.startswith(folder + "test/"):
                 self.apps.add(a)
         if f.startswith(IGNORED):
             return
-        if f == "Cargo.lock":
+        if f.startswith(".github/"):
+            # Another way to choose or to run the tests. It changes no program, except those whose own job is another one.
+            self.test_all = True
+            if f == ".github/workflows/release.yml":
+                self.others |= workflow_change(read(base, f), read(commit, f))
+        elif f == "Cargo.lock":
             self.crates |= lock_change(read(base, f), read(commit, f))
         elif f == "Cargo.toml":
             self.crates |= manifest_change(read(base, f), read(commit, f))
         elif f == "pnpm-lock.yaml":
-            self.web |= pnpm_change(read(base, f), read(commit, f))
+            self.locked = pnpm_change(read(base, f), read(commit, f))
+            self.web |= self.locked.keys()
         elif f == "package.json":
             a, b = (json.loads(read(x, f)) for x in (base, commit))
             if any(x.get("scripts", {}).pop("build", None) is None for x in (a, b)) or a != b:
                 raise Everything(f)
             self.others.add("image")  # Only another list of websites.
+        elif f == "pnpm-workspace.yaml":
+            # Another package in the list changes nothing for the others.
+            a, b = (re.sub(r'^  - "(blocks|webapp|apps)[^"]*"\n', "", read(x, f), flags=re.M) for x in (base, commit))
+            if a != b:
+                raise Everything(f)
         elif f in ("Dockerfile", ".dockerignore"):
             self.others.add("image")
         elif f == ".env.sample":
@@ -231,6 +271,171 @@ class Change:
                 self.crates.add(name)
         else:
             raise Everything(f)
+
+
+# ---- What an app is made of
+
+SCRIPT = (".ts", ".tsx", ".js", ".mjs", ".jsx")
+FROM = re.compile(r"""^[ \t]*(import|export)\s+(?:type\s+)?([\w$\s{},*]+?)\s*from\s*["']([^"']+)["'][ \t]*;?""", re.M)
+ALONE = re.compile(r"""^[ \t]*import\s*["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']|new URL\(\s*["']([^"']+)["']\s*,\s*import\.meta""", re.M)
+IN_CSS = re.compile(r"""@import\s+["']([^"']+)["']|url\(\s*["']?([^"')]+)["']?\s*\)""")
+OWN_NAME = re.compile(r"\bexport\s+(?:declare\s+|default\s+|async\s+|abstract\s+)*(?:function\*?|const|let|var|class|type|interface|enum)\s+([\w$]+)")
+
+
+class Parts:
+    """The files that a website is built from, by its imports. Of a list of exports, such as the index of blocks, only what is imported from
+    it counts: the rest is not in the program. Only packages that say in `sideEffects` that this is right are read like that."""
+
+    def __init__(self, old=None):
+        self.old = old or {}  # Other contents for some files, by path.
+        self.files, self.lists = set(), set()
+        self.text, self.find, self.exports, self.names = cache(self.text), cache(self.find), cache(self.exports), cache(self.names)
+
+    def text(self, f):
+        if f in self.old:
+            return self.old[f]
+        return open(f"{ROOT}/{f}", encoding="utf-8").read() if os.path.isfile(f"{ROOT}/{f}") else None
+
+    def find(self, name, by):
+        """A path, or `npm:<package>`."""
+        name = name.split("?")[0]
+        if not name.startswith("."):
+            own = "/".join(name.split("/")[: 2 if name.startswith("@") else 1])
+            if own not in WEB:
+                return "npm:" + own
+            exports = json.loads(self.text(WEB[own][0] + "package.json")).get("exports", {})
+            path = exports.get("." + name[len(own) :])
+            if not isinstance(path, str):
+                raise Everything(f"{name} in {by}")
+            return os.path.normpath(WEB[own][0] + path)
+        path = os.path.normpath(os.path.join(os.path.dirname(by), name))
+        for end in ("", *SCRIPT, "/index.ts", "/index.tsx"):
+            if self.text(path + end) is not None:
+                return path + end
+        return path  # It is not there any more.
+
+    def exports(self, f):
+        """What a file that only passes on others passes on: [(names or None for all, from where)]. None if it does more."""
+        owner = next((folder for folder, _ in WEB.values() if f.startswith(folder)), None)
+        text = self.text(f)
+        if not owner or not text or not f.endswith(SCRIPT) or "sideEffects" not in json.loads(self.text(owner + "package.json")):
+            return None
+        text = re.sub(r"/\*[\s\S]*?\*/|^[ \t]*//.*$", "", text, flags=re.M)
+        if re.sub(FROM, lambda m: "" if m[1] == "export" else m[0], text).strip():
+            return None
+        out = []
+        for _, what, where in FROM.findall(text):
+            if what.strip() == "*":
+                out.append((None, where))
+            elif what.strip().startswith("*"):
+                return None
+            else:
+                pairs = [re.sub(r"^type\s+", "", p.strip()).split(" as ") for p in what.strip(" {}\n").split(",") if p.strip()]
+                out.append(({p[-1].strip(): p[0].strip() for p in pairs}, where))
+        return out or None
+
+    def names(self, f):
+        """What a file exports itself, and the files of which it passes on everything."""
+        text = self.text(f) or ""
+        own = set(OWN_NAME.findall(text))
+        for some in re.findall(r"\bexport\s+(?:type\s+)?\{([^}]*)\}", text):
+            own |= {p.split(" as ")[-1].split()[-1] for p in some.split(",") if p.strip()}
+        return own, [where for kind, what, where in FROM.findall(text) if kind == "export" and what.strip() == "*"]
+
+    def take(self, name, f, seen=()):
+        """The files behind one exported name. False if it is not known here."""
+        if f in seen or f.startswith("npm:"):
+            return False
+        passes = self.exports(f)
+        if passes is None:
+            own, others = self.names(f)
+            # Or passed on by a file that does more than that.
+            if name not in own and not any(self.take(name, self.find(where, f), (*seen, f)) for where in others):
+                return False
+            self.add(f)
+            return True
+        self.lists.add(f)
+        for names, where in passes:
+            if names is not None and name in names:
+                target = self.find(where, f)
+                if not self.take(names[name], target, (*seen, f)):
+                    self.add(target)
+                return True
+        return any([names is None and self.take(name, self.find(where, f), (*seen, f)) for names, where in passes])
+
+    def add(self, f):
+        left = [f]
+        while left:
+            f = left.pop()
+            if f in self.files:
+                continue
+            self.files.add(f)
+            text = None if f.startswith("npm:") or not f.endswith((*SCRIPT, ".css")) else self.text(f)
+            if text is None:
+                continue
+            if f.endswith(".css"):
+                names = [a or b for a, b in IN_CSS.findall(re.sub(r"/\*.*?\*/", "", text, flags=re.S))]
+                left += [self.find(n, f) for n in names if not n.startswith(("data:", "#", "http", "/"))]
+                continue
+            left += [self.find(n, f) for m in ALONE.findall(text) for n in m if n]
+            for _, what, where in FROM.findall(text):
+                target = self.find(where, f)
+                names = [re.sub(r"^type\s+", "", p.strip()).split(" as ")[0].strip() for p in what.strip(" {}\n").split(",") if p.strip()]
+                if target.startswith("npm:") or self.exports(target) is None or "*" in what or not what.strip().startswith("{"):
+                    left.append(target)
+                elif not all([self.take(n, target) for n in names]):
+                    left.append(target)  # Then all of it.
+
+
+def parts(site, old=None):
+    p = Parts(old)
+    folder = WEB[site][0]
+    for f in run("git", "ls-files", folder + "src", folder + "index.html").split():
+        if f.endswith(SCRIPT) and ".test." not in f:
+            p.add(f)
+    return p
+
+
+def dependency_change(old, new):
+    """The packages that are other ones now. None if more than that has changed."""
+    a, b = json.loads(old), json.loads(new)
+    lists = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
+    x, y = ({k: v for d in lists for k, v in t.pop(d, {}).items()} for t in (a, b))
+    for t in (a, b):
+        t.pop("scripts", None)
+    return None if a != b else {n for n in x.keys() | y.keys() if x.get(n) != y.get(n)}
+
+
+def app_change(site, c, commit, base):
+    """Whether the website of an app is another one. Yes, if an import cannot be followed."""
+    try:
+        return site_change(site, c, commit, base)
+    except Everything:
+        return True
+
+
+def site_change(site, c, commit, base):
+    p = parts(site)
+    used = {n for n, (folder, _) in WEB.items() if n == site or any(f.startswith(folder) for f in p.files)}
+    lists = {}
+    before = lambda f: read(base, f) if run("git", "ls-tree", "--name-only", base, "--", f) else None
+    for f in c.files:
+        if f in p.files:
+            return True
+        if f in p.lists:
+            lists[f] = before(f)
+        n = NAME_OF.get(os.path.dirname(f) + "/")  # A file of the package itself, such as tsconfig.json
+        if n in used and f.endswith("package.json"):
+            names = dependency_change(before(f) or "{}", read(commit, f))
+            if names is None or any("npm:" + x in p.files for x in names):
+                return True
+        elif n in used and f.endswith((".json", ".config.ts", ".html")):
+            return True
+    for n, names in c.locked.items():
+        if n in used and (n == site or names is None or any("npm:" + x in p.files for x in names)):
+            return True
+    # Another file behind the same name.
+    return bool(lists) and parts(site, lists).files != p.files
 
 
 # ---- What follows
@@ -273,8 +478,10 @@ def plan(commit, base):
             build.add("worker")
         for a, (folder, needs) in APPS.items():
             site = NAME_OF.get(folder)
-            if a in c.apps or hit(frozenset().union(*(crates(n) for n in needs))) or (site and web(site)):
+            if a in c.apps or a in c.others or hit(frozenset().union(*(crates(n) for n in needs))) or (site and app_change(site, c, commit, base)):
                 build.add(a)
+        if c.test_all:
+            names, programs = set(FOLDER), set(tests)
     return why, names, programs, build, set(tests)
 
 
