@@ -22,6 +22,7 @@
     "@twodb/publish-ui": "workspace:*",
     "@twodb/fincal-ui": "workspace:*",
     "@twodb/kinetic-ui": "workspace:*",
+    "@twodb/layers-ui": "workspace:*",
     "@twodb/unpack-ui": "workspace:*",
     "@twodb/engage-ui": "workspace:*"
   },

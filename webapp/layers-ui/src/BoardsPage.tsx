@@ -1,18 +1,18 @@
-import { Loaded, useSettled } from "@twodb/app-kit";
-import { Avatar, Badge, Button, Card, EmptyState, Grid, Input, ItemCard, Page, PageHeader, Pagination, Section, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, Tile, useLargeViewport } from "@twodb/blocks";
+import { messageOf, useSettled } from "@twodb/app-kit";
+import { Alert, Avatar, Badge, Button, Card, EmptyState, Grid, Input, ItemCard, Page, PageHeader, Pagination, Section, Skeleton, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, Tile, useLargeViewport } from "@twodb/blocks";
 import { Archive, MessageSquare, Plus, Search, Share2, Workflow } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import type { BoardInfo } from "./api/layers.ts";
 import { useLayers } from "./parts/context.tsx";
 import { useHost, useRead } from "./parts/data.ts";
+import { useNavigate } from "./parts/nav.tsx";
 
 const PAGE = 10;
 const RECENT = 3;
 
 const diagramsOf = (b: BoardInfo) => `${b.diagrams} ${b.diagrams === 1 ? "diagram" : "diagrams"}`;
 
-/** The boards of the selected spaces, or their archive: the last changed ones as cards, and all of them in a table. */
+/** The boards, or their archive: the last changed ones as cards, and all of them in a table. */
 export function BoardsPage({ archived = false, onNew }: { archived?: boolean; onNew: () => void }) {
   const [words, setWords] = useState("");
   const [page, setPage] = useState(1);
@@ -26,13 +26,19 @@ export function BoardsPage({ archived = false, onNew }: { archived?: boolean; on
   const [last, setLast] = useState(boards.data);
   if (boards.data && boards.data !== last) setLast(boards.data);
   const all = boards.data ?? (boards.error ? undefined : last);
-  const open = (b: BoardInfo) => void navigate(`/b/${b.id}`);
+  const open = (b: BoardInfo) => navigate(`/b/${b.id}`);
   const search = (
     <Input type="search" aria-label="Find a board" placeholder="Find in names, diagrams and texts" startIcon={<Search />} value={words} onChange={(e) => (setWords(e.target.value), setPage(1))} />
   );
 
+  const add = (
+    <Button size="sm" onClick={onNew}>
+      <Plus /> New board
+    </Button>
+  );
+
   const table = (all: BoardInfo[]) => {
-    if (!all.length) return <EmptyState icon={<Search />} title="Nothing found" description="Search with fewer words, or in more spaces." />;
+    if (!all.length) return <EmptyState icon={<Search />} title="Nothing found" description="Search with fewer words." />;
     const now = Math.min(page, Math.ceil(all.length / PAGE));
     return (
       <Stack gap="md">
@@ -84,22 +90,29 @@ export function BoardsPage({ archived = false, onNew }: { archived?: boolean; on
         <PageHeader
           title={archived ? "Archive" : "Boards"}
           description={archived ? "Nothing changes on these boards, but everybody can read them." : "Diagrams that agents draw. You look, ask, comment and undo."}
-          actions={
-            archived ? undefined : (
-              <Button size="sm" onClick={onNew}>
-                <Plus /> New board
-              </Button>
-            )
-          }
+          actions={archived ? undefined : add}
         />
-        {!all ? (
-          <Loaded of={boards}>{() => null}</Loaded>
+        {!all && boards.error ? (
+          <Alert tone="danger" icon action={{ label: "Try again", onClick: () => void boards.refetch() }}>
+            {messageOf(boards.error)}
+          </Alert>
+        ) : !all ? (
+          <Stack gap="lg" role="status" aria-label="Loading">
+            {archived ? null : (
+              <Grid columns="up-to-3" gap="lg">
+                {[1, 2, 3].map((n) => (
+                  <Skeleton key={n} className="h-36" />
+                ))}
+              </Grid>
+            )}
+            <Skeleton className="h-80" />
+          </Stack>
         ) : !all.length && !typed ? (
               <EmptyState
                 icon={archived ? <Archive /> : <Workflow />}
                 title={archived ? "The archive is empty" : "No board yet"}
                 description={archived ? "Boards you no longer need can go here." : "Make a board, then ask its agent to draw."}
-                action={archived ? undefined : <Button onClick={onNew}>New board</Button>}
+                action={archived ? undefined : add}
               />
             ) : archived ? (
               <Stack gap="md">

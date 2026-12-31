@@ -1,4 +1,4 @@
-import { Bookmark, CalendarDays, Contact, FileText, Folder, Globe2, LayoutDashboard, Mail, MessagesSquare, Repeat, Server, Sparkles, SquareKanban, Workflow } from "lucide-react";
+import { Bookmark, CalendarDays, Contact, FileText, Folder, Globe2, LayoutDashboard, Mail, MessagesSquare, Repeat, Server, Sparkles, SquareKanban } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -46,13 +46,6 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     about: "Pages for notes and documents",
     icon: <FileText />,
     pages: [{ path: "", site: "/folio", label: "Pages", about: "Written alone or together, space by space", icon: <FileText /> }],
-  },
-  {
-    id: "layers",
-    label: "Layers",
-    about: "Diagrams drawn by agents",
-    icon: <Workflow />,
-    pages: [{ path: "", site: "/layers", label: "Boards", about: "Look at diagrams, comment on them and undo changes", icon: <Workflow /> }],
   },
   {
     id: "keeper",

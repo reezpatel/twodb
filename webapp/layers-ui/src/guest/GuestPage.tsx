@@ -1,7 +1,7 @@
 import { useKeys } from "@twodb/app-kit";
 import { AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Button, CenteredPage, EmptyState, IconButton, Spacer, Stack, Text, type SceneChoice } from "@twodb/blocks";
 import { useQuery } from "@tanstack/react-query";
-import { Download, WifiOff, Workflow } from "lucide-react";
+import { Download, Link2Off, WifiOff, Workflow } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Drawings } from "../board/Drawings.tsx";
 import { ExportDialog, type Files } from "../board/ExportDialog.tsx";
@@ -21,7 +21,13 @@ export function GuestPage() {
   const link = readLink(hash);
   return link ? <Linked key={hash} link={link} /> : <Gone />;
 }
-const Gone = () => <CenteredPage title="This link does not work" description="It may have ended or been removed, or a part of it is missing. Ask whoever gave it to you for a new one." />;
+const Gone = () => (
+  <AppShell>
+    <Stack grow fill as="main">
+      <EmptyState size="fill" icon={<Link2Off />} title="This link does not work" description="It has ended, or somebody has removed it. Ask whoever gave it to you." />
+    </Stack>
+  </AppShell>
+);
 
 function Linked({ link }: { link: { workspace: string; secret: string } }) {
   const ask = useMemo(() => guest(link), []); // eslint-disable-line react-hooks/exhaustive-deps -- another link is another page

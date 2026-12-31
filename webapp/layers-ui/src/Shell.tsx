@@ -1,9 +1,9 @@
-import { HostProvider, KeysHelp, messageOf, ToastProvider, useFirstKey, useKeys, useToasts, type Me, type Shortcuts, type Space } from "@twodb/app-kit";
-import { Alert, AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Breadcrumb, Button, IconButton, Page, Sidebar, Stack, Text, useLargeViewport } from "@twodb/blocks";
+import { HostProvider, KeysHelp, messageOf, useFirstKey, useKeys, useToasts, type Me, type Shortcuts, type Space } from "@twodb/app-kit";
+import { Alert, Page, SidebarShell, Text, useLargeViewport, type BreadcrumbItem } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, LayoutGrid, PanelLeft, Plus, Settings, Workflow } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
+import { Archive, LayoutGrid, Plus, Settings, Workflow } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { BoardScreen } from "./board/BoardScreen.tsx";
 import { BoardsPage } from "./BoardsPage.tsx";
 import { SettingsPage } from "./SettingsPage.tsx";
@@ -11,32 +11,31 @@ import type { BoardInfo } from "./api/layers.ts";
 import type { Area, Host } from "./host.ts";
 import { hasUnsaved } from "./lib/unsaved.ts";
 import { NewBoard } from "./parts/BoardMenu.tsx";
+import { ChromeContext } from "./parts/chrome.tsx";
 import { LayersProvider } from "./parts/context.tsx";
 import { changed, useHost, useRead } from "./parts/data.ts";
+import { BaseProvider, useBase, useNavigate } from "./parts/nav.tsx";
 
 export interface LayersProps {
   /** Must stay the same object while the workspace and the spaces are the same. */
   host: Host;
   me: Me;
-  allSpaces: Space[];
-  /** Above the menu: choosing the workspace and the spaces. */
-  above?: ReactNode;
-  /** At the end of the menu, such as the way back to the hub. */
-  links?: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];
-  /** Every error that is not only about the network: the session may be over. */
-  ended?: (e: unknown) => void;
+  /** All of the workspace. */
+  spaces: Space[];
+  /** What all addresses begin with. The route around it has to end with `/*`. */
+  base: string;
 }
-/** All of Layers. It needs a router and a `QueryClientProvider` around it. */
-export function Layers({ host, ...rest }: LayersProps) {
+/** All of Layers. It needs a router, a `QueryClientProvider` and a `ToastProvider` around it. */
+export function Layers({ host, base, ...rest }: LayersProps) {
   return (
     <HostProvider host={host}>
-      <ToastProvider>
+      <BaseProvider value={base}>
         <Begin {...rest} host={host} />
-      </ToastProvider>
+      </BaseProvider>
     </HostProvider>
   );
 }
-function Begin({ host, me, allSpaces, ...rest }: LayersProps) {
+function Begin({ host, me, spaces }: Omit<LayersProps, "base">) {
   const people = useRead("people", "kernel.members", {});
   const client = useQueryClient();
   useEffect(() => host.onChange((areas: Area[]) => void changed(client, ...areas)), [host, client]);
@@ -44,20 +43,17 @@ function Begin({ host, me, allSpaces, ...rest }: LayersProps) {
     return (
       <Page width="narrow">
         {people.error ? (
-          <Stack gap="md">
-            <Alert tone="danger" icon action={{ label: "Try again", onClick: () => void people.refetch() }}>
-              {messageOf(people.error)}
-            </Alert>
-            {rest.above}
-          </Stack>
+          <Alert tone="danger" icon action={{ label: "Try again", onClick: () => void people.refetch() }}>
+            {messageOf(people.error)}
+          </Alert>
         ) : (
           <Text variant="muted">Loading…</Text>
         )}
       </Page>
     );
   return (
-    <LayersProvider me={me} spaces={allSpaces} people={people.data}>
-      <Frame {...rest} />
+    <LayersProvider me={me} spaces={spaces} people={people.data}>
+      <Frame />
     </LayersProvider>
   );
 }
@@ -69,84 +65,77 @@ const SHORTCUTS: Shortcuts = [
 /** In the menu; the others are on the page with all boards. */
 const LISTED = 5;
 
-function Frame({ above, links = [], ended }: Pick<LayersProps, "above" | "links" | "ended">) {
+/** It takes part in the layout of what is around it, as if it were not there. */
+const NO_BOX = { display: "contents" };
+
+function Frame() {
   const host = useHost();
+  const base = useBase();
   const large = useLargeViewport();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const path = useLocation().pathname.slice(base.length).replace(/\/$/, "") || "/";
   const { runLast } = useToasts();
-  // Two of them, so that a narrow window does not forget what was chosen in a wide one.
-  const [docked, setDocked] = useState(true);
-  const [floating, setMenu] = useState(false);
-  const menu = large ? docked : floating;
   const [help, setHelp] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [aside, setAside] = useState<HTMLElement | null>(null);
   const boards = useRead("start", "layers.board.list", { archived: false, words: null });
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => void (hasUnsaved() && e.preventDefault());
     window.addEventListener("beforeunload", leave);
     return () => window.removeEventListener("beforeunload", leave);
   }, []);
-  const go = useCallback((path: string) => (setMenu(false), void navigate(path)), [navigate]);
-  const onBoard = pathname.startsWith("/b/");
+  const go = useCallback((to: string) => navigate(to), [navigate]);
+  const onBoard = path.startsWith("/b/");
   useEffect(() => {
     if (!onBoard) document.title = "Layers";
   }, [onBoard]);
+  // The hub and other apps have their own.
+  useEffect(() => () => void (document.title = "TwoDB"), []);
   useKeys({ c: () => setAdding(true), "g b": () => go("/"), z: runLast, "?": () => setHelp(true) });
   useFirstKey();
 
-  const place = (path: string, label: string, icon: ReactNode) => ({ id: path, label, icon, active: pathname === path, onSelect: () => go(path) });
-  const toMenu = (
-    <IconButton label={menu ? "Hide menu" : "Show menu"} aria-expanded={menu} size={large ? "md" : "lg"} onClick={() => (large ? setDocked(!docked) : setMenu(!floating))}>
-      <PanelLeft />
-    </IconButton>
-  );
-  /** A page without a panel of its own at the right. */
-  const page = (title: string, children: ReactNode) => (
-    <AppShellMain>
-      <AppShellHeader bordered size="lg">
-        {toMenu}
-        <Breadcrumb items={[{ label: "Layers", href: host.addressOf(""), onOpen: () => go("/") }, { label: title }]} />
-      </AppShellHeader>
-      <AppShellContent>{children}</AppShellContent>
-    </AppShellMain>
-  );
+  const title = onBoard ? name || "Board" : path === "/archive" ? "Archive" : path === "/settings" ? "Settings" : "Boards";
+  const home: BreadcrumbItem = { label: "Layers", href: host.addressOf(""), onOpen: () => go("/") };
   return (
-    <AppShell>
-      <AppShellBody>
-        <Sidebar
-          title="Layers"
-          mode={large ? "push" : "overlay"}
-          open={menu}
-          onOpenChange={large ? setDocked : setMenu}
-          resizable={false}
-          defaultWidth={232}
-          toolbar={
-            <Stack gap="sm">
-              {above}
-              <Button width="full" onClick={() => (setMenu(false), setAdding(true))}>
-                <Plus /> New board
-              </Button>
-            </Stack>
-          }
-          items={[place("/", "All boards", <LayoutGrid />)]}
-          sections={boards.data?.length ? [{ id: "recent", label: "Changed last", items: boards.data.slice(0, LISTED).map((b) => ({ ...place(`/b/${b.id}`, b.name, <Workflow />), badge: b.open_comments || undefined })) }] : []}
-          footerItems={[place("/archive", "Archive", <Archive />), place("/settings", "Settings", <Settings />), ...links.map((l) => ({ ...l, active: false }))]}
-        />
+    <ChromeContext.Provider value={{ actions, aside, setName }}>
+      <SidebarShell
+        sidebar={{
+          title: "Layers",
+          resizable: false,
+          defaultWidth: 232,
+          actions: [{ label: "New board", icon: <Plus />, onClick: () => setAdding(true) }],
+          items: [{ id: "/", label: "All boards", icon: <LayoutGrid /> }],
+          sections: boards.data?.length ? [{ id: "recent", label: "Changed last", items: boards.data.slice(0, LISTED).map((b) => ({ id: `/b/${b.id}`, label: b.name, icon: <Workflow />, badge: b.open_comments || undefined })) }] : [],
+          footerItems: [
+            { id: "/archive", label: "Archive", icon: <Archive /> },
+            { id: "/settings", label: "Settings", icon: <Settings /> },
+          ],
+          activeId: path,
+          onSelect: (item) => go(item.id),
+        }}
+        // A long name would squeeze what is before it to nothing.
+        way={onBoard && (!large || title.length > 50) ? [{ label: title }] : [home, { label: title }]}
+        actions={<div ref={setActions} style={NO_BOX} />}
+        aside={<div ref={setAside} style={NO_BOX} />}
+        contentScroll={onBoard ? "hidden" : "auto"}
+      >
         <Routes>
-          <Route index element={page("Boards", <BoardsPage key="boards" onNew={() => setAdding(true)} />)} />
-          <Route path="archive" element={page("Archive", <BoardsPage key="archive" archived onNew={() => setAdding(true)} />)} />
-          <Route path="settings" element={page("Settings", <SettingsPage />)} />
-          <Route path="b/:board" element={<OneBoard menu={toMenu} ended={ended} />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route index element={<BoardsPage key="boards" onNew={() => setAdding(true)} />} />
+          <Route path="archive" element={<BoardsPage key="archive" archived onNew={() => setAdding(true)} />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="b/:board" element={<OneBoard />} />
+          <Route path="*" element={<Navigate to={base} replace />} />
         </Routes>
-      </AppShellBody>
+      </SidebarShell>
       {adding ? <NewBoard onClose={() => setAdding(false)} /> : null}
       {help ? <KeysHelp shortcuts={SHORTCUTS} onClose={() => setHelp(false)} /> : null}
-    </AppShell>
+    </ChromeContext.Provider>
   );
 }
-function OneBoard(props: { menu: ReactNode; ended?: (e: unknown) => void }) {
+function OneBoard() {
+  const base = useBase();
   const id = useParams()["board"]!.toUpperCase();
-  return /^[0-9A-Z]{26}$/.test(id) ? <BoardScreen key={id} id={id as BoardInfo["id"]} {...props} /> : <Navigate to="/" replace />;
+  return /^[0-9A-Z]{26}$/.test(id) ? <BoardScreen key={id} id={id as BoardInfo["id"]} /> : <Navigate to={base} replace />;
 }

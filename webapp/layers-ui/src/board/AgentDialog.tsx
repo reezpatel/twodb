@@ -1,9 +1,12 @@
+import { ProviderIcon } from "@twodb/agent-chat/ProviderIcon";
 import { messageOf } from "@twodb/app-kit";
-import { Alert, CheckRow, CheckRows, Field, FormDialog, Select, SidebarTabs, Stack, Text, Textarea, type SelectItems } from "@twodb/blocks";
+import { Alert, CheckRow, CheckRows, Field, FormDialog, ModelPicker, Select, SidebarTabs, Stack, Text, Textarea, type ModelGroup } from "@twodb/blocks";
 import { useState } from "react";
 import type { AgentChoice, AgentConfig, AgentSetup, BoardInfo } from "../api/layers.ts";
 import { useAction, useHost, useRead } from "../parts/data.ts";
 
+/** Stands for no model of its own. */
+const USUAL = "usual";
 type Level = "workspace" | "board";
 type Section = "general" | "skills" | "servers" | "tools";
 
@@ -31,14 +34,27 @@ function Form({ board, setup, onClose }: { board: BoardInfo; setup: AgentSetup; 
   }, ["agent"]);
   const usual = level === "board" ? "The same as for all boards" : undefined;
 
-  const groups = new Map<string, AgentSetup["models"]>();
-  for (const m of setup.models) groups.set(m.id.split("/")[0]!, [...(groups.get(m.id.split("/")[0]!) ?? []), m]);
-  const models: SelectItems = [{ value: "", label: usual ?? "The usual model of your first account" }, ...[...groups].map(([label, all]) => ({ label, options: all.map((m) => ({ value: m.id, label: m.name, text: `${m.name} ${m.id}` })) }))];
+  // Choosing none is a choice too, so it stands among the models.
+  const efforts = ["off", "low", "medium", "high", "max"];
+  const by = Map.groupBy(setup.models, (m) => m.id.split("/")[0]!);
+  const models: ModelGroup[] = [
+    { id: USUAL, label: "Usual", models: [{ id: USUAL, label: usual ?? "The usual model of your first account", efforts }] },
+    ...[...by].map(([id, all]) => ({ id, label: id, icon: <ProviderIcon name={id} />, models: all.map((m) => ({ id: m.id, label: m.name, efforts: m.thinks ? efforts : [] })) })),
+  ];
   // One that is gone is still what was chosen.
-  if (value.model && !setup.models.some((m) => m.id === value.model)) models.push({ value: value.model, label: `${value.model} (not there any more)` });
+  if (value.model && !setup.models.some((m) => m.id === value.model)) models.push({ id: "gone", label: "Not there any more", models: [{ id: value.model, label: value.model, efforts }] });
+  const effort = value.thinking?.toLowerCase() ?? "";
 
+  /** What it has if it is not set up here: for a board that of all boards, else all of them. */
+  const inherited = (all: AgentChoice[], key: "skills" | "servers" | "tools") => (level === "board" ? drafts.workspace[key] : null) ?? all.map((x) => x.id);
   /** How many it has, of all there are. */
-  const count = (all: AgentChoice[], chosen: string[] | null) => `${chosen ? all.filter((x) => chosen.includes(x.id)).length : all.length}/${all.length}`;
+  const count = (all: AgentChoice[], key: "skills" | "servers" | "tools") => `${all.filter((x) => (value[key] ?? inherited(all, key)).includes(x.id)).length}/${all.length}`;
+  const list = (all: AgentChoice[], key: "skills" | "servers" | "tools", label: string) => {
+    const usual = inherited(all, key);
+    const chosen = value[key] ?? usual;
+    // The same as it would have anyway is not kept, so what is added later counts too.
+    return <Chosen label={label} all={all} chosen={chosen} set={(next) => set({ [key]: next.length === usual.length && next.every((x) => usual.includes(x)) ? null : next })} />;
+  };
 
   return (
     <FormDialog open onOpenChange={onClose} size="lg" title="The agent" description="It draws on your boards. What a board does not set, it takes from all boards." submitLabel="Save" busy={save.isPending} error={save.error && messageOf(save.error)} onSubmit={() => save.mutate(undefined, { onSuccess: onClose })}>
@@ -51,67 +67,51 @@ function Form({ board, setup, onClose }: { board: BoardInfo; setup: AgentSetup; 
         onChange={(v) => setSection(v as Section)}
         tabs={[
           { value: "general", label: "General" },
-          { value: "skills", label: "Skills", badge: count(setup.skills, value.skills) },
-          { value: "servers", label: "MCP servers", badge: count(setup.servers, value.servers) },
-          { value: "tools", label: "Tools", badge: count(setup.tools, value.tools) },
+          { value: "skills", label: "Skills", badge: count(setup.skills, "skills") },
+          { value: "servers", label: "MCP servers", badge: count(setup.servers, "servers") },
+          { value: "tools", label: "Tools", badge: count(setup.tools, "tools") },
         ]}
       />
       {section === "general" ? (
         <>
-        {setup.models.length ? (
-          <Field label="Model">
-            <Select aria-label="Model" searchable options={models} value={value.model ?? ""} onValueChange={(m) => set({ model: m || null })} />
-          </Field>
-        ) : (
-          <Alert tone="warning">There are no models. Add an account in TwoRouter, in the hub.</Alert>
-        )}
-        <Field label="Thinking">
-          <Select
-            aria-label="Thinking"
-            value={value.thinking ?? ""}
-            onValueChange={(t) => set({ thinking: (t || null) as AgentConfig["thinking"] })}
-            options={[{ value: "", label: usual ?? "Usual for the model" }, ...(["Off", "Low", "Medium", "High", "Max"] as const).map((t) => ({ value: t, label: t }))]}
-          />
-        </Field>
-        <Field label="Instructions" hint={usual ? "Left empty, those for all boards count." : "What it should keep to, such as names, language or style."}>
-          <Textarea aria-label="Instructions" height="content" minLines={3} maxLines={10} value={value.instructions ?? ""} onChange={(e) => set({ instructions: e.target.value || null })} />
+          {setup.models.length ? (
+            <Field label="Model">
+              <ModelPicker label="Model" groups={models} value={value.model ?? USUAL} onChange={(m) => set({ model: m === USUAL ? null : m })} effort={effort} onEffortChange={(t) => set({ thinking: (t ? t[0]!.toUpperCase() + t.slice(1) : null) as AgentConfig["thinking"] })} />
+            </Field>
+          ) : (
+            <Alert tone="warning">There are no models. Add an account in TwoRouter, in the hub.</Alert>
+          )}
+          <Field label="Instructions" hint={usual ? "Left empty, those for all boards count." : "What it should keep to, such as names, language or style."}>
+          <Textarea aria-label="Instructions" height="content" minLines={4} maxLines={10} value={value.instructions ?? ""} onChange={(e) => set({ instructions: e.target.value || null })} />
         </Field>
         </>
       ) : section === "skills" ? (
-        <Chosen key={`skills ${level}`} label="Skills" all={setup.skills} usual={usual ?? "All that count for Layers"} value={value.skills} set={(skills) => set({ skills })} />
+        list(setup.skills, "skills", "Skills")
       ) : section === "servers" ? (
-        <Chosen key={`servers ${level}`} label="MCP servers" all={setup.servers} usual={usual ?? "All that count for Layers"} value={value.servers} set={(servers) => set({ servers })} />
+        list(setup.servers, "servers", "MCP servers")
       ) : (
-        <Chosen key={`tools ${level}`} label="Tools for the board" all={setup.tools} usual={usual ?? "All"} value={value.tools} set={(tools) => set({ tools })} />
+        list(setup.tools, "tools", "Tools for the board")
       )}
       {section === "skills" || section === "servers" ? <Text variant="hint">They are made in the settings of Decode. There, choose “Layers” under Places for one that only this agent gets. Only MCP servers with an address work here.</Text> : null}
     </FormDialog>
   );
 }
 
-/** The usual ones, or only those that are ticked. */
-function Chosen({ label, all, usual, value, set }: { label: string; all: AgentChoice[]; usual: string; value: string[] | null; set: (v: string[] | null) => void }) {
+/** A tick for each one that it has. */
+function Chosen({ label, all, chosen, set }: { label: string; all: AgentChoice[]; chosen: string[]; set: (v: string[]) => void }) {
   const known = new Set(all.map((x) => x.id));
-  const rows = [...all, ...(value ?? []).filter((id) => !known.has(id)).map((id) => ({ id, name: "Not there any more", about: "" }))];
+  const rows = [...all, ...chosen.filter((id) => !known.has(id)).map((id) => ({ id, name: "Not there any more", about: "" }))];
+  if (!rows.length) return <Text variant="muted">There are none.</Text>;
   return (
-    <Stack gap="sm">
-      <Select aria-label={label} value={value ? "some" : "usual"} onValueChange={(v) => set(v === "usual" ? null : all.map((x) => x.id))} options={[{ value: "usual", label: usual }, { value: "some", label: "Only these" }]} />
-      {value ? (
-        rows.length ? (
-          <CheckRows label={label}>
-            {rows.map((x) => (
-              <CheckRow key={x.id} label={x.name} done={value.includes(x.id)} onDone={(on) => set(on ? [...value, x.id] : value.filter((id) => id !== x.id))} whole>
-                <Stack>
-                  <Text>{x.name}</Text>
-                  {x.about ? <Text variant="caption">{x.about}</Text> : null}
-                </Stack>
-              </CheckRow>
-            ))}
-          </CheckRows>
-        ) : (
-          <Text variant="muted">There are none.</Text>
-        )
-      ) : null}
-    </Stack>
+    <CheckRows label={label}>
+      {rows.map((x) => (
+        <CheckRow key={x.id} label={x.name} done={chosen.includes(x.id)} onDone={(on) => set(on ? [...chosen, x.id] : chosen.filter((id) => id !== x.id))} whole>
+          <Stack>
+            <Text>{x.name}</Text>
+            {x.about ? <Text variant="caption">{x.about}</Text> : null}
+          </Stack>
+        </CheckRow>
+      ))}
+    </CheckRows>
   );
 }

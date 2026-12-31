@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./hub": "./src/hub.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",
@@ -15,6 +16,7 @@
     "@twodb/agent-chat": "workspace:*",
     "@twodb/app-kit": "workspace:*",
     "@twodb/blocks": "workspace:*",
+    "@twodb/session": "workspace:*",
     "lucide-react": "^1.29.0"
   },
   "peerDependencies": {

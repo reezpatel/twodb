@@ -54,23 +54,23 @@ function Thread({ comment: c, content, onGo }: { comment: CommentInfo; content: 
         onReplyDraft={(text) => keepDraft(c.id, text)}
         me={nameOf(me.user)}
         actions={
-          free && c.by === me.user ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton label="More about this comment">
-                  <Ellipsis />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(host.addressOf(`b/${content.board.id}`)).then(() => toast("The link of the board was copied."), () => toast("The browser does not allow copying.", { tone: "error" }))}>
-                  <Link /> Copy link of the board
-                </DropdownMenuItem>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton label="More about this comment">
+                <Ellipsis />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(host.addressOf(`b/${content.board.id}`)).then(() => toast("The link of the board was copied."), () => toast("The browser does not allow copying.", { tone: "error" }))}>
+                <Link /> Copy link of the board
+              </DropdownMenuItem>
+              {free && c.by === me.user ? (
                 <DropdownMenuItem variant="destructive" onSelect={() => remove.run(undefined)}>
                   <Trash2 /> Delete
                 </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         }
       />
       {answer.error ? (
@@ -99,7 +99,7 @@ export function Comments({ content, comments, diagram, onGo }: { content: BoardC
             ))}
           </CommentList>
         ) : (
-          <EmptyState size="sm" icon={<MessageSquare />} title="No comments yet" description="Click a part of a drawing and write what should change. An agent reads it." />
+          <EmptyState size="sm" icon={<MessageSquare />} title="No comments yet" description="Click a part of a drawing and write what should change. The agent reads it." />
         )}
       </SidePanelContent>
       {board.archived ? null : (

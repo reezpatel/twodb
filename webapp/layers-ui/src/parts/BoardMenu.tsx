@@ -3,11 +3,11 @@ import { CheckRow, CheckRows, DropdownMenu, DropdownMenuContent, DropdownMenuIte
 import { messageOf } from "@twodb/app-kit";
 import { Archive, ArchiveRestore, Boxes, Download, Ellipsis, Link, Pencil, Share2, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import type { BoardInfo } from "../api/layers.ts";
 import { ShareDialog } from "../board/ShareDialog.tsx";
 import { useLayers } from "./context.tsx";
 import { useAction, useHost, useQuickAction } from "./data.ts";
+import { useNavigate } from "./nav.tsx";
 
 /** Everything that can be done with a board as a whole. */
 export function BoardMenu({ board, onGone, onExport, size }: { board: BoardInfo; onGone?: () => void; onExport?: () => void; size?: "md" | "lg" }) {
@@ -96,7 +96,7 @@ export function NewBoard({ onClose }: { onClose: () => void }) {
       areas={["start"]}
       run={async (name) => {
         await host.call("layers.board.create", { id, name });
-        void navigate(`/b/${id}`);
+        navigate(`/b/${id}`);
       }}
       onClose={onClose}
     />

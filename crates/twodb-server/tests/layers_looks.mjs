@@ -89,9 +89,11 @@ await browser(async (b) => {
     await wait(200); // each `call` is three requests, and one person may do 50 a second
   }
   if (names.length < 72) throw new Error(`only ${names.length} types and variants`);
-  // Somebody who asked too much: the page waits a little and then loads by itself.
+  // Somebody who asked too much.
   const refused = await run(`Promise.all(Array.from({ length: 450 }, () => fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "kernel.account", params: {} }) }).then((r) => r.status))).then((all) => all.filter((s) => s === 429).length)`);
   if (!refused) throw new Error("nothing was refused");
+  // The hub does not ask again by itself, so wait until it may.
+  await wait(8000);
   await open(`/layers/b/${big}`);
   await until("all diagrams", `document.querySelectorAll("[data-scene]").length === ${names.length}`);
   same("all titles", (await titles()).toSorted(), names.toSorted());

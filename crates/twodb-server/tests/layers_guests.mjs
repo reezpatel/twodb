@@ -113,7 +113,7 @@ await browser(async (b) => {
   await mia.look("layers-guest-gone");
 
   // Switched off for the workspace.
-  await press("Allow links in this workspace", "[role=switch]");
+  await press("Links are allowed in this workspace", "[role=switch]");
   await see("none of them works");
   await press("Close");
   await mia.open("/layers/shared");

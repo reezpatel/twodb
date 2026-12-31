@@ -1,14 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { codeOf, Loaded, useKeys, useToasts } from "@twodb/app-kit";
-import { Alert, AppShellContent, AppShellHeader, AppShellMain, Avatar, Badge, Breadcrumb, Button, Drawer, EmptyState, IconButton, Stack, Text, useLargeViewport, type SceneChoice, type SceneMark, type SceneViewHandle } from "@twodb/blocks";
+import { Alert, Avatar, Badge, Button, Drawer, EmptyState, IconButton, Stack, Text, useLargeViewport, type SceneChoice, type SceneMark, type SceneViewHandle } from "@twodb/blocks";
 import { Bot, PanelRight, SearchX, WifiOff, Workflow } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardContent, BoardInfo, ChangeInfo, CommentInfo } from "../api/layers.ts";
 import { summary } from "../lib/changes.ts";
 import { BoardMenu } from "../parts/BoardMenu.tsx";
+import { Aside, HeaderActions, useName } from "../parts/chrome.tsx";
 import { useLayers } from "../parts/context.tsx";
 import { changed, useHost, useQuickAction, useRead } from "../parts/data.ts";
+import { useNavigate } from "../parts/nav.tsx";
 import { Drawings } from "./Drawings.tsx";
 import { ExportDialog, memberFiles } from "./ExportDialog.tsx";
 import { CopyForAgent } from "./CopyForAgent.tsx";
@@ -20,29 +21,16 @@ import { TextDrawer } from "./TextDrawer.tsx";
 /** Arrow keys come fast; only the last place is saved. */
 const SETTLE = 350;
 
-export function BoardScreen({ id, menu, ended }: { id: BoardInfo["id"]; menu: ReactNode; ended?: (e: unknown) => void }) {
-  const { board, comments, changes, here, offline } = useBoard(id, ended);
+export function BoardScreen({ id }: { id: BoardInfo["id"] }) {
+  const { board, comments, changes, here, offline } = useBoard(id);
   const navigate = useNavigate();
-  if (codeOf(board.error) === "layers.not_found")
-    return (
-      <AppShellMain>
-        <AppShellHeader size="lg">{menu}</AppShellHeader>
-        <EmptyState size="fill" icon={<SearchX />} title="This board does not exist" description="Maybe it was deleted, or it belongs to another workspace." action={<Button onClick={() => void navigate("/")}>All boards</Button>} />
-      </AppShellMain>
-    );
-  if (!board.data)
-    return (
-      <AppShellMain>
-        <AppShellHeader bordered size="lg">{menu}</AppShellHeader>
-        <AppShellContent>
-          <Loaded of={board}>{() => null}</Loaded>
-        </AppShellContent>
-      </AppShellMain>
-    );
-  return <Loaded of={board}>{(content) => <Open content={content} comments={comments.data ?? []} changes={changes.data} here={here} offline={offline} menu={menu} />}</Loaded>;
+  const gone = codeOf(board.error) === "layers.not_found";
+  useName(gone ? "Not found" : (board.data?.board.name ?? ""));
+  if (gone) return <EmptyState size="fill" icon={<SearchX />} title="This board does not exist" description="Maybe it was deleted, or it belongs to another workspace." action={<Button onClick={() => navigate("/")}>All boards</Button>} />;
+  return <Loaded of={board}>{(content) => <Open content={content} comments={comments.data ?? []} changes={changes.data} here={here} offline={offline} />}</Loaded>;
 }
 
-function Open({ content: saved, comments, changes, here, offline, menu }: { content: BoardContent; comments: CommentInfo[]; changes: ChangeInfo[] | undefined; here: string[]; offline: boolean; menu: ReactNode }) {
+function Open({ content: saved, comments, changes, here, offline }: { content: BoardContent; comments: CommentInfo[]; changes: ChangeInfo[] | undefined; here: string[]; offline: boolean }) {
   const { board, themes } = saved;
   // Where they were moved to, until the server has it. An older place that is read meanwhile must not win.
   const [places, setPlaces] = useState<Record<string, { x: number; y: number }>>({});
@@ -136,40 +124,39 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
 
   return (
     <>
-      <AppShellMain>
-        <AppShellHeader bordered size="lg" inset="compact">
-          {menu}
-          <Stack grow>
-            {/* A long name would squeeze what is before it to nothing. */}
-            <Breadcrumb items={[...(large && board.name.length <= 50 ? [{ label: "Layers", href: host.addressOf(""), onOpen: () => void navigate("/") }] : []), { label: board.name }]} />
-          </Stack>
-          {board.archived ? (
-            <Badge size="sm" tone="neutral">
-              Archive
-            </Badge>
-          ) : null}
+      <HeaderActions>
+        <Stack direction="row" gap="xs" align="center">
           {offline ? (
             <Badge size="sm" tone="warning" icon={<WifiOff />}>
               Offline
             </Badge>
           ) : null}
-          <Stack direction="row" gap="xs" align="center" role="group" aria-label="Also here">
-            {others.slice(0, 4).map((u) => (
-              <Avatar key={u} size="sm" name={nameOf(u)} title={nameOf(u)} />
-            ))}
-            {others.length > 4 ? <Text variant="caption">+{others.length - 4}</Text> : null}
-          </Stack>
-          <BoardMenu board={board} size={large ? "md" : "lg"} onGone={() => void navigate("/")} onExport={diagrams.length ? () => setExporting(true) : undefined} />
+          {board.archived ? (
+            <Badge size="sm" tone="neutral">
+              Archive
+            </Badge>
+          ) : null}
+          {large ? (
+            <Stack direction="row" gap="xs" align="center" role="group" aria-label="Also here">
+              {others.slice(0, 4).map((u) => (
+                <Avatar key={u} size="sm" name={nameOf(u)} title={nameOf(u)} />
+              ))}
+              {others.length > 4 ? <Text variant="caption">+{others.length - 4}</Text> : null}
+            </Stack>
+          ) : null}
+          <BoardMenu board={board} size={large ? "md" : "lg"} onGone={() => navigate("/")} onExport={diagrams.length ? () => setExporting(true) : undefined} />
           <IconButton label="Chat, comments and changes" size={large ? "md" : "lg"} active={panel} aria-pressed={panel} onClick={() => setPanel(!panel)}>
             <PanelRight />
           </IconButton>
-        </AppShellHeader>
+        </Stack>
+      </HeaderActions>
+      <Stack grow fill>
         {board.archived ? (
           <Alert layout="banner" tone="neutral">
             This board is in the archive, so nothing on it changes.
           </Alert>
         ) : null}
-        <Stack direction="row" grow fill as="main">
+        <Stack direction="row" grow fill>
           {diagrams.length ? (
             <Drawings
               ref={view}
@@ -197,10 +184,12 @@ function Open({ content: saved, comments, changes, here, offline, menu }: { cont
             )} />
           )}
         </Stack>
-      </AppShellMain>
+      </Stack>
+      <Aside>
       <Drawer variant="flush" mode={large ? "push" : "overlay"} mobileSheet={false} resizable size={400} resizeLabel="Width of the panel" title="Chat, comments and changes" open={panel} onOpenChange={setPanel}>
         <Beside tab={tab} onTab={setTab} onClose={large ? undefined : () => setPanel(false)} content={content} comments={comments} changes={changes} diagram={diagram} onGo={go} swap={swap} />
       </Drawer>
+      </Aside>
       <TextDrawer diagram={diagrams.find((d) => d.id === reading)} by={(d) => `${d.agent || nameOf(d.edited_by)}, ${shows.short(d.edited_at)}`} onClose={() => setReading(undefined)} />
       {exporting ? <ExportDialog name={board.name} diagrams={diagrams} first={diagram?.key} files={memberFiles(host, board.id, chosenTheme)} onClose={() => setExporting(false)} /> : null}
     </>

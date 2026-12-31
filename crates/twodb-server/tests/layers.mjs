@@ -162,7 +162,7 @@ await browser(async (b) => {
   await press("Take out of the archive", "[role=menuitem]");
   await ben.gone("This board is in the archive");
   await press("All boards", "aside button");
-  await at("/layers");
+  await at(`/w/${me.workspace}/layers`);
   await fill("Find a board", "cache");
   await has("Shop 2", "main a");
   await fill("Find a board", "nothing like this");
