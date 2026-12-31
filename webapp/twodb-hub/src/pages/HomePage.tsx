@@ -68,7 +68,7 @@ function AppCard({ label, about, icon, pages }: { label: string; about: string; 
       hatched
       href={href}
       onOpen={site ? undefined : () => void navigate(href)}
-      media={<Tile name={label} icon={icon} />}
+      media={<Tile name={label} icon={icon} size="sm" />}
       title={label}
       description={about}
       footer={<span role="presentation">{pages.length > 1 ? pages.map((p) => p.label).join(" · ") : first.site ? "Another website" : first.label}</span>}
