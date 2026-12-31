@@ -164,6 +164,8 @@ export interface ChatThreadProps {
   onDismissEphemeral?: (messageId: string) => void;
   /** The app persists the in-progress message, or counts SMS segments. */
   onDraftChange?: (text: string) => void;
+  /** An app-owned draft restored when this conversation is opened. */
+  initialDraft?: string;
   /** Only the composer, when the app supplies its own conversation history. */
   composerOnly?: boolean;
   /** Renders plugin-owned A2UI surfaces or custom widgets with their own data and actions. */
@@ -222,8 +224,8 @@ function ChatMessageDisclosure({ disclosure }: { disclosure: ChatDisclosure }) {
 }
 
 /** A single complete conversation: header, grouped messages, and composer. */
-export function ChatThread({ conversation: active, viewerId, onSend, onReaction, onMessageAction, onCall, onBack, onShowInbox, onShowDetails, showDetailsButton = true, composerOnly = false, onDraftChange, footer, sendActions, commands = [], onCommand, onDismissEphemeral, renderWidget, className , controls: { calls = true, menu = true, attachments: files = true, reactions = true } = {}, actions, variant = "card"}: ChatThreadProps) {
-  const [draft, setDraft] = React.useState("");
+export function ChatThread({ conversation: active, viewerId, onSend, onReaction, onMessageAction, onCall, onBack, onShowInbox, onShowDetails, showDetailsButton = true, composerOnly = false, onDraftChange, initialDraft = "", footer, sendActions, commands = [], onCommand, onDismissEphemeral, renderWidget, className , controls: { calls = true, menu = true, attachments: files = true, reactions = true } = {}, actions, variant = "card"}: ChatThreadProps) {
+  const [draft, setDraft] = React.useState(initialDraft);
   const [attachments, setAttachments] = React.useState<File[]>([]);
   const [replyTo, setReplyTo] = React.useState<string>();
   const [membersOpen, setMembersOpen] = React.useState(false);
@@ -243,7 +245,8 @@ export function ChatThread({ conversation: active, viewerId, onSend, onReaction,
   const lastId = React.useRef(active.id);
   if (lastId.current !== active.id) {
     lastId.current = active.id;
-    setDraft("");
+    setDraft(initialDraft);
+    onDraftChange?.(initialDraft);
     setAttachments([]);
     setReplyTo(undefined);
   }
@@ -253,6 +256,7 @@ export function ChatThread({ conversation: active, viewerId, onSend, onReaction,
     if (!draft.trim() && !attachments.length) return;
     onSend({ conversationId: active.id, text: draft.trim(), attachments, replyTo });
     setDraft("");
+    onDraftChange?.("");
     setAttachments([]);
     setReplyTo(undefined);
   };

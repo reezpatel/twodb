@@ -44,7 +44,7 @@ await browser(async (b) => {
   await press("Open Calendar");
   await at("/engage/calendar");
   await until("the menu", `${find} !!named("aside button", "Contacts")`);
-  same("no SMS yet", await run(`${find} !!named("aside button", "SMS")`), false);
+  same("no SMS yet", await run(`${find} !!named("aside button", "Messages")`), false);
   await open("/engage/sms");
   await at("/engage/mail/inbox");
 
@@ -219,14 +219,14 @@ await browser(async (b) => {
   // A phone: its messages appear by themselves, and it sends what is written here.
   const { cookies } = await cdp("Network.getCookies", { urls: [URL_START] });
   await fetch(process.env.CONTROL + "phone", { method: "POST", body: JSON.stringify({ ...(await call("")), cookie: cookies.find((c) => c.name.includes("twodb-hub")).value }) });
-  for (let i = 0; i < 100 && !(await run(`${find} [...document.querySelectorAll("aside button")].some((x) => x.textContent.startsWith("SMS"))`)); i++) await wait(200);
-  await run(`[...document.querySelectorAll("aside button")].find((x) => x.textContent.startsWith("SMS")).click()`);
+  for (let i = 0; i < 100 && !(await run(`${find} [...document.querySelectorAll("aside button")].some((x) => x.textContent.startsWith("Messages"))`)); i++) await wait(200);
+  await run(`[...document.querySelectorAll("aside button")].find((x) => x.textContent.startsWith("Messages")).click()`);
   await at("/engage/sms");
   await listed("Are you coming?");
   await until("the name of the contact", `!!${row("Bruno Silva")}`);
   await pick("Are you coming?");
-  await until("the field", `!!document.querySelector("textarea[aria-label=Message]")`);
-  await run(`document.querySelector("textarea[aria-label=Message]").focus()`);
+  await until("the field", `!!document.querySelector("textarea[aria-label=\"Message SMS\"]")`);
+  await run(`document.querySelector("textarea[aria-label=\"Message SMS\"]").focus()`);
   await cdp("Input.insertText", { text: "Yes, at 5" });
   await keys("Enter");
   await see("Waits for the phone");
@@ -239,6 +239,6 @@ await browser(async (b) => {
   await until("the button", `${find} !!named("button", "Copy 482913")`);
   await gone("Are you coming?");
   await open("/engage/search?q=coming");
-  await press("SMS", "main button");
+  await press("Messages", "main button");
   await listed("Are you coming?");
 });

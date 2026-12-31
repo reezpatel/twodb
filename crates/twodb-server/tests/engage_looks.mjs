@@ -100,7 +100,7 @@ await browser(
       await open("/engage/mail/inbox?write=");
       await wait(300);
       if (w < 500) {
-        await press("Menu");
+        await press("Show menu");
         await wait(400);
         await picture(`${kind}-${w}-menu`);
       }
@@ -141,10 +141,10 @@ await browser(
       await until("a line", `!!document.querySelector("[data-slot=inbox-row]")`);
       await control("fail-all");
       const menu = async (text) => {
-        if (w < 500) await press("Menu");
+        if (w < 500) await press("Show menu");
         await press(text, "aside button");
       };
-      for (const text of ["Calendar", "Contacts", "SMS", "Settings"]) {
+      for (const text of ["Calendar", "Contacts", "Messages", "Settings"]) {
         await menu(text);
         if (text === "Settings") await menu("Rules");
         await see("The server has a problem right now.");
@@ -163,12 +163,12 @@ await browser(
     // Loading: the server does not answer. The menu stays, and the page says it.
     for (const w of [1440, 390]) {
       await size(w);
-      for (const [text, more] of [["Calendar"], ["Contacts"], ["SMS"], ["Settings", "Rules"], ["Mail", "Starred"]]) {
+      for (const [text, more] of [["Calendar"], ["Contacts"], ["Messages"], ["Settings", "Rules"], ["Mail", "Starred"]]) {
         await open(text === "Mail" ? "/engage/calendar" : "/engage/mail/inbox");
         await until("the screen", there);
         await run(`window.fetch = () => new Promise(() => {})`);
         for (const name of [text, more].filter(Boolean)) {
-          if (w < 500) await press("Menu");
+          if (w < 500) await press("Show menu");
           await press(name, "aside button");
         }
         await until("it saying so", `document.querySelector("main").innerText.includes("Loading…")`);

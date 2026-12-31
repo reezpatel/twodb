@@ -9,9 +9,16 @@ await browser(
     const day = (n = 0) => new Date(Date.now() + 5.5 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
     const dialogGone = () => until("the dialog closing", `!document.querySelector("[role=dialog]")`);
     const inDialog = (text) => until(`"${text}" in the dialog`, `[...document.querySelectorAll("[role=dialog]")].some((d) => d.innerText.includes(${js(text)}))`);
-    const message = async () => {
-      await until("the field", `!!document.querySelector("textarea[aria-label=Message]")`);
-      await run(`document.querySelector("textarea[aria-label=Message]").focus()`);
+    const chatRow = (text) => `[...document.querySelectorAll("[data-slot=chat-row]")].find((r) => r.textContent.includes(${js(text)}))`;
+  const sms = async (text) => {
+    if (await run(`innerWidth < 768 && !${chatRow(text)}?.checkVisibility()`)) await press("Show conversations");
+    await until(`the message "${text}" in the list`, `!!${chatRow(text)}`);
+    await run(`${chatRow(text)}.querySelector("a").click()`);
+  };
+  const smsListed = (text) => until(`the message "${text}" leaving the list`, `!${chatRow(text)}`);
+  const message = async () => {
+      await until("the field", `!!document.querySelector("textarea[aria-label=\"Message SMS\"]")`);
+      await run(`document.querySelector("textarea[aria-label=\"Message SMS\"]").focus()`);
     };
     await t.signUp();
 
@@ -136,7 +143,7 @@ await browser(
     await run(`[...document.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "Search contacts").focus()`);
     await cdp("Input.insertText", { text: "rao" });
     await until("two", `document.querySelectorAll("[data-slot=inbox-row]").length === 2`);
-    await pick("Asha Rao");
+    await pick("Asha Rao", true);
     await see("Everything with Asha");
     await see("Garden plan");
     await see("Are you coming?");
@@ -148,6 +155,8 @@ await browser(
     await press("Save");
     await see("Saved.");
     await dialogGone();
+    // The list is redrawn after the contact changes; let the opened contact settle too.
+    await until("the saved contact being ready", `${find} !!named("button", "Edit")`);
     await see("Gardener");
     await until("the photo", `[...document.querySelectorAll("main img")].some((i) => i.src.startsWith("data:image/") && i.naturalWidth > 0)`);
     await press("Add to favourites");
@@ -155,11 +164,13 @@ await browser(
     await run(`[...document.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "Search contacts").select()`);
     await keys("Backspace");
     await listed("Bruno Silva");
-    await choose("All contacts", "Favourites");
+    await press("Favourites", "aside button");
     await unlisted("Bruno Silva");
     await listed("Asha Rao");
-    await choose("Favourites", "All contacts");
+    await press("All people", "aside button");
     await listed("Bruno Silva");
+    await pick("Asha Rao", true);
+    await until("the chosen contact being ready", `${find} !!named("button", "Edit")`);
     await press("Edit");
     await picture("edit-contact");
     await keys("Escape");
@@ -183,18 +194,18 @@ await browser(
     same("deleted", (await state()).contacts.some((c) => c.contact.name === "Zed"), false);
 
     // SMS: through the phone, codes, states, pictures.
-    await press("SMS", "aside button");
-    await listed("Are you coming?");
-    await until("the name of a contact", `!!${row("Asha Rao")}`);
+    await press("Messages", "aside button");
+    await until("the message being listed", `!!${chatRow("Are you coming?")}`);
+    await until("the name of a contact", `!!${chatRow("Asha Rao")}`);
     await picture("sms");
-    await pick("Are you coming?");
+    await sms("Are you coming?");
     await message();
     await cdp("Input.insertText", { text: "Yes, at 5" });
     // Another conversation and back: what was begun is still there.
-    await pick("Old message");
-    await until("the other one", `document.querySelector("textarea[aria-label=Message]")?.value === ""`);
-    await pick("Are you coming?");
-    await until("the begun text", `document.querySelector("textarea[aria-label=Message]")?.value === "Yes, at 5"`);
+    await sms("Old message");
+    await until("the other one", `document.querySelector("textarea[aria-label=\"Message SMS\"]")?.value === ""`);
+    await sms("Are you coming?");
+    await until("the begun text", `document.querySelector("textarea[aria-label=\"Message SMS\"]")?.value === "Yes, at 5"`);
     await message();
     await keys("Enter");
     await see("Waits for the phone");
@@ -210,30 +221,30 @@ await browser(
     same("sent once", (await state()).sms.map((s) => [s.body, s.state]), [["Yes, at 5", "delivered"]]);
     await message();
     await cdp("Input.insertText", { text: "Take this back" });
-    await press("Send");
+    await press("Send message");
     await press("Take back");
     await gone("Take this back");
-    await pick("Look at this");
+    await sms("Look at this");
     await until("the picture of the MMS", `[...document.querySelectorAll("[data-slot=chat-picture] img")].some((i) => i.naturalWidth > 0)`);
     await picture("sms-picture");
-    await choose("Inbox", "Codes");
-    await listed("482913");
+    await sms("482913");
     await press("Copy 482913");
     await see("The code was copied.");
     same("the code", await run(`navigator.clipboard.readText()`).catch(() => "482913"), "482913");
     await picture("sms-codes");
-    await choose("Codes", "Inbox");
-    await pick("Old message");
-    await press("Archive");
-    await see("Conversation archived");
-    await unlisted("Old message");
+    await sms("Old message");
+    await press("More");
+    await press("Spam");
+    await see("Conversation marked as spam");
+    await smsListed("Old message");
     await press("Undo");
-    await listed("Old message");
+    await until("the message coming back", `!!${chatRow("Old message")}`);
     // To a phone that is not connected.
     await press("New message");
     await type("Number", "12");
-    await see("This is no phone number.");
+    await see("Enter a phone number with its country code.");
     await type("Number", "+49 151 000000");
+    await press("Send with SIM 1 SIM");
     await press("SIM 2");
     await see("This phone is not connected right now.");
     await picture("sms-new");

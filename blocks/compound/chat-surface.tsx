@@ -64,6 +64,8 @@ export interface ChatSurfaceProps {
   composerOnly?: boolean;
   /** Persist or measure the composer draft. */
   onDraftChange?: (text: string) => void;
+  /** An app-owned draft restored when the composer is opened. */
+  initialDraft?: string;
   /** A split inbox and conversation; a small screen shows one, with the inbox in a drawer. */
   split?: boolean;
   /** A slot beside the inbox, such as the real message history and composer. */
@@ -75,7 +77,7 @@ export interface ChatSurfaceProps {
 }
 
 /** A complete chat workspace. Data and persistence stay in the calling app. */
-export function ChatSurface({ conversations, activeId, viewerId, onSelect, onSend, onReaction, onMessageAction, commands, onCommand, onDismissEphemeral, renderWidget, onCall, onBack, label = "Conversations", className, hideInbox = false, details = true, variant = "card", controls, footer, sendActions, actions, inboxActions, conversationPreview, onInboxEnd, inboxFooter, composerOnly = false, onDraftChange, inboxOnly = false, split = false, conversation, threadContent }: ChatSurfaceProps) {
+export function ChatSurface({ conversations, activeId, viewerId, onSelect, onSend, onReaction, onMessageAction, commands, onCommand, onDismissEphemeral, renderWidget, onCall, onBack, label = "Conversations", className, hideInbox = false, details = true, variant = "card", controls, footer, sendActions, actions, inboxActions, conversationPreview, onInboxEnd, inboxFooter, composerOnly = false, onDraftChange, initialDraft = "", inboxOnly = false, split = false, conversation, threadContent }: ChatSurfaceProps) {
   const active = conversations.find((conversation) => conversation.id === activeId) ?? conversations[0];
   const [query, setQuery] = React.useState("");
   const [inboxOpen, setInboxOpen] = React.useState(false);
@@ -130,7 +132,7 @@ export function ChatSurface({ conversations, activeId, viewerId, onSelect, onSen
     <section data-slot="chat-surface" data-split={split || undefined} aria-label={label} className={cn("flex h-full min-h-0 overflow-hidden bg-paper", variant === "card" && "min-h-[32rem] rounded-sm border border-outline", className)}>
       {!hideInbox ? <aside aria-label="Conversation list" className={cn("min-h-0 w-72 shrink-0 flex-col border-outline bg-elevation-2", inboxOnly ? "flex w-full" : split ? cn("flex w-full", active && "hidden md:flex md:w-72") : threadContent !== undefined ? cn("hidden border-r md:flex md:w-72", !active && "flex w-full md:w-72") : "hidden border-r md:flex")}><div className="flex min-h-0 flex-1 flex-col"><div className="flex min-h-11 items-center justify-between gap-3 px-4 py-2"><h2 className="typ-heading-3">{label}</h2>{inboxActions ?? <IconButton label="Start a conversation" variant="outline"><Plus /></IconButton>}</div>{inbox}</div></aside> : null}
       {threadContent !== undefined ? <div className={cn("min-h-0 min-w-0 flex-1 flex-col", active ? "flex" : "hidden md:flex")}>{threadContent}</div> : split ? <div className={cn("min-h-0 min-w-0 flex-1", !active && "hidden md:flex")}>{active ? <ChatThread conversation={active} viewerId={viewerId} onSend={onSend} onReaction={onReaction} onMessageAction={onMessageAction} onBack={() => setInboxOpen(true)} showDetailsButton={false} controls={controls} actions={actions} composerOnly /> : null}{conversation}</div> : !inboxOnly && active ? <div className="flex min-w-0 flex-1">
-        <ChatThread conversation={active} viewerId={viewerId} onSend={onSend} onReaction={onReaction} onMessageAction={onMessageAction} commands={commands} onCommand={onCommand} onDismissEphemeral={onDismissEphemeral} renderWidget={renderWidget} onCall={onCall} onShowInbox={!hideInbox ? () => setInboxOpen(true) : undefined} onBack={onBack} showDetailsButton={details} composerOnly={composerOnly} onDraftChange={onDraftChange} controls={controls} footer={footer} sendActions={sendActions} actions={actions} variant="flush" />
+        <ChatThread conversation={active} viewerId={viewerId} onSend={onSend} onReaction={onReaction} onMessageAction={onMessageAction} commands={commands} onCommand={onCommand} onDismissEphemeral={onDismissEphemeral} renderWidget={renderWidget} onCall={onCall} onShowInbox={!hideInbox ? () => setInboxOpen(true) : undefined} onBack={onBack} showDetailsButton={details} composerOnly={composerOnly} onDraftChange={onDraftChange} initialDraft={initialDraft} controls={controls} footer={footer} sendActions={sendActions} actions={actions} variant="flush" />
 
         {details && active ? <aside aria-label="Conversation details" className="hidden w-64 shrink-0 overflow-y-auto border-l border-outline bg-elevation-2 p-4 xl:block">{members}</aside> : null}
       </div> : null}
