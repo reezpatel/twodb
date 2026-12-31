@@ -2,15 +2,18 @@ import { Avatar, Dialog, DialogContent, SidebarHeader, SidebarItemList, Stack, T
 import { Boxes, Building2, KeyRound, Plug, ScrollText, Settings, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { useAccount } from "./data.ts";
+import { useAccount, useHereId } from "./data.ts";
 
-/** A large dialog with a sidenav at the left and a page at the right. On a phone the sidenav is above the page. */
-export function AppDialog({ label, title, logo, nav, children }: { label: string; title: string; logo: ReactNode; nav: ReactNode; children: ReactNode }) {
+/**
+ * A large dialog with a sidenav at the left and a page at the right. On a phone the sidenav is above the page.
+ * Closing it opens the page of `workspace`, where the apps are. Not "/": that opens the Workspaces dialog.
+ */
+export function AppDialog({ label, title, logo, nav, workspace, children }: { label: string; title: string; logo: ReactNode; nav: ReactNode; workspace?: string; children: ReactNode }) {
   const large = useLargeViewport();
   const navigate = useNavigate();
   const { user } = useAccount();
   return (
-    <Dialog open onOpenChange={(next) => { if (!next) navigate("/"); }}>
+    <Dialog open onOpenChange={(next) => { if (!next) navigate(workspace ? `/w/${workspace}` : "/workspaces"); }}>
       <DialogContent size="app" aria-describedby={undefined}>
         {/* The dialog content is a flex box; this row must take all of its width, or it shrinks to what the sidenav needs. */}
         <Stack direction={large ? "row" : "col"} fill grow className="w-full">
@@ -82,11 +85,13 @@ export function settingsTabOf(page: string | undefined, superAdmin: boolean): Se
 export function WorkspacesDialog({ tab, children }: { tab: WorkspaceTab; children: ReactNode }) {
   const account = useAccount();
   const navigate = useNavigate();
+  const here = useHereId(account);
   const w = account.workspaces.find((x) => x.id === tab.id);
   // Without a workspace there are no pages to show.
   const items: SidebarItem[] = w ? workspacePages.map((p) => ({ id: p.path, label: p.label, icon: p.icon, active: tab.page === p.path })) : [];
   return (
     <AppDialog
+      workspace={w?.id ?? here}
       label={w ? w.name : "Workspaces"}
       title={w?.name ?? "Workspaces"}
       logo={w ? <Avatar name={w.name} shape="square" size="sm" /> : <Building2 />}
@@ -100,13 +105,16 @@ export function WorkspacesDialog({ tab, children }: { tab: WorkspaceTab; childre
 /** The Settings dialog: the account, and the server for super admins. */
 export function SettingsDialog({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
   const navigate = useNavigate();
-  const { user } = useAccount();
+  const account = useAccount();
+  const { user } = account;
+  const here = useHereId(account);
   const items: SidebarItem[] = [
     { id: "account", label: "Account", icon: <User />, active: tab.kind === "account" },
     ...(user.super_admin ? serverPages.map((s) => ({ id: s.page, label: s.label, icon: s.icon, active: tab.kind === "server" && tab.page === s.page })) : []),
   ];
   return (
     <AppDialog
+      workspace={here}
       label="Settings"
       title="Settings"
       logo={<Settings />}
