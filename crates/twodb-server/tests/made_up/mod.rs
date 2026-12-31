@@ -569,6 +569,11 @@ fn people(r: &mut Registrar<Engage>) {
 
 fn sms(r: &mut Registrar<Engage>) {
     r.method(async |cx: Cx<Engage>, q: GetSms| open(&cx)?.sms.iter().find(|s| s.id == q.id).cloned().ok_or_else(missing));
+    r.method(async |cx: Cx<Engage>, q: GetSmsThread| {
+        let w = open(&cx)?;
+        let thread = w.sms_threads.iter().find(|t| t.id == q.id).cloned().ok_or_else(missing)?;
+        Ok(SmsThreadDetails { thread, labels: vec![] })
+    });
     r.method(async |cx: Cx<Engage>, q: ListSmsThreads| {
         let w = open(&cx)?;
         let mut all = w.sms_threads.clone();
