@@ -1,4 +1,4 @@
-import { Alert, Button, Field, Input, PageHeader, Stack, TerminalView, Text, type TerminalControl } from "@twodb/blocks";
+import { Alert, Button, Field, Input, Page, PageHeader, Stack, TerminalView, Text, type TerminalControl } from "@twodb/blocks";
 import { Square } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useParams } from "react-router";
@@ -12,7 +12,11 @@ export function JobPage() {
   const { me } = useHere();
   const { job = "" } = useParams();
   const first = useRead("dispatch.job.get", { id: job }, me.workspace);
-  return <Loaded of={first}>{(j) => <Job key={job} first={j} />}</Loaded>;
+  return (
+    <Page>
+      <Loaded of={first}>{(j) => <Job key={job} first={j} />}</Loaded>
+    </Page>
+  );
 }
 
 function Job({ first }: { first: JobInfo }) {
