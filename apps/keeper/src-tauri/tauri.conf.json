@@ -46,14 +46,7 @@
           "keeper"
         ]
       },
-      "mobile": [
-        {
-          "scheme": [
-            "keeper"
-          ],
-          "appLink": false
-        }
-      ]
+      "mobile": []
     }
   }
 }

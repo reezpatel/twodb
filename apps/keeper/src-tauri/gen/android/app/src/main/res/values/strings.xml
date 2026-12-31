@@ -2,4 +2,6 @@
     <string name="app_name">"Keeper"</string>
     <string name="main_activity_title">"Keeper"</string>
     <string name="quick_add">"Save a bookmark or pin"</string>
+    <string name="pin_screenshot">"Pin screenshot"</string>
+    <string name="share_target_label">"Save to Keeper"</string>
 </resources>

@@ -1,4 +1,6 @@
 use keeper_client::{Keeper, api::AttachPinFile, settings};
+#[cfg(target_os = "android")]
+mod native;
 use serde_json::Value;
 use std::sync::Arc;
 use twodb_app::{Kind, Pending, Plugin, client::Workspace, window::Window};
@@ -69,5 +71,5 @@ impl Plugin for Here {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    Window::new(KIND, &[]).run(tauri::generate_context!())
+    Window { kind: KIND, menu: &[], commands: None, #[cfg(target_os = "android")] android: Some(native::init) }.run(tauri::generate_context!())
 }

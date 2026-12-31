@@ -16,6 +16,12 @@ impl<R: Runtime> Phone<R> {
     fn ask<T: DeserializeOwned>(&self, what: &str, params: Value) -> Result<T> {
         self.kotlin.run_mobile_plugin(what, params).map_err(|e| Error { detail: Some(e.to_string()), ..Error::internal("the phone") })
     }
+    pub fn active_workspace(&self, id: &str) -> Result<()> {
+        self.ask::<Value>("activeWorkspace", json!({ "id": id })).map(drop)
+    }
+    pub fn forget_workspace(&self, id: &str) -> Result<()> {
+        self.ask::<Value>("forgetWorkspace", json!({ "id": id })).map(drop)
+    }
     pub fn name(&self) -> String {
         self.ask::<Value>("name", json!({})).ok().and_then(|v| v["name"].as_str().map(Into::into)).unwrap_or_else(|| "Android".into())
     }

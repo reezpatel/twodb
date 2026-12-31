@@ -251,12 +251,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "android_log-sys"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84521a3cf562bc62942e294181d9eef17eb38ceb8c68677bc49f144e4c3d4f8d"
-
-[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4258,9 +4252,6 @@ dependencies = [
 name = "keeper-client"
 version = "0.1.0"
 dependencies = [
- "android_log-sys",
- "base64 0.22.1",
- "jni",
  "keeper",
  "keeper-api",
  "keeper-core",
@@ -4269,7 +4260,6 @@ dependencies = [
  "rusty-s3",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "tempfile",
  "tokio",
  "twodb-app",
@@ -4277,7 +4267,6 @@ dependencies = [
  "twodb-contract",
  "twodb-identity",
  "twodb-kernel",
- "twodb-order",
  "twodb-sdk-test",
  "twodb-server",
 ]

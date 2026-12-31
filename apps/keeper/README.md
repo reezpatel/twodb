@@ -10,6 +10,22 @@ Keeper uses the **same production React UI as the web app** on Android. There is
 - `crates/twodb-app` supplies workspace sign-in, Keystore secrets, sync status, file access and system integration.
 - Pin attachments are saved atomically with their encrypted bytes. Uploads continue in the background and are reported by the existing synchronization state, not as immediate remote success.
 
+## Android Share and screenshots
+
+Keeper is an Android Share target for links, text and up to 20 files (25 MiB each). Multiple files
+become one pin with multiple encrypted attachments. Shares use the currently selected workspace
+and its default/first active board; a private `Private` board is created on first use. The native
+client acknowledges the share only after the pin and bytes are durable offline.
+
+“Pin screenshot” is available from the launcher shortcut, `keeper://capture`, and **Workspaces and
+sync**. It uses **MediaProjection directly**, with Android's consent UI and a short-lived
+`mediaProjection` foreground service on Android 14+. Exactly one PNG is saved as a pin attachment
+and the projection stops. There is **no Accessibility service**, periodic recording or silent
+capture. Denied consent and protected content produce an explicit failure, not a fake saved pin.
+
+The retired Flutter presentation, Flutter JSON/JNI service and portable non-syncing repository
+have been deleted. The private Android Tauri plugin is not exposed to website JavaScript.
+
 ## Verification
 
 ```sh
@@ -32,6 +48,8 @@ Release CI runs the same Tauri ARM64 build, verifies `lib/arm64-v8a/libkeeper_ap
 
 ## Verification boundary
 
-Verified locally: TypeScript, production Vite build, native attachment adapter test, 28 Keeper UI tests, Chromium/axe on 12 routes at desktop and phone widths, real ARM64/x86_64 Rust libraries, and a cold launch on an Android x86_64 emulator showing the shared Keeper sign-in screen without runtime errors.
+Verified locally: TypeScript, production Vite build, two native host tests (including consent routing), 28 Keeper UI tests, Chromium/axe on 12 routes at desktop and phone widths, Android Kotlin/unit tests, seven native client tests with real RustFS upload/download, and ARM64/x86_64 debug APKs containing the real native library and no Flutter artifacts.
 
-Physical Android behavior, a signed release APK, complete workspace sign-in, offline process-death/restart, attachment opening in other apps, and real-device accessibility remain acceptance checks. No Mac app is claimed: the previous unverified Flutter Mac shell was retired with the divergent UI.
+On the x86_64 Android emulator, with **no Accessibility service enabled**, cold launch and cold Share do not crash. `keeper://capture` opens Android's **MediaProjection** consent UI, denial returns cleanly, and accepting **Entire screen** creates one PNG, stops the virtual display/foreground service and returns to Keeper without a crash. The signed-out path refuses to create a pin. Rust integration tests separately prove encrypted share/capture bytes survive restart and synchronize to a second device.
+
+Still requiring acceptance: signed-in capture/share on a physical ARM64 phone, process death during the handoff, offline/restart behavior in the actual app, attachment opening, rotation and secure-content behavior, accessibility/TalkBack, and a signed release APK. No Mac app is claimed: the previous unverified Flutter Mac shell was retired with the divergent UI.

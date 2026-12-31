@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, CopyField, Field, FormDialog, Row, Rows, Section, Select, Stack, Text } from "@twodb/blocks";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { codeOf, HostError, localZone, messageOf, shows } from "../lib/index.ts";
 import { ask, type Home, type Refused, type Sync } from "./bridge.ts";
 import { syncLine } from "./texts.ts";
 
 const nothing = () => {};
 /** Who is signed in where, with the ways to add a workspace and to leave one. */
-export function AccountDialog({ homes, home, sync, version, onWorkspace, onAdd, onClose }: { homes: Home[]; home: Home; sync?: Sync; version: string; onWorkspace: (id: string) => void; onAdd: () => void; onClose: () => void }) {
+export function AccountDialog({ homes, home, sync, version, onWorkspace, onAdd, onClose, tools }: { homes: Home[]; home: Home; sync?: Sync; version: string; onWorkspace: (id: string) => void; onAdd: () => void; onClose: () => void; tools?: ReactNode }) {
   const [leave, setLeave] = useState<Home>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -58,6 +58,7 @@ export function AccountDialog({ homes, home, sync, version, onWorkspace, onAdd, 
       >
         <Text>{sync ? syncLine(sync, shows(localZone()).full) : "…"}</Text>
       </Section>
+      {tools}
       <Text variant="caption">Version {version}</Text>
     </FormDialog>
   );
@@ -74,6 +75,10 @@ function SignOut({ home, onClose }: { home: Home; onClose: () => void }) {
       // First everything that can still be sent.
       if (!unsent) await ask("sync_now", { home: home.id }).catch(() => {});
       await ask("sign_out", { home: home.id, loseUnsent: unsent });
+      if (import.meta.env.TAURI_ENV_PLATFORM === "android") {
+        // A removed home must never remain the implicit destination of another app's share.
+        await ask("forget_workspace", { home: home.id });
+      }
       onClose();
     } catch (e) {
       if (codeOf(e) === "workspace.unsent") setUnsent(true);

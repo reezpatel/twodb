@@ -2,7 +2,7 @@ mod common;
 mod files;
 use common::*;
 use keeper_api::*;
-use serde_json::json;
+use keeper_client::{SharedFile, SharedPin};
 use twodb_contract::{ContractInfo, Id, Row, UserId};
 
 #[tokio::test]
@@ -282,56 +282,85 @@ async fn pin_attachments_move_with_the_pin_and_copy_independently() {
 }
 
 #[tokio::test]
-async fn encrypted_share_drafts_survive_restart_and_confirm_without_cross_workspace_flush() {
-    let running = start().await;
+async fn native_share_and_screenshot_commit_pin_and_encrypted_files_offline() {
+    let Some((_storage, running)) = files::storage().await else { return };
     let phone = Phone::new();
     let first = Device::on(&phone, &running, &running.asha).await;
-    let id = keeper_client::save_intake(
-        first.workspace(),
-        &json!({
-            "stableId": "share-1", "url": "https://example.com/private?token=redacted",
-            "title": "Private shared title", "note": "Keep the whole draft", "destination": "bookmark"
-        }),
-    )
-    .unwrap();
-    assert_eq!(id, "share-1");
-    keeper_client::save_intake(
-        first.workspace(),
-        &json!({
-            "stableId": "share-1", "url": "https://example.com/private?token=redacted",
-            "title": "Private shared title", "note": "Keep the whole draft", "destination": "bookmark"
-        }),
-    )
-    .unwrap();
-    refused(
-        keeper_client::save_intake(
-            first.workspace(),
-            &json!({
-                "stableId": "share-1", "url": "https://example.com/changed", "destination": "bookmark"
-            }),
-        ),
-        "keeper.id_conflict",
-    );
-    assert_eq!(keeper_client::intake_drafts(first.workspace()).unwrap().len(), 1);
-    let home = first.workspace().home().clone();
-    let folder = phone.folder.path().join(home.id.to_string()).join("files");
-    let payload = folder.join("keeper-intake-share-1-private");
-    let encrypted = std::fs::read(&payload).unwrap();
-    let text = String::from_utf8_lossy(&encrypted);
-    assert!(!text.contains("example.com") && !text.contains("Private shared title"));
+    let board = first.native_destination(None).await.unwrap();
+    assert_eq!(first.native_destination(None).await.unwrap(), board);
+    running.net.set(Mode::Off);
+    let share = SharedPin {
+        id: "android-share-1".into(),
+        title: "Screen capture".into(),
+        url: String::new(),
+        note: "Saved after Android's consent".into(),
+        board: Some(board.to_string()),
+        section: None,
+        files: vec![
+            SharedFile { name: "screenshot.png".into(), kind: "image/png".into(), bytes: b"png-encrypted-frame".to_vec() },
+            SharedFile { name: "page.txt".into(), kind: "text/plain".into(), bytes: b"shared text".to_vec() },
+        ],
+    };
+    let saved = first.save_shared_pin(share.clone()).unwrap();
+    assert_eq!(saved.attachments, 2);
+    assert_eq!(first.save_shared_pin(share.clone()).unwrap(), saved);
+    let pin = Id::derived("keeper.native_share", "android-share-1");
+    let files = first
+        .workspace()
+        .read(|rows| {
+            rows.all(PinAttachmentRow::query().filter(PinAttachmentRow::BOARD_ID.eq(board)).filter(PinAttachmentRow::PIN_ID.eq(pin)))
+        })
+        .unwrap();
+    assert_eq!(files.len(), 2);
+    for (file, expected) in files.iter().zip([b"png-encrypted-frame".as_slice(), b"shared text".as_slice()]) {
+        assert_eq!(first.read_pin_attachment(file.clone()).await.unwrap(), expected);
+    }
+    refused(first.save_shared_pin(SharedPin { title: "Changed".into(), ..share }), "keeper.id_conflict");
     drop(first);
-
     let reopened = phone.reopen().await;
-    let drafts = keeper_client::intake_drafts(reopened.workspace()).unwrap();
-    assert_eq!(drafts.len(), 1);
-    assert_eq!(drafts[0].title, "Private shared title");
-    assert_eq!(drafts[0].note, "Keep the whole draft");
-    assert_eq!(drafts[0].workspace, home.workspace);
-    assert_eq!(drafts[0].user, home.user);
-    keeper_client::confirm_intake(reopened.workspace(), Some("share-1")).unwrap();
-    assert!(keeper_client::intake_drafts(reopened.workspace()).unwrap().is_empty());
-    refused(keeper_client::confirm_intake(reopened.workspace(), Some("share-1")), "keeper.intake_missing");
-    drop(reopened);
+    let files = reopened
+        .workspace()
+        .read(|rows| {
+            rows.all(PinAttachmentRow::query().filter(PinAttachmentRow::BOARD_ID.eq(board)).filter(PinAttachmentRow::PIN_ID.eq(pin)))
+        })
+        .unwrap();
+    assert_eq!(reopened.read_pin_attachment(files[0].clone()).await.unwrap(), b"png-encrypted-frame");
+    running.net.set(Mode::Works);
+    reopened.sync().await;
+    assert!(reopened.t.sync_and_upload().await.unwrap());
+    let second = Device::new(&running, &running.asha).await;
+    assert_eq!(second.read_pin_attachment(files[0].clone()).await.unwrap(), b"png-encrypted-frame");
+}
+
+#[tokio::test]
+async fn native_share_rejects_bad_files_without_leaving_a_pin() {
+    let running = start().await;
+    let device = Device::new(&running, &running.asha).await;
+    let board = device.native_destination(None).await.unwrap();
+    let share = SharedPin {
+        id: "bad-share".into(),
+        title: "Bad".into(),
+        url: String::new(),
+        note: String::new(),
+        board: Some(board.to_string()),
+        section: None,
+        files: vec![SharedFile { name: "../bad".into(), kind: "*/*".into(), bytes: vec![] }],
+    };
+    refused(device.save_shared_pin(share.clone()), "keeper.limit");
+    let pin = Id::derived("keeper.native_share", "bad-share");
+    assert!(device.workspace().read(|rows| rows.get::<PinRow>(&(board, pin))).unwrap().is_none());
+    refused(
+        device.save_shared_pin(SharedPin {
+            files: vec![
+                SharedFile { name: "good.png".into(), kind: "image/png".into(), bytes: b"one".to_vec() },
+                SharedFile { name: String::new(), kind: "image/png".into(), bytes: b"two".to_vec() },
+            ],
+            ..share
+        }),
+        "keeper.invalid",
+    );
+    assert!(device.workspace().read(|rows| rows.get::<PinRow>(&(board, pin))).unwrap().is_none());
+    assert!(device.workspace().uploads().unwrap().is_empty());
 }
 
 #[derive(Clone)]

@@ -84,6 +84,14 @@ class Phone(private val activity: Activity) : Plugin(activity) {
     activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(address)))
     JSObject()
   }
+  @Command fun forgetWorkspace(invoke: Invoke) = answer(invoke) {
+    val id = invoke.parseArgs(WorkspaceArgs::class.java).id
+    val preferences = activity.getSharedPreferences("keeper-native", Context.MODE_PRIVATE)
+    if (preferences.getString("workspace", "") == id) {
+      check(preferences.edit().remove("workspace").commit()) { "The removed workspace could not be cleared." }
+    }
+    JSObject()
+  }
   @Command fun name(invoke: Invoke) = answer(invoke) {
     val own = Settings.Global.getString(activity.contentResolver, Settings.Global.DEVICE_NAME)
     JSObject().put("name", own?.takeIf { it.isNotBlank() } ?: Build.MODEL)

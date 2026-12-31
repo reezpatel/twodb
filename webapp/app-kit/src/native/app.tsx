@@ -43,6 +43,8 @@ export interface NativeApp<H> {
   /** An entry of the menu, or a link that another program has opened. The screens may not be there yet. */
   onMenu: (id: string) => void;
   onLink: (link: string) => void;
+  /** App-specific native controls, e.g. Keeper's consent-based Android screenshot. */
+  accountTools?: ReactNode;
   /** What a refused change was about, e.g. `The draft “Lunch”`. */
   describe?: (r: Refused) => string | undefined;
 }
@@ -90,6 +92,7 @@ function App<H>({ app }: { app: NativeApp<H> }) {
     setAccount(false);
     kept.set("workspace", id);
     setChosen(id);
+    if (import.meta.env.TAURI_ENV_PLATFORM === "android") void ask("remember_workspace", { home: id }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -128,6 +131,9 @@ function App<H>({ app }: { app: NativeApp<H> }) {
 
   const all = homes.data;
   const here = all?.find((h) => h.id === chosen) ?? all?.[0];
+  useEffect(() => {
+    if (here && import.meta.env.TAURI_ENV_PLATFORM === "android") void ask("remember_workspace", { home: here.id }).catch(() => {});
+  }, [here?.id]);
   const add = () => {
     setAccount(false);
     setFailed(undefined);
@@ -140,7 +146,7 @@ function App<H>({ app }: { app: NativeApp<H> }) {
   return (
     <>
       {page}
-      {all && here && account ? <Account homes={all} home={here} version={about.data?.version ?? ""} onWorkspace={choose} onAdd={add} onClose={() => setAccount(false)} /> : null}
+      {all && here && account ? <Account homes={all} home={here} version={about.data?.version ?? ""} onWorkspace={choose} onAdd={add} onClose={() => setAccount(false)} tools={app.accountTools} /> : null}
       {gone.length ? (
         <FormDialog open onOpenChange={() => setGone([])} title="A workspace is no longer on this device" submitLabel="" hideSubmit cancelLabel="Close" onSubmit={() => {}}>
           {gone.map((text) => (
@@ -153,7 +159,7 @@ function App<H>({ app }: { app: NativeApp<H> }) {
   );
 }
 
-function Account(p: { homes: Home[]; home: Home; version: string; onWorkspace: (id: string) => void; onAdd: () => void; onClose: () => void }) {
+function Account(p: { homes: Home[]; home: Home; version: string; onWorkspace: (id: string) => void; onAdd: () => void; onClose: () => void; tools?: ReactNode }) {
   return <AccountDialog {...p} sync={useSync(p.home.id)} />;
 }
 

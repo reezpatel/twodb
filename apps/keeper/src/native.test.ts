@@ -38,3 +38,19 @@ void test("native attachment rows are not acknowledged before bytes are durable"
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+void test("Android capture always asks MediaProjection before saving", async () => {
+  const base = fileURLToPath(new URL("../src-tauri/gen/android/app/src/main/", import.meta.url));
+  const [host, activity, manifest] = await Promise.all([
+    readFile(join(base, "java/io/twodb/keeper/NativeIntake.kt"), "utf8"),
+    readFile(join(base, "java/io/twodb/keeper/CaptureActivity.kt"), "utf8"),
+    readFile(join(base, "AndroidManifest.xml"), "utf8"),
+  ]);
+  const command = host.slice(host.indexOf("@Command fun capture"), host.indexOf("companion object"));
+  assert.match(command, /CaptureActivity::class\.java/);
+  assert.doesNotMatch(command, /nativeBegin|Incoming\.put|begin\(/);
+  assert.match(activity, /createScreenCaptureIntent\(\)/);
+  assert.match(activity, /resultCode != RESULT_OK[\s\S]{0,90}Screenshot permission was not granted/);
+  assert.match(activity, /NativeIntake\.begin\(/);
+  assert.doesNotMatch(manifest, /BIND_ACCESSIBILITY_SERVICE|android\.accessibilityservice|openAccessibility/);
+});

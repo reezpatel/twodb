@@ -4,7 +4,7 @@ mod desktop;
 
 pub use desktop::Entry;
 
-use crate::{App, Device, Event, Kind, System, app::lock, is_web_or_mail, secrets};
+use crate::{App, Device, Event, Kind, System, app::lock, client::HomeId, is_web_or_mail, secrets};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Context, Emitter, Manager, RunEvent, Url, WindowEvent, Wry, async_runtime::spawn};
 #[cfg(not(target_os = "android"))]
@@ -33,11 +33,13 @@ pub struct Window {
     pub menu: &'static [(&'static str, &'static [Entry])],
     /// Additional app-scoped IPC commands. Existing apps need no custom handler.
     pub commands: Option<fn() -> Box<dyn Fn(tauri::ipc::Invoke<Wry>) -> bool + Send + Sync>>,
+    #[cfg(target_os = "android")]
+    pub android: Option<fn() -> tauri::plugin::TauriPlugin<Wry>>,
 }
 
 impl Window {
     pub fn new(kind: Kind, menu: &'static [(&'static str, &'static [Entry])]) -> Self {
-        Self { kind, menu, commands: None }
+        Self { kind, menu, commands: None, #[cfg(target_os = "android")] android: None }
     }
 }
 
@@ -144,10 +146,40 @@ fn may_show(url: &Url, dev: Option<&Url>) -> bool {
 }
 
 impl Window {
+    /// Private Android host entry point. It uses the same App and encrypted workspace
+    /// lifecycle as the React screen; no second native repository is created.
+    #[cfg(target_os = "android")]
+    pub async fn native(handle: &AppHandle<Wry>) -> Result<App> {
+        handle.state::<Running>().app().await
+    }
+    #[cfg(target_os = "android")]
+    pub fn is_ready(handle: &AppHandle<Wry>) -> bool {
+        handle.try_state::<Running>().is_some()
+    }
+    #[cfg(target_os = "android")]
+    pub async fn remember_workspace(handle: &AppHandle<Wry>, home: &str) -> Result<()> {
+        if handle.state::<Running>().kind.plugin != "keeper" {
+            return Ok(());
+        }
+        let id: HomeId = home.parse().map_err(|_| Error::new("keeper.invalid", "The selected workspace id is invalid."))?;
+        if !handle.state::<Running>().app().await?.client().homes().iter().any(|h| h.id == id) {
+            return Err(Error::new("keeper.workspace_changed", "The selected workspace is not on this phone."));
+        }
+        handle.state::<Arc<phone::Phone<Wry>>>().active_workspace(home)
+    }
+    #[cfg(target_os = "android")]
+    pub fn forget_workspace(handle: &AppHandle<Wry>, home: &str) -> Result<()> {
+        if handle.state::<Running>().kind.plugin != "keeper" {
+            return Ok(());
+        }
+        handle.state::<Arc<phone::Phone<Wry>>>().forget_workspace(home)
+    }
     /// Runs the app until it is quit. `context` is `tauri::generate_context!()`; the window in its settings needs `"create": false`
     /// and the label `main`.
     pub fn run(self, context: Context<Wry>) {
-        let Window { kind, menu, commands } = self;
+        let Window { kind, menu, commands, .. } = self;
+        #[cfg(target_os = "android")]
+        let android = self.android;
         let mut builder = tauri::Builder::default();
         let common = commands::all();
         if let Some(commands) = commands {
@@ -174,6 +206,9 @@ impl Window {
         }
         #[cfg(target_os = "android")]
         {
+            if let Some(plugin) = android {
+                builder = builder.plugin(plugin());
+            }
             builder = builder.plugin(phone::init());
         }
         #[cfg(not(target_os = "android"))]
@@ -198,7 +233,15 @@ impl Window {
                 app.deep_link().on_open_url({
                     let handle = handle.clone();
                     move |e| {
-                        e.urls().iter().for_each(|u| handle.state::<Running>().link(u.as_str()));
+                        e.urls().iter().for_each(|u| {
+                            if cfg!(target_os = "android")
+                                && u.scheme() == kind.link.split("://").next().unwrap_or_default()
+                                && u.host_str() == Some("capture")
+                            {
+                                return;
+                            }
+                            handle.state::<Running>().link(u.as_str());
+                        });
                         #[cfg(not(target_os = "android"))]
                         desktop::show(&handle);
                     }

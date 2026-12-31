@@ -112,7 +112,7 @@ impl Plugin for Remote {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    Window { kind: KIND, menu: &[], commands: Some(window::commands) }.run(tauri::generate_context!())
+    Window { kind: KIND, menu: &[], commands: Some(window::commands), #[cfg(target_os = "android")] android: None }.run(tauri::generate_context!())
 }
 
 #[cfg(test)]

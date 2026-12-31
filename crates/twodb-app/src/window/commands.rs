@@ -1,5 +1,7 @@
 //! All that the page can ask for. Errors are `{ code, message, data }`.
 use super::Running;
+#[cfg(target_os = "android")]
+use super::Window;
 #[cfg(not(target_os = "android"))]
 use super::desktop;
 use crate::{HomeInfo, News, Sync, is_web_or_mail};
@@ -38,6 +40,10 @@ pub fn all() -> impl Fn(Invoke<Wry>) -> bool + Send + std::marker::Sync + 'stati
         write_file,
         open_page,
         take_news,
+        #[cfg(target_os = "android")]
+        remember_workspace,
+        #[cfg(target_os = "android")]
+        forget_workspace,
         #[cfg(not(target_os = "android"))]
         open_links_here,
         quit
@@ -50,6 +56,18 @@ struct About {
     /// Otherwise the system has no keychain, menu bar and so on; only for working on the app.
     mac: bool,
 }
+#[tauri::command]
+#[cfg(target_os = "android")]
+async fn remember_workspace(handle: AppHandle, home: String) -> Result<()> {
+    Window::remember_workspace(&handle, &home).await
+}
+
+#[tauri::command]
+#[cfg(target_os = "android")]
+async fn forget_workspace(handle: AppHandle, home: String) -> Result<()> {
+    Window::forget_workspace(&handle, &home)
+}
+
 #[tauri::command]
 fn about(app: AppHandle) -> About {
     About { version: app.package_info().version.to_string(), mac: cfg!(target_os = "macos") }
@@ -198,6 +216,8 @@ fn open_page(handle: AppHandle, app: State<'_, Running>, address: String) -> Res
     if !is_web_or_mail(&address) {
         return Err(Error::new("address.invalid", "Only web pages and mail addresses can be opened."));
     }
+    #[cfg(target_os = "android")]
+    let _ = app;
     #[cfg(target_os = "android")]
     return super::phone::Phone::<Wry>::open_page(&handle, &address);
     #[cfg(not(target_os = "android"))]
