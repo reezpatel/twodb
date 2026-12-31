@@ -7,7 +7,7 @@ import { HomePage, KeysPage, MembersPage, SettingsPage, SpacesPage } from "./Wor
 import { JobPage, MachinesPage, jobById } from "./Dispatch";
 import { SignIn } from "./SignIn";
 import { Shell, root, workspaceOf } from "./Shell";
-import { SettingsDialog, settingsTabOf, type SettingsTab } from "./Settings";
+import { HubDialog, dialogTabOf, type DialogTab } from "./Settings";
 import { Dialogs } from "./Dialogs";
 import { NotFound } from "./show";
 import { account, meOf } from "./mock";
@@ -39,8 +39,8 @@ function View({ path }: { path: string }) {
   const place = workspaceOf(page);
   // The open workspace: the one under the address, else the one chosen in the menu (`of`), else the one that opens first. `state=empty`: a user without one.
   const me = state === "empty" ? undefined : place?.me ?? meOf[chosen && account.workspaces.some((x) => x.id === chosen) ? chosen : account.workspaces.find((x) => x.is_default)!.id]!;
-  // Which page of the Settings dialog is open is state here, as it is in the ribbon of the hub: not the address. A screen of
-  // the docs may name it in the query once; closing the dialog shows what was under it, and the address does not change.
+  // Which page of which dialog is open (the workspace's, or Settings) is state here, as it is in the ribbon of the hub:
+  // not the address. A screen of the docs may name it in the query once; closing the dialog shows what was under it.
   // An old address of a page (`/hub/w/<id>/spaces`, `/hub/settings`) opens the dialog on it too, once: the hub has no page of its own but the Home and Machines.
   const oldQuery =
     inPage.startsWith("/workspaces") ? new URLSearchParams({ page: query.get("page") ?? "settings" })
@@ -48,16 +48,16 @@ function View({ path }: { path: string }) {
     : inPage.startsWith("/admin/") ? new URLSearchParams({ page: inPage.slice("/admin/".length), tab: "server" })
     : place && place.page !== "" && !place.page.startsWith("/dispatch") ? new URLSearchParams({ page: place.page.slice(1) })
     : null;
-  const asked = query.get("page") ? settingsTabOf(query) : oldQuery ? settingsTabOf(oldQuery) : null;
+  const asked = query.get("page") ? dialogTabOf(query) : oldQuery ? dialogTabOf(oldQuery) : null;
   const old = oldQuery !== null;
-  const [tab, setTab] = useState<SettingsTab | null>(asked);
+  const [tab, setTab] = useState<DialogTab | null>(asked);
   // Only when the address changes, as the docs open another screen; the menu of the user icon does it by state alone.
   useEffect(() => {
     setTab(asked);
   }, [search, inPage]);
-  const openSettings = (next: SettingsTab) => setTab(next);
+  const openSettings = (next: DialogTab) => setTab(next);
   // A page that cannot be shown now, such as a workspace's without one, is the account.
-  const shown: SettingsTab | null = tab ? (tab.kind !== "workspace" || me ? tab : { kind: "account" }) : null;
+  const shown: DialogTab | null = tab ? (tab.kind !== "workspace" || me ? tab : { kind: "account" }) : null;
 
   const inner =
     !me ? <NoWorkspace openDialog={(d) => openDialog(d)} />
@@ -81,7 +81,7 @@ function View({ path }: { path: string }) {
     <Shell path={page} workspace={me ? { id: me.workspace, name: me.workspace_name } : undefined} openSettings={openSettings}>
       {/* The dialog is over the Home, which stays under it. */}
       <div key={page} className="contents">{inner}</div>
-      {shown ? <SettingsDialog tab={shown} workspace={me ? { id: me.workspace, name: me.workspace_name } : undefined} onPage={setTab} onClose={() => setTab(null)}>{settingsPage}</SettingsDialog> : null}
+      {shown ? <HubDialog tab={shown} workspace={me ? { id: me.workspace, name: me.workspace_name } : undefined} onPage={setTab} onClose={() => setTab(null)}>{settingsPage}</HubDialog> : null}
       <Dialogs dialog={dialog} me={me?.workspace} about={about} close={close} />
     </Shell>
   );
@@ -112,7 +112,7 @@ export const hub: Particle = {
       ["?state=empty", "No workspace yet"],
     ]),
     // The Settings dialog is state, not an address: its page is named in the query only so that a screen can open it.
-    ...group("Settings · the workspace", [
+    ...group("Workspace dialog", [
       ["?page=settings", "Workspace settings"],
       ["?page=settings&dialog=new-workspace", "New workspace"],
       ["?page=settings&dialog=rename-workspace", "Rename workspace"],
@@ -145,7 +145,7 @@ export const hub: Particle = {
       [w("w-personal", "/dispatch/jobs/j-running?dialog=stop-job"), "Stop a job"],
       [w("w-personal", "/dispatch/jobs/gone"), "Job does not exist"],
     ]),
-    ...group("Settings · account", [
+    ...group("Settings dialog", [
       ["?page=account", "Account"],
       ["?page=account&dialog=rename", "Rename"],
       ["?page=account&dialog=codes", "New recovery codes"],
@@ -154,8 +154,6 @@ export const hub: Particle = {
       ["?page=account&dialog=sign-out-device", "Sign out a device"],
       ["?page=account&dialog=sign-out-everywhere", "Sign out everywhere"],
       ["?page=account&state=problem", "A provider did not work"],
-    ]),
-    ...group("Settings · server", [
       ["?tab=server&page=users", "Users"],
       ["?tab=server&page=users&dialog=make-admin&about=u-mira", "Make a super admin"],
       ["?tab=server&page=users&dialog=disable-user&about=u-old", "Disable a user"],

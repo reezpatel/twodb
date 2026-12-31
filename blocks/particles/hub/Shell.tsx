@@ -1,11 +1,11 @@
-import { Building2, House, LogOut, Shield, UserRound } from "lucide-react";
+import { Building2, House, LogOut, Settings } from "lucide-react";
 import type { ReactNode } from "react";
-import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, Page, RibbonButton, RibbonShell, Stack, Text } from "../../src";
+import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, Page, RibbonButton, RibbonShell, Stack, Text } from "../../src";
 import { open } from "../particle";
 import { Toasts } from "../parts/toasts";
 import { account, enabledPlugins, meOf, type Me } from "./mock";
 import { appIcons } from "./show";
-import { serverPages, type SettingsTab } from "./Settings";
+import type { DialogTab } from "./Settings";
 
 /** A smaller icon with a thinner stroke, for entries that lead somewhere rather than act: lighter than the ones beside them. */
 function Light({ children }: { children: ReactNode }) {
@@ -35,15 +35,15 @@ export function workspaceOf(path: string): { me: Me; page: string } | null {
 
 /**
  * Everything around the pages of the hub: the ribbon with the icons of all apps, and the page beside it. There is no
- * menu of the hub's own: the rest is in the menu of the user icon, which opens the Settings dialog (in `View`).
+ * menu of the hub's own: the rest is in the menu of the user icon, which opens the Workspace dialog or Settings (in `View`).
  * Both are Blocks shells; the hub adds nothing of its own. Apps that are open in the hub are not part of this particle.
  */
 export function Shell({ path, workspace, openSettings, children }: {
   path: string;
   /** The open workspace, if any; its cards follow it when another one is chosen in the menu. */
   workspace?: { id: string; name: string };
-  /** Opens the Settings dialog on a page: state, not the address. */
-  openSettings: (tab: SettingsTab) => void;
+  /** Opens the Workspace dialog or Settings on a page: state, not the address. */
+  openSettings: (tab: DialogTab) => void;
   children: ReactNode;
 }) {
   const { user, workspaces } = account;
@@ -100,30 +100,13 @@ export function Shell({ path, workspace, openSettings, children }: {
                 Workspace settings
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              {/* The account and, for super admins, the server: one dialog, so one entry. */}
               <DropdownMenuItem onSelect={() => openSettings({ kind: "account" })}>
                 <Light>
-                  <UserRound />
+                  <Settings />
                 </Light>
-                Personal settings
+                Settings
               </DropdownMenuItem>
-              {user.super_admin ? (
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <Light>
-                      <Shield />
-                    </Light>
-                    Server settings
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {serverPages.map((p) => (
-                      <DropdownMenuItem key={p.page} onSelect={() => openSettings({ kind: "server", page: p.page })}>
-                        {p.icon}
-                        {p.label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => open(inRoot("/sign-in"))}>
                 <LogOut /> Sign out

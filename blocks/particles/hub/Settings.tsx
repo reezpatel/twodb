@@ -1,10 +1,10 @@
 import { Boxes, Building2, KeyRound, Plug, ScrollText, Settings, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { Dialog, DialogContent, SidebarHeader, SidebarSection, Stack, Text, useLargeViewport } from "../../src";
+import { Avatar, Dialog, DialogContent, SidebarHeader, SidebarSection, Stack, Text, useLargeViewport } from "../../src";
 import { account } from "./mock";
 
-/** A page of the Settings dialog: one of the open workspace's, the account, or one of the server's (super admins). */
-export type SettingsTab =
+/** A page of one of the two dialogs: one of the open workspace's (the Workspace dialog), the account, or one of the server's (Settings). */
+export type DialogTab =
   | { kind: "workspace"; page: "spaces" | "members" | "keys" | "settings" }
   | { kind: "account" }
   | { kind: "server"; page: "users" | "workspaces" | "plugins" | "log" };
@@ -17,11 +17,14 @@ export const serverPages = [
   { page: "log", label: "Log", icon: <ScrollText /> },
 ] as const;
 
-export const labelOf = (tab: SettingsTab) =>
+/** The name of the dialog a page is in. */
+export const dialogOf = (tab: DialogTab): "Workspace" | "Settings" => (tab.kind === "workspace" ? "Workspace" : "Settings");
+
+export const labelOf = (tab: DialogTab) =>
   tab.kind === "account" ? "Account" : tab.kind === "server" ? serverPages.find((p) => p.page === tab.page)!.label : tab.page === "settings" ? "Workspace settings" : tab.page === "keys" ? "API keys" : tab.page[0]!.toUpperCase() + tab.page.slice(1);
 
 /** What the query says to show: `page` names a page; the server's need `tab=server`. Unknown or forbidden ones are the account. */
-export function settingsTabOf(query: URLSearchParams): SettingsTab {
+export function dialogTabOf(query: URLSearchParams): DialogTab {
   const page = query.get("page");
   if (page === "spaces" || page === "members" || page === "keys" || page === "settings") return { kind: "workspace", page };
   if (query.get("tab") === "server" && account.user.super_admin && (page === "users" || page === "workspaces" || page === "plugins" || page === "log")) return { kind: "server", page };
@@ -30,9 +33,9 @@ export function settingsTabOf(query: URLSearchParams): SettingsTab {
 
 /**
  * The address of a screen of the docs: the Home, with the page of the dialog in its query so that it opens once. In the
- * hub the dialog is not an address at all; the docs need one per screen.
+ * hub the dialogs are not an address at all; the docs need one per screen.
  */
-export function settingsPath(tab: SettingsTab, of?: string) {
+export function settingsPath(tab: DialogTab, of?: string) {
   const q = new URLSearchParams();
   if (of) q.set("of", of);
   if (tab.kind === "server") q.set("tab", "server");
@@ -71,35 +74,36 @@ export function AppDialog({ label, title, logo, nav, children, onClose }: { labe
   );
 }
 
-const keyOf = (tab: SettingsTab) => (tab.kind === "account" ? "account" : `${tab.kind}/${tab.page}`);
+const tabOf = (id: string): DialogTab => (id === "account" ? { kind: "account" } : ({ kind: id.split("/")[0], page: id.split("/")[1] } as DialogTab));
 
-/** The Settings dialog, as the hub has it: the pages of the open workspace, the account, and the server for super admins, in groups. */
-export function SettingsDialog({ tab, workspace, onPage, onClose, children }: {
-  tab: SettingsTab;
+/** Either dialog, on a page. The page decides which: the workspace's are in the Workspace dialog, the rest in Settings. */
+export function HubDialog({ tab, workspace, onPage, onClose, children }: {
+  tab: DialogTab;
   workspace?: { id: string; name: string };
   /** Another page of the dialog: state, not the address. */
-  onPage: (tab: SettingsTab) => void;
+  onPage: (tab: DialogTab) => void;
   onClose: () => void;
   children: ReactNode;
 }) {
-  const at = keyOf(tab);
+  const at = tab.kind === "account" ? "account" : `${tab.kind}/${tab.page}`;
   const go = (id: string) => onPage(tabOf(id));
+  if (tab.kind === "workspace") {
+    const items = [
+      { id: "workspace/spaces", label: "Spaces", icon: <Boxes />, active: at === "workspace/spaces" },
+      { id: "workspace/members", label: "Members", icon: <Users />, active: at === "workspace/members" },
+      { id: "workspace/keys", label: "API keys", icon: <KeyRound />, active: at === "workspace/keys" },
+      { id: "workspace/settings", label: "Workspace settings", icon: <Settings />, active: at === "workspace/settings" },
+    ];
+    return (
+      <AppDialog label={workspace?.name ?? "Workspace"} title={workspace?.name ?? "Workspace"} logo={workspace ? <Avatar name={workspace.name} shape="square" size="sm" /> : <Building2 />} onClose={onClose} nav={<SidebarSection id="workspace" items={items} onSelectItem={(item) => go(item.id)} />}>
+        {children}
+      </AppDialog>
+    );
+  }
+  // The server's pages are for super admins; the others get the account.
   const sections = [
-    ...(workspace
-      ? [{
-          id: "workspace", label: workspace.name,
-          items: [
-            { id: "workspace/spaces", label: "Spaces", icon: <Boxes />, active: at === "workspace/spaces" },
-            { id: "workspace/members", label: "Members", icon: <Users />, active: at === "workspace/members" },
-            { id: "workspace/keys", label: "API keys", icon: <KeyRound />, active: at === "workspace/keys" },
-            { id: "workspace/settings", label: "Workspace settings", icon: <Settings />, active: at === "workspace/settings" },
-          ],
-        }]
-      : []),
     { id: "you", label: "You", items: [{ id: "account", label: "Account", icon: <User />, active: at === "account" }] },
-    ...(account.user.super_admin
-      ? [{ id: "server", label: "Server", items: serverPages.map((s) => ({ id: `server/${s.page}`, label: s.label, icon: s.icon, active: at === `server/${s.page}` })) }]
-      : []),
+    ...(account.user.super_admin ? [{ id: "server", label: "Server", items: serverPages.map((s) => ({ id: `server/${s.page}`, label: s.label, icon: s.icon, active: at === `server/${s.page}` })) }] : []),
   ];
   return (
     <AppDialog label="Settings" title="Settings" logo={<Settings />} onClose={onClose} nav={sections.map((section) => <SidebarSection key={section.id} {...section} onSelectItem={(item) => go(item.id)} />)}>
@@ -107,12 +111,3 @@ export function SettingsDialog({ tab, workspace, onPage, onClose, children }: {
     </AppDialog>
   );
 }
-
-/** The tab of an item of the sidenav. The server's pages are for super admins; the others get the account. */
-function tabOf(id: string): SettingsTab {
-  if (id === "account") return { kind: "account" };
-  const [kind, page] = id.split("/") as ["workspace" | "server", string];
-  if (kind === "server" && !account.user.super_admin) return { kind: "account" };
-  return { kind, page } as SettingsTab;
-}
-
