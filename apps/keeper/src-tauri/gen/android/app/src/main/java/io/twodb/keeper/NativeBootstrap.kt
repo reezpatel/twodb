@@ -1,10 +1,10 @@
 package io.twodb.keeper
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import java.lang.ref.WeakReference
 
 /** Brings up Tauri for a cold Android intent without creating a second data repository. */
 object NativeBootstrap {
@@ -12,24 +12,41 @@ object NativeBootstrap {
   private val handler = Handler(Looper.getMainLooper())
   private var booting = false
   private var ready = false
+  private var timeout: Runnable? = null
+  private var bootstrap: WeakReference<MainActivity>? = null
   private val waiting = mutableListOf<() -> Unit>()
 
   fun start(activity: Activity, done: () -> Unit) {
+    if (ready || NativeIntake.isReady()) { done(); return }
     synchronized(waiting) {
-      if (ready || NativeIntake.isReady()) { done(); return }
       waiting += done
       if (booting) return
       booting = true
     }
+    // MainActivity must remain in the foreground. Tauri registers its native plugins from
+    // the activity lifecycle; moving the task back here can leave this Share waiting forever.
     activity.startActivity(Intent(activity, MainActivity::class.java)
       .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
       .putExtra(HEADLESS, true))
-    handler.postDelayed({ fail("Keeper is still opening. Please try again.") }, 15_000)
+    timeout = Runnable { fail("Keeper is taking longer to open. Please keep it open and try again.") }
+      .also { handler.postDelayed(it, 30_000) }
   }
 
   fun headless(intent: Intent?) = intent?.getBooleanExtra(HEADLESS, false) == true
 
+  /** The ordinary Keeper window can also be the foreground bootstrap for a cold Share. */
+  fun attach(activity: MainActivity, intent: Intent?) {
+    if (headless(intent)) bootstrap = WeakReference(activity)
+    else if (bootstrap?.get() === activity) bootstrap = null
+  }
+
+  fun detach(activity: MainActivity) {
+    if (bootstrap?.get() === activity) bootstrap = null
+  }
+
   fun ready() {
+    timeout?.let { handler.removeCallbacks(it) }
+    timeout = null
     val actions = synchronized(waiting) {
       ready = true
       booting = false
@@ -39,6 +56,8 @@ object NativeBootstrap {
   }
 
   fun fail(message: String) {
+    timeout?.let { handler.removeCallbacks(it) }
+    timeout = null
     val actions = synchronized(waiting) {
       booting = false
       waiting.toList().also { waiting.clear() }
@@ -47,5 +66,14 @@ object NativeBootstrap {
       NativeIntake.context(), message, android.widget.Toast.LENGTH_LONG
     ).show()
     actions.forEach { it() }
+  }
+
+  /** Only a successful background-origin Share returns to the sending app. Errors stay visible. */
+  fun complete(ok: Boolean) {
+    val activity = bootstrap?.get()
+    bootstrap = null
+    if (ok && activity != null && !activity.isFinishing && !activity.isDestroyed) {
+      activity.moveTaskToBack(true)
+    }
   }
 }

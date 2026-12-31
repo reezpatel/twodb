@@ -197,6 +197,7 @@ class NativeIntake(private val activity: Activity) : Plugin(activity) {
         val result = JSONObject(json)
         val ok = result.optBoolean("ok")
         val message = result.optString("message", "The share could not be saved.")
+        NativeBootstrap.complete(ok)
         current?.let { Incoming.discard(it) }
         current = null
         Toast.makeText(context ?: return@post, message, if (ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()

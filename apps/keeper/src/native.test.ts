@@ -54,3 +54,20 @@ void test("Android capture always asks MediaProjection before saving", async () 
   assert.match(activity, /NativeIntake\.begin\(/);
   assert.doesNotMatch(manifest, /BIND_ACCESSIBILITY_SERVICE|android\.accessibilityservice|openAccessibility/);
 });
+
+void test("cold Share keeps the native bootstrap in the foreground until it is ready", async () => {
+  const base = fileURLToPath(new URL("../src-tauri/gen/android/app/src/main/java/io/twodb/keeper/", import.meta.url));
+  const [main, bootstrap, share, intake] = await Promise.all(["MainActivity.kt", "NativeBootstrap.kt", "ShareActivity.kt", "NativeIntake.kt"].map(
+    (file) => readFile(join(base, file), "utf8"),
+  ));
+  // Hiding the activity during PluginManager.onCreate can prevent registration entirely.
+  // moveTaskToBack is permitted only after a successful save by NativeIntake.complete.
+  assert.doesNotMatch(main, /moveTaskToBack/);
+  assert.match(main, /NativeBootstrap\.attach\(this, intent\)[\s\S]{0,80}super\.onCreate/);
+  assert.match(bootstrap, /fun complete\(ok: Boolean\)/);
+  const completion = bootstrap.slice(bootstrap.indexOf("fun complete"));
+  assert.match(completion, /if \(ok && activity != null/);
+  assert.match(completion, /moveTaskToBack/);
+  assert.match(intake, /NativeBootstrap\.complete\(ok\)/);
+  assert.match(share, /val request = request \?: Incoming\.fromShare\(this, intent\)/);
+});
