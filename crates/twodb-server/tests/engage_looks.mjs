@@ -103,8 +103,8 @@ await browser(
         await press("Menu");
         await wait(400);
         await picture(`${kind}-${w}-menu`);
-        await press("Write");
-      } else await press("Write");
+      }
+      await write();
       await until("the editor", `!!document.querySelector("[data-slot=work-panel] [contenteditable=true]")`);
       await wait(300);
       await picture(`${kind}-${w}-write`);

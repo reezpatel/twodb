@@ -165,7 +165,7 @@ function SidePanel({
         aria-valuenow={width}
         tabIndex={shown ? 0 : -1}
         className={cn(
-          "absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:w-px after:bg-outline/60 after:transition-colors hover:after:w-0.5 hover:after:bg-ion-deep focus-visible:after:w-0.5 focus-visible:after:bg-ion-deep",
+          "absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none outline-none focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-[-2px] after:absolute after:inset-y-0 after:w-px after:bg-outline/60 after:transition-colors hover:after:w-0.5 hover:after:bg-ion-deep focus-visible:after:w-0.5 focus-visible:after:bg-ion-deep",
           side === "right" ? "left-0 after:left-1/2" : "right-0 after:right-1/2",
         )}
         onPointerDown={startResize}
