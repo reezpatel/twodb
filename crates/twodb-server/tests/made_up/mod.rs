@@ -578,7 +578,7 @@ fn sms(r: &mut Registrar<Engage>) {
         let (threads, next) = page(all, |t| t.id, q.after, q.count);
         let newest = |t: &SmsThreadRow| w.sms.iter().filter(|s| s.thread_id == t.id && s.code.is_some()).max_by_key(|s| s.at).cloned();
         let codes = if q.view == "codes" { threads.iter().filter_map(newest).collect() } else { vec![] };
-        Ok(SmsThreadPage { threads, codes, next })
+        Ok(SmsThreadPage { threads, labels: vec![], codes, next })
     });
     r.method(async |cx: Cx<Engage>, q: ListSms| {
         let mms = open(&cx)?.mms.take();
