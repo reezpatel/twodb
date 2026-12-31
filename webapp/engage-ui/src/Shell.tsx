@@ -65,6 +65,7 @@ function Start({ me, spaces, offline, ...frame }: Omit<EngageProps, "host">) {
   return <EngageBase base={frame.base}><EngageProvider me={me} spaces={spaces} start={start.data}><WriteProvider><Frame {...frame} offline={offline || codeOf(start.error) === "offline"} /></WriteProvider></EngageProvider></EngageBase>;
 }
 
+const VIEWS_WITH_DRAFTS: Record<string, string> = { ...VIEWS, drafts: "Drafts" };
 const viewIcons: Record<string, ReactNode> = { inbox: <Inbox />, starred: <Star />, snoozed: <Bell />, drafts: <FileText />, sent: <Send />, archive: <Archive />, all: <Mails />, spam: <OctagonAlert />, trash: <Trash2 /> };
 const settings = [
   { id: "/settings/accounts", label: "Accounts", icon: <UserRound /> },
@@ -131,14 +132,14 @@ function Frame({ above, links = [], notice, offline, dropToWrite }: Omit<EngageP
   const body = <SidebarShell
     sidebar={{
       title: "Engage", defaultWidth: 244,
-      actions: [{ label: "Accounts", asChild: true, icon: <AccountSwitcher account={currentAccount} onAccount={(account) => { const next = new URLSearchParams(query); if (account) next.set("account", account); else next.delete("account"); void navigate(`${pathname}${next.size ? `?${next}` : ""}`); }} /> }],
+      actions: [{ label: "Accounts", icon: <AccountSwitcher account={currentAccount} onAccount={(account) => { const next = new URLSearchParams(query); if (account) next.set("account", account); else next.delete("account"); go(`${localPath}${next.size ? `?${next}` : ""}`); }} /> }],
       toolbar: <Stack gap="sm">{above}<ButtonGroup aria-label="Engage area" width="full" size="sm">{areas.map((item) => <Button key={item.id} variant="secondary" label="hidden" active={item.active} aria-label={item.label} title={item.label} aria-pressed={item.active} onClick={() => to(item.id)}>{item.icon}<Text as="span" type="body">{item.label}</Text></Button>)}</ButtonGroup></Stack>,
       sections, activeId,
       footerItems: [{ id: "/search", label: "Search everything", icon: <Search />, active: area === "search", onSelect: () => to("/search") }, { id: "/settings", label: "Settings", icon: <Settings />, active: area === "settings", onSelect: () => to("/settings/accounts") }, ...links.map((l) => ({ ...l, active: false, onSelect: l.onSelect }))],
     }}
     contentScroll="hidden"
     way={[{ label: "Engage", href: pathOf("/mail/inbox") }, { label: area === "sms" ? "Messages" : area[0]!.toUpperCase() + area.slice(1) }]}
-    actions={<>{offline ? <Chip readOnly dot size="sm" tone="warning" icon={<CloudOff />}>Offline</Chip> : <Chip readOnly dot size="sm" tone="success" icon={<Check />}>Up to date</Chip>}{area === "search" ? null : <Button variant="control" size="compact" label="responsive" onClick={openSearch}><Search /><Text as="span" type="body">Search</Text></Button>}<IconButton label="Look for new mail" disabled={look.busy} aria-busy={look.busy} onClick={() => look.run()}><RefreshCw /></IconButton></>}
+    actions={<>{offline ? <Chip readOnly dot size="sm" tone="warning" icon={<CloudOff />}>Offline</Chip> : <Chip readOnly dot size="sm" tone="success" icon={<Check />}>Up to date</Chip>}{area === "search" ? null : <Button variant="control" size="compact" label="responsive" aria-label="Search" onClick={openSearch}><Search /><Text as="span" type="body">Search</Text></Button>}<IconButton label="Look for new mail" disabled={look.busy} aria-busy={look.busy} onClick={() => look.run()}><RefreshCw /></IconButton></>}
   >
     {notice}<Reminders />{start.accounts.length === 0 && (area === "mail" || area === "search") ? <NoAccounts /> : <Pages />}
   </SidebarShell>;
@@ -149,9 +150,9 @@ function AccountSwitcher({ account, onAccount }: { account: string; onAccount: (
   const { start } = useEngage();
   const [open, setOpen] = useState(false);
   const current = start.accounts.find((a) => a.id === account);
-  const choose = (id: string) => { onAccount(id); setOpen(false); };
+  const choose = (id: string) => { setOpen(false); onAccount(id); };
   return <DropdownMenu open={open} onOpenChange={setOpen}>
-    <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="iconSm" aria-label="Accounts" title="Accounts"><ColorDot color={current?.color ?? "#5672a9"} /><ChevronDown /></Button></DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild><IconButton size="sm" label="Accounts" active={open}><ColorDot color={current?.color ?? "#5672a9"} /><ChevronDown /></IconButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" size="md">
       <DropdownMenuItem onSelect={() => choose("")}><Mails /><Stack grow gap="none"><Text type="body-bold" truncate>All accounts</Text><Text variant="caption" truncate>Every connected account</Text></Stack>{!account ? <Check /> : null}</DropdownMenuItem>
       {start.accounts.map((a) => <DropdownMenuItem key={a.id} onSelect={() => choose(a.id)}><ColorDot color={a.color} /><Stack grow gap="none"><Text type="body-bold" truncate>{a.name}</Text><Text variant="caption" truncate>{a.address}</Text></Stack>{account === a.id ? <Check /> : null}</DropdownMenuItem>)}
@@ -176,14 +177,14 @@ function Mailto({ onOpen }: { onOpen: (rest: string) => void }) {
 function mailMenu(start: Overview, pathname: string, query: URLSearchParams, to: (path: string) => void): SidebarSectionData[] {
   const view = pathname.startsWith("/mail") ? pathname.split("/")[2] || "inbox" : "inbox";
   const [account, selected] = [query.get("account"), query.get("label")];
-  const item = (v: string): SidebarItem => ({ id: `view ${v}`, label: VIEWS[v]!, icon: viewIcons[v], active: view === v && !selected, badge: v === "inbox" ? number(unreadMail(start, account ?? undefined)) : undefined, onSelect: () => to(mailPath({ view: v, account })) });
+  const item = (v: string): SidebarItem => ({ id: `view ${v}`, label: VIEWS_WITH_DRAFTS[v]!, icon: viewIcons[v], active: view === v && !selected, badge: v === "inbox" ? number(unreadMail(start, account ?? undefined)) : undefined, onSelect: () => to(mailPath({ view: v, account })) });
   const items = ["inbox", "starred", "snoozed", "sent", "drafts", "archive", "all", "spam", "trash"].map(item);
   const parents = new Map<string, LabelRow[]>();
   for (const l of start.labels) parents.set(l.inside ?? "", [...(parents.get(l.inside ?? "") ?? []), l]);
   const labelItem = (l: LabelRow): SidebarItem => ({ id: `label ${l.id}`, label: l.name, icon: <ColorDot color={l.color} size="sm" />, active: selected === l.id, defaultExpanded: true, children: (parents.get(l.id) ?? []).sort((a, b) => a.position - b.position).map(labelItem), onSelect: () => to(mailPath({ view: "inbox", account, label: l.id })) });
   return [
     { id: "mail", label: "Mail", items },
-    { id: "labels", label: "Labels", actions: [{ label: "New label", icon: <Plus />, onClick: () => to("/settings/labels") }], items: (parents.get("") ?? []).sort((a, b) => a.position - b.position).map(labelItem) },
+    { id: "labels", label: "Labels", actionsPinned: true, actions: [{ label: "New label", icon: <Plus />, onClick: () => to("/settings/labels") }], items: (parents.get("") ?? []).sort((a, b) => a.position - b.position).map(labelItem) },
   ];
 }
 
@@ -221,7 +222,7 @@ function Pages() {
   const base = useBase();
   const page = (content: ReactNode) => <Page width="narrow" padding="lg">{content}</Page>;
   return <Routes>
-    <Route path="mail/:view?/:thread?" element={<MailPage />} />
+    <Route path="mail/:view/:thread?" element={<MailPage />} /><Route path="mail" element={<Navigate to={`${base}/mail/inbox`} replace />} />
     <Route path="search" element={<SearchPage />} />
     <Route path="calendar/:view?/:date?" element={<CalendarPage />} />
     <Route path="contacts/:id?" element={<ContactsPage />} />

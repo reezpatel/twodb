@@ -34,11 +34,11 @@ export function tools(b) {
   /** Presses a line of the list. */
   const pick = async (text, exact = false) => {
     await listed(text);
-    const row = exact
+    const target = exact
       ? `[...document.querySelectorAll("[data-slot=inbox-row]")].find((r) => r.querySelector("button")?.getAttribute("aria-label") === ${js(text)})`
       : row(text);
-    await until(`the exact row "${text}"`, `!!${row}`);
-    await run(`${row}.querySelector("button").click()`);
+    await until(`the exact row "${text}"`, `!!${target}`);
+    await run(`${target}.querySelector("button").click()`);
   };
   const unlisted = (text) => until(`"${text}" leaving the list`, `!${row(text)}`);
   // The frame of the mail that is open last.

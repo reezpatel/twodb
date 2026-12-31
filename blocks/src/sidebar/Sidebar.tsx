@@ -84,6 +84,7 @@ function Sidebar({
         {toolbar ? <div className="shrink-0 pb-2">{toolbar}</div> : null}
         <div
           data-slot="business-sidebar-content"
+          onFocus={(event) => { const target = event.target; target.scrollIntoView({ block: "nearest", inline: "nearest" }); requestAnimationFrame(() => target.scrollIntoView({ block: "nearest", inline: "nearest" })); }}
           className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", contentClassName)}
         >
           {loading ? <div className="typ-caption px-2.5 py-1 ">{loadingContent ?? "Loading…"}</div> : null}

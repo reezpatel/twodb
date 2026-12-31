@@ -78,7 +78,7 @@ export interface ChatSurfaceProps {
 
 /** A complete chat workspace. Data and persistence stay in the calling app. */
 export function ChatSurface({ conversations, activeId, viewerId, onSelect, onSend, onReaction, onMessageAction, commands, onCommand, onDismissEphemeral, renderWidget, onCall, onBack, label = "Conversations", className, hideInbox = false, details = true, variant = "card", controls, footer, sendActions, actions, inboxActions, conversationPreview, onInboxEnd, inboxFooter, composerOnly = false, onDraftChange, initialDraft = "", inboxOnly = false, split = false, conversation, threadContent }: ChatSurfaceProps) {
-  const active = conversations.find((conversation) => conversation.id === activeId) ?? conversations[0];
+  const active = threadContent !== undefined ? conversations.find((conversation) => conversation.id === activeId) : (conversations.find((conversation) => conversation.id === activeId) ?? conversations[0]);
   const [query, setQuery] = React.useState("");
   const [inboxOpen, setInboxOpen] = React.useState(false);
   const listEnd = React.useRef<HTMLDivElement>(null);
@@ -95,7 +95,7 @@ export function ChatSurface({ conversations, activeId, viewerId, onSelect, onSen
     setInboxOpen(false);
     onSelect(id);
   };
-  if (!active && !inboxOnly) return <div className={cn("grid h-full min-h-96 place-items-center rounded-sm border border-outline bg-paper", className)}><p className="typ-body-muted">No conversations yet.</p></div>;
+  if (!active && !inboxOnly && threadContent === undefined) return <div className={cn("grid h-full min-h-96 place-items-center rounded-sm border border-outline bg-paper", className)}><p className="typ-body-muted">No conversations yet.</p></div>;
   const inbox = (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="shrink-0 px-4 pt-4 pb-3">

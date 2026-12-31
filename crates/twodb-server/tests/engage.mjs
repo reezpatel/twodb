@@ -111,7 +111,7 @@ await browser(async (b) => {
   await see("Kick-off");
   await picture("invitation");
   await press("Yes");
-  await until("the answer", `document.querySelector("[aria-pressed=true]")?.textContent.trim() === "Yes"`);
+  await until("the answer", `document.querySelector('[aria-label="Your answer"] [aria-pressed=true]')?.textContent.trim() === "Yes"`);
   same("the answer is kept", (await state()).events.find((e) => e.title === "Kick-off").guests[0].answer, "Yes");
 
   // Long conversations: only the last texts come at once.

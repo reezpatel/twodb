@@ -7,7 +7,7 @@ import { tools } from "./engage_tools.mjs";
 await browser(
   async (b) => {
     const t = tools(b);
-    const { find, run, until, see, press, type, open, at, picture, control, size, dark, js, wait, same, keys, row, listed, openMail, field } = t;
+    const { find, run, until, see, press, type, open, at, picture, control, size, dark, js, wait, same, keys, row, listed, openMail, field, write } = t;
     const day = (n = 0) => new Date(Date.now() + 5.5 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
     const event = (title) => `[...document.querySelectorAll("main button")].filter((b) => b.textContent.includes(${js(title)}) || (b.getAttribute("aria-label") ?? "").includes(${js(title)}))`;
     // Not counting that more is loading below a long list.
@@ -25,6 +25,11 @@ await browser(
       await open(path);
       await until("the screen", there);
       await wait(200);
+      if (await run(`innerWidth < 1024 && !!document.querySelector("aside [data-slot=business-sidebar-content]")`)) {
+        await press("Show menu");
+        await until("the menu opening", `document.querySelector("aside")?.dataset.mode === "overlay" && !!document.querySelector("aside button")?.checkVisibility()`);
+        await wait(350);
+      }
       const seen = [];
       for (let i = 0; i < 90; i++) {
         await keys("Tab");
@@ -83,8 +88,9 @@ await browser(
       // One entry of each list, and what lies over the page.
       const one = async (path, name, more) => {
         await open("/engage/" + path);
-        await until("a line", `!!document.querySelector("[data-slot=inbox-row] button")`);
-        await run(`document.querySelector("[data-slot=inbox-row] button").click()`);
+        const item = name === "messages" ? "[data-slot=chat-row] a" : "[data-slot=inbox-row] button";
+        await until("a line", `!!document.querySelector(${js(item)})`);
+        await run(`document.querySelector(${js(item)}).click()`);
         await until("it being open", `!/Choose/.test(document.querySelector("main").innerText) && location.pathname.split("/").length > ${path.split("/").length + 1}`);
         await wait(300);
         await picture(`${kind}-${w}-${name}`);
@@ -103,6 +109,7 @@ await browser(
         await press("Show menu");
         await wait(400);
         await picture(`${kind}-${w}-menu`);
+        await press("Hide menu");
       }
       await write();
       await until("the editor", `!!document.querySelector("[data-slot=work-panel] [contenteditable=true]")`);
@@ -141,8 +148,8 @@ await browser(
       await until("a line", `!!document.querySelector("[data-slot=inbox-row]")`);
       await control("fail-all");
       const menu = async (text) => {
-        if (w < 500) await press("Show menu");
-        await press(text, "aside button");
+        if (w < 500) { if (await run(`(() => { const p = document.querySelector("aside[data-mode=overlay]"); const r = p?.getBoundingClientRect(); return !p || p.inert || r.width === 0 || r.right <= 0 || r.left >= innerWidth; })()`)) await press("Show menu"); await until("the menu being open", `document.querySelector("aside[data-mode=overlay]:not([inert])")?.getBoundingClientRect().left >= 0`); }
+        await press(text, "aside:not([inert]) button");
       };
       for (const text of ["Calendar", "Contacts", "Messages", "Settings"]) {
         await menu(text);
@@ -168,8 +175,8 @@ await browser(
         await until("the screen", there);
         await run(`window.fetch = () => new Promise(() => {})`);
         for (const name of [text, more].filter(Boolean)) {
-          if (w < 500) await press("Show menu");
-          await press(name, "aside button");
+          if (w < 500) { if (await run(`(() => { const p = document.querySelector("aside[data-mode=overlay]"); const r = p?.getBoundingClientRect(); return !p || p.inert || r.width === 0 || r.right <= 0 || r.left >= innerWidth; })()`)) await press("Show menu"); await wait(300); }
+          await press(name, "aside:not([inert]) button");
         }
         await until("it saying so", `document.querySelector("main").innerText.includes("Loading…")`);
         await wait(300);

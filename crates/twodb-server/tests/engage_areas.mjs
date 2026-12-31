@@ -17,8 +17,8 @@ await browser(
   };
   const smsListed = (text) => until(`the message "${text}" leaving the list`, `!${chatRow(text)}`);
   const message = async () => {
-      await until("the field", `!!document.querySelector("textarea[aria-label=\"Message SMS\"]")`);
-      await run(`document.querySelector("textarea[aria-label=\"Message SMS\"]").focus()`);
+      await until("the field", `!!document.querySelector("textarea[aria-label='Message SMS']")`);
+      await run(`document.querySelector("textarea[aria-label='Message SMS']").focus()`);
     };
     await t.signUp();
 
@@ -203,9 +203,9 @@ await browser(
     await cdp("Input.insertText", { text: "Yes, at 5" });
     // Another conversation and back: what was begun is still there.
     await sms("Old message");
-    await until("the other one", `document.querySelector("textarea[aria-label=\"Message SMS\"]")?.value === ""`);
+    await until("the other one", `document.querySelector("textarea[aria-label='Message SMS']")?.value === ""`);
     await sms("Are you coming?");
-    await until("the begun text", `document.querySelector("textarea[aria-label=\"Message SMS\"]")?.value === "Yes, at 5"`);
+    await until("the begun text", `document.querySelector("textarea[aria-label='Message SMS']")?.value === "Yes, at 5"`);
     await message();
     await keys("Enter");
     await see("Waits for the phone");
@@ -316,7 +316,7 @@ await browser(
     await see("The account is connected again.");
     await dialogGone();
     await control("block");
-    await press("Senders", "aside button");
+    await press("Blocked senders", "aside button");
     await see("Blocked · Pictures are always shown");
     await picture("senders");
     await press("Unblock bad@example.com");
@@ -371,7 +371,7 @@ await browser(
     await see("It is set up.");
     await dialogGone();
     await picture("server");
-    await press("Accounts", "aside button");
+    await press("Accounts", "aside [data-slot=business-sidebar-row] button");
     await press("Add");
     await press("Gmail");
     await until("Google", `document.title === "Google"`);
