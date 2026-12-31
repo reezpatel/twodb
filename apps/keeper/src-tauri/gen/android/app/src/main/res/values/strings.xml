@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">"Keeper"</string>
+    <string name="main_activity_title">"Keeper"</string>
+    <string name="quick_add">"Save a bookmark or pin"</string>
+</resources>
