@@ -1,7 +1,10 @@
 import { Suspense, useEffect, useState } from "react";
 import { messageOf, useKeys, useToasts } from "@twodb/app-kit";
-import { Badge, Button, IconButton, SidebarShell, Stack, Text, type SidebarItem} from "@twodb/blocks";
-import { Archive, Boxes, History, LayoutDashboard, MapPin, PackageOpen, Plus, QrCode, RefreshCw, ScanLine, Settings, TriangleAlert } from "lucide-react";
+import {
+  Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  Fab, IconButton, SidebarShell, useLargeViewport, type SidebarItem,
+} from "@twodb/blocks";
+import { Archive, Boxes, History, LayoutDashboard, MapPin, MoreHorizontal, PackageOpen, Plus, QrCode, RefreshCw, ScanLine, Settings, TriangleAlert } from "lucide-react";
 import { useUnpack } from "./context.tsx";
 import { DashboardPage } from "./pages/DashboardPage.tsx";
 import { ItemsPage } from "./pages/ItemsPage.tsx";
@@ -18,24 +21,18 @@ import { Loading, NotFound, Problem } from "./common.tsx";
 export function Shell() {
   const { path, go, href, rows, error, retry, refresh, scan, query, above, notice, links, offline, openAccount, host } = useUnpack();
   const { toast } = useToasts(), [refreshing, setRefreshing] = useState(false), [online, setOnline] = useState(navigator.onLine);
+  const large = useLargeViewport();
   useEffect(() => { const yes = () => setOnline(true), no = () => setOnline(false); window.addEventListener("online", yes); window.addEventListener("offline", no); return () => { window.removeEventListener("online", yes); window.removeEventListener("offline", no) } }, []);
   useEffect(() => { document.title = "Unpack · Inventory" }, []);
   useEffect(() => { if (query.get("scan") === "1") { go("/", true); scan() } }, [query.get("scan"), go, scan]);
   useKeys({ c: () => go("/items/new"), s: () => scan(), "g i": () => go("/items"), "g l": () => go("/locations"), "g a": () => go("/archive"), "g d": () => go("/") });
   const nav: SidebarItem[] = [
-    { id: "/", label: "Dashboard", icon: <LayoutDashboard />, active: path === "/" },
+    { id: "/", label: "Home", icon: <LayoutDashboard />, active: path === "/" },
     { id: "/items", label: "Items", icon: <PackageOpen />, active: path.startsWith("/items") },
     { id: "/locations", label: "Places", icon: <MapPin />, active: path.startsWith("/locations") || path.startsWith("/places") },
     { id: "/labels", label: "Labels", icon: <QrCode />, active: path.startsWith("/labels") },
-    { id: "/activity", label: "Activity", icon: <History />, active: path.startsWith("/activity") },
   ];
-  const footer: SidebarItem[] = [
-    { id: "/archive", label: "Archived", icon: <Archive /> },
-    { id: "/settings", label: "Import & export", icon: <Settings /> },
-    ...(links ?? []),
-    ...(!links && openAccount ? [{ id: "account", label: "Workspaces and sync", icon: <Settings /> }] : []),
-  ];
-  const runRefresh = async () => { setRefreshing(true); try { await refresh(); toast("Inventory refreshed") } catch (e) { toast(messageOf(e), { tone: "error" }) } finally { setRefreshing(false) } };
+  const runRefresh = async () => { setRefreshing(true); try { await refresh(); toast("Inventory synced") } catch (e) { toast(messageOf(e), { tone: "error" }) } finally { setRefreshing(false) } };
   let content: React.ReactNode;
   const parts = path.replace(/\/+$/, "").split("/").filter(Boolean).map(decodeURIComponent);
   const first = parts[0] ?? "", id = parts[1], third = parts[2];
@@ -56,10 +53,46 @@ export function Shell() {
   else if (first === "settings" || first === "import-export") content = <SettingsPage />;
   else if (first === "c" && id) content = <ResolvePage code={id} />;
   else content = <NotFound kind="Page" back="/" />;
-  return <SidebarShell sidebar={{ title: "Unpack", logo: <Boxes />, items: nav, onSelect: (item) => item.id.startsWith("/") ? go(item.id) : item.id === "account" ? openAccount?.() : links?.find((l) => l.id === item.id)?.onSelect(), activeId: path.startsWith("/archive") || path.startsWith("/archived") ? "/archive" : path.startsWith("/settings") ? "/settings" : nav.find((n) => n.active)?.id, footerItems: footer, resizable: true, toolbar: <Stack gap="sm">{above}<Button width="full" onClick={() => go("/items/new")}><Plus /> Add item</Button><Button width="full" variant="secondary" onClick={() => scan()}><ScanLine /> Scan anything</Button></Stack> }} way={[{ label: "Unpack", href: href("/"), onOpen: () => go("/") }, { label: titleOf(path, rows) }]} actions={<>{!online && !host.canWorkOffline ? <Badge tone="warning" icon={<TriangleAlert />}>Offline</Badge> : null}<IconButton label="Scan a barcode or QR" onClick={() => scan()}><ScanLine /></IconButton><IconButton label="Refresh inventory" disabled={refreshing} onClick={() => void runRefresh()}><RefreshCw className={refreshing ? "animate-spin" : ""} /></IconButton></>}>
-    {offline ? <Text variant="hint">Using this device’s encrypted copy. Changes and photos will sync when the network returns.</Text> : null}
-    {notice}
-    {error && !rows ? <Problem error={error} retry={retry} /> : !rows ? <Loading /> : <Suspense fallback={<Loading />}>{content}</Suspense>}
+  return <SidebarShell
+    sidebar={{
+      title: "Unpack", logo: <Boxes />, items: nav, onSelect: (item) => go(item.id), activeId: nav.find((n) => n.active)?.id,
+      resizable: true, toolbar: <Button width="full" variant="secondary" onClick={() => scan()}><ScanLine /> Scan anything</Button>,
+    }}
+    bottomBar={{
+      label: "Unpack navigation",
+      items: [
+        { id: "/", label: "Home", icon: <LayoutDashboard />, active: path === "/", onSelect: () => go("/") },
+        { id: "/items", label: "Items", icon: <PackageOpen />, active: path.startsWith("/items"), onSelect: () => go("/items") },
+        { id: "scan", label: "Scan", icon: <ScanLine />, onSelect: () => scan() },
+        { id: "/locations", label: "Places", icon: <MapPin />, active: path.startsWith("/locations") || path.startsWith("/places"), onSelect: () => go("/locations") },
+        { id: "/labels", label: "Labels", icon: <QrCode />, active: path.startsWith("/labels"), onSelect: () => go("/labels") },
+      ],
+    }}
+    way={[{ label: "Unpack", href: href("/"), onOpen: () => go("/") }, { label: titleOf(path, rows) }]}
+    actions={<>
+      {!online && !host.canWorkOffline ? <Badge tone="warning" icon={<TriangleAlert />}>Offline</Badge> : null}
+      {large ? <IconButton label="Scan a barcode or QR" onClick={() => scan()}><ScanLine /></IconButton> : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><IconButton label="Unpack menu"><MoreHorizontal /></IconButton></DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => go("/activity")}><History /> Activity</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => go("/archive")}><Archive /> Archived</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => go("/settings")}><Settings /> Import & export</DropdownMenuItem>
+          <DropdownMenuItem disabled={refreshing} onSelect={() => void runRefresh()}><RefreshCw className={refreshing ? "animate-spin" : ""} /> {refreshing ? "Syncing…" : "Sync"}</DropdownMenuItem>
+          {links?.length || openAccount ? <DropdownMenuSeparator /> : null}
+          {(links ?? []).map((link) => <DropdownMenuItem key={link.id} onSelect={link.onSelect}>{link.icon} {link.label}</DropdownMenuItem>)}
+          {!links && openAccount ? <DropdownMenuItem onSelect={openAccount}><Settings /> Workspaces and sync</DropdownMenuItem> : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>}
+  >
+    <div className={`relative flex min-h-0 flex-1 flex-col ${large ? "pb-24" : "pb-28"}`}>
+      {above}
+      {offline ? <div className="typ-hint px-4 py-2">Using this device’s encrypted copy. Changes and photos will sync when the network returns.</div> : null}
+      {notice}
+      {error && !rows ? <Problem error={error} retry={retry} /> : !rows ? <Loading /> : <Suspense fallback={<Loading />}>{content}</Suspense>}
+      <Fab label="Add item" icon={<Plus />} placement="container" position={large ? "bottom-right" : "above-bottom-bar"} onClick={() => go("/items/new")} />
+    </div>
   </SidebarShell>;
 }
 function titleOf(path: string, rows: ReturnType<typeof useUnpack>["rows"]) {
@@ -68,6 +101,5 @@ function titleOf(path: string, rows: ReturnType<typeof useUnpack>["rows"]) {
   if ((first === "locations" || first === "places") && id && id !== "new") return rows?.locations.find((l) => l.id === id)?.name ?? "Place";
   return ({ items: "Items", locations: "Places", places: "Places", labels: "Labels", activity: "Activity", archive: "Archived", archived: "Archived", settings: "Import & export", c: "Scanned code" } as Record<string, string>)[first ?? ""] ?? "Dashboard";
 }
-
 
 function queryKey(query: URLSearchParams) { return `new:${query.toString()}` }

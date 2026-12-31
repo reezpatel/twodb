@@ -28,6 +28,8 @@ export const fabVariants = cva(
       position: {
         "bottom-right": "bottom-4 right-4 sm:bottom-6 sm:right-6",
         "bottom-left": "bottom-4 left-4 sm:bottom-6 sm:left-6",
+        /** Above a phone's BottomBar, including the device safe area. */
+        "above-bottom-bar": "right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
       },
     },
     defaultVariants: { tone: "primary", size: "md", extended: false, placement: "viewport", position: "bottom-right" },

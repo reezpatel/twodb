@@ -3,6 +3,7 @@ import * as React from "react";
 import { Breadcrumb, type BreadcrumbItem } from "../src/breadcrumb";
 import { IconButton } from "../src/icon-button";
 import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain } from "../src/shell";
+import { BottomBar, type BottomBarItem } from "../src/bottom-bar";
 import { Sidebar, type SidebarProps } from "../src/sidebar";
 import { useLargeViewport } from "../src/use-large-viewport";
 
@@ -17,13 +18,15 @@ export interface SidebarShellProps {
   defaultOpen?: boolean;
   /** At the right of the page and its header, from the very top to the bottom, such as a `Drawer` with `mode="push"`. */
   aside?: React.ReactNode;
+  /** On a small screen, replace the sidebar with this navigation. The desktop sidebar is unchanged. */
+  bottomBar?: { label: string; items: BottomBarItem[] };
   /** `hidden` keeps a workspace fixed; its list/detail panes scroll independently. */
   contentScroll?: "auto" | "hidden";
   children: React.ReactNode;
 }
 
-/** An app with a menu at the left and a header, whose first button shows and hides the menu. On a small screen the menu is above the page. */
-export function SidebarShell({ sidebar, way, actions, defaultOpen = true, aside, contentScroll = "auto", children }: SidebarShellProps) {
+/** An app with a menu at the left and a header, whose first button shows and hides the menu. On a small screen the menu is above the page, unless bottomBar replaces it. */
+export function SidebarShell({ sidebar, way, actions, defaultOpen = true, aside, bottomBar, contentScroll = "auto", children }: SidebarShellProps) {
   const large = useLargeViewport();
   // Two of them, so that a narrow window does not forget what was chosen in a wide one.
   const [docked, setDocked] = React.useState(defaultOpen);
@@ -32,7 +35,7 @@ export function SidebarShell({ sidebar, way, actions, defaultOpen = true, aside,
   return (
     <AppShell>
       <AppShellBody>
-        <Sidebar
+        {!large && bottomBar ? null : <Sidebar
           {...sidebar}
           mode={large ? "push" : "overlay"}
           open={open}
@@ -42,12 +45,12 @@ export function SidebarShell({ sidebar, way, actions, defaultOpen = true, aside,
             if (!item.children?.length) setFloating(false);
             sidebar.onSelect?.(item);
           }}
-        />
+        />}
         <AppShellMain>
           <AppShellHeader bordered size="lg">
-            <IconButton label={open ? "Hide menu" : "Show menu"} aria-expanded={open} size={large ? "md" : "lg"} onClick={() => setOpen(!open)}>
+            {!large && bottomBar ? <div className="typ-body-bold min-w-0 truncate"><Breadcrumb items={way.slice(0, 1)} /></div> : <IconButton label={open ? "Hide menu" : "Show menu"} aria-expanded={open} size={large ? "md" : "lg"} onClick={() => setOpen(!open)}>
               <PanelLeft />
-            </IconButton>
+            </IconButton>}
             <div className="min-w-0 flex-1">
               <Breadcrumb items={way} />
             </div>
@@ -57,6 +60,7 @@ export function SidebarShell({ sidebar, way, actions, defaultOpen = true, aside,
         </AppShellMain>
         {aside}
       </AppShellBody>
+      {!large && bottomBar ? <BottomBar {...bottomBar} /> : null}
     </AppShell>
   );
 }
