@@ -70,8 +70,11 @@ export function tools(b) {
     await type("Your name", "Root");
     await type("Setup code", SETUP);
     await press("Create account with a passkey");
-    // The first page is the Workspaces dialog of the first workspace, so the account is known.
+    // The first page is the Workspaces dialog of the first workspace, so the account is known. The
+    // dialog covers the ribbon with the apps, so the page goes to the workspace itself instead.
     await until("the first page", `document.querySelector('[role=dialog] nav[aria-label$="workspace"]') !== null`);
+    await open(await run("location.pathname.split('/')[2]").then((id) => `/w/${id}`));
+    await until("the workspace", `!document.querySelector('[role=dialog]') && document.body.innerText.includes("Everything in this workspace.")`);
   };
   return { ...b, pick, js, wait, same, state, keys, click, clickAt, row, listed, unlisted, frame, mail, inMail, openMail, editor, field, draft, write, say, closed, signUp, URL_START };
 }

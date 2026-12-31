@@ -21,7 +21,9 @@ await browser(
     await listed("Garden plan");
     await press("TwoDB", "aside button");
     await until("the hub", `location.pathname.startsWith("/w/")`);
-    await see("API keys");
+    // The hub's first page inside a workspace: a card for every app.
+    await see("Everything in this workspace.");
+    await until("the cards", `document.querySelectorAll("[data-slot=item-card]").length >= 1`);
 
     // Calendar: each view shows the events in the right place.
     await open("/engage/calendar");

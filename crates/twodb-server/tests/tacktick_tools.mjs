@@ -121,8 +121,11 @@ export function tools(b, own = "tacktick-workspace") {
     await type("Your name", "Asha Rao");
     await type("Setup code", SETUP);
     await b.press("Create account with a passkey");
-    // The first page is the Workspaces dialog of the first workspace, so the account is known.
+    // The first page is the Workspaces dialog of the first workspace, so the account is known. The
+    // dialog covers the ribbon with the apps, so the page goes to the workspace itself instead.
     await b.until("the first page", `document.querySelector('[role=dialog] nav[aria-label$="workspace"]') !== null`);
+    await b.open(await run("location.pathname.split('/')[2]").then((id) => `/w/${id}`));
+    await b.until("the workspace", `!document.querySelector('[role=dialog]') && document.body.innerText.includes("Everything in this workspace.")`);
   };
   /** As the page itself asks the server. */
   const call = (method, params = {}) =>
