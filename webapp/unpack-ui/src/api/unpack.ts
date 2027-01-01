@@ -281,7 +281,9 @@ export type LocationDetails = {
   code: string | null;
   color: string | null;
   description: string;
+  /** Serialized RackBuilder specification JSON when this place is a rack. */
   rack?: string | null;
+  /** Persistent RackBuilder node id (`C`/`R`/`P`/`D`) linking generated shelves, rows and partitions to a rack. */
   rack_node?: string | null;
 };
 
@@ -289,7 +291,9 @@ export type LocationDetailsInput = {
   code?: string | null;
   color?: string | null;
   description: string;
+  /** Serialized RackBuilder specification JSON when this place is a rack. */
   rack?: string | null;
+  /** Persistent RackBuilder node id (`C`/`R`/`P`/`D`) linking generated shelves, rows and partitions to a rack. */
   rack_node?: string | null;
 };
 
