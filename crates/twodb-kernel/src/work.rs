@@ -273,11 +273,11 @@ impl Kernel {
         let mut tasks: HashMap<(WorkspaceId, usize), Task> = HashMap::new();
         loop {
             let list = self.workspaces.list();
-            let runs = |i: usize| !self.workspaces.is_plugin_off(self.workers[i].plugin);
-            tasks.retain(|(w, i), _| list.contains(w) && runs(*i));
+            let runs = |i: usize, w: WorkspaceId| !self.workspaces.is_plugin_off(self.workers[i].plugin) && self.workspaces.broken_plugin(w, self.workers[i].plugin).is_none();
+            tasks.retain(|(w, i), _| list.contains(w) && runs(*i, *w));
             lock(&self.running.restart).retain(|k, _| list.contains(&k.0));
             for w in list {
-                for i in (0..self.workers.len()).filter(|i| runs(*i)) {
+                for i in (0..self.workers.len()).filter(|i| runs(*i, w)) {
                     tasks.entry((w, i)).or_insert_with(|| {
                         let e = &self.workers[i];
                         let restart = lock(&self.running.restart).entry((w, e.plugin, e.handler.name)).or_default().clone();

@@ -245,6 +245,7 @@ pub struct Offer {
     pub tables: Vec<TableInfo>,
     pub migrations: Vec<&'static str>,
     pub schema: Vec<&'static str>,
+    pub retired: Vec<&'static str>,
     pub searches: Vec<SearchInfo>,
     pub functions: Vec<SqlFunction>,
     /// With the full name of the table.

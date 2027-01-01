@@ -127,6 +127,9 @@ impl Kernel {
     /// `stream` need [`stream_from_outside`](Self::stream_from_outside).
     pub async fn call_from_outside(&self, call: OutsideCall<'_>) -> Result<Value, Error> {
         let (entry, request) = self.find(&call)?;
+        if let Some(error) = self.workspaces.broken_plugin(call.workspace, entry.plugin) {
+            return Err(hide(error));
+        }
         if entry.handler.info.stream {
             return Err(Error::new("method_streams", "This method gives back many pieces, which is not possible here."));
         }
@@ -176,6 +179,9 @@ impl Kernel {
     /// new piece, or nobody takes one, for 5 minutes.
     pub async fn stream_from_outside(&self, call: OutsideCall<'_>, to: mpsc::Sender<Value>) -> Result<(), Error> {
         let (entry, request) = self.find(&call)?;
+        if let Some(error) = self.workspaces.broken_plugin(call.workspace, entry.plugin) {
+            return Err(hide(error));
+        }
         if !entry.handler.info.stream {
             return Err(Error::new("method_does_not_stream", "This method gives back one result."));
         }
@@ -251,6 +257,9 @@ impl Kernel {
     ) -> Result<HttpReply, Error> {
         let (&plugin, handler) =
             self.http.get_key_value(plugin).ok_or_else(|| Error::new("address.not_found", "There is nothing at this address."))?;
+        if let Some(error) = self.workspaces.broken_plugin(workspace, plugin) {
+            return Err(hide(error));
+        }
         if self.workspaces.is_plugin_off(plugin) {
             return Err(plugin_disabled(plugin));
         }
@@ -280,6 +289,9 @@ impl Kernel {
     ) -> Result<HttpReply, Error> {
         let (&plugin, handler) =
             self.http_browser.get_key_value(plugin).ok_or_else(|| Error::new("address.not_found", "There is nothing at this address."))?;
+        if let Some(error) = self.workspaces.broken_plugin(workspace, plugin) {
+            return Err(hide(error));
+        }
         if self.workspaces.is_plugin_off(plugin) {
             return Err(plugin_disabled(plugin));
         }
@@ -317,6 +329,9 @@ impl Kernel {
             SignedIn::ApiKey { key, user } => (Principal::ApiKey { key, user }, user, Origin::Other),
         };
         let scope = Scope { workspace: call.workspace, user: Some(user), spaces: call.spaces, trace };
+        if let Some(error) = self.methods.get(call.method).and_then(|entry| self.workspaces.broken_plugin(call.workspace, entry.plugin)) {
+            return Err(Failure::Other(error));
+        }
         let scope = self.check_scope(call.method, scope).await.map_err(Failure::Other)?;
         Ok(Context { origin, ..self.context(caller, scope) })
     }
@@ -393,6 +408,9 @@ impl Kernel {
     fn files_of(&self, f: &FileOf) -> Result<(RawFiles, TableInfo, Vec<twodb_sdk::Value>), Error> {
         let missing = || Error::new("not_found", "There is no such entry.");
         let t = self.tables.get(&f.table).filter(|t| t.sync && t.id_columns().count() == f.key.len()).ok_or_else(missing)?;
+        if let Some(error) = self.workspaces.broken_plugin(f.workspace, t.plugin) {
+            return Err(hide(error));
+        }
         if self.workspaces.is_plugin_off(t.plugin) {
             return Err(plugin_disabled(t.plugin));
         }
@@ -530,6 +548,9 @@ impl Host for Kernel {
         let work = async move {
             let missing = || Error::new("method_not_found", format!("There is no method {method:?}."));
             let entry = methods.get(method).ok_or_else(missing).map_err(Failure::Other)?;
+            if let Some(error) = workspaces.broken_plugin(context.scope.workspace, entry.plugin) {
+                return Err(Failure::Other(error));
+            }
             if workspaces.is_plugin_off(entry.plugin) {
                 return Err(Failure::Other(plugin_disabled(entry.plugin)));
             }

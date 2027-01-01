@@ -975,14 +975,17 @@ dependencies = [
  "futures-util",
  "hmac 0.12.1",
  "reqwest",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
  "tokio",
  "twodb-contract",
  "twodb-kernel",
  "twodb-sdk",
  "twodb-sdk-test",
+ "twodb-workspace",
 ]
 
 [[package]]
@@ -1023,6 +1026,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "cord-api",
+ "rusqlite",
  "twodb-contract",
 ]
 

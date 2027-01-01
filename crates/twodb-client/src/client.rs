@@ -51,6 +51,7 @@ pub struct Settings {
     contracts: Vec<Contract>,
     searches: Vec<SearchInfo>,
     migrations: Vec<(&'static str, Vec<&'static str>)>,
+    retired: Vec<&'static str>,
     for_admins: HashSet<&'static str>,
 }
 /// Others only for tests.
@@ -71,6 +72,7 @@ impl Settings {
             contracts: vec![],
             searches: vec![],
             migrations: vec![],
+            retired: vec![],
             for_admins: HashSet::new(),
         }
     }
@@ -78,6 +80,11 @@ impl Settings {
     pub fn contract<C: ContractInfo>(mut self) -> Settings {
         self.contracts.push((C::VERSION, C::TABLES));
         self.for_admins.extend(C::METHODS.iter().filter(|m| m.only == Some(Only::SuperAdmin)).map(|m| m.name));
+        self
+    }
+    /// Declares a stored sync table deliberately removed by this plugin's migration.
+    pub fn retired_table(mut self, name: &'static str) -> Settings {
+        self.retired.push(name);
         self
     }
     /// Once-only SQL for a plugin's existing encrypted database, in the same order as on the server.
@@ -201,7 +208,7 @@ impl Client {
                 homes: Mutex::new(Homes::open(s.folder.join("homes.json"))?),
                 folder: s.folder,
                 secrets: s.secrets,
-                tables: Tables::new(s.contracts, s.searches)?,
+                tables: Tables::new(s.contracts, s.searches, s.retired)?,
                 migrations: s.migrations,
                 http,
                 timing: s.timing,

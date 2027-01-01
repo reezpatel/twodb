@@ -34,6 +34,8 @@ pub(crate) struct Inner {
     pub(crate) folder: PathBuf,
     schema: Schema,
     pub(crate) tables: Tables,
+    /// By workspace: plugins whose stored schema could not be opened.
+    pub(crate) broken: Mutex<HashMap<WorkspaceId, Vec<crate::broken::Broken>>>,
     keys: Keys,
     pub(crate) waker: Waker,
     known: Mutex<HashMap<WorkspaceId, Arc<Slot>>>,
@@ -134,8 +136,14 @@ impl Workspaces {
         let waker = Waker::default();
         known.keys().for_each(|id| waker.look_again(*id, 0));
         let inner =
-            Inner { folder, schema, tables, keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, foreign: Arc::new(Semaphore::new(FOREIGN_ON_SERVER)), wal_limit: WAL_LIMIT, shared: Mutex::new(shared), disabled: Default::default(), names: Default::default(), off: RwLock::new(off), _lock: lock };
+            Inner { folder, schema, tables, broken: Mutex::new(HashMap::new()), keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, foreign: Arc::new(Semaphore::new(FOREIGN_ON_SERVER)), wal_limit: WAL_LIMIT, shared: Mutex::new(shared), disabled: Default::default(), names: Default::default(), off: RwLock::new(off), _lock: lock };
         Ok(Workspaces(Arc::new(inner)))
+    }
+
+    /// Why this plugin's data needs a migration in one workspace, if opening its stored schema failed.
+    #[doc(hidden)]
+    pub fn broken_plugin(&self, workspace: WorkspaceId, plugin: &str) -> Option<Error> {
+        lock(&self.0.broken).get(&workspace)?.iter().find(|b| b.plugin == plugin).map(crate::broken::error)
     }
 
     pub fn get(&self, id: WorkspaceId) -> Result<Workspace> {
@@ -206,6 +214,7 @@ impl Workspaces {
             *state = State::Deleted;
             lock(&inner.known).remove(&id);
             inner.release_claims(id);
+            lock(&inner.broken).remove(&id);
             inner.waker.list_changed.notify_one();
             if let Err(e) = fs::remove_dir_all(&tmp) {
                 tracing::warn!(workspace = %id, "files of a deleted workspace are removed at the next start: {e}");
@@ -227,14 +236,62 @@ impl Inner {
     }
 
     fn open_file(&self, id: WorkspaceId, path: &Path) -> Result<Hub> {
-        let conn = Connection::open(path).map_err(Error::internal)?;
-        // FULL, because devices would otherwise know of changes the server lost in a power failure.
-        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;").map_err(Error::internal)?;
-        sql::add_functions(&conn, &self.tables.functions).map_err(Error::internal)?;
-        let hub = Hub::open(conn, self.schema.clone()).map_err(Error::internal)?;
-        self.tables.install(hub.conn()).map_err(Error::internal)?;
+        let mut broken = vec![];
+        let hub = loop {
+            let retired: HashSet<String> = broken.iter().flat_map(|b: &crate::broken::Broken| b.tables.iter().cloned()).collect();
+            let schema = if broken.is_empty() { self.schema.clone() } else { self.tables.schema_without(&broken) };
+            let result = (|| -> std::result::Result<Hub, db_sync::Error> {
+                let conn = Connection::open(path)?;
+                // FULL, because devices would otherwise know of changes the server lost in a power failure.
+                conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;")?;
+                sql::add_functions(&conn, &self.tables.functions)?;
+                // Declared retired tables let a migration remove obsolete data before db-sync
+                // checks its tombstone. Fresh workspaces have no stored table yet and therefore
+                // start at the newest migration step without running destructive legacy SQL.
+                self.tables.migrate_retired(&conn).map_err(|e| db_sync::Error::Schema(e.to_string()))?;
+                let hub = Hub::open_except(conn, schema, &retired)?;
+                self.tables.install_except(hub.conn(), &broken).map_err(|e| db_sync::Error::Schema(e.to_string()))?;
+                Ok(hub)
+            })();
+            match result {
+                Ok(hub) => break hub,
+                Err(e) => {
+                    // Reopen to inspect the stored tables; a failed Hub closes its own connection.
+                    let conn = Connection::open(path).map_err(Error::internal)?;
+                    let Some(bad) = self.tables.broken_from(&conn, &e).map_err(|e| Error::internal(e.to_string()))? else { return Err(Error::internal(e)) };
+                    if broken.iter().any(|b: &crate::broken::Broken| b.plugin == bad.plugin) {
+                        return Err(Error::internal(e));
+                    }
+                    tracing::error!(workspace = %id, plugin = %bad.plugin, why = %bad.why, "plugin schema is quarantined; its data is kept and other plugins remain available");
+                    broken.push(bad);
+                }
+            }
+        };
+        self.save_broken(hub.conn(), id, &broken)?;
         self.keys.renew(hub.conn(), id)?;
         Ok(hub)
+    }
+
+    /// Persists exactly the plugins that still cannot open. An empty list means recovery: a fixed
+    /// plugin must not stay disabled because an older release quarantined it.
+    fn save_broken(&self, conn: &Connection, workspace: WorkspaceId, broken: &[crate::broken::Broken]) -> Result<()> {
+        let tx = conn.unchecked_transaction().map_err(Error::internal)?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS _kernel_broken_plugin(plugin TEXT PRIMARY KEY, why TEXT NOT NULL, tables TEXT NOT NULL DEFAULT '') STRICT").map_err(Error::internal)?;
+        let columns: Vec<String> = tx.prepare("SELECT name FROM pragma_table_info('_kernel_broken_plugin')").map_err(Error::internal)?
+            .query_map([], |r| r.get(0)).map_err(Error::internal)?.collect::<std::result::Result<_, _>>().map_err(Error::internal)?;
+        if !columns.iter().any(|name| name == "tables") {
+            tx.execute("ALTER TABLE _kernel_broken_plugin ADD COLUMN tables TEXT NOT NULL DEFAULT ''", []).map_err(Error::internal)?;
+        }
+        tx.execute("DELETE FROM _kernel_broken_plugin", []).map_err(Error::internal)?;
+        for bad in broken {
+            let tables = bad.tables.iter().map(String::as_str).collect::<Vec<_>>().join(",");
+            tx.execute("INSERT INTO _kernel_broken_plugin(plugin, why, tables) VALUES(?1, ?2, ?3)", (&bad.plugin, &bad.why, tables)).map_err(Error::internal)?;
+        }
+        tx.commit().map_err(Error::internal)?;
+        lock(&self.broken).insert(workspace, broken.to_vec());
+        self.waker.list_changed.notify_one();
+        self.waker.wake(workspace, 0);
+        Ok(())
     }
 
     /// Closes the ones that were not used for the longest time. Those in use are left alone.

@@ -241,6 +241,9 @@ pub struct Grant {
 #[derive(Clone, Debug, Default)]
 pub struct Schema {
     pub(crate) tables: Vec<Table>,
+    /// Stored tables intentionally removed by a plugin migration. Their stable sync slots stay
+    /// reserved, but no physical table or trigger is created for them.
+    pub(crate) retired: std::collections::HashSet<String>,
     pub(crate) grants: Vec<Grant>,
     pub(crate) labels: Vec<String>,
 }
@@ -251,6 +254,12 @@ impl Schema {
     }
     pub fn table(mut self, t: Table) -> Self {
         self.tables.push(t);
+        self
+    }
+    /// Declares a table that a once-only plugin migration intentionally removes. It must no longer
+    /// be a live table. The stored sync id stays reserved so unrelated table ids never change.
+    pub fn retired(mut self, name: &str) -> Self {
+        self.retired.insert(name.into());
         self
     }
     pub fn grant(mut self, tables: &[&str], sql: &str) -> Self {
@@ -344,9 +353,20 @@ impl Schema {
         if self.tables.len() > 255 {
             return err("more than 255 tables".into());
         }
+        for name in &self.retired {
+            if !ok(name) {
+                return err(format!("bad retired table name {name:?}"));
+            }
+        }
         for (i, t) in self.tables.iter().enumerate() {
             let n = &t.name;
-            if !ok(n) || self.tables[..i].iter().any(|o| o.name == *n) {
+            if self.retired.contains(n) {
+                if !ok(n) {
+                    return err(format!("bad retired table name {n:?}"));
+                }
+                continue;
+            }
+            if !ok(n) || self.tables[..i].iter().any(|o| o.name == *n) || self.retired.contains(n) {
                 return err(format!("bad or repeated table name {n:?}"));
             }
             if t.id.is_empty() || t.columns.len() > 250 {
@@ -392,6 +412,12 @@ impl Schema {
     /// Tables and columns get a number when they are first seen, which is stored and never changes.
     /// This puts `self` in that order, so everywhere else the position is the number.
     pub(crate) fn install(&mut self, c: &rusqlite::Connection, triggers: impl Fn(&Schema, usize) -> String) -> Result<Vec<usize>> {
+        self.install_except(c, triggers, &std::collections::HashSet::new())
+    }
+
+    /// Creates or extends tables. Stored tables in `retired` may be absent from the live schema;
+    /// their rows and schema history remain untouched, and no new sync triggers are made for them.
+    pub(crate) fn install_except(&mut self, c: &rusqlite::Connection, triggers: impl Fn(&Schema, usize) -> String, retired: &std::collections::HashSet<String>) -> Result<Vec<usize>> {
         c.execute_batch("CREATE TABLE IF NOT EXISTS _sync_schema(t INTEGER, c INTEGER, name TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(t,c)) WITHOUT ROWID;")?;
         let mut stored: Vec<Vec<(String, String)>> = vec![];
         {
@@ -410,9 +436,14 @@ impl Schema {
         };
         let gone = |what: String| Error::Schema(format!("{what} is in the database but not in the schema"));
         let mut given = std::mem::take(&mut self.tables);
-        let mut changed = vec![];
-        for (i, old) in stored.iter().enumerate() {
+        let mut changed: Vec<String> = vec![];
+        for old in &stored {
             let (name, kind) = &old[0];
+            if retired.contains(name) || self.retired.contains(name) {
+                // A quarantined table stays physically on disk; an explicitly retired table has
+                // already been removed by its migration. Both keep their old sync slot.
+                continue;
+            }
             let p = given.iter().position(|t| t.name == *name).ok_or_else(|| gone(format!("table {name}")))?;
             let mut t = given.remove(p);
             same(format!("table {name}"), kind, t.kind())?;
@@ -427,15 +458,30 @@ impl Schema {
                 t.columns.push(col);
             }
             if t.columns.len() + 1 > old.len() {
-                changed.push(i);
+                changed.push(name.clone());
             }
             self.tables.push(t);
         }
         for t in given {
             c.execute_batch(&t.create_sql())?;
-            changed.push(self.tables.len());
+            changed.push(t.name.clone());
             self.tables.push(t);
         }
+        // Retired and quarantined stored tables occupy their former slots only. They are not
+        // live tables: the hub pauses them, and their rows are not read or written by db-sync.
+        let mut placed = Vec::with_capacity(self.tables.len());
+        let mut live = std::mem::take(&mut self.tables).into_iter();
+        for old in &stored {
+            let name = &old[0].0;
+            if retired.contains(name) || self.retired.contains(name) {
+                placed.push(Table::new(name, &["id"]));
+            } else if let Some(t) = live.next() {
+                placed.push(t);
+            }
+        }
+        placed.extend(live);
+        self.tables = placed;
+        let changed: Vec<usize> = self.tables.iter().enumerate().filter(|(_, t)| changed.contains(&t.name)).map(|(i, _)| i).collect();
         self.validate()?;
         for i in &changed {
             let t = &self.tables[*i];
@@ -452,6 +498,9 @@ impl Schema {
             c.execute_batch(&format!("DROP TRIGGER {n}"))?;
         }
         for i in 0..self.tables.len() {
+            if self.retired.contains(&self.tables[i].name) {
+                continue;
+            }
             c.execute_batch(&triggers(self, i))?;
         }
         Ok(changed)
@@ -461,6 +510,68 @@ impl Schema {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quarantined_table_keeps_the_slots_of_healthy_tables() {
+        let old = Schema::new()
+            .table(Table::new("example__before", &["id"]).text("text"))
+            .table(Table::new("example__broken", &["id"]).text("text"))
+            .table(Table::new("example__after", &["id"]).text("text"));
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        let tx = conn.unchecked_transaction().unwrap();
+        old.clone().install(&tx, |_, _| String::new()).unwrap();
+        tx.execute("INSERT INTO example__broken(id) VALUES('kept')", []).unwrap();
+        tx.commit().unwrap();
+        let filtered = Schema::new()
+            .table(Table::new("example__before", &["id"]).text("text"))
+            .table(Table::new("example__after", &["id"]).text("text"));
+        let retired = std::collections::HashSet::from(["example__broken".to_string()]);
+        let tx = conn.unchecked_transaction().unwrap();
+        let mut schema = filtered;
+        schema.install_except(&tx, |_, _| String::new(), &retired).unwrap();
+        assert_eq!(schema.tables.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["example__before", "example__broken", "example__after"]);
+        assert_eq!(tx.query_row("SELECT id FROM example__broken", [], |r| r.get::<_, String>(0)).unwrap(), "kept");
+        assert_eq!(tx.query_row("SELECT t FROM _sync_schema WHERE c = 0 AND name = 'example__after'", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+    }
+
+    #[test]
+    fn an_explicitly_retired_table_keeps_its_stable_slot_without_a_live_table() {
+        let old = Schema::new()
+            .table(Table::new("example__before", &["id"]).text("text"))
+            .table(Table::new("example__retired", &["id"]).text("text"))
+            .table(Table::new("example__after", &["id"]).text("text"));
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA recursive_triggers=ON").unwrap();
+        let tx = conn.unchecked_transaction().unwrap();
+        old.clone().install(&tx, |_, _| String::new()).unwrap();
+        tx.execute_batch("INSERT INTO example__before(id, text) VALUES('before', 'keep'); INSERT INTO example__after(id, text) VALUES('after', 'keep')").unwrap();
+        tx.commit().unwrap();
+        let new = Schema::new()
+            .table(Table::new("example__before", &["id"]).text("text"))
+            .retired("example__retired")
+            .table(Table::new("example__after", &["id"]).text("text"))
+            .table(Table::new("example__new", &["id"]));
+        let tx = conn.unchecked_transaction().unwrap();
+        let mut installed = new.clone();
+        installed.install(&tx, |_, _| String::new()).unwrap();
+        tx.execute_batch("DROP TABLE example__retired").unwrap();
+        let slots = |conn: &rusqlite::Connection| {
+            let mut q = conn.prepare("SELECT t, name FROM _sync_schema WHERE c = 0 ORDER BY t").unwrap();
+            q.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).unwrap().collect::<Result<Vec<_>, _>>().unwrap()
+        };
+        let before = slots(&tx);
+        assert_eq!(before.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>(), ["example__before", "example__retired", "example__after", "example__new"]);
+        assert_eq!(installed.tables.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["example__before", "example__retired", "example__after", "example__new"]);
+        tx.commit().unwrap();
+
+        // Reopening after the physical migration succeeds too; no retired table or trigger is made.
+        let tx = conn.unchecked_transaction().unwrap();
+        let mut again = new;
+        again.install(&tx, |_, _| String::new()).unwrap();
+        assert_eq!(slots(&tx), before);
+        assert_eq!(tx.query_row("SELECT count(*) FROM example__after", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert!(tx.query_row("SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'example__retired'", [], |r| r.get::<_, i64>(0)).unwrap() == 0);
+    }
 
     #[test]
     fn a_schema_uses_all_eight_table_bits() {

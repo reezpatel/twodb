@@ -22,8 +22,8 @@ pub(crate) struct App {
 
 pub(crate) fn describe(s: &Schema) -> Vec<u8> {
     let mut w = Writer::default();
-    w.uint(s.tables.len() as u64);
-    for t in &s.tables {
+    w.uint(s.tables.iter().filter(|t| !s.retired.contains(&t.name)).count() as u64);
+    for t in s.tables.iter().filter(|t| !s.retired.contains(&t.name)) {
         w.str(&t.name);
         w.str(&t.kind());
         w.uint(t.versions().0);
@@ -52,6 +52,7 @@ impl App {
             }
             let t = s.tables.iter().position(|t| t.name == name);
             let mut fits = match t {
+                None if s.retired.contains(name) => Err(PAUSED),
                 None => Err(HUB_OUTDATED),
                 Some(_) if paused.contains(name) => Err(PAUSED),
                 Some(t) if version < s.tables[t].versions().1 => Err(APP_OUTDATED),

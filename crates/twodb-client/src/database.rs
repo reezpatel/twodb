@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn full_text_search_works_encrypted() {
         let folder = tempfile::tempdir().unwrap();
-        let tables = Tables::new(vec![], vec![]).unwrap();
+        let tables = Tables::new(vec![], vec![], vec![]).unwrap();
         let open = |key| Database::open(folder.path(), key, &tables, &[], db_sync::system_clock());
         let Ok((db, reader)) = open(&[5; 32]) else { panic!("it does not open") };
         let c = db.device.conn();

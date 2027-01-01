@@ -1,6 +1,6 @@
 //! Jobs and events that are waiting, and schedules. They are rows of the workspace, so they are saved
 //! together with the change that caused them.
-use crate::{Workspace, Workspaces, files::Inner};
+use crate::{Workspace, Workspaces, files::{Inner, lock}};
 use chrono::DateTime;
 use chrono_tz::Tz;
 use croner::{Cron, parser::CronParser};
@@ -256,9 +256,11 @@ impl Workspace {
         let w = self.clone();
         self.transaction(move |c| {
             let off = w.all.0.off.read().unwrap_or_else(|e| e.into_inner()).clone();
-            let next_schedule = schedule(c, w.all.0.tables.schedules.iter().filter(|s| !off.contains(s.plugin)), now)?;
+            let mut unavailable = off.clone();
+            unavailable.extend(lock(&w.all.0.broken).get(&w.id()).into_iter().flatten().map(|b| b.plugin.clone()));
+            let next_schedule = schedule(c, w.all.0.tables.schedules.iter().filter(|s| !unavailable.contains(s.plugin)), now)?;
             // Ids of plugins have only letters, digits and `-`.
-            let free = format!("{FREE} AND j.plugin NOT IN ({})", off.iter().map(|p| format!("'{p}'")).collect::<Vec<_>>().join(","));
+            let free = format!("{FREE} AND j.plugin NOT IN ({})", unavailable.iter().map(|p| format!("'{p}'")).collect::<Vec<_>>().join(","));
             let find = format!(
                 "SELECT id, kind, plugin, name, payload, caller, user, spaces, trace, about FROM _kernel_job j WHERE {free} AND j.due <= ?1 ORDER BY j.low, j.due, j.id LIMIT 1"
             );

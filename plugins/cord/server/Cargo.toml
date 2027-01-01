@@ -22,6 +22,9 @@ twodb-sdk.workspace = true
 [dev-dependencies]
 chrono.workspace = true
 reqwest.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
+twodb-workspace.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 twodb-kernel.workspace = true
 twodb-sdk-test.workspace = true

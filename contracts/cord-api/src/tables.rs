@@ -62,6 +62,12 @@ pub struct MessageRow {
     pub chat_id: Id<ChatRow>,
     /// The order in the chat. Server: a message that was not sent yet has none.
     pub number: Option<i64>,
+    /// Retired message-thread parent. Kept only in the storage schema for old encrypted apps.
+    #[storage]
+    pub thread_id: Option<Id<MessageRow>>,
+    /// Retired flag for showing a thread reply in the chat too.
+    #[storage]
+    pub also_in_chat: bool,
     /// Shown above the text. From the same chat.
     pub quote_id: Option<Id<MessageRow>>,
     pub sender_id: UserId,

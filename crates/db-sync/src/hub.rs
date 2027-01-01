@@ -185,7 +185,16 @@ impl Hub {
         Hub::open_with_clock(conn, schema, system_clock())
     }
 
-    pub fn open_with_clock(conn: Connection, mut schema: Schema, clock: Clock) -> Result<Hub> {
+    /// Opens a hub while retaining explicitly retired stored tables outside the live sync schema.
+    pub fn open_except(conn: Connection, schema: Schema, retired: &std::collections::HashSet<String>) -> Result<Hub> {
+        Hub::open_filtered(conn, schema, system_clock(), retired)
+    }
+
+    pub fn open_with_clock(conn: Connection, schema: Schema, clock: Clock) -> Result<Hub> {
+        Hub::open_filtered(conn, schema, clock, &std::collections::HashSet::new())
+    }
+
+    fn open_filtered(conn: Connection, mut schema: Schema, clock: Clock, retired: &std::collections::HashSet<String>) -> Result<Hub> {
         schema.validate()?;
         let state = State::register(&conn, clock)?;
         conn.set_prepared_statement_cache_capacity(512);
@@ -200,9 +209,11 @@ impl Hub {
              CREATE TABLE IF NOT EXISTS _sync_hub(epoch INTEGER, trimmed INTEGER);
              INSERT INTO _sync_hub SELECT abs(random()>>1)+1, 0 WHERE NOT EXISTS(SELECT 1 FROM _sync_hub);",
         )?;
-        schema.install(&tx, triggers)?;
+        schema.install_except(&tx, triggers, retired)?;
         tx.commit()?;
-        Ok(Hub { conn, schema, state, cache: HashMap::new(), apps: HashMap::new(), paused: HashSet::new(), max_request: 64 << 20, began: 0, page: 4 << 20 })
+        let mut paused = retired.clone();
+        paused.extend(schema.retired.iter().cloned());
+        Ok(Hub { conn, schema, state, cache: HashMap::new(), apps: HashMap::new(), paused, max_request: 64 << 20, began: 0, page: 4 << 20 })
     }
 
     /// For the server's own reads and writes. Changes made here are synced like any other.

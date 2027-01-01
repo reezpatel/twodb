@@ -306,7 +306,8 @@ impl<H> Builder<H> {
             }
             tables.tables.extend(own);
             tables.migrations.push((p.manifest.id, p.offer.migrations));
-            tables.schema.extend(p.offer.schema);
+            tables.retired.extend(p.offer.retired);
+            tables.schema.extend(p.offer.schema.into_iter().map(|sql| (p.manifest.id, sql)));
             let (plugin, ignore_spaces) = (p.manifest.id, p.manifest.spaces == Spaces::None);
             for (name, when) in p.offer.schedules {
                 let rule = match when {

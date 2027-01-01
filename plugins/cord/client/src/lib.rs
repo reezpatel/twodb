@@ -20,7 +20,11 @@ use twodb_contract::prelude::*;
 /// Adds the tables of Cord and their search. `cord.live` says when there is something new, so nobody asks for it every few
 /// seconds.
 pub fn settings(s: Settings) -> Settings {
-    let mut s = s.contract::<Contract>().search(Search::<MessageRow>::new().text(MessageRow::TEXT));
+    let mut s = s
+        .contract::<Contract>()
+        .retired_table(cord_core::migration::RETIRED_FOLLOWING_TABLE)
+        .migration("cord", cord_core::migration::REMOVE_THREADS_ON_DEVICE)
+        .search(Search::<MessageRow>::new().text(MessageRow::TEXT));
     s.timing.waits.in_front = Duration::from_secs(3600);
     s
 }

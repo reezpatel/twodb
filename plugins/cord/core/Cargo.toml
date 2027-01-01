@@ -10,3 +10,6 @@ chrono.workspace = true
 chrono-tz.workspace = true
 cord-api.workspace = true
 twodb-contract.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true

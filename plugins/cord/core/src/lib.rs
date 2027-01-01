@@ -3,6 +3,7 @@ pub mod chats;
 pub mod checks;
 pub mod info;
 pub mod messages;
+pub mod migration;
 pub mod notify;
 pub mod people;
 pub mod store;

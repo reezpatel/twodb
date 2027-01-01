@@ -140,6 +140,12 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
         self.offer.migrations.push(sql);
     }
 
+    /// Declares a stored sync table deliberately removed by this plugin's migration. The table's
+    /// stable sync id stays reserved; no table or trigger is created for it again.
+    pub fn retired_table(&mut self, name: &'static str) {
+        self.offer.retired.push(name);
+    }
+
     /// Schema invariants for server-only tables, run on both fresh and existing workspaces.
     /// Keep this idempotent (`CREATE UNIQUE INDEX IF NOT EXISTS`, triggers, etc.). A migration
     /// must make existing data valid before a later schema version adds the invariant.

@@ -1,5 +1,5 @@
 //! Answers apps that were offline.
-use crate::{Workspace, Workspaces, files::not_found, people::is_member};
+use crate::{Workspace, Workspaces, files::{lock, not_found}, people::is_member};
 pub use db_sync::{Device, Outcome, Reason, Refused, Report, Waiting};
 use db_sync::{Edit, Hook, Hub, Stop, Values};
 use rusqlite::{Connection, params, types};
@@ -42,6 +42,7 @@ impl Workspace {
             return Err(not_found());
         }
         let (all, workspace, slot) = (self.all.clone(), self.id(), self.slot.clone());
+        let workspace_id = workspace;
         self.with_hub(move |hub| {
             if !is_member(hub.conn(), user)? {
                 return Err(not_found());
@@ -57,6 +58,8 @@ impl Workspace {
                 }
             }
             let mut paused: BTreeSet<String> = all.0.off.read().unwrap_or_else(|e| e.into_inner()).clone();
+            let unavailable: BTreeSet<String> = lock(&all.0.broken).get(&workspace_id).into_iter().flatten().map(|b| b.plugin.clone()).collect();
+            paused.extend(unavailable);
             if let Some(l) = &hook.limits {
                 paused.extend(tables.iter().map(|t| t.plugin).filter(|p| *p != "kernel" && !l.reads.iter().any(|r| r == p)).map(String::from));
             }

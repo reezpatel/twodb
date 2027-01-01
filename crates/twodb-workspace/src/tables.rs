@@ -24,8 +24,10 @@ pub struct Tables {
     pub functions: Vec<SqlFunction>,
     /// Plugin id, and its SQL in the order it was written. See `Registrar::migration`.
     pub migrations: Vec<(&'static str, Vec<&'static str>)>,
-    /// Invariants of server-private tables, run on fresh and existing workspaces.
-    pub schema: Vec<&'static str>,
+    /// Stored sync tables removed deliberately by a plugin migration.
+    pub retired: Vec<&'static str>,
+    /// By plugin, invariants of its server-private tables, run on fresh and existing workspaces.
+    pub schema: Vec<(&'static str, &'static str)>,
     /// Which plugins react to an event, by its name.
     pub listeners: HashMap<&'static str, Vec<&'static str>>,
     pub schedules: Vec<Schedule>,
@@ -105,6 +107,9 @@ impl Tables {
                 );
             }
         }
+        for name in &self.retired {
+            schema = schema.retired(name);
+        }
         schema
     }
 
@@ -119,8 +124,45 @@ impl Tables {
         problems
     }
 
+    /// Runs pending migrations only for plugins that explicitly retire a synced table. This lets
+    /// their migration remove obsolete data before db-sync checks the tombstone. Other plugins
+    /// keep the historical post-open migration ordering.
+    pub(crate) fn migrate_retired(&self, c: &Connection) -> Result<(), Fail> {
+        let tx = c.unchecked_transaction()?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS _kernel_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT")?;
+        let existing: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_sync_hub')", [], |r| r.get(0))?;
+        for (plugin, steps) in &self.migrations {
+            let prefix = format!("{}__", plugin.replace('-', "_"));
+            if !self.retired.iter().any(|name| name.starts_with(&prefix)) {
+                continue;
+            }
+            let done: Option<i64> = tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
+            // An existing database from before migration markers must run data migrations. A
+            // fresh one has no legacy rows and starts at the newest step.
+            let done = done.unwrap_or(if existing { 0 } else { steps.len() as i64 }) as usize;
+            if done > steps.len() {
+                return Err(format!("{plugin}: the data was last used by a newer version of the plugin").into());
+            }
+            if done < steps.len() {
+                // They would get in the way, e.g. a column with an index cannot be removed.
+                drop_extras(&tx, "index")?;
+            }
+            for sql in &steps[done..] {
+                tx.execute_batch(sql).map_err(|e| format!("migration of {plugin}: {sql}: {e}"))?;
+            }
+            tx.execute("INSERT OR REPLACE INTO _kernel_migration VALUES(?1, ?2)", (plugin, steps.len() as i64))?;
+        }
+        Ok(tx.commit()?)
+    }
+
     /// Everything else. Runs each time a file is opened, after the synced tables were created.
     pub(crate) fn install(&self, c: &Connection) -> Result<(), Fail> {
+        self.install_except(c, &[])
+    }
+
+    /// Does not run migrations of quarantined plugins or create their private tables.
+    pub(crate) fn install_except(&self, c: &Connection, excluded: &[crate::broken::Broken]) -> Result<(), Fail> {
+        let skip = |plugin: &str| excluded.iter().any(|b| b.plugin == plugin);
         let tx = c.unchecked_transaction()?;
         tx.execute_batch(
             "CREATE TABLE IF NOT EXISTS _kernel_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT;
@@ -134,6 +176,9 @@ impl Tables {
         let mut outdated = search::outdated(&tx, &self.searches)?;
         drop_extras(&tx, "trigger")?;
         for (plugin, steps) in &self.migrations {
+            if skip(plugin) {
+                continue;
+            }
             let done = tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
             // A new file starts with the newest tables, so there is nothing to change.
             let done = done.unwrap_or(steps.len() as i64) as usize;
@@ -154,7 +199,7 @@ impl Tables {
             }
             tx.execute("INSERT OR REPLACE INTO _kernel_migration VALUES(?1, ?2)", (plugin, steps.len() as i64))?;
         }
-        for t in self.tables.iter().filter(|t| !t.sync) {
+        for t in self.tables.iter().filter(|t| !t.sync && !skip(t.plugin)) {
             create_or_extend(&tx, t)?;
             if t.spaces {
                 tx.execute_batch(&format!(
@@ -165,10 +210,16 @@ impl Tables {
         }
         let mut wanted = HashSet::new();
         // Plugin migrations run before these invariants; the synced tables already exist.
-        for sql in &self.schema {
+        for (plugin, sql) in &self.schema {
+            if skip(plugin) {
+                continue;
+            }
             tx.execute_batch(sql).map_err(|e| format!("schema invariant: {sql}: {e}"))?;
         }
         for t in &self.tables {
+            if skip(t.plugin) {
+                continue;
+            }
             extras(&tx, t, &mut wanted)?;
             follow_files(&tx, t)?;
         }

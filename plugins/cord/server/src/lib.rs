@@ -23,6 +23,8 @@ type Tx<'a> = twodb_sdk::prelude::Tx<'a, Cord>;
 
 impl Plugin for Cord {
     fn register(r: &mut Registrar<Self>) {
+        r.retired_table(cord_core::migration::RETIRED_FOLLOWING_TABLE);
+        r.migration(cord_core::migration::REMOVE_THREADS);
         r.table::<tables::GoneRow>();
         r.table::<tables::MentionRow>();
         r.table::<tables::SeenRow>();
