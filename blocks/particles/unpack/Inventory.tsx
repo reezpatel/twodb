@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Badge, Button, Card, CardContent, Drawer, EmptyState, Field, Grid, IconButton, Input, ItemCard, ItemCardAction, PageHeader, Row, Rows, Section, Select, Stack, Text, Tile, useLargeViewport, type TileTone } from "../../src";
-import { ArrowRight, Box, CircuitBoard, Coins, Grid2X2, List, MapPin, Package, PackageMinus, Plus, QrCode, ScanLine, Search, SlidersHorizontal, TriangleAlert, Warehouse, Waypoints, X } from "lucide-react";
+import { ArrowRight, Box, CircuitBoard, Coins, Grid2X2, List, MapPin, Package, PackageMinus, Plus, QrCode, ScanLine, Search, SlidersHorizontal, TriangleAlert, Warehouse, X } from "lucide-react";
 import { categories, items, pathOf, places } from "./mock";
 import { category, money, qty, States } from "./show";
 import type { Item, ScreenProps } from "./types";
@@ -35,7 +35,7 @@ export function Dashboard({ state, go }: ScreenProps) {
     { label: "Unplaced", value: unplacedItems.length, to: `${root}/items?unplaced=1`, icon: <MapPin />, tone: "danger" },
     { label: "Places", value: places.length, to: `${root}/places`, icon: <Box />, tone: "transmute" },
   ];
-  return <States state={state} area="inventory"><Stack gap="lg"><PageHeader title="Home" description="Workshop inventory · all places" actions={<><Button variant="outline" onClick={() => go(`${root}?dialog=putaway`)}><Waypoints /> Put away</Button><Button variant="outline" onClick={() => go(`${root}?dialog=stock-out`)}><PackageMinus /> Use up</Button>{large ? <Button onClick={() => go(`${root}?dialog=scan`)}><ScanLine /> Scan</Button> : null}</>} />
+  return <States state={state} area="inventory"><Stack gap="lg"><PageHeader title="Home" description="Workshop inventory · all places" actions={large ? <Button onClick={() => go(`${root}?dialog=scan`)}><ScanLine /> Scan</Button> : undefined} />
     <Grid columns={2} gap="md" data-slot="dashboard-stats">
       {stats.map((stat) => (
         <Card key={stat.label} className="rounded-[6px] border-0 p-3 sm:p-4">

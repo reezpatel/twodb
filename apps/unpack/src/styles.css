@@ -1,6 +1,6 @@
 @import "@twodb/blocks/styles.css";
 @source ".";
-@source "../../webapp/unpack-ui/src";
+@source "../../../webapp/unpack-ui/src";
 
 html, body {
   position: fixed;

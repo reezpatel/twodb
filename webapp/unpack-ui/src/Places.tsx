@@ -414,9 +414,41 @@ export function LocationsPage() {
   );
 }
 
-function RoomPage({ room }: { room: LocationRow }) {
-  const { rows, data, refresh, go, scan, query } = useUnpack();
+function usePutAwayHere() {
+  const { data, pick, refresh } = useUnpack();
   const { toast } = useToasts();
+  return async (place: LocationRow) => {
+    const code = await pick(`Put away into ${place.name}`, "Scan an item label or barcode to move it here.");
+    if (!code) return;
+    try {
+      const found = await data.findCode(code);
+      const item = found.items[0];
+      if (!item) throw new Error("That code does not belong to an item.");
+      if (item.location_id === place.id) {
+        toast(`${item.name} is already in ${place.name}`);
+        return;
+      }
+      const before = item.location_id;
+      await data.moveItems([item.id], place.id);
+      await refresh();
+      toast(`Moved ${item.name} into ${place.name}`, {
+        action: {
+          label: "Undo",
+          run: () => {
+            void data.moveItems([item.id], before).then(refresh).catch((e) => toast(messageOf(e), { tone: "error" }));
+          },
+        },
+      });
+    } catch (e) {
+      toast(messageOf(e), { tone: "error" });
+    }
+  };
+}
+
+function RoomPage({ room }: { room: LocationRow }) {
+  const { rows, data, refresh, go, query } = useUnpack();
+  const { toast } = useToasts();
+  const putAwayHere = usePutAwayHere();
   const [remove, setRemove] = useState(false);
   const editOpen = query.get("edit") === "room";
   const addRackOpen = query.get("add") === "rack";
@@ -449,7 +481,7 @@ function RoomPage({ room }: { room: LocationRow }) {
             <IconButton label="Room actions"><MoreVertical /></IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => scan("putaway", room)}><Waypoints /> Put away here</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void putAwayHere(room)}><Waypoints /> Put away here</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => go(`/items/new?location=${encodeURIComponent(room.id)}`)}><Plus /> Add item</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => go(`/locations/${room.id}?edit=room`)}><Pencil /> Edit room</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -635,8 +667,9 @@ function PartitionDisplayNameDrawer({
 }
 
 function RackPage({ rack }: { rack: LocationRow }) {
-  const { rows, data, refresh, go, scan, saveLocation, newLabel, query } = useUnpack();
+  const { rows, data, refresh, go, saveLocation, newLabel, query } = useUnpack();
   const { toast } = useToasts();
+  const putAwayHere = usePutAwayHere();
   const [move, setMove] = useState(false);
   const [remove, setRemove] = useState(false);
   const [selectedPart, setSelectedPart] = useState<string | null>(null);
@@ -716,7 +749,7 @@ function RackPage({ rack }: { rack: LocationRow }) {
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => go(`/locations/${rack.id}?edit=rack`)}><Pencil /> Edit layout</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => go(`/locations/${rack.id}?duplicate=rack`)}><Copy /> Duplicate rack</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => scan("putaway", rack)}><Waypoints /> Put away here</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void putAwayHere(rack)}><Waypoints /> Put away here</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setMove(true)}><MoveRight /> Move rack</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => setRemove(true)}><Trash2 /> Delete rack</DropdownMenuItem>
@@ -955,7 +988,8 @@ function RackPage({ rack }: { rack: LocationRow }) {
 }
 
 export function LocationPage({ id }: { id: string }) {
-  const { rows, data, refresh, go, scan, saveLocation, newLabel } = useUnpack(), location = rows?.locations.find((l) => l.id === id), { toast } = useToasts();
+  const { rows, data, refresh, go, saveLocation, newLabel } = useUnpack(), location = rows?.locations.find((l) => l.id === id), { toast } = useToasts();
+  const putAwayHere = usePutAwayHere();
   const [move, setMove] = useState(false), [remove, setRemove] = useState(false);
   const activity = useQuery({ queryKey: ["unpack", "activity", "location", id], queryFn: () => data.activity({ target_kind: "location", target: id, count: 60 }), enabled: !!location && location.kind !== "room" && location.kind !== "rack" });
   if (rows && !location) return <NotFound kind="Place" back="/locations" />;
@@ -976,7 +1010,7 @@ export function LocationPage({ id }: { id: string }) {
         description={`${items.length} items here · ${counts.get(id)?.subtree ?? 0} including nested · ${children.length} places inside`}
         actions={
           <>
-            <Button variant="control" onClick={() => scan("putaway", location)}><Waypoints /> Put away here</Button>
+            <Button variant="control" onClick={() => void putAwayHere(location)}><Waypoints /> Put away here</Button>
             <IconButton label="Edit place" onClick={() => go(`/locations/${id}/edit`)}><Pencil /></IconButton>
           </>
         }

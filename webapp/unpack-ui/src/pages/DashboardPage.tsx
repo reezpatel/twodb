@@ -1,7 +1,7 @@
 import {} from "react";
 import {} from "@twodb/app-kit";
 import { Badge, Button, Card, Grid, Progress, Tile, useLargeViewport, type TileTone } from "@twodb/blocks";
-import { ArrowRight, Box, Coins, Download, MapPin, Package, PackageMinus, PackagePlus, Plus, QrCode, ScanLine, TriangleAlert, Warehouse, Waypoints } from "lucide-react";
+import { ArrowRight, Box, Coins, Download, MapPin, Package, Plus, QrCode, ScanLine, TriangleAlert, Warehouse } from "lucide-react";
 import { useUnpack } from "../context.tsx";
 import { CATEGORIES, categoryOf } from "../catalog.ts";
 import { formatMoney, formatQty, lowStock, millstock, stockUnits } from "../domain.ts";
@@ -43,7 +43,6 @@ export function DashboardPage() {
           </Card>
         ))}
       </Grid>
-      <div className="mb-8 flex flex-wrap gap-2"><Button variant="outline" onClick={() => scan("stockIn")}><PackagePlus /> Stock in</Button><Button variant="outline" onClick={() => scan("stockOut")}><PackageMinus /> Stock out</Button><Button variant="outline" onClick={() => scan("putaway")}><Waypoints /> Put away</Button></div>
       <div className="space-y-8">
         <BinsSection />
         {low.length ? <section><div className="mb-3 flex items-center"><h2 className="typ-base-strong">Needs restocking</h2><Link to="/items?low=1" className="ml-auto typ-caption hover:underline">All {low.length} →</Link></div><Card>{low.slice(0, 6).map((item) => <Link key={item.id} to={`/items/${item.id}`} className="flex items-center gap-3 border-b border-outline p-3 last:border-0"><TriangleAlert className="typ-warning" /><div className="min-w-0 flex-1"><div className="typ-body-bold">{item.name}</div><div className="typ-caption">{stockUnits(item)} left · minimum {formatQty(item.details.min_quantity_milli ?? 0)} {item.unit}</div></div><ArrowRight /></Link>)}</Card></section> : null}

@@ -3,10 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { HostProvider, ToastProvider, newId, codeOf } from "@twodb/app-kit";
 import { UNSAFE_LocationContext, useLocation, useNavigate } from "react-router";
 import { inventoryData, prepareBin, prepareItem, prepareLocation, detailsOf } from "./data.ts";
-import { wedgeKey, type ScanMode } from "./domain.ts";
+import { wedgeKey } from "./domain.ts";
 import type { BinRow, InventoryData, InventoryRows, ItemRow, LocationRow, Me, UnpackProps } from "./types.ts";
 
-export interface ScanRequest { key?: number; mode?: ScanMode; target?: LocationRow; pick?: (code: string | null) => void; title?: string; hint?: string }
+export interface ScanRequest { key?: number; pick?: (code: string | null) => void; title?: string; hint?: string }
 export interface RouterLike { path: string; search: string; go(to: string, replace?: boolean): void }
 export interface UnpackContextValue {
   host: UnpackProps["host"]; data: InventoryData; me: Me; base: string; rows: InventoryRows | undefined;
@@ -17,7 +17,7 @@ export interface UnpackContextValue {
   adjust(item: ItemRow, deltaMilli: number, reason: string): Promise<ItemRow>;
   newLabel(note: string): Promise<string>;
   newLabels(count: number, note: string): Promise<import("./types.ts").LabelBatch>;
-  scan(mode?: ScanMode, target?: LocationRow): void; pick(title: string, hint?: string): Promise<string | null>;
+  scan(): void; pick(title: string, hint?: string): Promise<string | null>;
 }
 function normalizeInventory(rows: InventoryRows): InventoryRows {
   return { ...rows, bins: rows.bins ?? [], bin_items: rows.bin_items ?? [], items: rows.items.map((item) => ({ ...item, quantity_milli: item.quantity_milli ?? 0, details: detailsOf(item) })), locations: rows.locations.map((location) => ({ ...location, photo: location.photo ?? location.details?.photo ?? null, details: { ...(location.details ?? {}), description: location.details?.description ?? "", color: location.details?.color ?? null, code: location.details?.code ?? null } })) };
@@ -77,7 +77,7 @@ function Inner({ router, ...props }: UnpackProps & { router: RouterLike; childre
     host, data, me, base, rows: snapshot.data, above: props.above, notice: props.notice, links: props.links, offline: props.offline, openAccount: props.openAccount, path: router.path, query: useMemo(() => new URLSearchParams(router.search), [router.search]),
     href: (to) => `${base.replace(/\/$/, "")}${to === "/" ? "" : to}`,
     go: router.go, refresh, error: snapshot.error, retry: () => void snapshot.refetch(), saveItem, saveLocation, saveBin, adjust, newLabel, newLabels,
-    scan: (mode, target) => setRequest({ mode, target, key: Date.now() + Math.random() }), pick: (title, hint) => new Promise((pick) => setRequest({ title, hint, pick, key: Date.now() + Math.random() })),
+    scan: () => setRequest({ key: Date.now() + Math.random() }), pick: (title, hint) => new Promise((pick) => setRequest({ title, hint, pick, key: Date.now() + Math.random() })),
   };
   return <UnpackContext value={value}>{props.children}<ScanHost request={request} close={() => setRequest(null)} /></UnpackContext>;
 }

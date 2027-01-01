@@ -115,7 +115,13 @@ fn policy_with_notices(rules: &HeaderValue) -> HeaderValue {
 /// WebAssembly worker; neither another origin nor the microphone/display can be captured.
 pub(crate) const SCANNER_DEVICES: &str = "camera=(self), microphone=(), display-capture=()";
 pub(crate) fn policy_with_scanner(rules: &HeaderValue) -> HeaderValue {
-    format!("{}; worker-src 'self' blob:", rules.to_str().unwrap_or_default()).parse().expect("only letters that are allowed in a header")
+    let text = rules
+        .to_str()
+        .unwrap_or_default()
+        .replace("script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';");
+    format!("{text}; media-src 'self' blob:; worker-src 'self' blob:")
+        .parse()
+        .expect("only letters that are allowed in a header")
 }
 
 pub(crate) fn policy_with_editor(rules: &HeaderValue, editor: Option<&str>) -> HeaderValue {
@@ -213,9 +219,11 @@ mod tests {
     #[test]
     fn scanner_needs_only_its_own_camera_and_a_local_worker() {
         let policy = policy_with_scanner(&policy(None)).to_str().unwrap().to_string();
+        assert!(policy.contains("script-src 'self' 'wasm-unsafe-eval';"));
+        assert!(policy.contains("media-src 'self' blob:"));
         assert!(policy.contains("worker-src 'self' blob:"));
         assert_eq!(SCANNER_DEVICES, "camera=(self), microphone=(), display-capture=()");
-        assert!(!policy.contains("https://") && !policy.contains("worker-src *"));
+        assert!(!policy.contains("'unsafe-eval'") && !policy.contains("https://") && !policy.contains("worker-src *"));
     }
     /// What has to be changed for another website, as nothing else would notice it before the release.
     #[test]

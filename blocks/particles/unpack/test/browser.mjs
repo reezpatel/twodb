@@ -39,7 +39,7 @@ try {
   await visit("/unpack/places/new?parent=workshop&kind=rack", "Add rack", 390);
   assert.equal(await evaluate("!!document.querySelector('[data-slot=\"rack-builder\"]')"), true);
   await visit("/unpack/labels/print", "Physical-size preview");
-  await visit("/unpack?dialog=scan-putaway", "Put into Shelf A", 390);
+  await visit("/unpack?dialog=scan", "Scan anything", 390);
   await visit("/unpack/settings?state=errors", "Invalid quantity");
   assert.equal(await evaluate("document.body.innerText.includes('could not compile')"), false);
   console.log("Unpack particle: dashboard, editor, places, print, scanner and CSV errors render at desktop/phone widths.");
