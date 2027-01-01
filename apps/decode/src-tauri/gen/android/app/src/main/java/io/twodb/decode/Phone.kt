@@ -35,6 +35,14 @@ class Named {
 }
 
 @InvokeArg
+class HubApproveArgs {
+  lateinit var server: String
+  lateinit var code: String
+  var appName: String? = null
+  var workspace: String? = null
+}
+
+@InvokeArg
 class Told {
   lateinit var tell: Channel
 }
@@ -168,6 +176,33 @@ class Phone(private val activity: Activity) : Plugin(activity) {
   } catch (e: Exception) {
     Logger.warn("a shared file cannot be read: $e")
     JSObject().put("name", "File").put("kind", "").put("path", to.path).put("problem", "unreadable")
+  }
+
+  @Command fun hubAccounts(invoke: Invoke) = answer(invoke) {
+    val list = app.tauri.plugin.JSArray()
+    try {
+      activity.contentResolver.query(android.net.Uri.parse("content://io.twodb.hub.auth/accounts"), null, null, null, null)?.use { c ->
+        val iId = c.getColumnIndex("id"); val iServer = c.getColumnIndex("server"); val iUser = c.getColumnIndex("user")
+        val iUserName = c.getColumnIndex("user_name"); val iWorkspace = c.getColumnIndex("workspace"); val iWorkspaceName = c.getColumnIndex("workspace_name"); val iActive = c.getColumnIndex("active")
+        while (iId >= 0 && iServer >= 0 && iWorkspace >= 0 && c.moveToNext()) {
+          list.put(JSObject().put("id", c.getString(iId).orEmpty()).put("server", c.getString(iServer).orEmpty())
+            .put("user", if (iUser >= 0) c.getString(iUser).orEmpty() else "").put("userName", if (iUserName >= 0) c.getString(iUserName).orEmpty() else "")
+            .put("workspace", c.getString(iWorkspace).orEmpty()).put("workspaceName", if (iWorkspaceName >= 0) c.getString(iWorkspaceName).orEmpty() else "")
+            .put("active", iActive >= 0 && c.getInt(iActive) != 0))
+        }
+      }
+    } catch (_: Exception) {}
+    JSObject().put("accounts", list)
+  }
+  @Command fun approveWithHub(invoke: Invoke) = answer(invoke) {
+    val args = invoke.parseArgs(HubApproveArgs::class.java)
+    val intent = Intent("io.twodb.hub.ACTION_SIGN_IN").apply {
+      setPackage("io.twodb.hub"); putExtra("server", args.server); putExtra("code", args.code)
+      putExtra("app_name", args.appName ?: "Decode"); if (!args.workspace.isNullOrBlank()) putExtra("workspace", args.workspace)
+    }
+    @Suppress("DEPRECATION")
+    activity.startActivityForResult(intent, 27421)
+    JSObject()
   }
 
   private companion object {

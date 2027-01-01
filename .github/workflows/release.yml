@@ -2,7 +2,7 @@ name: Release
 
 # A push to main tests what it affects. A tag vX.Y.Z tests and builds what has changed since the last release, and publishes
 # - ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z, always. If nothing of it has changed, it is the image of that release.
-# - only if they have changed, beside the release: decode-X.Y.Z.apk, engage-X.Y.Z.apk, cord-X.Y.Z.apk, fincal-X.Y.Z.apk, twodrive-X.Y.Z.apk, membrain-X.Y.Z.apk, keeper-X.Y.Z.apk, unpack-X.Y.Z.apk (all signed, ARM64),
+# - only if they have changed, beside the release: decode-X.Y.Z.apk, engage-X.Y.Z.apk, cord-X.Y.Z.apk, hub-X.Y.Z.apk, fincal-X.Y.Z.apk, twodrive-X.Y.Z.apk, membrain-X.Y.Z.apk, keeper-X.Y.Z.apk, unpack-X.Y.Z.apk (all signed, ARM64),
 #   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac, decode-X.Y.Z-aarch64-darwin.zip (the app for the Mac, with its worker).
 # `affected.py` says what a change affects. It is built while the tests run, but published only after they passed.
 # Started by hand, it tests everything and publishes nothing.
@@ -82,7 +82,7 @@ jobs:
           python3 .github/affected.py HEAD $mac > mac.json
           build='[]'; checks='[]'
           if [ "$GITHUB_REF_TYPE" = branch ] && [ "$EVENT" = push ]; then
-            checks=$(jq -c '.build | map(select(. == "engage" or . == "cord"))' tests.json)
+            checks=$(jq -c '.build | map(select(. == "engage" or . == "cord" or . == "hub"))' tests.json)
           fi
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$EVENT" = push ]; then build=$(jq -c --slurpfile w worker.json '.build + [$w[0].build[] | select(. == "worker")] | unique' build.json); fi
           {
@@ -876,8 +876,121 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  hub-android:
+    # Native Kotlin/Compose app for shared login and APK release management.
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.build), 'hub') || contains(fromJSON(needs.plan.outputs.checks), 'hub')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;30.0.16248370"
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/hub-android/rust
+          shared-key: hub-android
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Check Kotlin and Compose
+        working-directory: apps/hub-android
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+      - name: Derive the Android version
+        if: github.ref_type == 'tag'
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re
+
+          tag = os.environ["TAG"]
+          match = re.fullmatch(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", tag)
+          if not match:
+              raise SystemExit(f"Hub requires a plain vMAJOR.MINOR.PATCH tag, got {tag!r}")
+          major, minor, patch = map(int, match.groups())
+          code = major * 1_000_000 + minor * 1_000 + patch
+          if not 1 <= code <= 2_099_999_999 or minor > 999 or patch > 999:
+              raise SystemExit(f"{tag} has no monotonic Android versionCode in the supported range")
+          print(f"name={major}.{minor}.{patch}")
+          print(f"code={code}")
+          PY
+      - name: Build the signed ARM64 release
+        if: github.ref_type == 'tag'
+        working-directory: apps/hub-android
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          HUB_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HUB_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          HUB_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE:?The Android keystore is required}"
+          : "${HUB_KEYSTORE_PASSWORD:?The Android keystore password is required}"
+          : "${HUB_KEY_PASSWORD:?The Android key password is required}"
+          : "${HUB_KEY_ALIAS:?The Android key alias is required}"
+          key="$RUNNER_TEMP/hub-release.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          export HUB_KEYSTORE="$key"
+          ./gradlew --no-daemon assembleRelease "-PversionName=$VERSION_NAME" "-PversionCode=$VERSION_CODE"
+      - name: Verify and name the APK
+        if: github.ref_type == 'tag'
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          built="apps/hub-android/app/build/outputs/apk/release/app-release.apk"
+          out="hub-$VERSION_NAME.apk"
+          test -f "$built"
+          test ! -e "$out"
+          cp "$built" "$out"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/zipalign" -c -P 16 4 "$out"
+          "$tools/apksigner" verify --verbose --print-certs "$out"
+          "$tools/aapt" dump badging "$out" > "$RUNNER_TEMP/hub-badging.txt"
+          head -n 1 "$RUNNER_TEMP/hub-badging.txt"
+          head -n 1 "$RUNNER_TEMP/hub-badging.txt" | grep -F "package: name='io.twodb.hub' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          libraries=$(unzip -Z1 "$out" | grep '^lib/' || true)
+          test -n "$libraries"
+          printf '%s\n' "$libraries"
+          if ! grep -Fxq 'lib/arm64-v8a/libtwodb_hub.so' <<< "$libraries" || grep -Ev '^lib/arm64-v8a/' <<< "$libraries"; then
+            echo "::error title=Hub APK::The APK must contain only the ARM64 Hub native bridge"
+            exit 1
+          fi
+          native="$RUNNER_TEMP/hub-native"
+          mkdir -m 700 "$native"
+          trap 'rm -rf "$native"' EXIT
+          unzip -q "$out" 'lib/arm64-v8a/libtwodb_hub.so' -d "$native"
+          test -s "$native/lib/arm64-v8a/libtwodb_hub.so"
+          file "$native/lib/arm64-v8a/libtwodb_hub.so" | grep -E 'ELF 64-bit.*ARM aarch64'
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: release-hub
+          path: hub-*.apk
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: [plan, test, image, worker, unpack-android, keeper-android, android, fincal-android, twodrive-android, membrain-android, engage-android, cord-android]
+    needs: [plan, test, image, worker, unpack-android, keeper-android, android, fincal-android, twodrive-android, membrain-android, engage-android, cord-android, hub-android]
     # What had nothing to do was skipped.
     if: github.ref_type == 'tag' && github.event_name == 'push' && !failure() && !cancelled()
     runs-on: ubuntu-latest

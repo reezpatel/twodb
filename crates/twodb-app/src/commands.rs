@@ -8,6 +8,8 @@ pub const COMMANDS: &[&str] = &[
     "homes",
     "sign_in",
     "sign_in_with_code",
+    "hub_accounts",
+    "sign_in_with_hub",
     "stop_signing_in",
     "sign_out",
     "call",

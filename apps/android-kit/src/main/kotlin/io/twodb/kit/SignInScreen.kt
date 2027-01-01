@@ -1,22 +1,29 @@
 package io.twodb.kit
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -51,10 +58,35 @@ fun SignInScreen(kit: Kit, modifier: Modifier = Modifier, onBack: (() -> Unit)? 
     var server by rememberSaveable { mutableStateOf(kit.lastServer) }
     var noBrowser by rememberSaveable { mutableStateOf(false) }
     var pairing by remember { mutableStateOf<Job?>(null) }
+    var pendingHubPairing by remember { mutableStateOf<Pairing?>(null) }
+    val hubAccounts = remember(context) { HubAuth.queryAccounts(context) }
+    val primaryHubAccount = hubAccounts.firstOrNull()
+    val hubLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val p = pendingHubPairing
+        pendingHubPairing = null
+        if (result.resultCode == Activity.RESULT_OK && p != null) {
+            scope.launch { kit.finishHubPairing(p) }
+        } else {
+            kit.stopSignIn()
+        }
+    }
     DisposableEffect(Unit) { onDispose { pairing?.cancel() } }
     fun begin() { scope.launch { kit.startSignIn(server)?.let { noBrowser = !browser(context, it) } } }
     fun code() { pairing?.cancel(); pairing = scope.launch { kit.signInWithCode(server) } }
-    fun stop() { pairing?.cancel(); pairing = null; kit.stopSignIn() }
+    fun withHub(account: HubAccount) {
+        pairing?.cancel()
+        scope.launch {
+            val p = kit.startHubPairing(account.server) ?: return@launch
+            pendingHubPairing = p
+            try {
+                hubLauncher.launch(HubAuth.approveIntent(account.server, p.code, kit.app.name, account.workspace))
+            } catch (_: ActivityNotFoundException) {
+                pendingHubPairing = null
+                kit.stopSignIn()
+            }
+        }
+    }
+    fun stop() { pairing?.cancel(); pairing = null; pendingHubPairing = null; kit.stopSignIn() }
 
     Column(modifier.fillMaxSize().background(look.paper)) {
         if (onBack != null) Head("Another server", onBack = { stop(); onBack() })
@@ -75,15 +107,45 @@ fun SignInScreen(kit: Kit, modifier: Modifier = Modifier, onBack: (() -> Unit)? 
                     }
                     TextButton("Cancel", ::stop, Modifier.fillMaxWidth(), Kind.Secondary)
                 } else {
+                    if (primaryHubAccount != null) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(look.level3)
+                                .border(1.dp, look.ionDeep.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("TwoDB Hub", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "${primaryHubAccount.userName.ifBlank { "Signed in" }} · ${primaryHubAccount.workspaceName.ifBlank { primaryHubAccount.server.substringAfter("://") }}",
+                                color = look.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            TextButton(
+                                text = "Sign in with TwoDB Hub",
+                                onClick = { withHub(primaryHubAccount) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = s != SignInState.Busy,
+                                busy = s == SignInState.Busy && pendingHubPairing != null,
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                            HorizontalDivider(Modifier.weight(1f), color = look.outline)
+                            Text("or sign in directly", color = look.muted, style = MaterialTheme.typography.labelSmall)
+                            HorizontalDivider(Modifier.weight(1f), color = look.outline)
+                        }
+                    }
                     val ready = server.isNotBlank() && s != SignInState.Busy
-                    Field(server, { server = it }, "Address of the server", placeholder = "twodb.example.com", showLabel = true, keyboard = KeyboardType.Uri, action = ImeAction.Go, onAction = { if (ready) begin() })
+                    Field(server, { server = it }, "Address of the server", placeholder = "app.twodb.io", showLabel = true, keyboard = KeyboardType.Uri, action = ImeAction.Go, onAction = { if (ready) begin() })
                     when {
                         s is SignInState.Failed -> Text(s.why, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, look.danger)
                         noBrowser -> Text("This phone has no browser. Sign in with a code instead.", Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, look.danger)
                         s == SignInState.InBrowser -> Text("Go on in the browser. It comes back here by itself.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.muted)
                         else -> {}
                     }
-                    TextButton(if (s == SignInState.InBrowser) "Open the browser again" else "Sign in", ::begin, Modifier.fillMaxWidth(), enabled = ready, busy = s == SignInState.Busy)
+                    TextButton(if (s == SignInState.InBrowser) "Open the browser again" else "Sign in", ::begin, Modifier.fillMaxWidth(), enabled = ready, busy = s == SignInState.Busy && pendingHubPairing == null)
                     TextButton("Sign in with a code", ::code, Modifier.fillMaxWidth(), Kind.Ghost, enabled = ready)
                 }
             }

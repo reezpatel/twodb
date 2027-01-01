@@ -1,0 +1,6 @@
+[bindings.kotlin]
+package_name = "io.twodb.hub.rust"
+cdylib_name = "twodb_hub"
+android = true
+kotlin_target_version = "2.2.0"
+generate_immutable_records = true

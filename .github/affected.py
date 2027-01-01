@@ -22,6 +22,7 @@ APPS = {
     "keeper": ("apps/keeper/", ["keeper-client", "twodb-client", "twodb-contract"]),
     "engage": ("apps/engage-android/", ["engage-client", "twodb-client", "twodb-contract", "twodb-mobile"]),
     "cord": ("apps/cord-android/", ["cord-client", "twodb-client", "twodb-contract", "twodb-mobile"]),
+    "hub": ("apps/hub-android/", ["twodb-client", "twodb-contract", "twodb-mobile"]),
     "membrain": ("apps/membrain/", ["membrain-api", "twodb-client", "twodb-contract"]),
 }
 NATIVE_ANDROID = {a for a, (folder, _) in APPS.items() if os.path.exists(f"{ROOT}/{folder}settings.gradle.kts")}

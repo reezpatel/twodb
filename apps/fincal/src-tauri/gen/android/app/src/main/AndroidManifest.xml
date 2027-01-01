@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <queries>
+        <package android:name="io.twodb.hub" />
+        <intent><action android:name="io.twodb.hub.ACTION_SIGN_IN" /></intent>
+    </queries>
     <!-- Receipt capture is optional; the system camera app is used, with no in-app camera preview. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

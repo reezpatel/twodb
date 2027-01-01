@@ -85,6 +85,38 @@ pub async fn sign_in_with_code(app: AppHandle, state: State<'_, App>, server: St
     }
     Ok(code)
 }
+/// Signed-in account metadata published by TwoDB Hub on Android.
+#[tauri::command]
+pub async fn hub_accounts(app: AppHandle) -> Result<Value> {
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager;
+        let phone = app.state::<std::sync::Arc<crate::phone::Phone<tauri::Wry>>>();
+        Ok(phone.hub_accounts().unwrap_or_else(|_| json!([])))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(json!([]))
+    }
+}
+/// Starts pairing and opens TwoDB Hub's one-tap approval dialog on Android.
+#[tauri::command]
+pub async fn sign_in_with_hub(app: AppHandle, state: State<'_, App>, server: String, workspace: Option<String>) -> Result<String> {
+    let code = sign_in_with_code(app.clone(), state, server.clone()).await?;
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager;
+        let phone = app.state::<std::sync::Arc<crate::phone::Phone<tauri::Wry>>>();
+        phone.approve_with_hub(&server, &code, "Decode", workspace.as_deref())?;
+        Ok(code)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = workspace;
+        Err(Error::new("hub.unavailable", "TwoDB Hub sign-in is only available on Android."))
+    }
+}
 /// `workspace.unsent` if something would be lost.
 #[tauri::command]
 pub async fn sign_out(app: AppHandle, state: State<'_, App>, home: HomeId, lose_unsent: bool) -> Result<()> {

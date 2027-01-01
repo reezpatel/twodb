@@ -24,6 +24,8 @@ pub fn all() -> impl Fn(Invoke<Wry>) -> bool + Send + std::marker::Sync + 'stati
         homes,
         sign_in,
         sign_in_with_code,
+        hub_accounts,
+        sign_in_with_hub,
         stop_signing_in,
         sign_out,
         call,
@@ -89,6 +91,37 @@ async fn sign_in(handle: AppHandle, app: State<'_, Running>, server: String) -> 
 #[tauri::command]
 async fn sign_in_with_code(app: State<'_, Running>, server: String) -> Result<String> {
     app.app().await?.sign_in_with_code(&server).await
+}
+#[tauri::command]
+async fn hub_accounts(handle: AppHandle) -> Result<Value> {
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager;
+        let phone = handle.state::<std::sync::Arc<super::phone::Phone<Wry>>>();
+        Ok(phone.hub_accounts().unwrap_or_else(|_| serde_json::json!([])))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = handle;
+        Ok(serde_json::json!([]))
+    }
+}
+#[tauri::command]
+async fn sign_in_with_hub(handle: AppHandle, app: State<'_, Running>, server: String, workspace: Option<String>) -> Result<String> {
+    let running = app.app().await?;
+    let code = running.sign_in_with_code(&server).await?;
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager;
+        let phone = handle.state::<std::sync::Arc<super::phone::Phone<Wry>>>();
+        phone.approve_with_hub(&server, &code, running.kind().name, workspace.as_deref())?;
+        Ok(code)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (handle, workspace);
+        Err(Error::new("hub.unavailable", "TwoDB Hub sign-in is only available on Android."))
+    }
 }
 #[tauri::command]
 async fn stop_signing_in(app: State<'_, Running>) -> Result<()> {

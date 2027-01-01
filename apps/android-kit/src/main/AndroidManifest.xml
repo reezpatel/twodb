@@ -11,5 +11,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
+        <!-- To discover TwoDB Hub for shared sign-in. -->
+        <package android:name="io.twodb.hub" />
+        <intent>
+            <action android:name="io.twodb.hub.ACTION_SIGN_IN" />
+        </intent>
     </queries>
 </manifest>

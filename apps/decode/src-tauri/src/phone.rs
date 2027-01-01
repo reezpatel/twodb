@@ -53,6 +53,19 @@ impl<R: Runtime> Phone<R> {
         let _ = std::fs::remove_file(path);
         Ok(all)
     }
+    /// Non-secret account metadata published by TwoDB Hub (`io.twodb.hub`), if installed and signed in.
+    pub fn hub_accounts(&self) -> Result<Value> {
+        let out: Value = self.ask("hubAccounts", json!({}))?;
+        Ok(out.get("accounts").cloned().unwrap_or_else(|| json!([])))
+    }
+    /// Launches TwoDB Hub's one-tap pairing approval activity for [code].
+    pub fn approve_with_hub(&self, server: &str, code: &str, app_name: &str, workspace: Option<&str>) -> Result<()> {
+        self.ask::<Value>(
+            "approveWithHub",
+            json!({ "server": server, "code": code, "appName": app_name, "workspace": workspace }),
+        )
+        .map(drop)
+    }
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {

@@ -198,6 +198,32 @@ class Kit(
             }
         } catch (e: Exception) { signInFailed(e) }
     }
+    /** Starts a pairing request to be approved immediately by TwoDB Hub on this phone. */
+    suspend fun startHubPairing(server: String): Pairing? {
+        signIn.value = SignInState.Busy
+        return try {
+            bridge().startPairing(server.trim(), "${app.name} on ${deviceName(context)}").also {
+                kept.edit { putString("server", server.trim()) }
+            }
+        } catch (e: Exception) {
+            signInFailed(e)
+            null
+        }
+    }
+    /** Completes a pairing request right after TwoDB Hub approved it. */
+    suspend fun finishHubPairing(pairing: Pairing) {
+        signIn.value = SignInState.Busy
+        try {
+            repeat(10) { attempt ->
+                if (attempt > 0) delay(500)
+                val home = try { pairing.look() } catch (e: BridgeException) { if (e.offline) null else throw e }
+                if (home != null) return arrived(home)
+            }
+            signIn.value = SignInState.Failed("TwoDB Hub did not finish approving the sign-in.")
+        } catch (e: Exception) {
+            signInFailed(e)
+        }
+    }
     fun stopSignIn() { signIn.value = SignInState.Ready }
 
     //== On the screen

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <queries>
+        <package android:name="io.twodb.hub" />
+        <intent><action android:name="io.twodb.hub.ACTION_SIGN_IN" /></intent>
+    </queries>
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Nothing goes into a backup: the keys only work on this phone, and everything else is on the server and the workers. -->

@@ -1,0 +1,84 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <queries>
+        <!-- Query all TwoDB apps and launchable apps to show installed versions and Open buttons. -->
+        <package android:name="io.twodb.hub" />
+        <package android:name="io.twodb.cord" />
+        <package android:name="io.twodb.engage" />
+        <package android:name="io.twodb.decode" />
+        <package android:name="io.twodb.fincal" />
+        <package android:name="io.twodb.keeper" />
+        <package android:name="io.twodb.membrain" />
+        <package android:name="io.twodb.twodrive" />
+        <package android:name="io.twodb.unpack" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".HubApp"
+        android:label="TwoDB Hub"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Hub"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/no_backup"
+        android:enableOnBackInvokedCallback="true"
+        android:supportsRtl="true"
+        tools:targetApi="33">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The browser comes back here after signing in. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="twodb" android:host="signed-in" />
+            </intent-filter>
+        </activity>
+
+        <!-- Other TwoDB Android apps launch this via startActivityForResult to share Hub's login via pairing approval. -->
+        <activity
+            android:name=".ApproveSignInActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="io.twodb.hub.ACTION_SIGN_IN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Read-only non-secret account metadata so other TwoDB apps know which server/account Hub is signed into. -->
+        <provider
+            android:name=".HubAuthProvider"
+            android:authorities="io.twodb.hub.auth"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/files" />
+        </provider>
+    </application>
+</manifest>

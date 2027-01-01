@@ -1,0 +1,7 @@
+<resources>
+    <color name="icon">#18181b</color>
+    <color name="paper">#e4e4e7</color>
+    <style name="Hub" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+</resources>
