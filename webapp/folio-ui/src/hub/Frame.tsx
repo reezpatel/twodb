@@ -1,12 +1,14 @@
-import { FileStack, LayoutTemplate, Loader, MoreHorizontal, Plus, Search, Star, Table2, Trash2, TriangleAlert, WifiOff } from "lucide-react";
+import { ChevronDown, CircleHelp, Database, FileStack, LayoutTemplate, Loader, MoreHorizontal, Plus, Search, Star, Table2, Trash2, TriangleAlert, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, FormDialog, IconButton, Input, Select, SidebarShell, Text, useLargeViewport, type BreadcrumbItem, type SidebarItem, type SidebarSectionData } from "@twodb/blocks";
+import { Banner, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Field, FormDialog, IconButton, Input, PageIcon, Select, SidebarShell, SidebarTree, Text, useLargeViewport, type BreadcrumbItem, type SidebarSectionData, type TreeRow } from "@twodb/blocks";
 import { useFirstKey, useKeys, useToasts, type Space } from "@twodb/app-kit";
 import { useLocation, useNavigate } from "react-router";
-import { nameOf, type PageId } from "../lib/tree.ts";
+import { dropped, nameOf, stepped, type PageId } from "../lib/tree.ts";
 import type { OpenPage } from "../lib/pages.ts";
 import { useFolio } from "../parts/context.tsx";
 import { FindPage } from "../Search.tsx";
+import { useNewDatabase } from "../db/DatabaseScreen.tsx";
+import { Help } from "../parts/Help.tsx";
 import { PageMenu } from "../parts/PageMenu.tsx";
 import { SaveState } from "../Shell.tsx";
 import type { FolioSection, useSections } from "./sections.ts";
@@ -32,7 +34,9 @@ function Frame({ sections, active, spaces, navigation, bar, children, sectionGo 
   const navigate = useNavigate();
   const { runLast } = useToasts();
   const [finding, setFinding] = useState(false);
+  const [help, setHelp] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [addingDatabase, setAddingDatabase] = useState(false);
   const [renaming, setRenaming] = useState<FolioSection>();
   const [deleting, setDeleting] = useState<FolioSection>();
   const [menu, setMenu] = useState<string>();
@@ -45,8 +49,10 @@ function Frame({ sections, active, spaces, navigation, bar, children, sectionGo 
   const title = page ? nameOf(page) : pathname.endsWith("/all") ? "All pages" : pathname.endsWith("/search") ? "Search" : pathname.endsWith("/trash") ? "Trash" : active?.name ?? "Folio";
   useEffect(() => { document.title = `${title} · Folio`; }, [title]);
   const create = useCallback(() => { if (!actions) return; void actions.create(null).then((p) => p && go(`/p/${p.id}`, { state: { fresh: true } })); }, [actions, go]);
+  const newDatabase = useNewDatabase();
+  const createDatabase = useCallback(() => { void newDatabase(null).then((p) => p && go(`/p/${p.id}`, { state: { fresh: true } })); }, [newDatabase, go]);
   useFirstKey();
-  useKeys({ c: create, "g a": () => go("/all"), "g t": () => go("/trash"), "/": () => setFinding(true), z: runLast });
+  useKeys({ c: create, "g a": () => go("/all"), "g t": () => go("/trash"), "/": () => setFinding(true), "?": () => setHelp(true), z: runLast });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.key.toLowerCase() !== "k" || e.shiftKey || e.altKey || !(e.metaKey || e.ctrlKey)) return;
@@ -60,31 +66,49 @@ function Frame({ sections, active, spaces, navigation, bar, children, sectionGo 
   useEffect(() => {
     if (wayTo) setExpanded((all) => new Set([...all, ...wayTo.split(" ")]));
   }, [wayTo]);
-  const asItem = useCallback((page: (typeof tree.pages)[number]): SidebarItem => ({
-    id: `page-${page.id}`,
+  const toggle = useCallback((page: PageId) => setExpanded((all) => {
+    const copy = new Set(all);
+    if (!copy.delete(page)) copy.add(page);
+    return copy;
+  }), []);
+  const row = useCallback((page: (typeof tree.pages)[number], depth: number, hasChildren: boolean, list: string): TreeRow => ({
+    id: page.id,
     label: nameOf(page),
+    depth,
+    hasChildren,
+    expanded: expanded.has(page.id),
     icon: page.kind === "database" && !page.icon ? <Table2 /> : <span aria-hidden className="typ-base">{page.icon || "📄"}</span>,
     meta: page.copying ? <Loader aria-label="Is being copied" size={14} /> : page.template ? <LayoutTemplate aria-label="Template" size={14} /> : undefined,
     disabled: page.copying,
-    expanded: expanded.has(page.id),
-    children: tree.children(page.id).map(asItem),
-    onExpandedChange: (next) => setExpanded((all) => { const copy = new Set(all); if (next) copy.add(page.id); else copy.delete(page.id); return copy; }),
-    onSelect: () => openPage(page.id),
-    actions: <PageMenu page={page} shown={id} onOpenChange={(on) => setMenu(on ? page.id : undefined)} />,
-    actionsPinned: menu === page.id,
-  }), [tree, expanded, id, menu, openPage]);
+    actions: <PageMenu page={page} shown={id} inFavorites={list === "favourites"} onOpenChange={(on) => setMenu(on ? `${list} ${page.id}` : undefined)} />,
+    actionsPinned: menu === `${list} ${page.id}`,
+  }), [expanded, id, menu]);
+  const rows = tree.rows(expanded);
+  const templates = tree.pages.filter((p) => p.template && !p.copying);
+  const move = (page: PageId, over: PageId, spot: "before" | "after" | "inside") => {
+    const to = dropped(tree, page, over, spot);
+    if (!to) return;
+    actions.move(page, to);
+    if (to.parent) setExpanded((all) => new Set([...all, to.parent!]));
+  };
+  const step = (page: PageId, by: -1 | 1) => {
+    const to = stepped(tree, page, by);
+    if (to) actions.move(page, to);
+  };
   const navSections: SidebarSectionData[] = sections.map((section) => ({
     id: section.id,
     label: section.name,
+    active: section.id === active?.id,
     collapsible: true,
     expandOnSelect: true,
     expanded: section.id === active?.id || expanded.has(`section-${section.id}`),
     onExpandedChange: (next) => setExpanded((all) => { const copy = new Set(all); if (next) copy.add(`section-${section.id}`); else copy.delete(`section-${section.id}`); return copy; }),
     onSelect: () => sectionGo({ section }),
     actions: [
-      { label: `New page in ${section.name}`, icon: <Plus />, onClick: () => { if (section.id === active?.id) create(); else sectionGo({ section, path: "/new" }); } },
+      { label: `New page in ${section.name}`, icon: <Plus />, onClick: () => sectionGo({ section, path: "/new" }) },
     ],
-    items: section.id === active?.id ? tree.children(null).map(asItem) : [],
+    items: [],
+    children: section.id === active?.id && rows.length ? <SidebarTree label="Pages" rows={rows.map((r) => row(r.page, r.depth, r.hasChildren, "pages"))} activeId={id} onOpen={openPage} onToggle={toggle} mayDrop={(page, over, spot) => !tree.byId.get(over)?.copying && !!dropped(tree, page, over, spot)} onDrop={move} onStep={step} /> : undefined,
     empty: <Text variant="caption">No pages. Use + to write the first one.</Text>,
     actionContent: <DropdownMenu><DropdownMenuTrigger asChild><IconButton label={`Options of ${section.name}`} size="sm"><MoreHorizontal /></IconButton></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => setRenaming(section)}>Rename</DropdownMenuItem><DropdownMenuItem variant="destructive" onSelect={() => setDeleting(section)}>Delete</DropdownMenuItem></DropdownMenuContent></DropdownMenu>,
   }));
@@ -108,10 +132,19 @@ function Frame({ sections, active, spaces, navigation, bar, children, sectionGo 
         minWidth: 224,
         maxWidth: 360,
         resizable: true,
-        actions: [{ label: "New section", icon: <Plus />, onClick: () => setAdding(true) }],
+        actions: [
+          { label: "New section", icon: <Plus />, onClick: () => setAdding(true) },
+          { label: "New database or from a template", icon: <ChevronDown />, onClick: () => setAddingDatabase(true) },
+        ],
         items: [{ id: "all", label: "All pages", icon: <FileStack />, onSelect: () => go("/all") }],
         sections: [
-          { id: "favourites", label: "Favourites", collapsible: true, items: favorites.map((page) => ({ id: `favorite-${page.id}`, label: nameOf(page), icon: <span aria-hidden className="typ-base">{page.icon || "📄"}</span>, onSelect: () => openPage(page.id), actions: <PageMenu page={page} shown={id} inFavorites /> })) },
+          { id: "favourites", label: "Favourites", collapsible: true, items: [], children: favorites.length ? <SidebarTree label="Favourites" rows={favorites.map((page) => row(page, 0, false, "favourites"))} activeId={id} onOpen={openPage} mayDrop={(_, __, spot) => spot !== "inside"} onDrop={(page, over, spot) => {
+            const others = favorites.filter((p) => p.id !== page);
+            actions.moveFavorite(page, spot === "before" ? over : others[others.findIndex((p) => p.id === over) + 1]?.id);
+          }} onStep={(page, by) => {
+            const at = favorites.findIndex((p) => p.id === page);
+            if (favorites[at + by]) actions.moveFavorite(page, by < 0 ? favorites[at - 1]!.id : favorites[at + 2]?.id);
+          }} /> : undefined },
           ...navSections,
         ],
         activeId: id ? `page-${id}` : pathname.endsWith("/all") ? "all" : pathname.endsWith("/trash") ? "trash" : pathname.endsWith("/search") ? "search" : undefined,
@@ -121,6 +154,7 @@ function Frame({ sections, active, spaces, navigation, bar, children, sectionGo 
       way={way}
       actions={<>
         <IconButton label="Search" size={large ? "md" : "lg"} active={pathname.endsWith("/search")} onClick={() => large ? setFinding(true) : go("/search")}><Search /></IconButton>
+        <IconButton label="Help" size={large ? "md" : "lg"} onClick={() => setHelp(true)}><CircleHelp /></IconButton>
         {page && !history ? <>
           <SaveState id={page.id} />
           <IconButton label={favorites.some((p) => p.id === page.id) ? "Remove from favourites" : "Add to favourites"} size={large ? "md" : "lg"} active={favorites.some((p) => p.id === page.id)} onClick={() => actions.favorite(page.id, !favorites.some((p) => p.id === page.id))}><Star /></IconButton>
@@ -129,6 +163,15 @@ function Frame({ sections, active, spaces, navigation, bar, children, sectionGo 
       </>}
     >{children}</SidebarShell>
     {finding ? <FindPage onClose={() => setFinding(false)} /> : null}
+    {help ? <Help onClose={() => setHelp(false)} /> : null}
+    <DropdownMenu open={addingDatabase} onOpenChange={setAddingDatabase}>
+      <DropdownMenuTrigger asChild><span className="hidden" /></DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={createDatabase}><Database /> New database</DropdownMenuItem>
+        {templates.length ? <><DropdownMenuSeparator /><DropdownMenuLabel>New page from</DropdownMenuLabel></> : null}
+        {templates.map((p) => <DropdownMenuItem key={p.id} onSelect={() => void actions.copy(p, { parent: null, fromTemplate: true }).then((n) => n && openPage(n.id))}><PageIcon icon={p.icon} /> {nameOf(p)}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
     {adding ? <NewSection spaces={spaces} onClose={() => setAdding(false)} onAdd={(name, linked) => { const section = navigation.add(name, linked); setAdding(false); sectionGo({ section }); }} /> : null}
     {renaming ? <RenameSection section={renaming} onClose={() => setRenaming(undefined)} onRename={(name) => { navigation.rename(renaming.id, name); setRenaming(undefined); }} /> : null}
     {deleting ? <FormDialog open onOpenChange={(open) => !open && setDeleting(undefined)} title={`Delete the ${deleting.name} section?`} description="This removes the section from navigation. Its linked space and all of its pages are kept." submitLabel="Delete section" submitVariant="danger" onSubmit={() => { navigation.remove(deleting.id); setDeleting(undefined); if (active?.id === deleting.id) navigate(`${pathname.split("/folio/")[0]}/folio`); }}><span /></FormDialog> : null}

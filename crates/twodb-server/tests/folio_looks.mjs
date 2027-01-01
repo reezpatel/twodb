@@ -10,7 +10,7 @@ await browser(async (b) => {
   await b.open("/folio");
   await see("No page yet");
   await look("folio-empty");
-  const space = await run(`location.pathname.split("/")[2]`);
+  const space = await run(`location.pathname.split("/")[4]`);
 
   // Something of everything, with long and strange names.
   const long = "A very long title that certainly does not fit into one line of any phone, and Donaudampfschifffahrtsgesellschaftskapitän too";
@@ -39,7 +39,7 @@ await browser(async (b) => {
   await call("folio.page.write", { page: pages.shed, groups: [[block("text", words("Tools for the ", { page: pages.garden }))]] });
 
   const at = async (path, ready) => {
-    await b.open(`/folio/${space}${path}`);
+    await b.open(`/w/${await run("location.pathname.split('/')[2]")}/folio/${space}${path}`);
     await until(`what is at ${path}`, ready);
     await wait(150);
   };
@@ -97,9 +97,9 @@ await browser(async (b) => {
   await see("Keys anywhere, while you are not typing");
   await look("folio-wide-keys");
   await keys("Escape");
-  await press("Space: General");
+  await press("New section", "aside button");
   await wait(200);
-  await look("folio-wide-spaces");
+  await look("folio-wide-sections");
   await keys("Escape");
   await dark(true);
   await all("dark");
@@ -111,11 +111,13 @@ await browser(async (b) => {
   await all("phone");
   await opened("phone");
 
-  // A phone: the tree is a screen of its own, and one thing comes after the other.
-  await b.open(`/folio/${space}`);
+  // A phone: the shared hub shell shows its menu over the page, one thing at a time.
+  await b.open(`/w/${await run("location.pathname.split('/')[2]")}/folio/${space}`);
+  await until("the empty space", `document.body.innerText.includes("Choose a page")`);
+  await press("Show menu", "header button");
   await untilSame("the tree", treeOf, ["Garden plan", "Tool shed", "Weekly plan"]);
-  await until("only the tree", `!document.querySelector("[data-slot=page-editor]") && document.querySelector("[data-slot=sidebar]").getBoundingClientRect().width === innerWidth`);
-  await has("Space: General");
+  await until("the menu over the page", `document.querySelector("[data-slot=sidebar]").checkVisibility()`);
+  await has("General", "aside section button");
   await look("folio-phone-tree");
   await press("Options of Tool shed", "[data-slot=sidebar] button");
   await wait(200);
@@ -124,6 +126,6 @@ await browser(async (b) => {
   await until("the menu closing", `!document.querySelector("[role=menu]")`);
   await t.click("the page", `(${t.row("Tool shed")}).querySelector("[data-row-open]")`);
   await until("the page instead of the tree", `document.querySelector("[aria-label=Title]")?.value === "Tool shed" && !document.querySelector("[data-slot=sidebar]").checkVisibility()`);
-  await press("Menu");
+  await press("Show menu", "header button");
   await until("the tree again", `document.querySelector("[data-slot=sidebar]").checkVisibility()`);
 }, { width: 1440, strict: true, ...MOUSE });

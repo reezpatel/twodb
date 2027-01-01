@@ -22,7 +22,7 @@ export function useSpaces(workspace: string) {
   return useQuery({
     queryKey: ["spaces", workspace],
     queryFn: () => rpc("kernel.spaces", {}, { workspace }) as Promise<Space[]>,
-    staleTime: 60_000,
+    staleTime: 5_000,
   });
 }
 

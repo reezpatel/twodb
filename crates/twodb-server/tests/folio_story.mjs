@@ -29,7 +29,8 @@ await browser(async (b) => {
   const space = await run(`(async () => { const ask = async (method, params, scope) => { const r = await (await fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params, scope }) })).json(); if (r.error) throw new Error(r.error.message); return r.result; };
     const workspace = (await ask("kernel.account", {})).workspaces[0].id; return ask("kernel.space.create", { name: "Bakery" }, { workspace, spaces: [] }); })()`);
   await b.open(`/folio/${space}`);
-  await see("Make the first page of “Bakery”");
+  await see("Bakery");
+  await see("Use + in this section to make the first page.");
 
   const page = await t.newPage("Plan for spring");
   await key("Enter");

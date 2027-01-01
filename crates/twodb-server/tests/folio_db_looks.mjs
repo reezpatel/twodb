@@ -10,7 +10,7 @@ await browser(async (b) => {
   await t.signUp();
   await b.open("/folio");
   await see("No page yet");
-  const space = await run(`location.pathname.split("/")[2]`);
+  const space = await run(`location.pathname.split("/")[4]`);
   const me = (await call("kernel.me")).user;
   const today = await run(`new Date().toLocaleDateString("sv")`);
   const long = "A title that is certainly longer than any column or phone, and Donaudampfschifffahrtsgesellschaftskapitän too";
@@ -26,7 +26,7 @@ await browser(async (b) => {
   await view("Gallery", { Gallery: { picture: null } });
 
   const at = async (path, ready) => {
-    await b.open(`/folio/${space}${path}`);
+    await b.open(`/w/${await run("location.pathname.split('/')[2]")}/folio/${space}${path}`);
     await until(`what is at ${path}`, ready);
     await wait(250);
   };

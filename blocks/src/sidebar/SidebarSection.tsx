@@ -150,6 +150,7 @@ export interface SidebarSectionProps extends SidebarStatusProps {
   id?: string;
   label?: ReactNode;
   icon?: ReactNode;
+  active?: boolean;
   href?: string;
   badge?: ReactNode;
   actions?: SidebarAction[];
@@ -174,6 +175,7 @@ function SidebarSection({
   id,
   label,
   icon,
+  active,
   href,
   badge,
   actions,
@@ -212,7 +214,7 @@ function SidebarSection({
   const hasItems = Boolean(children || items.length);
 
   return (
-    <section aria-labelledby={label ? labelId : undefined} data-slot="business-sidebar-section" className="group/section flex flex-col gap-0.5">
+    <section aria-labelledby={label ? labelId : undefined} data-slot="business-sidebar-section" data-active={active || undefined} className="group/section flex flex-col gap-0.5">
       {label ? (
         <div className="flex min-h-7 items-center gap-0.5 pr-1">
           {collapsible ? (

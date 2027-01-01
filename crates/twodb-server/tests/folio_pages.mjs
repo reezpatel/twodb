@@ -8,10 +8,11 @@ await browser(async (b) => {
   await t.signUp();
   // From the hub.
   await press("Folio", '[aria-label="Apps"] a');
-  await until("the space in the address", `/^\\/folio\\/[0-9A-Z]{26}$/.test(location.pathname)`);
+  await until("the space in the hub address", `/^\\/w\\/[^/]+\\/folio\\/[0-9A-Z]{26}$/.test(location.pathname)`);
   await see("No page yet");
-  const work = await run(`location.pathname.split("/")[2]`);
-  await has("Space: General");
+  const workspace = await run(`location.pathname.split("/")[2]`);
+  const work = await run(`location.pathname.split("/")[4]`);
+  await has("General", "aside section button");
 
   // The tree.
   for (const name of ["A", "B", "C"]) (await newPage(name), await isSaved());
@@ -93,7 +94,7 @@ await browser(async (b) => {
   await until("found by its text", `[...document.querySelectorAll("[role=option]")][0]?.getAttribute("aria-label") === "Compost"`);
   await key("Enter");
   await until("the page", `document.querySelector("[aria-label=Title]")?.value === "Compost"`);
-  await b.open(`/folio/${work}/search?text=heap`);
+  await b.open(`/w/${workspace}/folio/${work}/search?text=heap`);
   await see("Turn the heap");
 
   // History: a version by restoring, as the ten minutes cannot be waited for.
@@ -121,49 +122,48 @@ await browser(async (b) => {
   same("the only space", general, work);
   const garden = await call("kernel.space.create", { name: "Garden" });
   await go(words);
-  await press("Space: General");
-  await press("Garden", "[role=menuitemradio]");
-  await t.at(`/folio/${garden}`);
+  await t.click("Garden section", `[...document.querySelectorAll("aside section button")].find((b) => b.textContent.trim() === "Garden")`);
+  await until("the garden space", `location.pathname.split("/")[4] === ${js(garden)}`);
   await see("No page yet");
   same("nothing of the other space", await treeOf(), []);
   await key("k", CTRL);
   await see("No page yet.");
   await key("Escape");
   const pond = await newPage("Pond");
+  await until("Pond is open in Garden", `location.pathname.split("/")[4] === ${js(garden)} && document.querySelector("[aria-label=Title]")?.value === "Pond"`);
   await key("Enter");
   // Written and at once to the other space: it is saved first.
   await write("deep water");
-  await press("Space: Garden");
-  await press("General", "[role=menuitemradio]");
+  await t.click("General section", `[...document.querySelectorAll("aside section button")].find((b) => b.textContent.trim() === "General")`);
   await until("the page that was open there last", `document.querySelector("[aria-label=Title]")?.value === "Compost"`);
   same("it was saved", (await call("folio.page.get", { id: pond }, garden)).blocks.map((x) => x.content.text[0].text), ["deep water"]);
   // Back goes to the other space, with its own menu.
   await run("history.go(-2)");
   await until("the other space by going back", `document.querySelector("[aria-label=Title]")?.value === "Pond"`);
-  await has("Space: Garden");
+  await has("Garden", "aside section button");
   same("its menu", await treeOf(), ["Pond"]);
-  // The hub's way in: the space that was open last.
-  await b.open("/folio");
+  // A legacy address keeps the space that was open last.
+  await b.open(`/folio/${garden}?workspace=${workspace}`);
   await until("the last space and page", `document.querySelector("[aria-label=Title]")?.value === "Pond"`);
   // A page of the other space is not here.
-  await b.open(`/folio/${garden}/p/${words}`);
+  await b.open(`/w/${workspace}/folio/${garden}/p/${words}`);
   await see("This page is not here");
 
   // Two windows with two spaces.
   const second = folioTools(await b.another());
   void second;
   // What cannot be saved is not lost by changing the space.
-  await b.open(`/folio/${garden}/p/${pond}`);
+  await b.open(`/w/${workspace}/folio/${garden}/p/${pond}`);
   await until("the text", `!!document.querySelector("[data-slot=page-editor] [role=textbox]")`);
   await t.into(0);
   await cdp("Network.enable");
   await cdp("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await write(" unsaved");
-  await press("Space: Garden");
-  await press("General", "[role=menuitemradio]");
+  await t.click("General section", `[...document.querySelectorAll("aside section button")].find((b) => b.textContent.trim() === "General")`);
+
   await see("could not be saved");
   await press("Stay here");
-  await t.at(`/folio/${garden}/p/${pond}`);
+  await until("still in the garden page", `location.pathname.split("/")[4] === ${js(garden)} && location.pathname.endsWith("/p/${pond}")`);
   same("still there", await t.shown(), ["deep water unsaved"]);
   await cdp("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await untilSaved("saved after all", ["text:deep water unsaved"]);
@@ -171,9 +171,8 @@ await browser(async (b) => {
   // The space is deleted while it is open.
   await call("kernel.space.delete", { space: garden });
   await see("This space is gone");
-  await press("Choose a space");
-  await press("General", "[role=menuitemradio]");
+  await b.open(`/w/${workspace}/folio/${general}`);
   await until("the other space", `document.querySelector("[aria-label=Title]")?.value === "Compost"`);
-  await b.open(`/folio/${garden}/p/${pond}`);
+  await b.open(`/w/${workspace}/folio/${garden}/p/${pond}`);
   await see("This space is gone");
 }, { width: 1280, ...MOUSE });

@@ -76,7 +76,7 @@ await browser(async (b) => {
   await untilSame("a callout", async () => (await saved()).at(-1), "callout:Careful");
   await key("Enter");
   await write("/head");
-  await until("the choices", `document.querySelectorAll("[role=option]").length === 3`);
+  await until("the choices", `document.querySelectorAll("[role=option]").length === 4`);
   await key("Escape");
   await write("!");
   await untilSame("only text", async () => (await saved()).at(-1), "text:/head!");

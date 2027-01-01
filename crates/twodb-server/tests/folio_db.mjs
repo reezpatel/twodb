@@ -11,7 +11,8 @@ await browser(async (b) => {
   await see("No page yet");
 
   // A new database begins with its name, and then its rows.
-  await press("New database");
+  await press("New database or from a template");
+  await press("New database", "[role=menuitem]");
   await until("the title", `document.activeElement?.getAttribute("aria-label") === "Title"`);
   await write("Books");
   await key("Enter");
@@ -249,7 +250,7 @@ await browser(async (b) => {
   await write("A long story");
   await untilSame("its text", async () => t.saved(await run(`new URLSearchParams(location.search).get("row")`)), ["text:A long story"]);
   await press("Open the row as a page");
-  await until("the page", `/\\/p\\//.test(location.pathname) && !location.search && document.querySelector("[aria-label=Title]")?.value === "Ivanhoe"`);
+  await until("the page", `/\\/p\\//.test(location.pathname) && !new URLSearchParams(location.search).has("row") && document.querySelector("[aria-label=Title]")?.value === "Ivanhoe"`);
   await untilSame("the same text", () => t.shown(), ["A long story"]);
   same("where it is", await run(`document.querySelector("nav[aria-label] ol, nav ol")?.innerText.replaceAll("\\n", "").includes("Books")`), true);
   // The title of the page is the title of the row.
@@ -271,7 +272,7 @@ await browser(async (b) => {
   await t.go(plain);
   await t.into(0);
   await write("/data");
-  await press("Database", "[role=option]");
+  await press("Inline database", "[role=option]");
   await until("which one", `!!document.querySelector("[role=dialog] input")`);
   await write("Books");
   await click("Books", `[...document.querySelectorAll("[role=dialog] [role=option]")].find((o) => o.innerText.includes("Books") && !o.innerText.includes("New"))`);

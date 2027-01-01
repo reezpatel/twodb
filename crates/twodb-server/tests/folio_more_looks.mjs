@@ -10,7 +10,7 @@ await browser(async (b) => {
   await t.signUp();
   await b.open("/folio");
   await see("No page yet");
-  const space = await run(`location.pathname.split("/")[2]`);
+  const space = await run(`location.pathname.split("/")[4]`);
   const long = "A title that is certainly longer than any column or phone, and Donaudampfschifffahrtsgesellschaftskapitän too";
   const number = { Number: { decimals: 2, unit: "€" } };
   const shops = await t.made("Shops with a rather long name for a database", {}, ["Market", long, "Station"]);
@@ -44,7 +44,7 @@ await browser(async (b) => {
   await call("folio.page.change", { id: template, template: true });
 
   const at = async (path, ready) => {
-    await b.open(`/folio/${space}${path}`);
+    await b.open(`/w/${await run("location.pathname.split('/')[2]")}/folio/${space}${path}`);
     await until(`what is at ${path}`, ready);
     await wait(250);
   };

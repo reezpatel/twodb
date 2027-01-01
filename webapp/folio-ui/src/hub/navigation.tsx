@@ -22,7 +22,7 @@ export function FolioHubNavigation({ children }: { children: (go: (to: FolioDest
   const base = `${location.pathname.split("/folio/")[0]}/folio`;
   const go = useCallback((to: FolioDestination) => {
     const address = sectionPath(base, to.section, to.path);
-    if (to.section.space === space.id) return void navigate(address);
+    if (to.section.space === space.id && !to.path) return void navigate(address);
     const own = ++serial.current;
     setBusy(true);
     void pages.save().then((saved) => {

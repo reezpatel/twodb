@@ -1,6 +1,7 @@
 import { HostProvider, codeOf, messageOf, type Me, type Member, type Space } from "@twodb/app-kit";
+import { useQueryClient } from "@tanstack/react-query";
 import { Alert, EmptyState, Page, Text } from "@twodb/blocks";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import type { ContentProps } from "@twodb/app-kit/hub";
 import { AllPages } from "../db/DatabaseScreen.tsx";
@@ -36,7 +37,7 @@ export default function FolioHub({ workspace, me, base }: ContentProps) {
   const current = active ? spaces.data.find((s) => s.id === active.space) : undefined;
   if (!active || !current) return <Page width="narrow"><EmptyState size="fill" title="This space is gone" description="It was deleted, or you are not in its workspace any more." /></Page>;
   return <Routes>
-    <Route path=":space" element={<OneSpace key={active.space} workspace={workspace} me={me} people={people.data} space={current} section={active} base={base} navigation={navigation} allSections={navigation.sections} spaces={spaces.data} />}>
+    <Route path=":space" element={<OneSpace key={current.id} workspace={workspace} me={me} people={people.data} space={current} section={active} base={base} navigation={navigation} allSections={navigation.sections} spaces={spaces.data} />}>
       <Route index element={<Home />} />
       <Route path="new" element={<NewPage />} />
       <Route path="p/:id" element={<OnePage />} />
@@ -60,8 +61,12 @@ function OneSpace({ workspace, me, people, space, section, base, navigation, all
   allSections: FolioSection[];
   spaces: Space[];
 }) {
-  const host = useMemo(() => hubFolioHost(workspace, space, base), [workspace, space, base]);
-  return <HostProvider host={host}><SpaceStart me={me} people={people} space={space} section={section} base={base} navigation={navigation} allSections={allSections} spaces={spaces} /></HostProvider>;
+  const { space: routed } = useParams();
+  const current = routed === space.id ? space : spaces.find((s) => s.id === routed);
+  const active = current && (allSections.find((s) => s.space === current.id && s.id === section.id) ?? allSections.find((s) => s.space === current.id));
+  const host = useMemo(() => current ? hubFolioHost(workspace, current, base) : undefined, [workspace, current, base]);
+  if (!current || !active || !host) return <Page width="narrow"><EmptyState size="fill" title="This space is gone" description="It was deleted, or you are not in its workspace any more." /></Page>;
+  return <HostProvider host={host}><SpaceStart me={me} people={people} space={current} section={active} base={base} navigation={navigation} allSections={allSections} spaces={spaces} /></HostProvider>;
 }
 
 function SpaceStart({ me, people, space, section, base, navigation, allSections, spaces }: {
@@ -75,7 +80,11 @@ function SpaceStart({ me, people, space, section, base, navigation, allSections,
   spaces: Space[];
 }) {
   const start = useRead("start", "folio.start", {});
-  const onError = useCallback((e: unknown) => { if (codeOf(e) === "offline") return; }, []);
+  const client = useQueryClient();
+  const onError = useCallback((e: unknown) => {
+    if (codeOf(e) === "offline") return;
+    void client.invalidateQueries({ queryKey: ["spaces"] });
+  }, [client]);
   if (!start.data) return <Page width="narrow">{start.error ? <Alert tone="danger" icon action={{ label: "Try again", onClick: () => void start.refetch() }}>{messageOf(start.error)}</Alert> : <Text variant="muted">Loading…</Text>}</Page>;
   return <FolioProvider me={me} space={space} base={`${base}/${space.id}`} people={people} start={start.data} reading={start.isFetching} onError={onError}>
     <PageDialogs><ExportDialogs>{(bar) => <FolioFrame sections={allSections} active={section} spaces={spaces} navigation={navigation} bar={bar}><Outlet /></FolioFrame>}</ExportDialogs></PageDialogs>
@@ -94,7 +103,10 @@ function Home() {
 function NewPage() {
   const { actions } = useFolio();
   const [made, setMade] = useState<string>();
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     let live = true;
     void actions.create(null).then((page) => { if (live && page) setMade(page.id); });
     return () => { live = false; };

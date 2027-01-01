@@ -75,7 +75,7 @@ export function dbTools(b, t) {
     return { id: db, ids, pick, rows: Object.fromEntries(list.slice(0, 500).map((r, i) => [names[i], r.id])), view: got.views[0].id };
   };
   const openDb = async (d, more = "") => {
-    await t.open(`/folio/${await run("location.pathname.split('/')[2]")}/p/${d}${more}`);
+    await t.open(`/w/${await run("location.pathname.split('/')[2]")}/folio/${await run("location.pathname.split('/')[4]")}/p/${d}${more}`);
     await until("the database", `!!document.querySelector("[data-slot=view-tabs]")`);
   };
   const pasteInto = (text) => t.paste({ "text/plain": text });

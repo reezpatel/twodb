@@ -7,9 +7,9 @@ import { cn } from "../utils";
 
 /** Properties of a page or row, below each other. */
 export const PropertyList = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <dl aria-label={label} data-slot="property-list" className="typ-body mb-3 flex flex-col gap-0.5 ">
+  <div aria-label={label} data-slot="property-list" className="typ-body mb-3 flex flex-col gap-0.5 ">
     {children}
-  </dl>
+  </div>
 );
 /** One of them. Its name opens a menu, if there is one. */
 export function Property({ name, icon, menu, asks, children }: { name: string; icon?: React.ReactNode; menu?: () => React.ReactNode; /** Needs an answer of the user. */ asks?: boolean; children: React.ReactNode }) {
@@ -23,7 +23,7 @@ export function Property({ name, icon, menu, asks, children }: { name: string; i
   const [open, setOpen] = React.useState(false);
   return (
     <div data-slot="property" data-property={name} className={cn("grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-start gap-2 rounded-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]", asks && "bg-warning/15")}>
-      <dt role="presentation" className="min-w-0">
+      <div className="min-w-0">
         {menu ? (
           <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
@@ -34,8 +34,8 @@ export function Property({ name, icon, menu, asks, children }: { name: string; i
         ) : (
           <span className={look}>{inner}</span>
         )}
-      </dt>
-      <dd role="presentation" className="min-w-0">{children}</dd>
+      </div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

@@ -31,7 +31,7 @@ export function folioTools(b) {
       const w = localStorage.getItem("folio-workspace");
       const all = (await ask("kernel.account", {})).workspaces;
       const workspace = w ?? (all.find((x) => x.is_default) ?? all[0]).id;
-      const space = ${js(space ?? null)} ?? location.pathname.match(/^\\/folio\\/([0-9A-Z]{26})/)?.[1] ?? localStorage.getItem("folio-space " + workspace);
+      const space = ${js(space ?? null)} ?? location.pathname.match(/\\/folio\\/([0-9A-Z]{26})/)?.[1] ?? localStorage.getItem("folio-space " + workspace);
       return ask(${js(method)}, ${js(params)}, { workspace, spaces: space ? [space] : [] }); })()`);
   /** Blocks as `text:Hello {bold world}`, moved in by their depth. */
   const lines = (blocks) =>
@@ -67,13 +67,21 @@ export function folioTools(b) {
     if (entry) await press(entry, "[role=menuitem]");
   };
   const newPage = async (title) => {
-    await press("New page", "aside button");
+    const button = `document.querySelector('aside section[data-active="true"] button[aria-label^="New page in "]') ?? [...document.querySelectorAll('aside section')].find((s) => s.querySelector('[data-row-open][aria-current="page"]'))?.querySelector('button[aria-label^="New page in "]')`;
+    const section = await run(`(() => { const e = ${button}; return e?.getAttribute("aria-label").slice("New page in ".length); })()`);
+    for (let i = 0; i < 40; i++) {
+      const at = await run(`(() => { const e = ${button}; if (!e) return; const r = e.closest("section").getBoundingClientRect(); return { x: r.left + 40, y: r.top + 12 }; })()`);
+      if (at) await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+      await wait(60);
+      if (await run(`!!${button}?.checkVisibility()`)) break;
+    }
+    await press(`New page in ${section}`, "aside button");
     await until("the title of the new page", `document.activeElement?.getAttribute("aria-label") === "Title" && document.activeElement.value === ""`);
     if (title) await cdp("Input.insertText", { text: title });
     return pageId();
   };
   const go = async (page) => {
-    await b.open(`/folio/${await run("location.pathname.split('/')[2]")}/p/${page}`);
+    await b.open(`/w/${await run("location.pathname.split('/')[2]")}/folio/${await run("location.pathname.split('/')[4]")}/p/${page}`);
     await until("the text", `!!document.querySelector("[data-slot=page-editor] [role=textbox]")`);
   };
   const paste = (data) => run(`(() => { const d = new DataTransfer(); for (const [k, v] of Object.entries(${js(data)})) d.setData(k, v); document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true })); })()`);

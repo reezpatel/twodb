@@ -65,6 +65,7 @@ export interface SidebarSectionData {
   id: string;
   label?: ReactNode;
   icon?: ReactNode;
+  active?: boolean;
   href?: string;
   badge?: ReactNode;
   actions?: SidebarAction[];
