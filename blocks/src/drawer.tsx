@@ -30,6 +30,10 @@ export interface DrawerProps {
   size?: number;
   /** Turn side overlays into bottom sheets on small screens. Overlay mode only. */
   mobileSheet?: boolean;
+  /** Detach left/right overlay drawers from the viewport edges as a floating panel on desktop. Overlay mode only. */
+  floating?: boolean;
+  /** Move focus to the first interactive control on open. Set false to focus the drawer panel itself without focusing inputs or buttons. Overlay mode only. */
+  autoFocus?: boolean;
   className?: string;
   /**
    * `flush` has no padding and no header of its own: the content takes the whole height and brings its own header,
@@ -51,9 +55,12 @@ export interface DrawerProps {
 
 const transitionDuration = 250;
 
-function transforms(side: Side, mobileSheet: boolean): DrawerStyle {
+function transforms(side: Side, mobileSheet: boolean, floating = false): DrawerStyle {
   const axis = side === "left" || side === "right" ? "x" : "y";
-  const exit = side === "left" || side === "top" ? "-100%" : "100%";
+  const exit =
+    floating && axis === "x"
+      ? side === "left" ? "calc(-100% - 1.5rem)" : "calc(100% + 1.5rem)"
+      : side === "left" || side === "top" ? "-100%" : "100%";
   return {
     "--drawer-enter-x": "0px",
     "--drawer-enter-y": "0px",
@@ -66,10 +73,10 @@ function transforms(side: Side, mobileSheet: boolean): DrawerStyle {
   };
 }
 
-function DrawerHeader({ title, description, actions, onClose, showClose = true }: Pick<DrawerProps, "title" | "description" | "actions" | "onOpenChange" | "showClose"> & { onClose: () => void }) {
+function DrawerHeader({ title, description, actions, onClose, showClose = true, className }: Pick<DrawerProps, "title" | "description" | "actions" | "onOpenChange" | "showClose"> & { onClose: () => void; className?: string }) {
   return (
     // Not a <header>: a drawer is a region beside the page, and a banner landmark in it makes a second one next to the page's own.
-    <div data-slot="drawer-header" role="group" aria-label={typeof title === "string" ? title : undefined} className="mb-4 flex items-center justify-between gap-3">
+    <div data-slot="drawer-header" role="group" aria-label={typeof title === "string" ? title : undefined} className={cn("mb-4 flex items-center justify-between gap-3", className)}>
       <div className="min-w-0"><h2 className="typ-heading-4">{title}</h2>{description ? <div className="typ-caption mt-0.5">{description}</div> : null}</div>
       <div className="flex shrink-0 items-center gap-1">{actions}{showClose ? <IconButton label="Close drawer" onClick={onClose}><X /></IconButton> : null}</div>
     </div>
@@ -77,7 +84,7 @@ function DrawerHeader({ title, description, actions, onClose, showClose = true }
 }
 
 /** An attached panel whose changing size moves the other flex children. */
-function PushDrawer({ contained = false, open, onOpenChange, title, description, actions, children, footer, side = "right", size, className, showClose, variant, resizable, minSize = 320, maxSize = 640, resizeLabel = "Resize the drawer" }: Omit<DrawerProps, "mode" | "mobileSheet">) {
+function PushDrawer({ contained = false, open, onOpenChange, title, description, actions, children, footer, side = "right", size, className, showClose, variant, resizable, minSize = 320, maxSize = 640, resizeLabel = "Resize the drawer" }: Omit<DrawerProps, "mode" | "mobileSheet" | "floating" | "autoFocus">) {
   /** Push panels are attached regions, not modal dialogs. Escape is overlay-only. */
   const horizontal = side === "left" || side === "right";
   const [chosen, setChosen] = React.useState<number>();
@@ -116,7 +123,7 @@ function PushDrawer({ contained = false, open, onOpenChange, title, description,
       )}
       style={dimension}
     >
-      <div className={cn("flex flex-col overflow-hidden", variant !== "flush" && "p-5")} style={horizontal ? { width: pixels, height: "100%" } : { width: "100%", height: pixels }}>
+      <div className={cn("flex flex-col overflow-hidden", variant !== "flush" && "py-5")} style={horizontal ? { width: pixels, height: "100%" } : { width: "100%", height: pixels }}>
         {variant === "flush" ? (
           <>
             {description ? <span className="sr-only">{description}</span> : null}
@@ -124,11 +131,11 @@ function PushDrawer({ contained = false, open, onOpenChange, title, description,
           </>
         ) : (
           <>
-            <DrawerHeader title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />
-            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+            <DrawerHeader className="px-5" title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />
+            <div data-slot="drawer-body" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">{children}</div>
           </>
         )}
-        {footer ? <footer className="shrink-0 pt-3">{footer}</footer> : null}
+        {footer ? <footer className={cn("shrink-0 pt-3", variant !== "flush" && "px-5")}>{footer}</footer> : null}
       </div>
       {resizable && horizontal ? (
         <div
@@ -163,7 +170,7 @@ function PushDrawer({ contained = false, open, onOpenChange, title, description,
 }
 
 /** A modal edge panel that can become a bottom sheet on small screens. */
-function OverlayDrawer({ open, onOpenChange, title, description, actions, children, footer, side = "right", mobileSheet = true, className, showClose, variant }: Omit<DrawerProps, "mode" | "size">) {
+function OverlayDrawer({ open, onOpenChange, title, description, actions, children, footer, side = "right", mobileSheet = true, floating = false, autoFocus = false, className, showClose, variant }: Omit<DrawerProps, "mode" | "size">) {
   const [mounted, setMounted] = React.useState(open);
   const [entered, setEntered] = React.useState(false);
   const panelRef = React.useRef<HTMLElement>(null);
@@ -199,12 +206,18 @@ function OverlayDrawer({ open, onOpenChange, title, description, actions, childr
   // Callers pass a new function at each render; the focus must only move when the drawer opens.
   const change = React.useRef(onOpenChange);
   change.current = onOpenChange;
+  const focusControl = React.useRef(autoFocus);
+  focusControl.current = autoFocus;
 
   React.useEffect(() => {
     if (!mounted) return;
 
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusFrame = requestAnimationFrame(() => {
+      if (!focusControl.current) {
+        panelRef.current?.focus({ preventScroll: true });
+        return;
+      }
       const firstControl = panelRef.current?.querySelector<HTMLElement>("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
       (firstControl ?? panelRef.current)?.focus({ preventScroll: true });
     });
@@ -232,6 +245,7 @@ function OverlayDrawer({ open, onOpenChange, title, description, actions, childr
       data-slot="drawer"
       data-mode="overlay"
       data-side={side}
+      data-floating={floating ? "true" : undefined}
       data-state={entered ? "open" : "closed"}
     >
       <button type="button" aria-label="Close drawer" className="absolute inset-0 bg-ink/10 backdrop-blur-sm" onClick={() => onOpenChange(false)} />
@@ -241,19 +255,22 @@ function OverlayDrawer({ open, onOpenChange, title, description, actions, childr
         aria-modal="true"
         aria-label={typeof title === "string" ? title : "Drawer"}
         tabIndex={-1}
-        style={transforms(side, mobileSheet)}
+        style={transforms(side, mobileSheet, floating)}
         className={cn(
           "absolute flex translate-x-(--drawer-exit-x) translate-y-(--drawer-exit-y) flex-col border-outline bg-paper shadow-2xl outline-none transition-transform duration-250 ease-out motion-reduce:transition-none motion-reduce:duration-0 max-sm:translate-x-(--drawer-mobile-exit-x) max-sm:translate-y-(--drawer-mobile-exit-y)",
           entered && "translate-x-(--drawer-enter-x) translate-y-(--drawer-enter-y) max-sm:translate-x-(--drawer-mobile-enter-x) max-sm:translate-y-(--drawer-mobile-enter-y)",
-          variant !== "flush" && "p-5",
-          side === "right" && "inset-y-0 right-0 w-[min(24rem,90vw)] border-l",
-          side === "left" && "inset-y-0 left-0 w-[min(24rem,90vw)] border-r",
+          variant !== "flush" && "py-5",
+          side === "right" && (floating ? "inset-y-3 right-3 w-[min(28rem,calc(100vw-1.5rem))] rounded-xl border" : "inset-y-0 right-0 w-[min(24rem,90vw)] border-l"),
+          side === "left" && (floating ? "inset-y-3 left-3 w-[min(28rem,calc(100vw-1.5rem))] rounded-xl border" : "inset-y-0 left-0 w-[min(24rem,90vw)] border-r"),
           side === "top" && "inset-x-0 top-0 max-h-[85dvh] border-b",
-          side === "bottom" && "inset-x-0 bottom-0 max-h-[85dvh] border-t",
-          mobileSheet && side !== "bottom" && "max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:w-full max-sm:rounded-t-xl max-sm:border-t max-sm:border-l-0 max-sm:border-r-0",
+          side === "bottom" && "inset-x-0 bottom-0 max-h-[85dvh] border-t pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+          mobileSheet && side !== "bottom" && "max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:w-full max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:border-t max-sm:border-x-0 max-sm:border-b-0 max-sm:pt-3 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]",
           className,
         )}
       >
+        {mobileSheet && side !== "bottom" && variant !== "flush" ? (
+          <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-outline sm:hidden" />
+        ) : null}
         {variant === "flush" ? (
           <>
             {description ? <span className="sr-only">{description}</span> : null}
@@ -261,11 +278,11 @@ function OverlayDrawer({ open, onOpenChange, title, description, actions, childr
           </>
         ) : (
           <>
-            <DrawerHeader title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />
-            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+            <DrawerHeader className="px-5" title={title} description={description} actions={actions} onOpenChange={onOpenChange} showClose={showClose} onClose={() => onOpenChange(false)} />
+            <div data-slot="drawer-body" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">{children}</div>
           </>
         )}
-        {footer ? <footer className="shrink-0 pt-3">{footer}</footer> : null}
+        {footer ? <footer className={cn("shrink-0 pt-3", variant !== "flush" && "px-5")}>{footer}</footer> : null}
       </section>
     </div>
   );

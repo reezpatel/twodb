@@ -1,5 +1,6 @@
 import * as React from "react";
 import { CardHatch } from "../src/card";
+import { cn } from "../src/utils";
 
 export interface ItemCardProps {
   /** A `Tile` or an `Avatar`. */
@@ -22,7 +23,7 @@ export interface ItemCardProps {
 /** One of many things in a `Grid`, which opens. Buttons go into `ItemCardAction`. */
 export function ItemCard({ media, title, href, onOpen, description, badge, hatched = false, children, footer }: ItemCardProps) {
   return (
-    <article data-slot="item-card" className="relative flex min-w-0 flex-col gap-4 rounded-[10px] border border-outline bg-card p-4 transition-colors focus-within:border-ion-deep hover:border-outline-strong">
+    <article data-slot="item-card" className={cn("relative flex min-w-0 flex-col gap-4 rounded-[10px] border border-outline p-4 transition-colors focus-within:border-ion-deep hover:border-outline-strong", hatched ? "bg-elevation-1" : "bg-card")}>
       {hatched ? <CardHatch className="-mx-4 -mt-4 rounded-t-[9px]" /> : null}
       <div className="flex min-w-0 items-center gap-3">
         {media}

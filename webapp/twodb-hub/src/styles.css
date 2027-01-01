@@ -4,3 +4,20 @@
 @source "../../unpack-ui/src";
 @source "../../layers-ui/src";
 @source "../../folio-ui/src";
+
+html, body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}

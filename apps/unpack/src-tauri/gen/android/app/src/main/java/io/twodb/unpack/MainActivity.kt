@@ -28,6 +28,10 @@ class MainActivity : TauriActivity() {
     if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
     webView.settings.useWideViewPort = true
     webView.settings.loadWithOverviewMode = false
+    webView.setInitialScale(0)
+    webView.overScrollMode = View.OVER_SCROLL_NEVER
+    webView.isVerticalScrollBarEnabled = false
+    webView.isHorizontalScrollBarEnabled = false
     webView.settings.mediaPlaybackRequiresUserGesture = false
     // Only the local Unpack page can reach this; Android asks for camera permission when needed.
     webView.webChromeClient = object : WebChromeClient() {

@@ -95,6 +95,12 @@ pub fn location_details(d: &LocationDetails) -> Result<()> {
     if let Some(code) = &d.code {
         line(code, 512, "The label", true)?;
     }
+    if let Some(rack) = &d.rack {
+        text(rack, 64_000, "The rack layout")?;
+    }
+    if let Some(rack_node) = &d.rack_node {
+        line(rack_node, 80, "The rack slot id", true)?;
+    }
     Ok(())
 }
 pub fn item(row: &ItemRow) -> Result<()> {

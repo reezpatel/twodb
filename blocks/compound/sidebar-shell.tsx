@@ -19,7 +19,7 @@ export interface SidebarShellProps {
   /** At the right of the page and its header, from the very top to the bottom, such as a `Drawer` with `mode="push"`. */
   aside?: React.ReactNode;
   /** On a small screen, replace the sidebar with this navigation. The desktop sidebar is unchanged. */
-  bottomBar?: { label: string; items: BottomBarItem[] };
+  bottomBar?: { label: string; items: BottomBarItem[] } | React.ReactElement;
   /** `hidden` keeps a workspace fixed; its list/detail panes scroll independently. */
   contentScroll?: "auto" | "hidden";
   children: React.ReactNode;
@@ -48,9 +48,21 @@ export function SidebarShell({ sidebar, way, actions, defaultOpen = true, aside,
         />}
         <AppShellMain>
           <AppShellHeader bordered size="lg">
-            {!large && bottomBar ? <div className="typ-body-bold min-w-0 truncate"><Breadcrumb items={way.slice(0, 1)} /></div> : <IconButton label={open ? "Hide menu" : "Show menu"} aria-expanded={open} size={large ? "md" : "lg"} onClick={() => setOpen(!open)}>
-              <PanelLeft />
-            </IconButton>}
+            {!large && bottomBar ? (
+              sidebar.logo ? (
+                <span role="presentation" className="shrink-0 [&_img]:size-6 [&_img]:rounded-md [&_svg]:size-5">
+                  {sidebar.logo}
+                </span>
+              ) : (
+                <div className="typ-body-bold min-w-0 truncate">
+                  <Breadcrumb items={way.slice(0, 1)} />
+                </div>
+              )
+            ) : (
+              <IconButton label={open ? "Hide menu" : "Show menu"} aria-expanded={open} size={large ? "md" : "lg"} onClick={() => setOpen(!open)}>
+                <PanelLeft />
+              </IconButton>
+            )}
             <div className="min-w-0 flex-1">
               <Breadcrumb items={way} />
             </div>
@@ -60,7 +72,7 @@ export function SidebarShell({ sidebar, way, actions, defaultOpen = true, aside,
         </AppShellMain>
         {aside}
       </AppShellBody>
-      {!large && bottomBar ? <BottomBar {...bottomBar} /> : null}
+      {!large && bottomBar ? (React.isValidElement(bottomBar) ? bottomBar : <BottomBar {...bottomBar} />) : null}
     </AppShell>
   );
 }

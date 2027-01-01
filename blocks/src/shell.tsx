@@ -7,7 +7,7 @@ import { ToastProvider } from "./toast-store";
  * Root shell container — a full-height column. Put `AppShellBody` as its direct child
  * (plus an optional `StatusBar` after it, spanning the full width at the very bottom).
  */
-const appShellVariants = cva("flex min-h-0 w-full flex-col overflow-hidden bg-paper typ-body", {
+const appShellVariants = cva("flex min-h-0 w-full flex-col overflow-hidden overscroll-none bg-paper typ-body", {
   variants: {
     height: {
       /** Fill the parent. */

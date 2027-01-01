@@ -4,6 +4,7 @@ import { inventoryData } from "../data.ts";
 import { blankItem, blankLocation } from "../data.ts";
 import { buildLocationTree, canMoveLocation, codeMatches, descendantsOf, filterItems, filtersFrom, filterTree, flattenTree, groupActivity, itemPrintUrl, locationPath, lowStock, millstock, movePhoto, nextPhotoPosition, nextScanUndo, normalizeCode, parseDecimalMilli, scanReducer, searchRank, stockUnits, wedgeKey, type ScanEntry } from "../domain.ts";
 import { layoutById, perPage, printPageCount, printPages, DEFAULT_PRINT } from "../print.ts";
+import { defaultRackSpec, planRackSync } from "../rack.ts";
 import type { ActivityRow, Host, ItemPhotoRow, ItemRow, LocationRow } from "../types.ts";
 
 const at = (id: string, name: string, parent_id: string | null = null): LocationRow => ({ ...blankLocation(parent_id), id: id as LocationRow["id"], name, kind: "box" });
@@ -73,11 +74,29 @@ test("rich filters search specs/tags/MPN/barcodes and exact subtree/direct bound
   assert.equal(filterItems(rows, locations, { text: "", location: null, subtree: true, unlocated: false, sort: "name", tag: "power" }).length, 1);
 });
 
-test("move guards refuse recursive changes and unknown destinations", () => {
-  const locations = [at("root", "Room"), at("box", "Box", "root")];
+test("move guards refuse recursive changes, room nesting and unknown destinations", () => {
+  const locations = [{ ...at("root", "Room"), kind: "room" }, { ...at("other", "Garage"), kind: "room" }, at("box", "Box", "root")];
   assert.equal(canMoveLocation("root" as LocationRow["id"], "box" as LocationRow["id"], locations), false);
+  assert.equal(canMoveLocation("root" as LocationRow["id"], "other" as LocationRow["id"], locations), false);
   assert.equal(canMoveLocation("box" as LocationRow["id"], "missing" as LocationRow["id"], locations), false);
   assert.equal(canMoveLocation("box" as LocationRow["id"], null, locations), true);
+});
+
+test("rack sync defaults partition names to partition IDs and preserves custom display names", () => {
+  const room = { ...at("room-1", "Workshop"), kind: "room" };
+  const rack = { ...at("rack-1", "Parts rack", room.id), kind: "rack" };
+  const spec = defaultRackSpec(rack.name);
+  const first = planRackSync(rack, spec, [room]);
+  const parts = first.save.filter((l) => l.kind === "partition");
+  assert.ok(parts.length > 0);
+  for (const part of parts) {
+    assert.equal(part.name, part.details.rack_node);
+  }
+  const renamed = first.save.map((l) => (l.id === parts[0]!.id ? { ...l, name: "USB cables" } : l));
+  const second = planRackSync(rack, spec, [room, ...renamed]);
+  const updatedFirst = second.save.find((l) => l.id === parts[0]!.id);
+  assert.equal(updatedFirst?.name, "USB cables");
+  assert.equal(updatedFirst?.details.rack_node, parts[0]!.details.rack_node);
 });
 
 test("stock uses quantity*1000 + quantity_milli exactly, including decimal thresholds", () => {

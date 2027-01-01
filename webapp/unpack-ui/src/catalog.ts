@@ -1,4 +1,4 @@
-import { Archive, Box, Brush, Cable, CircuitBoard, Container, DoorOpen, FlaskConical, Hammer, HardDrive, Inbox, LayoutGrid, MapPin, Nut, Package, Rows3, Server, Shapes, ShoppingBag, Spool, type LucideIcon } from "lucide-react";
+import { Box, Brush, Cable, CircuitBoard, Columns3, DoorOpen, FlaskConical, Hammer, HardDrive, LayoutGrid, Nut, Rows3, Server, Shapes, Spool, type LucideIcon } from "lucide-react";
 export interface Category { id: string; label: string; short: string; icon: LucideIcon; color: string; specs: string[]; units: string[]; tags: string[]; example: string }
 export const CATEGORIES: Category[] = [
   { id: "electronics", label: "Electronic components", short: "Electronics", icon: CircuitBoard, color: "#4f63ad", specs: ["Value", "Package", "Voltage", "Current", "Tolerance", "Power"], units: ["pcs", "reel", "strip", "m"], tags: ["resistor", "capacitor", "IC", "MCU", "sensor", "module", "LED", "SMD", "THT"], example: "ESP32-C3 dev board" },
@@ -14,8 +14,10 @@ export const CATEGORIES: Category[] = [
 export const categoryOf = (id: string | null | undefined): Category => CATEGORIES.find((c) => c.id === id) ?? { ...CATEGORIES.at(-1)!, id: id || "other", label: id || "Other", short: id || "Other" };
 export const ALL_UNITS = [...new Set(CATEGORIES.flatMap((c) => c.units))];
 export const PLACE_KINDS = [
-  { id: "room", label: "Room", icon: DoorOpen }, { id: "cabinet", label: "Cabinet", icon: Archive }, { id: "shelf", label: "Shelf", icon: Rows3 },
-  { id: "rack", label: "Rack", icon: Server }, { id: "drawer", label: "Drawer", icon: Inbox }, { id: "organizer", label: "Organizer", icon: LayoutGrid },
-  { id: "bin", label: "Bin", icon: Container }, { id: "box", label: "Box", icon: Package }, { id: "bag", label: "Bag", icon: ShoppingBag }, { id: "other", label: "Other", icon: MapPin },
+  { id: "room", label: "Room", icon: DoorOpen },
+  { id: "rack", label: "Rack", icon: Server },
+  { id: "shelf", label: "Shelf", icon: Columns3 },
+  { id: "row", label: "Row", icon: Rows3 },
+  { id: "partition", label: "Partition", icon: LayoutGrid },
 ];
-export const kindOf = (id: string) => PLACE_KINDS.find((k) => k.id === id) ?? { id: id || "other", label: id || "Place", icon: Box };
+export const kindOf = (id: string) => PLACE_KINDS.find((k) => k.id === id) ?? { id: id || "room", label: id || "Place", icon: Box };

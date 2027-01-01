@@ -12,7 +12,7 @@ const iconButtonVariants = cva(
         accent: "typ-info hover:bg-stone",
         solid: "bg-ink typ-inverse hover:bg-ink/90",
         outline: "border border-outline bg-paper typ-body hover:bg-stone active:scale-90",
-        overlay: "rounded-[6px] bg-black/40 typ-inverse backdrop-blur hover:bg-black/60 active:scale-90",
+        overlay: "rounded-[6px] bg-ink/75 typ-inverse backdrop-blur hover:bg-ink/90 active:scale-90",
         floating: "rounded-full bg-ink typ-inverse hover:bg-ink/90 active:scale-95",
         scrim: "rounded-[6px] bg-paper/90 typ-hint hover:typ-body",
       },

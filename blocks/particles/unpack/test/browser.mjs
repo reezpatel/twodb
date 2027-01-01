@@ -32,7 +32,12 @@ try {
   await visit("/unpack", "Units in stock");
   await visit("/unpack/items", "10 kΩ resistors");
   await visit("/unpack/items/resistors/edit", "Sourcing & links", 390);
-  await visit("/unpack/places", "SMD box 1", 390);
+  await visit("/unpack/places", "Main parts rack", 390);
+  assert.equal(await evaluate("!!document.querySelector('[data-slot=\"card-hatch\"]')"), true);
+  assert.equal(await evaluate("!!document.querySelector('[data-slot=\"rack-preview\"]')"), true);
+  assert.equal(await evaluate("!!document.querySelector('[aria-label=\"Filter places\"]')"), false);
+  await visit("/unpack/places/new?parent=workshop&kind=rack", "Add rack", 390);
+  assert.equal(await evaluate("!!document.querySelector('[data-slot=\"rack-builder\"]')"), true);
   await visit("/unpack/labels/print", "Physical-size preview");
   await visit("/unpack?dialog=scan-putaway", "Put into Shelf A", 390);
   await visit("/unpack/settings?state=errors", "Invalid quantity");

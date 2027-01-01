@@ -20,7 +20,7 @@ export type ImageVersion = "small" | "large" | null;
 
 export type ItemDetails = GeneratedItemDetails;
 /** Older Unpack builds stored the cover here; new rows use LocationRow.photo. */
-export interface LocationDetails extends GeneratedLocationDetails { photo?: FileId | null }
+export interface LocationDetails extends GeneratedLocationDetails { photo?: FileId | null; rack?: string | null; rack_node?: string | null }
 export interface LocationRow extends Omit<GeneratedLocationRow, "details"> { details: LocationDetails }
 export interface ItemRow extends Omit<GeneratedItemRow, "details"> { details: ItemDetails }
 export type { ItemPhotoRow, LabelClaimRow, LabelBatchRow, LabelHistoryRow, ActivityRow, LabelBatch, CodeMatches, ImportError, ImportResult };

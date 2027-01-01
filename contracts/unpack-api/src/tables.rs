@@ -28,6 +28,12 @@ pub struct LocationDetails {
     pub description: String,
     pub color: Option<String>,
     pub code: Option<String>,
+    /// Serialized RackBuilder specification JSON when this place is a rack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rack: Option<String>,
+    /// Persistent RackBuilder node id (`C`/`R`/`P`/`D`) linking generated shelves, rows and partitions to a rack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rack_node: Option<String>,
 }
 
 /// An item or place owns a code. The code itself is part of the primary key: two devices cannot

@@ -42,5 +42,6 @@ export * from "./brand-icon";
 export * from "./fab";
 export * from "./floating-toolbar";
 export * from "./gauge";
+export * from "./mobile-bottom-nav";
 export * from "./tile";
 export * from "../src/scrubber";

@@ -13,6 +13,7 @@ import { ColorsExample } from "./Colors";
 import { ButtonsExample } from "./Buttons";
 import { FabExample } from "./Fab";
 import { FloatingToolbarExample } from "./FloatingToolbar";
+import { MobileBottomNavExample } from "./MobileBottomNav";
 import { AttachmentsExample } from "./Attachments";
 import { CellColumnTrendExample } from "./CellColumnTrend";
 import { AccordionExample, ChipsExample, BreadcrumbExample, InputExample, TextareaExample, CheckboxExample, SwitchExample, SelectExample } from "./AtomControls";
@@ -37,6 +38,7 @@ import { StorageOverviewExample } from "./StorageOverview";
 import { AllocationSliderExample } from "./AllocationSlider";
 import { CalendarAgendaExample } from "./CalendarAgenda";
 import { PRListExample } from "./PRList";
+import { RackBuilderExample } from "./RackBuilder";
 import { TaskBoardExample } from "./TaskBoard";
 import { ToastExample } from "./Toast";
 import { EmptyStateExample, FeedbackExample } from "./Feedback";
@@ -105,7 +107,7 @@ export const examples: Record<Exclude<ExampleId, "theme-preview" | ParticleId>, 
  "ribbon-shell": RibbonShellExample,
  gauge: GaugeExample, tile: TileExample, "item-card": ItemCardExample, facts: FactsExample,
  accordion: AccordionExample, avatars: AvatarsExample, badges: BadgesExample, breadcrumb: BreadcrumbExample,
- buttons: ButtonsExample, fab: FabExample, "floating-toolbar": FloatingToolbarExample, attachments: AttachmentsExample, "cell-column-trend": CellColumnTrendExample, card: CardsExample, checkbox: CheckboxExample, chips: ChipsExample,
+ buttons: ButtonsExample, fab: FabExample, "floating-toolbar": FloatingToolbarExample, "mobile-bottom-nav": MobileBottomNavExample, attachments: AttachmentsExample, "cell-column-trend": CellColumnTrendExample, card: CardsExample, checkbox: CheckboxExample, chips: ChipsExample,
  collapsible: CollapsibleExample, drawer: DrawerExample,
  kbd: KbdExample, progress: ProgressExample, "radio-group": RadioGroupExample, tabs: TabsExample,
  separator: SeparatorExample, skeleton: SkeletonExample, slider: SliderExample, spinner: SpinnerExample, scrubber: ScrubberExample, "toggle-group": ToggleGroupExample,
@@ -117,6 +119,6 @@ export const examples: Record<Exclude<ExampleId, "theme-preview" | ParticleId>, 
  interactions: InteractionsExample, "command-palette": CommandPaletteExample,
  fields: FieldsExample, sidebar: SidebarExample, sidenav: SidebarExample, table: TableExample, pagination: PaginationExample, "comment-thread": CommentThreadExample, "activity-list": ActivityListExample, feedback: FeedbackExample,
  "pins-list": PinsListExample, dashboard: DashboardExample, figures: FiguresExample, "data-grid": DataGridExample,
- "data-table": DataGridExample, "markdown-editor": SimpleMarkdownEditorExample, plan: PlanExample, "empty-state": EmptyStateExample, "toast": ToastExample, "file-tree": FileTreeExample, "activity-heatmap": ActivityHeatmapExample, "daily-agenda": DailyAgendaExample, "time-zone-planner": TimeZonePlannerExample, "build-pipeline": BuildPipelineExample, "storage-overview": StorageOverviewExample, "allocation-slider": AllocationSliderExample, "calendar-agenda": CalendarAgendaExample, "pr-list": PRListExample, "task-board": TaskBoardExample, "drag-number": DragNumberExample, "num-pad": NumPadExample, "receipt-printer": ReceiptPrinterExample, "slosh-gauge": SloshGaugeExample, "context-meter": ContextMeterExample, "ai-composer": AiComposerExample, "chat-surface": ChatSurfaceExample, "chat-thread": ChatThreadExample,
+ "data-table": DataGridExample, "markdown-editor": SimpleMarkdownEditorExample, plan: PlanExample, "empty-state": EmptyStateExample, "toast": ToastExample, "file-tree": FileTreeExample, "activity-heatmap": ActivityHeatmapExample, "daily-agenda": DailyAgendaExample, "time-zone-planner": TimeZonePlannerExample, "build-pipeline": BuildPipelineExample, "storage-overview": StorageOverviewExample, "allocation-slider": AllocationSliderExample, "calendar-agenda": CalendarAgendaExample, "pr-list": PRListExample, "rack-builder": RackBuilderExample, "task-board": TaskBoardExample, "drag-number": DragNumberExample, "num-pad": NumPadExample, "receipt-printer": ReceiptPrinterExample, "slosh-gauge": SloshGaugeExample, "context-meter": ContextMeterExample, "ai-composer": AiComposerExample, "chat-surface": ChatSurfaceExample, "chat-thread": ChatThreadExample,
 };
 export const previewIcons = { FileText, Globe };

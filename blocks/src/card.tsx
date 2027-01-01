@@ -15,7 +15,7 @@ function CardHatch({ className }: { className?: string }) {
 
 function Card({ className, hatched = false, children, ...props }: React.ComponentProps<"div"> & { hatched?: boolean }) {
   return (
-    <div data-slot="card" className={cn("overflow-hidden rounded-[10px] border border-outline bg-card", className)} {...props}>
+    <div data-slot="card" className={cn("overflow-hidden rounded-[10px] border border-outline", hatched ? "bg-elevation-1" : "bg-card", className)} {...props}>
       {hatched ? <CardHatch /> : null}
       {children}
     </div>

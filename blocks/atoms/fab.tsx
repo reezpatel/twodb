@@ -59,7 +59,7 @@ export function Fab({ label, icon, children, tone, size, placement, position, lo
       {...props}
     >
       {loading ? <Loader2 aria-hidden className="animate-spin" /> : icon}
-      {children ? <span className="typ-body-bold truncate">{children}</span> : null}
+      {children ? <span className="truncate">{children}</span> : null}
     </button>
   );
 }

@@ -99,6 +99,8 @@ export function filterTree(all: LocationRow[], query: string): LocationNode[] {
   return flattenTree(buildLocationTree(all.filter((l) => match.has(l.id)))).length ? buildLocationTree(all.filter((l) => match.has(l.id))) : [];
 }
 export function canMoveLocation(id: LocationId, parent: LocationId | null, all: LocationRow[]): boolean {
+  const source = all.find((l) => l.id === id);
+  if (source?.kind === "room" && parent !== null) return false;
   if (id === parent || (parent && descendantsOf(id, all).has(parent))) return false;
   const destination = parent ? all.find((l) => l.id === parent) : null;
   return (!parent || !!destination) && locationPath(parent, all).length < MAX_DEPTH;

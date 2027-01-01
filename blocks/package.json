@@ -11,6 +11,7 @@
     "./compound": "./compound/index.ts",
     "./particles": "./particles/index.ts",
     "./page": "./src/page-editor/page.ts",
+    "./rack": "./src/rack.ts",
     "./scene.css": "./src/scene.css",
     "./styles.css": "./src/styles.css"
   },

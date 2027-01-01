@@ -1,11 +1,45 @@
+import { createRackSpec, formatRackId, type RackSpec } from "../../src";
 import type { Activity, Batch, Item, Place } from "./types";
 
+function workshopRackSpec(): RackSpec {
+  const spec = createRackSpec({ idPrefix: "WRK", width: 150, height: 190, depth: 40, columns: 3, rowsPerColumn: 4 });
+  spec.columns[0]!.rows[1] = {
+    id: spec.columns[0]!.rows[1]!.id,
+    drawer: true,
+    partitions: [{ id: formatRackId("D", "WRK", 2), drawer: true }],
+  };
+  spec.columns[1]!.rows[1] = {
+    id: spec.columns[1]!.rows[1]!.id,
+    partitions: [
+      { id: spec.columns[1]!.rows[1]!.partitions[0]!.id },
+      { id: formatRackId("D", "WRK", 13), drawer: true },
+      { id: formatRackId("P", "WRK", 14) },
+    ],
+  };
+  spec.nextId.partition = 15;
+  return spec;
+}
+
+function officeRackSpec(): RackSpec {
+  const spec = createRackSpec({ idPrefix: "OFC", width: 100, height: 140, depth: 35, columns: 2, rowsPerColumn: 3 });
+  spec.columns[1]!.rows[2] = {
+    id: spec.columns[1]!.rows[2]!.id,
+    drawer: true,
+    partitions: [{ id: formatRackId("D", "OFC", 6), drawer: true }],
+  };
+  return spec;
+}
+
 export const places: Place[] = [
-  { id: "workshop", name: "Workshop", kind: "room", parent: null, code: "K7Q-M2X", description: "Electronics, repairs and fabrication.", items: 2, total: 8, color: "#66715b" },
-  { id: "shelf-a", name: "Shelf A", kind: "shelf", parent: "workshop", code: "9TR-B4H", description: "Components and measurement tools.", items: 3, total: 5 },
-  { id: "smd", name: "SMD box 1", kind: "organizer", parent: "shelf-a", code: "XW3-N0D", description: "Labelled resistor and capacitor reels.", items: 2, total: 2 },
-  { id: "drawer", name: "Hardware drawer", kind: "drawer", parent: "workshop", code: "M5P-Z7A", description: "Fasteners and standoffs.", items: 1, total: 1 },
-  { id: "office", name: "Office", kind: "room", parent: null, code: "QJ6-KT1", description: "Desk, cables and adapters.", items: 1, total: 1 },
+  { id: "workshop", name: "Workshop", kind: "room", parent: null, code: "K7Q-M2X", description: "Electronics, repairs and fabrication.", items: 0, total: 8, color: "#66715b" },
+  { id: "rack-a", name: "Main parts rack", kind: "rack", parent: "workshop", code: "8RK-M4P", description: "Components, tools and fasteners.", items: 0, total: 8, rack: workshopRackSpec() },
+  { id: "shelf-a", name: "Shelf 1", kind: "shelf", parent: "rack-a", code: "9TR-B4H", description: "Components and measurement tools.", items: 2, total: 5, rackNode: "CWRK01" },
+  { id: "row-a1", name: "Row 1", kind: "row", parent: "shelf-a", code: null, description: "Top electronics shelf.", items: 0, total: 2, rackNode: "RWRK01" },
+  { id: "smd", name: "SMD box 1", kind: "partition", parent: "row-a1", code: "XW3-N0D", description: "Labelled resistor and capacitor reels.", items: 2, total: 2, rackNode: "PWRK01" },
+  { id: "row-a2", name: "Row 2", kind: "row", parent: "shelf-a", code: null, description: "Pull-out fastener drawer.", items: 0, total: 1, rackNode: "RWRK02" },
+  { id: "drawer", name: "Hardware drawer", kind: "partition", parent: "row-a2", code: "M5P-Z7A", description: "Fasteners and standoffs.", items: 1, total: 1, rackNode: "DWRK02" },
+  { id: "office", name: "Office", kind: "room", parent: null, code: "QJ6-KT1", description: "Desk, cables and adapters.", items: 0, total: 1, color: "#4f63ad" },
+  { id: "office-rack", name: "Desk rack", kind: "rack", parent: "office", code: "3DF-Q2N", description: "Cables, chargers and spare peripherals.", items: 1, total: 1, rack: officeRackSpec() },
 ];
 export const items: Item[] = [
   { id: "resistors", name: "10 kΩ resistors", category: "electronics", description: "0603, 1% thick-film SMD resistor reel", quantity: 840, unit: "pcs", min: 1000, place: "smd", code: "2HC-Q8V", barcodes: ["5901234123457"], tags: ["smd", "resistor"], specs: { Resistance: "10 kΩ", Package: "0603", Tolerance: "±1%", Power: "0.1 W" }, manufacturer: "Yageo", mpn: "RC0603FR-0710KL", supplier: "DigiKey", cost: 0.008, purchase: "https://example.com/resistors", datasheet: "https://example.com/resistors.pdf", notes: "Use the labelled reel for controller boards.", favorite: true, updated: "12 minutes ago" },

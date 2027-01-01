@@ -20,8 +20,8 @@ export function blankItem(location: string | null = null): ItemRow {
   const now = Date.now();
   return { id: newId<"ItemRow">(), name: "", description: "", quantity: 0, quantity_milli: 0, unit: "pcs", location_id: location as ItemRow["location_id"], code: null, note: "", created_by: newId<"User">(), created_at: now, edited_at: now, details: emptyDetails() };
 }
-export function blankLocation(parent: string | null = null): LocationRow {
-  return { id: newId<"LocationRow">(), name: "", parent_id: parent as LocationRow["parent_id"], kind: "box", note: "", photo: null, details: { description: "", color: null, code: null } };
+export function blankLocation(parent: string | null = null, kind?: string): LocationRow {
+  return { id: newId<"LocationRow">(), name: "", parent_id: parent as LocationRow["parent_id"], kind: kind ?? (parent ? "rack" : "room"), note: "", photo: null, details: { description: "", color: null, code: null } };
 }
 export function validateName(name: string, what = "Name"): string {
   const value = name.trim();

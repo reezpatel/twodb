@@ -1,5 +1,20 @@
+import type { RackSpec } from "../../src";
+
 export type View = "grid" | "table";
-export interface Place { id: string; name: string; kind: string; parent: string | null; code: string | null; description: string; items: number; total: number; color?: string }
+export type PlaceKind = "room" | "rack" | "shelf" | "row" | "partition";
+export interface Place {
+  id: string;
+  name: string;
+  kind: PlaceKind;
+  parent: string | null;
+  code: string | null;
+  description: string;
+  items: number;
+  total: number;
+  color?: string;
+  rack?: RackSpec;
+  rackNode?: string;
+}
 export interface Item {
   id: string; name: string; category: string; description: string; quantity: number; unit: string; min: number | null;
   place: string | null; code: string | null; barcodes: string[]; tags: string[]; specs: Record<string, string>;

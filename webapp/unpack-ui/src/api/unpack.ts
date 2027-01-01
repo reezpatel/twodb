@@ -281,12 +281,16 @@ export type LocationDetails = {
   code: string | null;
   color: string | null;
   description: string;
+  rack?: string | null;
+  rack_node?: string | null;
 };
 
 export type LocationDetailsInput = {
   code?: string | null;
   color?: string | null;
   description: string;
+  rack?: string | null;
+  rack_node?: string | null;
 };
 
 /** A room, shelf, rack, box, bag or other place. Locations contain locations and items. */

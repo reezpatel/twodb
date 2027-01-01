@@ -14,7 +14,7 @@ pub use validation::*;
 use twodb_contract::{Error, Id, Result};
 use unpack_api::{ItemRow, LocationRow};
 
-pub const KINDS: [&str; 10] = ["room", "cabinet", "shelf", "rack", "drawer", "organizer", "bin", "box", "bag", "other"];
+pub const KINDS: [&str; 12] = ["room", "rack", "shelf", "row", "partition", "cabinet", "drawer", "organizer", "bin", "box", "bag", "other"];
 pub const IMAGE_KINDS: [&str; 3] = ["image/jpeg", "image/png", "image/webp"];
 pub const MAX_PHOTO_BYTES: i64 = 8 * 1024 * 1024;
 pub const MAX_QUANTITY_MILLI: i64 = 1_000_000_000_000_000;
