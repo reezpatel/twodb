@@ -153,6 +153,9 @@ export class OpenPages {
   private pages = new Map<PageId, OpenPage>();
   private listeners = new Set<() => void>();
   private live: ReturnType<typeof listen> | undefined;
+  private saving: Promise<boolean> | undefined;
+  private generation = 0;
+  private disposed = false;
   /** Files on their way, and the like. */
   private busy = new Set<string>();
   readonly o: OpenPagesOptions;
@@ -164,24 +167,29 @@ export class OpenPages {
   subscribe = (tell: () => void) => (this.listeners.add(tell), () => void this.listeners.delete(tell));
   get = () => this.state;
 
-  /** Ends every writer of this space. Safe to call once, after its live connection has stopped. */
-  dispose = () => {
-    if (this.live) return;
+  /** Ends every writer of this space, after a save that is already going. */
+  dispose = async () => {
+    if (this.live || this.disposed) return;
+    // A development remount may start this space again while its save is finishing.
+    const generation = this.generation;
+    await this.saving;
+    if (this.live || this.disposed || this.generation !== generation) return;
+    this.disposed = true;
     this.pages.forEach((p) => p.end());
     this.pages.clear();
     this.tables.end();
   };
   /** Gives a function that ends it. After that, it can be started again at once. */
   start(): () => void {
+    this.generation++;
+    this.disposed = false;
     const live = listen(this.o.host, { tell: (n) => this.news(n), online: (online) => this.set({ online }), onError: this.o.onError, retry: this.o.times?.retry, silence: this.o.times?.silence });
     this.live = live;
     return () => {
       live.end();
       if (this.live === live) this.live = undefined;
       // What is not saved now is given up; the user was asked before.
-      setTimeout(() => {
-        this.dispose();
-      });
+      setTimeout(() => void this.dispose());
     };
   }
   /** Shows a page. Each call needs a `release`. */
@@ -206,8 +214,16 @@ export class OpenPages {
   hasUnsaved = () => this.busy.size > 0 || this.tables.hasUnsaved() || [...this.pages.values()].some((p) => p.hasUnsaved());
   setBusy = (key: string, on: boolean) => void (on ? this.busy.add(key) : this.busy.delete(key));
   async save(): Promise<boolean> {
-    const all = await Promise.all([this.tables.flush(), ...[...this.pages.values()].map((p) => p.flush())]);
-    return all.every(Boolean) && !this.busy.size;
+    const saving = (async () => {
+      const all = await Promise.all([this.tables.flush(), ...[...this.pages.values()].map((p) => p.flush())]);
+      return all.every(Boolean) && !this.busy.size;
+    })();
+    this.saving = saving;
+    try {
+      return await saving;
+    } finally {
+      if (this.saving === saving) this.saving = undefined;
+    }
   }
   tryNow = () => {
     this.live?.tryNow();

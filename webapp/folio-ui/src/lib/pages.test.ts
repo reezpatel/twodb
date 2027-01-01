@@ -188,6 +188,22 @@ test("closing a space saves its pages before ending their writers", async () => 
   assert.deepEqual(server.texts(), ["written before leaving"]);
   assert.equal(s.streams, 1);
 });
+test("a remount during the closing save keeps its writers for the next space view", async () => {
+  const { server, pages, stop } = open();
+  const page = pages.open(server.info);
+  await until(() => page.store);
+  write(page.store!, "b0", "kept over a remount");
+  stop();
+  const saving = pages.save();
+  const again = pages.start();
+  assert.equal(await saving, true);
+  await wait(5);
+  assert.equal(pages.find(PAGE), page);
+  again();
+  await wait(5);
+  assert.equal(pages.find(PAGE), undefined);
+  assert.deepEqual(server.texts(), ["kept over a remount"]);
+});
 test("ending gives up what is left, but not when it starts again at once", async () => {
   const { server, pages, stop } = open();
   const page = pages.open(server.info);
