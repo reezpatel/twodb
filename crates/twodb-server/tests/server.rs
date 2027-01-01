@@ -689,7 +689,11 @@ async fn the_files_of_the_hub() {
         return eprintln!("skipped: webapp/twodb-hub is not built");
     }
     let policy = start.headers()["content-security-policy"].to_str().unwrap().to_string();
-    assert!(policy.contains("default-src 'none'") && policy.contains("frame-ancestors 'none'") && policy.contains("script-src 'self';"));
+    assert!(
+        policy.contains("default-src 'none'")
+            && policy.contains("frame-ancestors 'none'")
+            && policy.contains("script-src 'self' 'wasm-unsafe-eval';")
+    );
     assert_eq!(start.headers()["cache-control"], "no-cache");
     assert_eq!(start.headers()["permissions-policy"], "camera=(self), microphone=(), display-capture=()");
     assert!(policy.contains("worker-src 'self' blob:"), "the packaged scanner's WASM worker is allowed");
