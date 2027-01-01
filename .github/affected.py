@@ -316,7 +316,10 @@ class Parts:
     def __init__(self, old=None):
         self.old = old or {}  # Other contents for some files, by path.
         self.files, self.lists = set(), set()
-        self.text, self.find, self.exports, self.names = cache(self.text), cache(self.find), cache(self.exports), cache(self.names)
+        self.exists, self.text, self.find, self.exports, self.names = cache(self.exists), cache(self.text), cache(self.find), cache(self.exports), cache(self.names)
+
+    def exists(self, f):
+        return self.old[f] is not None if f in self.old else os.path.isfile(f"{ROOT}/{f}")
 
     def text(self, f):
         if f in self.old:
@@ -337,15 +340,17 @@ class Parts:
             return os.path.normpath(WEB[own][0] + path)
         path = os.path.normpath(os.path.join(os.path.dirname(by), name))
         for end in ("", *SCRIPT, "/index.ts", "/index.tsx"):
-            if self.text(path + end) is not None:
+            if self.exists(path + end):
                 return path + end
         return path  # It is not there any more.
 
     def exports(self, f):
         """What a file that only passes on others passes on: [(names or None for all, from where)]. None if it does more."""
         owner = next((folder for folder, _ in WEB.values() if f.startswith(folder)), None)
+        if not owner or not f.endswith(SCRIPT):
+            return None
         text = self.text(f)
-        if not owner or not text or not f.endswith(SCRIPT) or "sideEffects" not in json.loads(self.text(owner + "package.json")):
+        if not text or "sideEffects" not in json.loads(self.text(owner + "package.json")):
             return None
         text = re.sub(r"/\*[\s\S]*?\*/|^[ \t]*//.*$", "", text, flags=re.M)
         if re.sub(FROM, lambda m: "" if m[1] == "export" else m[0], text).strip():
@@ -363,7 +368,7 @@ class Parts:
 
     def names(self, f):
         """What a file exports itself, and the files of which it passes on everything."""
-        text = self.text(f) or ""
+        text = (self.text(f) if f.endswith(SCRIPT) else None) or ""
         own = set(OWN_NAME.findall(text))
         for some in re.findall(r"\bexport\s+(?:type\s+)?\{([^}]*)\}", text):
             own |= {p.split(" as ")[-1].split()[-1] for p in some.split(",") if p.strip()}
