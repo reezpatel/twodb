@@ -106,6 +106,25 @@ test("the model and how much it thinks are chosen together", () => {
   // An older worker tells only the names.
   const known = { ...model!, choices: [{ value: "claude/opus", name: "claude/opus", context: 1_000_000, thinks: true }, { value: "own", name: "own" }] };
   assert.deepEqual(groupsOf(known as never).flatMap((g) => g.models), [{ id: "claude/opus", label: "opus", efforts: undefined, context: "1M", thinks: true }, { id: "own", label: "own", efforts: undefined }]);
+  // TwoRouter sends `<connection>/<model>` as `value` and a display name without the prefix as `name`.
+  const display = {
+    ...model!,
+    choices: [
+      choice("claude/claude-opus-4-6", "Claude Opus 4.6"),
+      choice("codex/gpt-5", "GPT-5"),
+      choice("openrouter/qwen/qwen3", "Qwen/Qwen3"),
+      choice("a", "ollama/GPT-OSS"),
+    ],
+  };
+  assert.deepEqual(
+    groupsOf(display).map((g) => [g.label, g.models.map((m) => [m.id, m.label])]),
+    [
+      ["claude", [["claude/claude-opus-4-6", "Claude Opus 4.6"]]],
+      ["codex", [["codex/gpt-5", "GPT-5"]]],
+      ["openrouter", [["openrouter/qwen/qwen3", "Qwen/Qwen3"]]],
+      ["ollama", [["a", "GPT-OSS"]]],
+    ],
+  );
   // Without a word for "as usual" the picker could not go back to it.
   assert.deepEqual(choicesOf([all[0]!, option("t", "thinking", "low", "high")]).others.map((o) => o.id), ["t"]);
 });
