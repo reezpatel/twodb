@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { messageOf, useToasts } from "@twodb/app-kit";
 import { Badge, Button, Field, Grid, IconButton, Input, RichEditor, Select, Switch, Text, Textarea } from "@twodb/blocks";
-import { Barcode, Plus, ScanLine, Star, Trash2, X } from "lucide-react";
+import { Barcode, Plus, ScanLine, Trash2, X } from "lucide-react";
 import { useUnpack } from "../context.tsx";
 import { ALL_UNITS, CATEGORIES, categoryOf } from "../catalog.ts";
 import { blankItem, detailsOf } from "../data.ts";
@@ -51,7 +51,7 @@ export function ItemEditor({ id }: { id?: string }) {
   };
   const scanInto = async (kind: "label" | "barcode" | "place") => { const code = await pick(kind === "label" ? "Scan an Unpack label" : kind === "place" ? "Scan destination place" : "Scan product barcode", "Camera, USB and Bluetooth scanners are supported."); if (!code) return; if (kind === "place") { try { const found = await data.findCode(code), place = found.locations[0]; if (!place) throw new Error("That code does not belong to a place."); patch({ location_id: place.id }) } catch (e) { toast(messageOf(e), { tone: "error" }) } } else if (kind === "label") { details({ label: code }); patch({ code }) } else if (!draft.details.barcodes.includes(code)) details({ barcodes: [...draft.details.barcodes, code] }) };
   return <form className="mx-auto w-full max-w-4xl p-4 md:p-6" onSubmit={(e) => { e.preventDefault(); void save() }}>
-    <Header back={id ? `/items/${id}` : "/items"} title={id ? `Edit ${original?.name ?? "item"}` : "New item"} actions={<Button type="button" variant={draft.details.favorite ? "selected" : "control"} onClick={() => details({ favorite: !draft.details.favorite })}><Star className={draft.details.favorite ? "fill-warning typ-warning" : ""} /> {draft.details.favorite ? "Starred" : "Star"}</Button>} />
+    <Header back={id ? `/items/${id}` : "/items"} title={id ? `Edit ${original?.name ?? "item"}` : "New item"} />
     <div className="space-y-8">
       <section><h2 className="mb-3 typ-base-strong">Photos</h2><PhotoManager item={draft} pendingFiles={id ? undefined : pendingPhotos} onPending={id ? undefined : setPendingPhotos} /></section>
       <section><h2 className="mb-3 typ-base-strong">Details</h2><Grid columns="up-to-2"><Field label="Name"><Input autoFocus={!id} required value={draft.name} onChange={(e) => patch({ name: e.target.value })} placeholder={`e.g. ${category.example}`} /></Field><Field label="Category"><Select value={draft.details.category} onValueChange={(category) => details({ category })} options={CATEGORIES.map((c) => ({ value: c.id, label: c.label, icon: <c.icon style={{ color: c.color }} /> }))} searchable /></Field><div className="col-span-full"><Field label="Description" hint="Markdown formatting, lists and links are available."><RichEditor key={id ?? "new"} label="Description" start={draft.description} onChange={(description) => patch({ description })} layout="box" placeholder="What is it, and what is it for?" /></Field></div></Grid></section>

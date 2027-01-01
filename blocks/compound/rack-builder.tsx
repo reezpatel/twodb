@@ -60,6 +60,7 @@ export type {
 } from "../src/rack";
 export {
   createRackSpec,
+  duplicateRackSpec,
   extractRackPartitions,
   formatRackId,
   normalizeRackSpec,
@@ -681,17 +682,20 @@ export interface RackPreviewProps {
   spec: RackSpec;
   selectedPartId?: string | null;
   onSelectPartition?: (partitionId: string, columnId: string, rowId: string) => void;
+  /** Render a tight, borderless thumbnail suitable for compact list rows. */
+  compact?: boolean;
   className?: string;
 }
 
 /** Interactive isometric preview of a saved RackSpec, without wizard chrome or sliders. */
-export function RackPreview({ spec, selectedPartId = null, onSelectPartition, className }: RackPreviewProps) {
+export function RackPreview({ spec, selectedPartId = null, onSelectPartition, compact = false, className }: RackPreviewProps) {
   const normalized = React.useMemo(() => normalizeRackSpec(spec), [spec]);
   return (
     <div data-slot="rack-preview" className={cn("w-full", className)}>
       <RackFullCanvas
         spec={normalized}
         mode="review"
+        compact={compact}
         selectedColId={normalized.columns[0]?.id ?? ""}
         selectedPartId={selectedPartId}
         onDimensionsChange={() => undefined}
@@ -711,6 +715,7 @@ export function RackPreview({ spec, selectedPartId = null, onSelectPartition, cl
 function RackFullCanvas({
   spec,
   mode,
+  compact = false,
   selectedColId,
   selectedPartId,
   onDimensionsChange,
@@ -721,6 +726,7 @@ function RackFullCanvas({
 }: {
   spec: RackSpec;
   mode: "frame" | "pick-column" | "review";
+  compact?: boolean;
   selectedColId: string;
   selectedPartId: string | null;
   onDimensionsChange: (patch: { width?: number; height?: number; depth?: number }) => void;
@@ -738,11 +744,13 @@ function RackFullCanvas({
         spec,
         VIEW_W,
         VIEW_H,
-        mode === "frame"
-          ? { top: 58, right: 86, bottom: 68, left: 72 }
-          : { top: 48, right: 28, bottom: 32, left: 28 },
+        compact
+          ? { top: 18, right: 16, bottom: 18, left: 16 }
+          : mode === "frame"
+            ? { top: 58, right: 86, bottom: 68, left: 72 }
+            : { top: 48, right: 28, bottom: 32, left: 28 },
       ),
-    [spec.width, spec.height, spec.depth, mode],
+    [spec.width, spec.height, spec.depth, mode, compact],
   );
   const { project } = projector;
 
@@ -804,7 +812,7 @@ function RackFullCanvas({
   const blb = project(0, 0, D);
 
   return (
-    <div className="relative flex w-full items-center justify-center px-1 py-2 sm:p-3">
+    <div className={cn("relative flex w-full items-center justify-center", compact ? "p-0" : "px-1 py-2 sm:p-3")}>
       <svg
         ref={svgRef}
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -813,16 +821,20 @@ function RackFullCanvas({
         className={cn(
           "block aspect-[440/360] w-full select-none",
           mode === "frame" ? "touch-none" : "touch-manipulation",
-          mode === "review" ? "max-w-[520px]" : "max-w-[580px]",
+          !compact && (mode === "review" ? "max-w-[520px]" : "max-w-[580px]"),
         )}
       >
-        <defs>
-          <pattern id={gridPatternId} width="16" height="16" patternUnits="userSpaceOnUse">
-            <path d="M 16 0 L 0 0 0 16" fill="none" stroke="var(--paper-grid)" strokeWidth={0.6} opacity={0.75} />
-          </pattern>
-        </defs>
+        {!compact ? (
+          <>
+            <defs>
+              <pattern id={gridPatternId} width="16" height="16" patternUnits="userSpaceOnUse">
+                <path d="M 16 0 L 0 0 0 16" fill="none" stroke="var(--paper-grid)" strokeWidth={0.6} opacity={0.75} />
+              </pattern>
+            </defs>
 
-        <rect x={0} y={0} width={VIEW_W} height={VIEW_H} rx={6} fill={`url(#${gridPatternId})`} />
+            <rect x={0} y={0} width={VIEW_W} height={VIEW_H} rx={6} fill={`url(#${gridPatternId})`} />
+          </>
+        ) : null}
 
         {/* Ground footprint shadow */}
         <polygon

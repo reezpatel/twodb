@@ -156,12 +156,25 @@ impl Checked for LabelClaimRow {
             "item" => {
                 let id = new.target.parse().map_err(|_| invalid("The item id is invalid."))?;
                 let item = s.get::<ItemRow>(&id)?.ok_or_else(gone)?;
-                item.details.0.label.as_deref().and_then(crate::normalize_label).as_deref() == Some(new.code.as_str())
+                item.details
+                    .0
+                    .label
+                    .as_deref()
+                    .map(|code| crate::normalize_label(code).unwrap_or_else(|| code.trim().to_string()))
+                    .as_deref()
+                    == Some(new.code.as_str())
             }
             "location" => {
                 let id = new.target.parse().map_err(|_| invalid("The location id is invalid."))?;
                 let place = s.get::<LocationRow>(&id)?.ok_or_else(gone)?;
-                place.details.0.code.as_deref().and_then(crate::normalize_label).as_deref() == Some(new.code.as_str())
+                place
+                    .details
+                    .0
+                    .code
+                    .as_deref()
+                    .map(|code| crate::normalize_label(code).unwrap_or_else(|| code.trim().to_string()))
+                    .as_deref()
+                    == Some(new.code.as_str())
             }
             "free" => {
                 if !new.target.is_empty() {
@@ -218,10 +231,11 @@ impl Checked for LabelHistoryRow {
 impl Checked for ActivityRow {
     fn check(s: &impl Rows, old: Option<&ActivityRow>, new: Option<&ActivityRow>) -> Result<()> {
         let Some(new) = new else {
-            // Ordinary activity is append-only. An item or place removal may take its history too.
+            // Ordinary activity is append-only. An item, place or bin removal may take its history too.
             let orphaned = old.as_ref().is_some_and(|row| match row.target_kind.as_str() {
                 "item" => row.target.parse().ok().and_then(|id| s.get::<ItemRow>(&id).ok().flatten()).is_none(),
                 "location" => row.target.parse().ok().and_then(|id| s.get::<LocationRow>(&id).ok().flatten()).is_none(),
+                "bin" => row.target.parse().ok().and_then(|id| s.get::<BinRow>(&id).ok().flatten()).is_none(),
                 _ => false,
             });
             return if orphaned { Ok(()) } else { Err(error("unpack.delete_denied", "Activity cannot be deleted.")) };
@@ -236,10 +250,38 @@ impl Checked for ActivityRow {
         {
             return Err(invalid("The activity or its author is invalid."));
         }
-        if !["item", "location", "workspace"].contains(&new.target_kind.as_str())
-            || !["created", "updated", "quantity", "moved", "labeled", "deleted", "imported"].contains(&new.action.as_str())
+        if !["item", "location", "bin", "workspace"].contains(&new.target_kind.as_str())
+            || !["created", "updated", "quantity", "moved", "labeled", "deleted", "imported", "checked_out", "returned"]
+                .contains(&new.action.as_str())
         {
             return Err(invalid("The activity kind or action is invalid."));
+        }
+        Ok(())
+    }
+}
+impl Checked for BinRow {
+    fn check(s: &impl Rows, old: Option<&BinRow>, new: Option<&BinRow>) -> Result<()> {
+        let Some(new) = new else {
+            return Ok(());
+        };
+        crate::bin(new)?;
+        if old.is_none() && new.created_by != s.user()? {
+            return Err(invalid("A new bin must belong to the signed-in user."));
+        }
+        if old.is_some_and(|o| o.created_by != new.created_by || o.created_at != new.created_at) {
+            return Err(invalid("Who created a bin and when cannot be changed."));
+        }
+        Ok(())
+    }
+}
+impl Checked for BinItemRow {
+    fn check(s: &impl Rows, _old: Option<&BinItemRow>, new: Option<&BinItemRow>) -> Result<()> {
+        let Some(new) = new else {
+            return Ok(());
+        };
+        crate::bin_item(new)?;
+        if s.get::<BinRow>(&new.bin_id)?.is_none() || s.get::<ItemRow>(&new.item_id)?.is_none() {
+            return Err(gone());
         }
         Ok(())
     }

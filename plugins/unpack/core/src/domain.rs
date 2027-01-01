@@ -120,6 +120,8 @@ pub fn inventory<S: Rows>(s: &S, _: Inventory) -> Result<InventoryRows> {
         labels: s.all(LabelClaimRow::query())?,
         batches: s.all(LabelBatchRow::query())?,
         activity: s.all(ActivityRow::query())?,
+        bins: s.all(BinRow::query())?,
+        bin_items: s.all(BinItemRow::query())?,
     })
 }
 
@@ -194,6 +196,9 @@ pub fn delete_item<S: Changes>(s: &S, r: DeleteItem) -> Result<()> {
     let item = s.get::<ItemRow>(&r.item)?.ok_or_else(gone)?;
     for photo in s.all(ItemPhotoRow::query().filter(ItemPhotoRow::ITEM_ID.eq(r.item)))? {
         s.delete::<ItemPhotoRow>(&(r.item, photo.id))?;
+    }
+    for entry in s.all(BinItemRow::query().filter(BinItemRow::ITEM_ID.eq(r.item)))? {
+        s.delete::<BinItemRow>(&(entry.bin_id, entry.item_id))?;
     }
     if let Some(code) = item.details.0.label.as_deref() {
         let code = crate::normalize_label(code).unwrap_or_else(|| code.into());
@@ -481,4 +486,238 @@ pub(crate) fn place_path<S: Changes>(s: &S, text: &str, made: &mut BTreeMap<Stri
         parent = Some(id);
     }
     Ok(parent)
+}
+
+fn clean_bin(mut row: BinRow) -> BinRow {
+    row.name = row.name.trim().into();
+    row.description = row.description.trim().into();
+    row
+}
+
+pub fn save_bin<S: Changes>(s: &S, r: SaveBin) -> Result<BinRow> {
+    let old = s.get::<BinRow>(&r.bin.id)?;
+    let mut row = clean_bin(r.bin);
+    if let Some(old) = &old {
+        if old.created_at != row.created_at {
+            return Err(invalid("When a bin was created cannot be changed."));
+        }
+        row.created_by = old.created_by;
+        row.created_at = old.created_at;
+    } else {
+        row.created_by = s.user()?;
+        row.created_at = now();
+    }
+    row.edited_at = now();
+    crate::bin(&row)?;
+    save(s, row.clone())?;
+    let action = if old.is_none() { "created" } else { "updated" };
+    event(s, "bin", row.id.to_string(), &row.name, action, "{}")?;
+    Ok(row)
+}
+
+pub fn delete_bin<S: Changes>(s: &S, r: DeleteBin) -> Result<()> {
+    let bin = s.get::<BinRow>(&r.bin)?.ok_or_else(gone)?;
+    let entries = s.all(BinItemRow::query().filter(BinItemRow::BIN_ID.eq(r.bin)))?;
+    if entries.iter().any(|entry| entry.checked_out) {
+        return Err(error("unpack.bin_checked_out", "Put back all taken-out items before deleting this bin."));
+    }
+    for entry in entries {
+        s.delete::<BinItemRow>(&(entry.bin_id, entry.item_id))?;
+    }
+    s.delete::<BinRow>(&r.bin)?;
+    event(s, "workspace", String::new(), &bin.name, "deleted", "{\"kind\":\"bin\"}")
+}
+
+pub fn save_bin_item<S: Changes>(s: &S, r: SaveBinItem) -> Result<BinItemRow> {
+    let bin = s.get::<BinRow>(&r.bin)?.ok_or_else(gone)?;
+    let item = s.get::<ItemRow>(&r.item)?.ok_or_else(gone)?;
+    if !(1..=MAX_QUANTITY_MILLI).contains(&r.quantity_milli) {
+        return Err(error("unpack.quantity", "Bin item quantity must be greater than zero."));
+    }
+    let existing = s.get::<BinItemRow>(&(r.bin, r.item))?;
+    if existing.as_ref().is_some_and(|e| e.checked_out) {
+        return Err(error("unpack.bin_checked_out", "Put this item back before changing its bin quantity."));
+    }
+    let row = BinItemRow {
+        bin_id: r.bin,
+        item_id: r.item,
+        quantity_milli: r.quantity_milli,
+        checked_out: false,
+        checked_out_milli: 0,
+        origin_location_id: None,
+        checked_out_at: None,
+    };
+    crate::bin_item(&row)?;
+    save(s, row.clone())?;
+    s.edit::<BinRow>(&r.bin, |b| b.edited_at = now())?;
+    event(
+        s,
+        "bin",
+        bin.id.to_string(),
+        &bin.name,
+        "updated",
+        &format!("{{\"item\":{},\"quantity_milli\":{}}}", serde_json::to_string(&item.name).map_err(Error::internal)?, r.quantity_milli),
+    )?;
+    Ok(row)
+}
+
+pub fn remove_bin_item<S: Changes>(s: &S, r: RemoveBinItem) -> Result<()> {
+    let bin = s.get::<BinRow>(&r.bin)?.ok_or_else(gone)?;
+    let entry = s.get::<BinItemRow>(&(r.bin, r.item))?.ok_or_else(gone)?;
+    if entry.checked_out {
+        return Err(error("unpack.bin_checked_out", "Put this item back before removing it from the bin."));
+    }
+    s.delete::<BinItemRow>(&(r.bin, r.item))?;
+    s.edit::<BinRow>(&r.bin, |b| b.edited_at = now())?;
+    event(s, "bin", bin.id.to_string(), &bin.name, "updated", "{}")
+}
+
+pub fn take_out_bin<S: Changes>(s: &S, r: TakeOutBin) -> Result<Vec<BinItemRow>> {
+    let bin = s.get::<BinRow>(&r.bin)?.ok_or_else(gone)?;
+    let all = s.all(BinItemRow::query().filter(BinItemRow::BIN_ID.eq(r.bin)))?;
+    if all.is_empty() {
+        return Err(invalid("Add items to this bin before taking it out."));
+    }
+    let selected: Vec<BinItemRow> = if r.items.is_empty() {
+        all.into_iter().filter(|e| !e.checked_out).collect()
+    } else {
+        if r.items.iter().collect::<BTreeSet<_>>().len() != r.items.len() {
+            return Err(invalid("An item is selected twice."));
+        }
+        let mut chosen = Vec::with_capacity(r.items.len());
+        for item_id in r.items {
+            let entry = all.iter().find(|e| e.item_id == item_id).ok_or_else(gone)?;
+            if !entry.checked_out {
+                chosen.push(entry.clone());
+            }
+        }
+        chosen
+    };
+    if selected.is_empty() {
+        return Err(invalid("All selected items in this bin are already taken out."));
+    }
+
+    // Validate all items have enough stock before mutating anything.
+    let mut plan: Vec<(BinItemRow, ItemRow, i64)> = Vec::with_capacity(selected.len());
+    for entry in selected {
+        let item = s.get::<ItemRow>(&entry.item_id)?.ok_or_else(gone)?;
+        let available = quantity(&item);
+        if available < entry.quantity_milli {
+            return Err(error(
+                "unpack.quantity",
+                format!(
+                    "Not enough stock for {} ({} {} available, {} {} needed).",
+                    item.name,
+                    available as f64 / 1000.0,
+                    item.unit,
+                    entry.quantity_milli as f64 / 1000.0,
+                    item.unit
+                ),
+            ));
+        }
+        let next_qty = available - entry.quantity_milli;
+        plan.push((entry, item, next_qty));
+    }
+
+    let at = now();
+    let mut updated = Vec::with_capacity(plan.len());
+    let reason = format!("Taken out in {}", bin.name);
+    for (entry, item, next_qty) in plan {
+        let origin = item.location_id;
+        let edited_item = s.edit::<ItemRow>(&item.id, |row| {
+            row.quantity = next_qty / 1000;
+            row.quantity_milli = next_qty % 1000;
+            if next_qty == 0 {
+                row.location_id = None;
+            }
+            row.edited_at = at;
+        })?;
+        let next_entry = s.edit::<BinItemRow>(&(entry.bin_id, entry.item_id), |row| {
+            row.checked_out = true;
+            row.checked_out_milli = entry.quantity_milli;
+            row.origin_location_id = origin;
+            row.checked_out_at = Some(at);
+        })?;
+        event(
+            s,
+            "item",
+            edited_item.id.to_string(),
+            &edited_item.name,
+            "quantity",
+            &format!(
+                "{{\"delta_milli\":{},\"reason\":{}}}",
+                -entry.quantity_milli,
+                serde_json::to_string(&reason).map_err(Error::internal)?
+            ),
+        )?;
+        updated.push(next_entry);
+    }
+    s.edit::<BinRow>(&r.bin, |b| b.edited_at = at)?;
+    event(s, "bin", bin.id.to_string(), &bin.name, "checked_out", &format!("{{\"count\":{}}}", updated.len()))?;
+    Ok(updated)
+}
+
+pub fn put_back_bin<S: Changes>(s: &S, r: PutBackBin) -> Result<Vec<BinItemRow>> {
+    let bin = s.get::<BinRow>(&r.bin)?.ok_or_else(gone)?;
+    if r.items.is_empty() {
+        return Err(invalid("Select at least one item to put back."));
+    }
+    if r.items.iter().collect::<BTreeSet<_>>().len() != r.items.len() {
+        return Err(invalid("An item is selected twice."));
+    }
+    let mut plan: Vec<(BinItemRow, ItemRow, i64, Option<Id<LocationRow>>)> = Vec::with_capacity(r.items.len());
+    for item_id in r.items {
+        let entry = s.get::<BinItemRow>(&(r.bin, item_id))?.ok_or_else(gone)?;
+        if !entry.checked_out {
+            return Err(invalid("One of the selected items is not currently taken out."));
+        }
+        let item = s.get::<ItemRow>(&item_id)?.ok_or_else(gone)?;
+        let next_qty = quantity(&item)
+            .checked_add(entry.checked_out_milli)
+            .ok_or_else(|| error("unpack.quantity", "This quantity is too large."))?;
+        if !(0..=MAX_QUANTITY_MILLI).contains(&next_qty) {
+            return Err(error("unpack.quantity", "Quantity must be between zero and the supported maximum."));
+        }
+        let target_location = match entry.origin_location_id {
+            Some(loc) if s.get::<LocationRow>(&loc)?.is_some() => Some(loc),
+            _ => None,
+        };
+        plan.push((entry, item, next_qty, target_location));
+    }
+
+    let at = now();
+    let mut updated = Vec::with_capacity(plan.len());
+    let reason = format!("Put back from {}", bin.name);
+    for (entry, item, next_qty, target_location) in plan {
+        let edited_item = s.edit::<ItemRow>(&item.id, |row| {
+            row.quantity = next_qty / 1000;
+            row.quantity_milli = next_qty % 1000;
+            if let Some(loc) = target_location {
+                row.location_id = Some(loc);
+            }
+            row.edited_at = at;
+        })?;
+        let next_entry = s.edit::<BinItemRow>(&(entry.bin_id, entry.item_id), |row| {
+            row.checked_out = false;
+            row.checked_out_milli = 0;
+            row.origin_location_id = None;
+            row.checked_out_at = None;
+        })?;
+        event(
+            s,
+            "item",
+            edited_item.id.to_string(),
+            &edited_item.name,
+            "quantity",
+            &format!(
+                "{{\"delta_milli\":{},\"reason\":{}}}",
+                entry.checked_out_milli,
+                serde_json::to_string(&reason).map_err(Error::internal)?
+            ),
+        )?;
+        updated.push(next_entry);
+    }
+    s.edit::<BinRow>(&r.bin, |b| b.edited_at = at)?;
+    event(s, "bin", bin.id.to_string(), &bin.name, "returned", &format!("{{\"count\":{}}}", updated.len()))?;
+    Ok(updated)
 }

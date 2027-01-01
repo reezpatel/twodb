@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { messageOf, useToasts } from "@twodb/app-kit";
 import { Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, IconButton, Page, PageHeader, Spinner, Text } from "@twodb/blocks";
-import { ArrowLeft, Package, QrCode, Star, TriangleAlert} from "lucide-react";
+import { ArrowLeft, Package, QrCode, TriangleAlert } from "lucide-react";
 const cn = (...values: (string | false | null | undefined)[]) => values.filter(Boolean).join(" ");
 import { useQuery } from "@tanstack/react-query";
 import { useUnpack } from "./context.tsx";
@@ -61,7 +61,7 @@ export function Thumb({ item, photos, large = false }: { item: ItemRow; photos: 
   return image.data ? <img src={image.data} alt={item.name} className={cn("size-full bg-stone", large ? "object-contain" : "object-cover")} /> : <div className="grid size-full place-items-center"><Spinner /></div>;
 }
 export function ItemLine({ item, locations, onOpen, trailing }: { item: ItemRow; locations: LocationRow[]; onOpen?(): void; trailing?: React.ReactNode }) {
-  return <div className="flex min-w-0 flex-1 items-center gap-3"><button className="min-w-0 flex-1 rounded-sm text-left outline-none hover:underline focus-visible:outline-2" onClick={onOpen}><span className="flex items-center gap-2"><span className="truncate typ-body-bold">{item.name}</span>{item.details.favorite ? <Star className="size-3.5 fill-warning typ-warning" /> : null}{lowStock(item) ? <Badge tone="warning" size="xs">Low</Badge> : null}</span><span className="block truncate typ-caption">{formatQty(millstock(item))} {item.unit} · {pathLabel(item.location_id, locations)}</span></button>{trailing}</div>;
+  return <div className="flex min-w-0 flex-1 items-center gap-3"><button className="min-w-0 flex-1 rounded-sm text-left outline-none hover:underline focus-visible:outline-2" onClick={onOpen}><span className="flex items-center gap-2"><span className="truncate typ-body-bold">{item.name}</span>{lowStock(item) ? <Badge tone="warning" size="xs">Low</Badge> : null}</span><span className="block truncate typ-caption">{formatQty(millstock(item))} {item.unit} · {pathLabel(item.location_id, locations)}</span></button>{trailing}</div>;
 }
 export function StockButton({ item, delta, label, disabled }: { item: ItemRow; delta: number; label: string; disabled?: boolean }) {
   const { adjust } = useUnpack(), run = useRun(), [busy, setBusy] = useState(false);
@@ -75,7 +75,7 @@ export function Activity({ entries, compact = false }: { entries: import("./type
   if (!entries.length) return <Text variant="muted">No activity yet.</Text>;
   return <ol className="relative ml-2 border-l border-outline pl-5">{entries.map((row) => <li key={row.id} className={cn("relative", compact ? "pb-3" : "pb-5")}><span className="absolute top-1.5 -left-[26px] size-2 rounded-full bg-stone-hatch ring-4 ring-paper" /><button className="rounded-sm text-left hover:underline" onClick={() => row.target_kind === "item" ? go(`/items/${row.target}`) : row.target_kind === "location" ? go(`/locations/${row.target}`) : undefined}><span className="typ-body-bold">{row.action}</span> <span className="typ-body">{row.target_name}</span><div className="typ-caption">{new Date(row.created_at).toLocaleString()} · {row.detail && row.detail !== "{}" ? row.detail : "Inventory updated"}</div></button></li>)}</ol>;
 }
-export function EmptyItems({ filtered, add }: { filtered: boolean; add(): void }) { return <EmptyState filled icon={<Package />} title={filtered ? "Nothing matches" : "Your inventory is empty"} description={filtered ? "Try fewer words or clear one of the filters. Search covers names, specs, tags, part numbers and labels." : "Add things one by one, scan a pre-printed label to start, or import a CSV under Import & export."} action={!filtered ? <Button onClick={add}>Add your first item</Button> : undefined} /> }
+export function EmptyItems({ filtered, add }: { filtered: boolean; add(): void }) { return <EmptyState icon={<Package />} title={filtered ? "Nothing matches" : "Your inventory is empty"} description={filtered ? "Try fewer words or clear one of the filters. Search covers names, specs, tags, part numbers and labels." : "Add things one by one, scan a pre-printed label to start, or import a CSV under Import & export."} action={!filtered ? <Button onClick={add}>Add your first item</Button> : undefined} /> }
 export function LocationBadge({ location }: { location: LocationRow }) { const Kind = kindOf(location.kind).icon; return <Badge tone="neutral" size="sm" icon={<Kind style={{ color: location.details.color ?? undefined }} />}>{location.name}</Badge> }
 export function CategoryBadge({ id }: { id: string }) { const cat = categoryOf(id), Icon = cat.icon; return <Badge tone="neutral" size="sm" icon={<Icon style={{ color: cat.color }} />}>{cat.short}</Badge> }
 export function NotFound({ kind, back }: { kind: string; back: string }) { return <Page width="narrow"><EmptyState title={`${kind} not found`} description="It may have been deleted, or the address belongs to another workspace." action={<Link to={back}><Button>Back to {kind.toLowerCase()}s</Button></Link>} /></Page> }

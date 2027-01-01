@@ -5,8 +5,9 @@ use twodb_sdk::prelude::*;
 use unpack_api::*;
 use unpack_core::store::Rows;
 use unpack_core::{
-    activity, attach_photo, change_quantity, delete_item, delete_location, export_csv, find_code, generate_labels, import_csv, inventory,
-    move_items, next_label, order_photos, remove_photo, save_item, save_location,
+    activity, attach_photo, change_quantity, delete_bin, delete_item, delete_location, export_csv, find_code, generate_labels, import_csv,
+    inventory, move_items, next_label, order_photos, put_back_bin, remove_bin_item, remove_photo, save_bin, save_bin_item, save_item,
+    save_location, take_out_bin,
 };
 
 pub fn register(r: &mut Registrar<crate::Unpack>) {
@@ -27,6 +28,12 @@ pub fn register(r: &mut Registrar<crate::Unpack>) {
     r.method(read_activity);
     r.method(csv_import);
     r.method(csv_export);
+    r.method(write_bin);
+    r.method(remove_bin);
+    r.method(write_bin_item);
+    r.method(delete_bin_item);
+    r.method(checkout_bin);
+    r.method(return_bin);
 }
 
 macro_rules! reads {
@@ -63,4 +70,10 @@ writes! {
     order_images: OrderPhotos => order_photos;
     labels: GenerateLabels => generate_labels;
     csv_import: ImportCsv => import_csv;
+    write_bin: SaveBin => save_bin;
+    remove_bin: DeleteBin => delete_bin;
+    write_bin_item: SaveBinItem => save_bin_item;
+    delete_bin_item: RemoveBinItem => remove_bin_item;
+    checkout_bin: TakeOutBin => take_out_bin;
+    return_bin: PutBackBin => put_back_bin;
 }

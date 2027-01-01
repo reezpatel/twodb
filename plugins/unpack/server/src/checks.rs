@@ -6,5 +6,5 @@ use unpack_core::checks::Checked;
 
 pub fn register(r: &mut Registrar<Unpack>) {
     macro_rules! check { ($($row:ty)*) => {$(r.check(|tx, c: &Change<$row>| <$row>::check(&crate::store::Store(tx), c.old.as_ref(), c.new.as_ref()));)*}; }
-    check! { LocationRow ItemRow ItemPhotoRow LabelClaimRow LabelBatchRow LabelHistoryRow ActivityRow }
+    check! { LocationRow ItemRow ItemPhotoRow LabelClaimRow LabelBatchRow LabelHistoryRow ActivityRow BinRow BinItemRow }
 }

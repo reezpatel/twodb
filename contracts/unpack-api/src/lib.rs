@@ -23,7 +23,13 @@ contract!(
         FindCode,
         ReadActivity,
         ImportCsv,
-        ExportCsv
+        ExportCsv,
+        SaveBin,
+        DeleteBin,
+        SaveBinItem,
+        RemoveBinItem,
+        TakeOutBin,
+        PutBackBin
     ],
-    tables = [LocationRow, ItemRow, ItemPhotoRow, LabelClaimRow, LabelBatchRow, LabelHistoryRow, ActivityRow]
+    tables = [LocationRow, ItemRow, ItemPhotoRow, LabelClaimRow, LabelBatchRow, LabelHistoryRow, ActivityRow, BinRow, BinItemRow]
 );

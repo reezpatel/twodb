@@ -37,6 +37,18 @@ export interface Methods {
   "unpack.csv.import": { params: ImportCsv; result: ImportResult; error: never };
   /** RFC 4180 CSV generated from the same snapshot online and offline. */
   "unpack.csv.export": { params: ExportCsv; result: string; error: never };
+  /** Creates or edits a bin (kit) metadata row. */
+  "unpack.bin.save": { params: SaveBin; result: BinRow; error: never };
+  /** Deletes a bin and its unassigned items. Refuses while any item in the bin is still taken out. */
+  "unpack.bin.delete": { params: DeleteBin; result: null; error: never };
+  /** Adds an item to a bin or updates its checkout quantity (while not currently taken out). */
+  "unpack.bin.item.save": { params: SaveBinItem; result: BinItemRow; error: never };
+  /** Removes an item from a bin (must not be currently taken out). */
+  "unpack.bin.item.remove": { params: RemoveBinItem; result: null; error: never };
+  /** Takes out all (or selected) ready items in a bin together, deducting stock and saving original places. */
+  "unpack.bin.take_out": { params: TakeOutBin; result: BinItemRow[]; error: never };
+  /** Puts back selected taken-out items from a bin, restoring stock and original places. */
+  "unpack.bin.put_back": { params: PutBackBin; result: BinItemRow[]; error: never };
 }
 
 /** Available offline. */
@@ -48,6 +60,8 @@ export interface Tables {
   "unpack.label_batch": LabelBatchRow;
   "unpack.label_history": LabelHistoryRow;
   "unpack.activity": ActivityRow;
+  "unpack.bin": BinRow;
+  "unpack.bin_item": BinItemRow;
 }
 
 /** An append-only, user-visible event. `target_kind` is item/location/workspace and target is its id. */
@@ -69,6 +83,32 @@ export type AttachPhoto = {
   photo: ItemPhotoRowInput;
 };
 
+/** An item assigned to a bin, tracking checkout quantity, state, and original location to restore on return. */
+export type BinItemRow = {
+  bin_id: Id<"BinRow">;
+  /** True while this entry is currently taken out in the bin. */
+  checked_out: boolean;
+  /** Timestamp (ms) when taken out, if currently checked out. */
+  checked_out_at: number | null;
+  /** Exact quantity deducted on take-out (in thousandths), restored when put back. */
+  checked_out_milli: number;
+  item_id: Id<"ItemRow">;
+  /** Item's original location_id captured on take-out, restored when put back. */
+  origin_location_id: Id<"LocationRow"> | null;
+  /** Checkout quantity in thousandths of the item's unit (must be > 0). */
+  quantity_milli: number;
+};
+
+/** A reusable kit / checkout bin grouping items that can be taken out and put back together. */
+export type BinRow = {
+  created_at: number;
+  created_by: Id<"User">;
+  description: string;
+  edited_at: number;
+  id: Id<"BinRow">;
+  name: string;
+};
+
 /** Adds signed thousandths to an item's stock and records the supplied reason. */
 export type ChangeQuantity = {
   delta_milli: number;
@@ -82,6 +122,11 @@ export type CodeMatches = {
   items: ItemRow[];
   locations: LocationRow[];
   raw: string;
+};
+
+/** Deletes a bin and its unassigned items. Refuses while any item in the bin is still taken out. */
+export type DeleteBin = {
+  bin: Id<"BinRow">;
 };
 
 /** Permanently removes an item with its photos and label claim. */
@@ -135,6 +180,8 @@ export type Inventory = Record<string, never>;
 export type InventoryRows = {
   activity: ActivityRow[];
   batches: LabelBatchRow[];
+  bin_items: BinItemRow[];
+  bins: BinRow[];
   items: ItemRow[];
   labels: LabelClaimRow[];
   locations: LocationRow[];
@@ -338,6 +385,12 @@ export type OrderPhotos = {
   photos: Id<"ItemPhotoRow">[];
 };
 
+/** Puts back selected taken-out items from a bin, restoring stock and original places. */
+export type PutBackBin = {
+  bin: Id<"BinRow">;
+  items: Id<"ItemRow">[];
+};
+
 /** Reads the newest inventory activity before an optional cursor. */
 export type ReadActivity = {
   before?: Id<"ActivityRow"> | null;
@@ -346,10 +399,28 @@ export type ReadActivity = {
   target_kind?: string | null;
 };
 
+/** Removes an item from a bin (must not be currently taken out). */
+export type RemoveBinItem = {
+  bin: Id<"BinRow">;
+  item: Id<"ItemRow">;
+};
+
 /** Removes an item photo from its gallery. */
 export type RemovePhoto = {
   item: Id<"ItemRow">;
   photo: Id<"ItemPhotoRow">;
+};
+
+/** Creates or edits a bin (kit) metadata row. */
+export type SaveBin = {
+  bin: BinRow;
+};
+
+/** Adds an item to a bin or updates its checkout quantity (while not currently taken out). */
+export type SaveBinItem = {
+  bin: Id<"BinRow">;
+  item: Id<"ItemRow">;
+  quantity_milli: number;
 };
 
 /** Fields accepted for both creating and updating an item. The id identifies an update; ids and creation attribution are supplied by the trusted caller, never inferred from names or labels. */
@@ -360,4 +431,10 @@ export type SaveItem = {
 /** Creates or edits a nested place without introducing a parent cycle. */
 export type SaveLocation = {
   location: LocationRowInput;
+};
+
+/** Takes out all (or selected) ready items in a bin together, deducting stock and saving original places. */
+export type TakeOutBin = {
+  bin: Id<"BinRow">;
+  items?: Id<"ItemRow">[];
 };

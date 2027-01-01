@@ -1,6 +1,6 @@
 use crate::{MAX_PHOTO_BYTES, MAX_QUANTITY_MILLI, error, invalid};
 use twodb_contract::prelude::*;
-use unpack_api::{ItemDetails, ItemPhotoRow, ItemRow, LocationDetails, LocationRow};
+use unpack_api::{BinItemRow, BinRow, ItemDetails, ItemPhotoRow, ItemRow, LocationDetails, LocationRow};
 
 pub const CODE_ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 pub const CODE_LENGTH: usize = 6;
@@ -141,6 +141,30 @@ pub fn delta(delta: i64) -> Result<()> {
     } else {
         Ok(())
     }
+}
+pub fn bin(row: &BinRow) -> Result<()> {
+    line(&row.name, 200, "The bin name", true)?;
+    text(&row.description, 4_000, "The bin description")?;
+    if row.created_at < 0 || row.edited_at < 0 {
+        return Err(invalid("The bin time is invalid."));
+    }
+    Ok(())
+}
+pub fn bin_item(row: &BinItemRow) -> Result<()> {
+    if !(1..=MAX_QUANTITY_MILLI).contains(&row.quantity_milli) {
+        return Err(error("unpack.quantity", "Bin item quantity must be greater than zero."));
+    }
+    if row.checked_out {
+        if !(1..=MAX_QUANTITY_MILLI).contains(&row.checked_out_milli) {
+            return Err(error("unpack.quantity", "Taken-out quantity must be greater than zero."));
+        }
+        if row.checked_out_at.is_some_and(|t| t < 0) {
+            return Err(invalid("The checkout time is invalid."));
+        }
+    } else if row.checked_out_milli != 0 || row.origin_location_id.is_some() || row.checked_out_at.is_some() {
+        return Err(invalid("An item that is not taken out cannot keep checkout state."));
+    }
+    Ok(())
 }
 
 /// Canonical six-character labels; a foreign barcode is deliberately returned unchanged by callers.

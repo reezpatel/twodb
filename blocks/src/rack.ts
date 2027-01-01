@@ -287,6 +287,34 @@ export function normalizeRackSpec(
   };
 }
 
+/** Clones a RackSpec's full geometry (dimensions, columns, rows, partitions, drawers) with fresh IDs under `idPrefix`. */
+export function duplicateRackSpec(spec: RackSpec, idPrefix?: string): RackSpec {
+  const normalized = normalizeRackSpec(spec);
+  const prefix = cleanPrefix(idPrefix ?? normalized.idPrefix);
+  const counters: RackCounters = { column: 1, row: 1, partition: 1 };
+  const columns: RackColumn[] = normalized.columns.map((col) => ({
+    id: formatRackId("C", prefix, counters.column++),
+    rows: col.rows.map((row) => ({
+      id: formatRackId("R", prefix, counters.row++),
+      ...(row.drawer ? { drawer: true } : {}),
+      partitions: row.partitions.map((part) => {
+        const isDrawer = Boolean(row.drawer || part.drawer);
+        const id = formatRackId(isDrawer ? "D" : "P", prefix, counters.partition++);
+        return part.drawer ? { id, drawer: true } : { id };
+      }),
+    })),
+  }));
+  return {
+    version: 1,
+    ...(prefix ? { idPrefix: prefix } : {}),
+    width: normalized.width,
+    height: normalized.height,
+    depth: normalized.depth,
+    nextId: counters,
+    columns,
+  };
+}
+
 /** Updates rack width/height/depth without touching any column, row, or partition ID. */
 export function setRackDimensions(
   spec: RackSpec,

@@ -148,3 +148,33 @@ pub struct ItemPhotoRow {
     pub file: Option<FileId>,
     pub position: i64,
 }
+
+/// A reusable kit / checkout bin grouping items that can be taken out and put back together.
+#[table(sync, visible = "workspace")]
+pub struct BinRow {
+    pub id: Id<BinRow>,
+    pub name: String,
+    pub description: String,
+    pub created_by: UserId,
+    pub created_at: i64,
+    pub edited_at: i64,
+}
+
+/// An item assigned to a bin, tracking checkout quantity, state, and original location to restore on return.
+#[table(sync, visible = "parent(BinRow, bin_id)")]
+pub struct BinItemRow {
+    #[id]
+    pub bin_id: Id<BinRow>,
+    #[id]
+    pub item_id: Id<ItemRow>,
+    /// Checkout quantity in thousandths of the item's unit (must be > 0).
+    pub quantity_milli: i64,
+    /// True while this entry is currently taken out in the bin.
+    pub checked_out: bool,
+    /// Exact quantity deducted on take-out (in thousandths), restored when put back.
+    pub checked_out_milli: i64,
+    /// Item's original location_id captured on take-out, restored when put back.
+    pub origin_location_id: Option<Id<LocationRow>>,
+    /// Timestamp (ms) when taken out, if currently checked out.
+    pub checked_out_at: Option<i64>,
+}

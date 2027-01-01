@@ -2,7 +2,7 @@ import type { Host as AnyHost, Id, Me, Shared, UploadLink } from "@twodb/app-kit
 import type {
   Methods as ContractMethods, ItemDetails as GeneratedItemDetails, LocationDetails as GeneratedLocationDetails,
   ItemRow as GeneratedItemRow, LocationRow as GeneratedLocationRow, ItemPhotoRow, LabelClaimRow,
-  LabelBatchRow, LabelHistoryRow, ActivityRow, InventoryRows as GeneratedInventoryRows, LabelBatch, CodeMatches, ImportError,
+  LabelBatchRow, LabelHistoryRow, ActivityRow, BinRow, BinItemRow, InventoryRows as GeneratedInventoryRows, LabelBatch, CodeMatches, ImportError,
   ImportResult,
 } from "./api/unpack.ts";
 
@@ -12,6 +12,7 @@ export type PhotoId = Id<"ItemPhotoRow">;
 export type FileId = Id<"File">;
 export type BatchId = Id<"LabelBatchRow">;
 export type ActivityId = Id<"ActivityRow">;
+export type BinId = Id<"BinRow">;
 export type UserId = Id<"User">;
 
 export type ItemSort = "name" | "edited" | "created" | "quantity" | "value";
@@ -23,8 +24,8 @@ export type ItemDetails = GeneratedItemDetails;
 export interface LocationDetails extends GeneratedLocationDetails { photo?: FileId | null; rack?: string | null; rack_node?: string | null }
 export interface LocationRow extends Omit<GeneratedLocationRow, "details"> { details: LocationDetails }
 export interface ItemRow extends Omit<GeneratedItemRow, "details"> { details: ItemDetails }
-export type { ItemPhotoRow, LabelClaimRow, LabelBatchRow, LabelHistoryRow, ActivityRow, LabelBatch, CodeMatches, ImportError, ImportResult };
-export interface InventoryRows extends Omit<GeneratedInventoryRows, "locations"> { locations: LocationRow[] }
+export type { ItemPhotoRow, LabelClaimRow, LabelBatchRow, LabelHistoryRow, ActivityRow, BinRow, BinItemRow, LabelBatch, CodeMatches, ImportError, ImportResult };
+export interface InventoryRows extends Omit<GeneratedInventoryRows, "locations"> { locations: LocationRow[]; bins: BinRow[]; bin_items: BinItemRow[] }
 export interface ActivityQuery { target_kind?: string; target?: string; before?: ActivityId; count: number }
 
 export const TABLE = { location: "unpack__location", item: "unpack__item", photo: "unpack__item_photo" } as const;
@@ -43,6 +44,12 @@ export interface InventoryData {
   moveItems(items: ItemId[], location: LocationId | null): Promise<ItemRow[]>;
   saveLocation(location: LocationRow): Promise<LocationRow>;
   deleteLocation(location: LocationId, rehome: boolean): Promise<void>;
+  saveBin(bin: BinRow): Promise<BinRow>;
+  deleteBin(bin: BinId): Promise<void>;
+  saveBinItem(bin: BinId, item: ItemId, quantityMilli: number): Promise<BinItemRow>;
+  removeBinItem(bin: BinId, item: ItemId): Promise<void>;
+  takeOutBin(bin: BinId, items?: ItemId[]): Promise<BinItemRow[]>;
+  putBackBin(bin: BinId, items: ItemId[]): Promise<BinItemRow[]>;
   attachPhoto(photo: ItemPhotoRow): Promise<ItemPhotoRow>;
   removePhoto(item: ItemId, photo: PhotoId): Promise<void>;
   orderPhotos(item: ItemId, photos: PhotoId[]): Promise<void>;

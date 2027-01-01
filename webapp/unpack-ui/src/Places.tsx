@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { messageOf, useToasts } from "@twodb/app-kit";
 import {
-  Badge, Button, Card, CardContent, Dialog, DialogContent, DialogHeader, DialogTitle, Drawer,
+  Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Drawer,
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
   EmptyState, Field, Grid, IconButton, Input, RackBuilder, RackPreview, Select, Stack, Switch, Text, Textarea,
   extractRackPartitions, type RackPartitionEntry, type RackSpec,
 } from "@twodb/blocks";
-import { ArrowLeft, ArrowRight, ChevronRight, DoorOpen, FolderPlus, LayoutGrid, MapPinOff, MoreVertical, MoveRight, Pencil, Plus, Printer, ScanLine, Search, Server, Trash2, Waypoints } from "lucide-react";
+import { ArrowLeft, ChevronRight, Copy, DoorOpen, FolderPlus, LayoutGrid, MapPinOff, MoreVertical, MoveRight, Pencil, Plus, Printer, QrCode, ScanLine, Search, Server, Trash2, Waypoints } from "lucide-react";
 import { useUnpack } from "./context.tsx";
 import { blankLocation, prepareLocation } from "./data.ts";
 import { buildLocationTree, canMoveLocation, descendantsOf, displayCode, flattenTree, locationCounts, locationPath, pathLabel } from "./domain.ts";
@@ -15,7 +15,7 @@ import { Activity, Confirm, Header, Link, LocationBadge, NotFound, PlacePhoto, Q
 import { PlacePhotoEditor } from "./parts/PlacePhotoEditor.tsx";
 import { asPlacePhoto, preparePhoto } from "./photos.ts";
 import { ItemsTable } from "./pages/ItemsPage.tsx";
-import { defaultRackSpec, nextChildKind, parseRackSpec, rackStats, syncRackLocations } from "./rack.ts";
+import { defaultRackSpec, duplicateRackName, duplicateRackSpec, nextChildKind, parseRackSpec, syncRackLocations, uniqueRackPrefix } from "./rack.ts";
 import type { LocationId, LocationRow } from "./types.ts";
 import { useQuery } from "@tanstack/react-query";
 
@@ -27,57 +27,42 @@ export function PlacePicker({ title = "Choose a place", selected, exclude, allow
   return <Dialog open onOpenChange={(o) => !o && close()}><DialogContent size="md" scroll="body"><DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader><Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} startIcon={<Search />} placeholder="Search places…" /><div className="max-h-96 overflow-y-auto"><Stack gap="xs">{allowNone ? <Button variant={selected == null ? "selected" : "ghost"} align="start" disabled={busy} onClick={() => void choose(null)}><MapPinOff /> Unplaced / top level</Button> : null}{flat.map(({ location, depth }) => <Button key={location.id} variant={selected === location.id ? "selected" : "ghost"} align="start" disabled={busy} onClick={() => void choose(location.id)} style={{ paddingLeft: `${12 + depth * 18}px` }}><LocationBadge location={location} /><span className="truncate typ-caption">{locationPath(location.id, rows?.locations ?? []).slice(0, -1).map((l) => l.name).join(" › ")}</span></Button>)}{!flat.length ? <Text variant="muted">No places match.</Text> : null}</Stack></div></DialogContent></Dialog>;
 }
 
-function RackCard({ rack, allLocations, itemTotal, go, onEdit }: { rack: LocationRow; allLocations: LocationRow[]; itemTotal: number; go: (to: string) => void; onEdit?: () => void }) {
+function RackCard({ rack, itemTotal, go }: { rack: LocationRow; itemTotal: number; go: (to: string) => void }) {
   const spec = useMemo(() => parseRackSpec(rack.details.rack), [rack.details.rack]);
-  const stats = useMemo(() => (spec ? rackStats(spec) : null), [spec]);
-  const directChildren = useMemo(() => allLocations.filter((l) => l.parent_id === rack.id), [allLocations, rack.id]);
-  const subtree = useMemo(() => descendantsOf(rack.id, allLocations), [rack.id, allLocations]);
-
-  const openPartition = (partId: string) => {
-    const match = allLocations.find((l) => subtree.has(l.id) && l.details.rack_node === partId);
-    go(`/locations/${match ? match.id : rack.id}`);
-  };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-outline bg-paper">
+    <button
+      type="button"
+      data-slot="rack-row"
+      onClick={() => go(`/locations/${rack.id}`)}
+      className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-elevation-2/70"
+    >
       {spec ? (
-        <div className="border-b border-outline bg-paper">
-          <RackPreview spec={spec} onSelectPartition={openPartition} />
+        <div className="w-16 shrink-0 overflow-hidden rounded-md bg-paper p-1">
+          <RackPreview spec={spec} compact />
         </div>
       ) : null}
-      <div className="flex items-start justify-between gap-3 p-3">
-        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => go(`/locations/${rack.id}`)}>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Server className="size-4 shrink-0" style={{ color: rack.details.color ?? undefined }} />
-            <span className="typ-body-bold truncate">{rack.name}</span>
-            {spec ? <Badge size="sm" tone="neutral">{spec.width}×{spec.height}×{spec.depth} cm</Badge> : null}
-          </div>
-          <p className="typ-caption mt-1 tabular-nums">
-            {stats
-              ? `${stats.shelves} ${stats.shelves === 1 ? "shelf" : "shelves"} · ${stats.rows} ${stats.rows === 1 ? "row" : "rows"} · ${stats.partitions} ${stats.partitions === 1 ? "partition" : "partitions"}`
-              : `${directChildren.length} ${directChildren.length === 1 ? "shelf" : "shelves"}`}
-            {` · ${itemTotal} ${itemTotal === 1 ? "item" : "items"}`}
-            {rack.details.code ? ` · ${displayCode(rack.details.code)}` : ""}
-          </p>
-        </button>
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton size="sm" label={`Edit ${rack.name} layout`} onClick={() => (onEdit ? onEdit() : go(`/locations/${rack.id}/edit`))}><Pencil /></IconButton>
-          <IconButton size="sm" label={`Open ${rack.name}`} onClick={() => go(`/locations/${rack.id}`)}><ArrowRight /></IconButton>
-        </div>
+      <div className="min-w-0 flex-1">
+        <span className="typ-body-bold block truncate">{rack.name}</span>
+        <p className="typ-caption mt-0.5 tabular-nums">
+          {itemTotal} {itemTotal === 1 ? "item" : "items"}
+        </p>
       </div>
-    </div>
+    </button>
   );
 }
 
 function RackDrawer({
   room,
   rack,
+  duplicateFrom,
   open,
   onOpenChange,
   onSaved,
 }: {
   room?: LocationRow;
   rack?: LocationRow;
+  duplicateFrom?: LocationRow;
   open: boolean;
   onOpenChange(open: boolean): void;
   onSaved?(saved: LocationRow): void;
@@ -91,11 +76,24 @@ function RackDrawer({
 
   useEffect(() => {
     if (!open) return;
-    setName(rack?.name ?? "");
-    setRackSpec(parseRackSpec(rack?.details.rack) ?? defaultRackSpec(rack?.name ?? ""));
+    const locations = rows?.locations ?? [];
+    if (rack) {
+      setName(rack.name);
+      setRackSpec(parseRackSpec(rack.details.rack) ?? defaultRackSpec(rack.name));
+    } else if (duplicateFrom) {
+      const siblings = locations.filter((l) => l.parent_id === (room?.id ?? duplicateFrom.parent_id));
+      const nextName = duplicateRackName(duplicateFrom.name, siblings);
+      const sourceSpec = parseRackSpec(duplicateFrom.details.rack) ?? defaultRackSpec(duplicateFrom.name);
+      const nextPrefix = uniqueRackPrefix(sourceSpec.idPrefix ?? duplicateFrom.name, locations);
+      setName(nextName);
+      setRackSpec(duplicateRackSpec(sourceSpec, nextPrefix));
+    } else {
+      setName("");
+      setRackSpec(defaultRackSpec());
+    }
     setSession((n) => n + 1);
     setSaving(false);
-  }, [open, rack?.id]);
+  }, [open, rack?.id, duplicateFrom?.id]);
 
   const submit = async (overrideSpec?: RackSpec) => {
     if (!name.trim()) {
@@ -104,14 +102,14 @@ function RackDrawer({
     }
     setSaving(true);
     try {
-      const parentId = rack ? rack.parent_id : room?.id ?? null;
+      const parentId = rack ? rack.parent_id : room?.id ?? duplicateFrom?.parent_id ?? null;
       const base: LocationRow = rack
         ? { ...structuredClone(rack), name: name.trim(), kind: "rack", parent_id: parentId, photo: null, details: { ...rack.details, description: "", color: null, code: null } }
         : { ...blankLocation(parentId, "rack"), name: name.trim(), photo: null, details: { description: "", color: null, code: null } };
       const prepared = prepareLocation(base);
       const savedRack = await syncRackLocations(data, prepared, overrideSpec ?? rackSpec, rows?.locations ?? []);
       await refresh();
-      toast(rack ? "Rack updated" : "Rack created");
+      toast(rack ? "Rack updated" : duplicateFrom ? "Rack duplicated" : "Rack created");
       onOpenChange(false);
       onSaved?.(savedRack);
     } catch (e) {
@@ -121,13 +119,15 @@ function RackDrawer({
     }
   };
 
-  const formId = rack ? `unpack-edit-rack-form-${rack.id}` : "unpack-add-rack-form";
+  const formId = rack ? `unpack-edit-rack-form-${rack.id}` : duplicateFrom ? `unpack-duplicate-rack-form-${duplicateFrom.id}` : "unpack-add-rack-form";
+  const drawerTitle = rack ? `Edit ${rack.name}` : duplicateFrom ? "Duplicate rack" : "Add rack";
+  const submitLabel = rack ? "Save rack" : duplicateFrom ? "Duplicate rack" : "Create rack";
 
   return (
     <Drawer
       open={open}
       onOpenChange={onOpenChange}
-      title={rack ? `Edit ${rack.name}` : "Add rack"}
+      title={drawerTitle}
       description={room ? `Inside ${room.name}` : undefined}
       side="right"
       floating
@@ -137,7 +137,7 @@ function RackDrawer({
       footer={
         <div className="flex justify-end gap-2 border-t border-outline pt-3">
           <Button type="button" variant="control" disabled={saving} onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="submit" form={formId} loading={saving}>{rack ? "Save rack" : "Create rack"}</Button>
+          <Button type="submit" form={formId} loading={saving}>{submitLabel}</Button>
         </div>
       }
     >
@@ -158,11 +158,11 @@ function RackDrawer({
           />
         </Field>
         <RackBuilder
-          key={`${rack?.id ?? "new"}-${session}`}
+          key={`${rack?.id ?? duplicateFrom?.id ?? "new"}-${session}`}
           title={name.trim() || "Rack layout"}
           idPrefix={rackSpec.idPrefix}
           defaultValue={rackSpec}
-          saveLabel={rack ? "Save rack" : "Create rack"}
+          saveLabel={submitLabel}
           onChange={({ spec }) => setRackSpec(spec)}
           onSave={({ spec }) => {
             setRackSpec(spec);
@@ -301,64 +301,68 @@ export function LocationsPage() {
                 const other = direct.filter((l) => l.kind !== "rack");
                 const roomCount = counts.get(room.id);
                 return (
-                  <Card key={room.id} hatched className="flex flex-col">
-                    <div className="flex items-start justify-between gap-3 border-b border-outline p-4">
-                      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => go(`/locations/${room.id}`)}>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <DoorOpen className="size-4 shrink-0" style={{ color: room.details.color ?? undefined }} />
-                          <span className="typ-heading-5 truncate">{room.name}</span>
-                        </div>
-                        <p className="typ-caption mt-1 tabular-nums">
-                          {racks.length} {racks.length === 1 ? "rack" : "racks"} · {roomCount?.subtree ?? 0} {(roomCount?.subtree ?? 0) === 1 ? "item" : "items"}
-                        </p>
-                      </button>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Button size="sm" variant="outline" onClick={() => go(`/locations?addRack=${encodeURIComponent(room.id)}`)}><Plus /> Rack</Button>
-                        <IconButton size="sm" label={`Open ${room.name}`} onClick={() => go(`/locations/${room.id}`)}><ArrowRight /></IconButton>
+                  <Card key={room.id} hatched className="flex flex-col overflow-hidden">
+                    <button
+                      type="button"
+                      className="block w-full px-4 pt-4 pb-2 text-left transition-colors hover:bg-elevation-2/50"
+                      onClick={() => go(`/locations/${room.id}`)}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <DoorOpen className="size-4 shrink-0" style={{ color: room.details.color ?? undefined }} />
+                        <span className="typ-heading-5 truncate">{room.name}</span>
                       </div>
+                      <p className="typ-caption mt-1 tabular-nums">
+                        {racks.length} {racks.length === 1 ? "rack" : "racks"} · {roomCount?.subtree ?? 0} {(roomCount?.subtree ?? 0) === 1 ? "item" : "items"}
+                      </p>
+                    </button>
+
+                    <div data-slot="room-racks-header" className="flex items-center justify-between gap-2 px-4 py-1.5">
+                      <span className="typ-heading-6">Racks</span>
+                      <IconButton size="sm" label={`Add rack to ${room.name}`} onClick={() => go(`/locations?addRack=${encodeURIComponent(room.id)}`)}><Plus /></IconButton>
                     </div>
 
-                    <CardContent className="flex flex-1 flex-col gap-3">
+                    <div className="flex flex-1 flex-col">
                       {racks.length ? (
-                        <div className="grid gap-3">
+                        <div className="flex flex-col">
                           {racks.map((rack) => (
                             <RackCard
                               key={rack.id}
                               rack={rack}
-                              allLocations={active}
                               itemTotal={counts.get(rack.id)?.subtree ?? 0}
                               go={go}
-                              onEdit={() => go(`/locations?editRack=${encodeURIComponent(rack.id)}`)}
                             />
                           ))}
                         </div>
                       ) : !other.length ? (
-                        <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-outline bg-paper px-3 py-4">
+                        <div className="px-4 pt-1 pb-4">
                           <span className="typ-caption">No racks in this room yet.</span>
-                          <Button size="sm" variant="outline" onClick={() => go(`/locations?addRack=${encodeURIComponent(room.id)}`)}><Server /> Add rack</Button>
                         </div>
                       ) : null}
 
                       {other.length ? (
-                        <div className="overflow-hidden rounded-lg border border-outline bg-paper">
+                        <div className="flex flex-col">
                           {other.map((child) => {
                             const Kind = kindOf(child.kind).icon;
                             const count = counts.get(child.id);
                             return (
-                              <div key={child.id} className="flex items-center gap-2 border-b border-outline px-3 py-2 last:border-0 hover:bg-stone">
+                              <button
+                                key={child.id}
+                                type="button"
+                                onClick={() => go(`/locations/${child.id}`)}
+                                className="flex w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-elevation-2/70"
+                              >
                                 <Kind className="size-4 shrink-0" style={{ color: child.details.color ?? undefined }} />
-                                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => go(`/locations/${child.id}`)}>
+                                <div className="min-w-0 flex-1">
                                   <span className="typ-body-bold">{child.name}</span>
                                   <span className="ml-2 typ-caption">{kindOf(child.kind).label}{child.details.code ? ` · ${displayCode(child.details.code)}` : ""}</span>
-                                </button>
+                                </div>
                                 <span className="typ-caption tabular-nums">{count?.subtree ?? 0} items</span>
-                                <IconButton label={`Open ${child.name}`} size="sm" onClick={() => go(`/locations/${child.id}`)}><ArrowRight /></IconButton>
-                              </div>
+                              </button>
                             );
                           })}
                         </div>
                       ) : null}
-                    </CardContent>
+                    </div>
                   </Card>
                 );
               })}
@@ -371,14 +375,19 @@ export function LocationsPage() {
               <div className="grid gap-3 lg:grid-cols-2">
                 {topOther.map((loc) =>
                   loc.kind === "rack" ? (
-                    <RackCard key={loc.id} rack={loc} allLocations={active} itemTotal={counts.get(loc.id)?.subtree ?? 0} go={go} />
+                    <Card key={loc.id}>
+                      <RackCard rack={loc} itemTotal={counts.get(loc.id)?.subtree ?? 0} go={go} />
+                    </Card>
                   ) : (
                     <Card key={loc.id}>
-                      <div className="flex items-center gap-3 p-3">
+                      <button
+                        type="button"
+                        onClick={() => go(`/locations/${loc.id}`)}
+                        className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-elevation-2/70"
+                      >
                         <LocationBadge location={loc} />
                         <span className="ml-auto typ-caption tabular-nums">{counts.get(loc.id)?.subtree ?? 0} items</span>
-                        <IconButton label={`Open ${loc.name}`} size="sm" onClick={() => go(`/locations/${loc.id}`)}><ArrowRight /></IconButton>
-                      </div>
+                      </button>
                     </Card>
                   ),
                 )}
@@ -456,30 +465,26 @@ function RoomPage({ room }: { room: LocationRow }) {
             <Card data-slot="room-racks-list" className="overflow-hidden">
               {racksInside.map((rack) => {
                 const spec = parseRackSpec(rack.details.rack);
-                const stats = spec ? rackStats(spec) : null;
-                const directChildren = locations.filter((l) => l.parent_id === rack.id);
                 const rackItems = counts.get(rack.id)?.subtree ?? 0;
                 return (
-                  <div key={rack.id} className="flex items-center gap-3 border-b border-outline px-4 py-3 last:border-0 hover:bg-stone">
-                    <Server className="size-4 shrink-0" style={{ color: rack.details.color ?? undefined }} />
-                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => go(`/locations/${rack.id}`)}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="typ-body-bold truncate">{rack.name}</span>
-                        {spec ? <Badge size="sm" tone="neutral">{spec.width}×{spec.height}×{spec.depth} cm</Badge> : null}
+                  <button
+                    key={rack.id}
+                    type="button"
+                    onClick={() => go(`/locations/${rack.id}`)}
+                    className="flex w-full items-center gap-3 border-b border-outline px-4 py-3 text-left last:border-0 hover:bg-stone"
+                  >
+                    {spec ? (
+                      <div className="w-16 shrink-0 overflow-hidden rounded-md bg-paper p-1">
+                        <RackPreview spec={spec} compact />
                       </div>
+                    ) : null}
+                    <div className="min-w-0 flex-1">
+                      <span className="typ-body-bold block truncate">{rack.name}</span>
                       <p className="typ-caption mt-0.5 tabular-nums">
-                        {stats
-                          ? `${stats.shelves} ${stats.shelves === 1 ? "shelf" : "shelves"} · ${stats.rows} ${stats.rows === 1 ? "row" : "rows"} · ${stats.partitions} ${stats.partitions === 1 ? "partition" : "partitions"}`
-                          : `${directChildren.length} ${directChildren.length === 1 ? "shelf" : "shelves"}`}
-                        {` · ${rackItems} ${rackItems === 1 ? "item" : "items"}`}
-                        {rack.details.code ? ` · ${displayCode(rack.details.code)}` : ""}
+                        {rackItems} {rackItems === 1 ? "item" : "items"}
                       </p>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <IconButton size="sm" label={`Edit ${rack.name} layout`} onClick={() => go(`/locations/${room.id}?editRack=${encodeURIComponent(rack.id)}`)}><Pencil /></IconButton>
-                      <IconButton size="sm" label={`Open ${rack.name}`} onClick={() => go(`/locations/${rack.id}`)}><ChevronRight /></IconButton>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </Card>
@@ -630,13 +635,33 @@ function PartitionDisplayNameDrawer({
 }
 
 function RackPage({ rack }: { rack: LocationRow }) {
-  const { rows, data, refresh, go, scan, saveLocation, query } = useUnpack();
+  const { rows, data, refresh, go, scan, saveLocation, newLabel, query } = useUnpack();
   const { toast } = useToasts();
   const [move, setMove] = useState(false);
   const [remove, setRemove] = useState(false);
   const [selectedPart, setSelectedPart] = useState<string | null>(null);
   const [editingPart, setEditingPart] = useState<{ entry: RackPartitionEntry; row: LocationRow } | null>(null);
+  const [qrTarget, setQrTarget] = useState<{ id: string; title: string; code: string | null; row?: LocationRow } | null>(null);
+  const [printingQr, setPrintingQr] = useState(false);
   const editRackOpen = query.get("edit") === "rack";
+  const duplicateRackOpen = query.get("duplicate") === "rack";
+
+  const openPartitionQr = async (target: { id: string; title: string; row?: LocationRow }) => {
+    const existingCode = target.row?.details.code ?? null;
+    if (existingCode || !target.row) {
+      setQrTarget({ ...target, code: existingCode ?? target.id });
+      return;
+    }
+    setQrTarget({ ...target, code: null });
+    try {
+      const code = await newLabel("Place label");
+      const saved = await saveLocation({ ...target.row, details: { ...target.row.details, code } });
+      setQrTarget((current) => (current?.id === target.id ? { ...target, row: saved, code } : current));
+    } catch (e) {
+      toast(messageOf(e), { tone: "error" });
+      setQrTarget((current) => (current?.id === target.id ? { ...target, code: target.id } : current));
+    }
+  };
 
   const locations = rows?.locations ?? [];
   const items = (rows?.items ?? []).filter((i) => i.location_id === rack.id);
@@ -680,8 +705,7 @@ function RackPage({ rack }: { rack: LocationRow }) {
             <h1 className="typ-heading-4 truncate">{rack.name}</h1>
             <p className="typ-caption tabular-nums">
               {parentRoom ? `${parentRoom.name} · ` : ""}
-              {rackSpec ? `${rackSpec.width}×${rackSpec.height}×${rackSpec.depth} cm · ` : ""}
-              {partitionCount} {partitionCount === 1 ? "partition" : "partitions"} · {totalItems} {totalItems === 1 ? "item" : "items"}
+              {totalItems} {totalItems === 1 ? "item" : "items"}
             </p>
           </div>
         </div>
@@ -690,7 +714,8 @@ function RackPage({ rack }: { rack: LocationRow }) {
             <IconButton label="Rack actions"><MoreVertical /></IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => go(`/locations/${rack.id}?edit=rack`)}><Pencil /> Edit rack layout</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => go(`/locations/${rack.id}?edit=rack`)}><Pencil /> Edit layout</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => go(`/locations/${rack.id}?duplicate=rack`)}><Copy /> Duplicate rack</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => scan("putaway", rack)}><Waypoints /> Put away here</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setMove(true)}><MoveRight /> Move rack</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -701,23 +726,14 @@ function RackPage({ rack }: { rack: LocationRow }) {
 
       <Stack gap="lg">
         {rackSpec ? (
-          <Card hatched>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline px-4 py-3">
-              <div>
-                <Text variant="body-bold">Rack layout</Text>
-                <Text variant="caption">Tap a partition slot to highlight it below</Text>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => go(`/locations/${rack.id}?edit=rack`)}><Pencil /> Edit layout</Button>
-            </div>
-            <RackPreview
-              spec={rackSpec}
-              selectedPartId={selectedPart}
-              onSelectPartition={(partId) => {
-                setSelectedPart(partId);
-                document.getElementById(`rack-part-${partId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-              }}
-            />
-          </Card>
+          <RackPreview
+            spec={rackSpec}
+            selectedPartId={selectedPart}
+            onSelectPartition={(partId) => {
+              setSelectedPart(partId);
+              document.getElementById(`rack-part-${partId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }}
+          />
         ) : null}
 
         <section>
@@ -735,7 +751,6 @@ function RackPage({ rack }: { rack: LocationRow }) {
                     id={`rack-part-${entry.id}`}
                     className={`flex items-center gap-3 border-b border-outline px-4 py-3 last:border-0 ${active ? "bg-stone" : "hover:bg-stone"}`}
                   >
-                    <LayoutGrid className="size-4 shrink-0 typ-hint" />
                     <button
                       type="button"
                       className="min-w-0 flex-1 text-left"
@@ -750,7 +765,7 @@ function RackPage({ rack }: { rack: LocationRow }) {
                         {entry.isDrawer ? <Badge size="sm" tone="neutral">Drawer</Badge> : null}
                       </div>
                       <p className="typ-caption mt-0.5 tabular-nums">
-                        {entry.code} · {entry.widthCm}×{entry.heightCm}×{entry.depthCm} cm · {itemCount} {itemCount === 1 ? "item" : "items"}
+                        {entry.code} · {itemCount} {itemCount === 1 ? "item" : "items"}
                       </p>
                     </button>
                     <div className="flex shrink-0 items-center gap-1">
@@ -763,11 +778,13 @@ function RackPage({ rack }: { rack: LocationRow }) {
                           <Pencil />
                         </IconButton>
                       ) : null}
-                      {row ? (
-                        <IconButton size="sm" label={`Open ${customName ?? entry.id}`} onClick={() => go(`/locations/${row.id}`)}>
-                          <ChevronRight />
-                        </IconButton>
-                      ) : null}
+                      <IconButton
+                        size="sm"
+                        label={`Show QR code for ${entry.id}`}
+                        onClick={() => void openPartitionQr({ id: entry.id, title: customName ?? entry.id, row })}
+                      >
+                        <QrCode />
+                      </IconButton>
                     </div>
                   </div>
                 );
@@ -777,7 +794,6 @@ function RackPage({ rack }: { rack: LocationRow }) {
             <Card data-slot="rack-partitions-list" className="overflow-hidden">
               {fallbackPartitions.map((part) => (
                 <div key={part.id} className="flex items-center gap-3 border-b border-outline px-4 py-3 last:border-0 hover:bg-stone">
-                  <LayoutGrid className="size-4 shrink-0 typ-hint" />
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => go(`/locations/${part.id}`)}>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="typ-body-bold truncate">{part.name}</span>
@@ -789,8 +805,12 @@ function RackPage({ rack }: { rack: LocationRow }) {
                       {counts.get(part.id)?.subtree ?? 0} {(counts.get(part.id)?.subtree ?? 0) === 1 ? "item" : "items"}
                     </p>
                   </button>
-                  <IconButton size="sm" label={`Open ${part.name}`} onClick={() => go(`/locations/${part.id}`)}>
-                    <ChevronRight />
+                  <IconButton
+                    size="sm"
+                    label={`Show QR code for ${part.name}`}
+                    onClick={() => void openPartitionQr({ id: part.details.rack_node ?? part.id, title: part.name, row: part })}
+                  >
+                    <QrCode />
                   </IconButton>
                 </div>
               ))}
@@ -801,7 +821,7 @@ function RackPage({ rack }: { rack: LocationRow }) {
               icon={<LayoutGrid />}
               title="No partitions configured"
               description="Open the rack layout editor to generate shelves, rows and partitions."
-              action={<Button variant="outline" onClick={() => go(`/locations/${rack.id}/edit`)}><Pencil /> Edit rack layout</Button>}
+              action={<Button variant="outline" onClick={() => go(`/locations/${rack.id}?edit=rack`)}><Pencil /> Edit layout</Button>}
             />
           )}
         </section>
@@ -814,15 +834,88 @@ function RackPage({ rack }: { rack: LocationRow }) {
         ) : null}
       </Stack>
 
+      <Dialog open={Boolean(qrTarget)} onOpenChange={(open) => { if (!open) setQrTarget(null); }}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>{qrTarget?.title ?? "Partition QR"}</DialogTitle>
+            <DialogDescription>Scan this QR to jump straight to this partition.</DialogDescription>
+          </DialogHeader>
+          {qrTarget ? (
+            <div className="flex flex-col items-center gap-3 py-2">
+              {qrTarget.code ? (
+                <>
+                  <div className="rounded-lg border border-outline bg-white p-3">
+                    <QrSvg text={qrTarget.code} className="size-44" />
+                  </div>
+                  <span className="typ-code">{displayCode(qrTarget.code)}</span>
+                </>
+              ) : (
+                <div className="grid size-44 place-items-center rounded-lg border border-outline bg-stone">
+                  <Text variant="caption">Generating QR…</Text>
+                </div>
+              )}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!qrTarget?.code}
+              onClick={() => {
+                if (!qrTarget) return;
+                const target = qrTarget;
+                setQrTarget(null);
+                toast("Edit this partition to change its QR code.", {
+                  tone: "info",
+                  action: {
+                    label: "Edit",
+                    undoes: false,
+                    run: () => go(target.row ? `/locations/${target.row.id}/edit` : `/locations/${rack.id}?edit=rack`),
+                  },
+                });
+              }}
+            >
+              Change
+            </Button>
+            <Button
+              type="button"
+              loading={printingQr}
+              disabled={!qrTarget?.code}
+              onClick={async () => {
+                if (!qrTarget?.code) return;
+                const target = qrTarget;
+                setPrintingQr(true);
+                try {
+                  if (target.row && !target.row.details.code) {
+                    const code = await newLabel("Place label");
+                    await saveLocation({ ...target.row, details: { ...target.row.details, code } });
+                  }
+                  setQrTarget(null);
+                  go(`/labels/print?places=${encodeURIComponent(target.row ? target.row.id : rack.id)}`);
+                } catch (e) {
+                  toast(messageOf(e), { tone: "error" });
+                } finally {
+                  setPrintingQr(false);
+                }
+              }}
+            >
+              <Printer /> Print
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <PartitionDisplayNameDrawer
         target={editingPart}
         onOpenChange={(open) => { if (!open) setEditingPart(null); }}
       />
       <RackDrawer
         room={parentRoom}
-        rack={rack}
-        open={editRackOpen}
+        rack={editRackOpen ? rack : undefined}
+        duplicateFrom={duplicateRackOpen ? rack : undefined}
+        open={editRackOpen || duplicateRackOpen}
         onOpenChange={(open) => { if (!open) go(`/locations/${rack.id}`, true); }}
+        onSaved={(saved) => { if (duplicateRackOpen) go(`/locations/${saved.id}`); }}
       />
       {move ? (
         <PlacePicker
@@ -897,7 +990,11 @@ export function LocationPage({ id }: { id: string }) {
             <section>
               <h2 className="mb-3 typ-base-strong">Racks</h2>
               <div className="grid gap-3 md:grid-cols-2">
-                {racksInside.map((rack) => <RackCard key={rack.id} rack={rack} allLocations={locations} itemTotal={counts.get(rack.id)?.subtree ?? 0} go={go} />)}
+                {racksInside.map((rack) => (
+                  <Card key={rack.id}>
+                    <RackCard rack={rack} itemTotal={counts.get(rack.id)?.subtree ?? 0} go={go} />
+                  </Card>
+                ))}
               </div>
             </section>
           ) : null}

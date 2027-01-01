@@ -172,3 +172,77 @@ async fn legacy_archived_data_is_permanently_purged() -> Result<()> {
     assert_eq!(error.code, "method_not_found");
     Ok(())
 }
+
+#[tokio::test]
+async fn bins_take_out_and_put_back_restore_stock_and_original_places() -> Result<()> {
+    let t = T::start().await;
+    let shelf = t.location("Shelf 1", None).await;
+    let drawer = t.location("Drawer A", None).await;
+    let meter = t.item("Multimeter", Some(shelf.id), 1).await;
+    let cables = t.item("USB-C cable", Some(drawer.id), 5).await;
+
+    // Create a bin and add both items (1 whole meter, 2 of 5 cables).
+    let bin = t
+        .who("asha")
+        .call(SaveBin {
+            bin: BinRow {
+                id: Id::new(),
+                name: "Field kit".into(),
+                description: "On-site repairs".into(),
+                created_by: user("asha"),
+                created_at: 0,
+                edited_at: 0,
+            },
+        })
+        .await?;
+    t.who("asha").call(SaveBinItem { bin: bin.id, item: meter.id, quantity_milli: 1000 }).await?;
+    t.who("asha").call(SaveBinItem { bin: bin.id, item: cables.id, quantity_milli: 2000 }).await?;
+
+    // Take out together.
+    let out = t.who("asha").call(TakeOutBin { bin: bin.id, items: vec![] }).await?;
+    assert_eq!(out.len(), 2);
+    assert!(out.iter().all(|e| e.checked_out));
+
+    let snap = t.who("asha").call(Inventory {}).await?;
+    let meter_now = snap.items.iter().find(|i| i.id == meter.id).unwrap();
+    let cables_now = snap.items.iter().find(|i| i.id == cables.id).unwrap();
+    assert_eq!(meter_now.quantity * 1000 + meter_now.quantity_milli, 0);
+    assert_eq!(meter_now.location_id, None, "fully taken-out item leaves its home place");
+    assert_eq!(cables_now.quantity * 1000 + cables_now.quantity_milli, 3000);
+    assert_eq!(cables_now.location_id, Some(drawer.id), "remaining stock stays in its home place");
+    assert_eq!(snap.bins.len(), 1);
+    assert_eq!(snap.bin_items.len(), 2);
+
+    // Deleting bin or removing an item while taken out is refused.
+    refused(t.who("asha").call(DeleteBin { bin: bin.id }).await, "unpack.bin_checked_out");
+    refused(t.who("asha").call(RemoveBinItem { bin: bin.id, item: meter.id }).await, "unpack.bin_checked_out");
+
+    // Put back only the multimeter first; verify stock and original location restored while cables stay out.
+    let returned = t.who("asha").call(PutBackBin { bin: bin.id, items: vec![meter.id] }).await?;
+    assert_eq!(returned.len(), 1);
+    assert!(!returned[0].checked_out);
+    let snap = t.who("asha").call(Inventory {}).await?;
+    let meter_back = snap.items.iter().find(|i| i.id == meter.id).unwrap();
+    assert_eq!(meter_back.quantity * 1000 + meter_back.quantity_milli, 1000);
+    assert_eq!(meter_back.location_id, Some(shelf.id));
+    let cables_entry = snap.bin_items.iter().find(|e| e.item_id == cables.id).unwrap();
+    assert!(cables_entry.checked_out);
+
+    // Sync to an offline device and verify BinRow + BinItemRow synced cleanly.
+    let device = t.phone("asha").await;
+    assert_eq!(device.all::<BinRow>().len(), 1);
+    assert_eq!(device.all::<BinItemRow>().len(), 2);
+
+    // Put back the remaining cables, then delete the bin.
+    t.who("asha").call(PutBackBin { bin: bin.id, items: vec![cables.id] }).await?;
+    let snap = t.who("asha").call(Inventory {}).await?;
+    let cables_back = snap.items.iter().find(|i| i.id == cables.id).unwrap();
+    assert_eq!(cables_back.quantity * 1000 + cables_back.quantity_milli, 5000);
+    assert_eq!(cables_back.location_id, Some(drawer.id));
+
+    t.who("asha").call(DeleteBin { bin: bin.id }).await?;
+    let snap = t.who("asha").call(Inventory {}).await?;
+    assert!(snap.bins.is_empty());
+    assert!(snap.bin_items.is_empty());
+    Ok(())
+}

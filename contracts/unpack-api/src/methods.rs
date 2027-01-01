@@ -16,6 +16,10 @@ pub struct InventoryRows {
     pub labels: Vec<LabelClaimRow>,
     pub batches: Vec<LabelBatchRow>,
     pub activity: Vec<ActivityRow>,
+    #[serde(default)]
+    pub bins: Vec<BinRow>,
+    #[serde(default)]
+    pub bin_items: Vec<BinItemRow>,
 }
 
 /// Fields accepted for both creating and updating an item. The id identifies an update; ids and
@@ -209,5 +213,71 @@ pub struct ImportError {
 pub struct ExportCsv {}
 impl Returns for ExportCsv {
     type Output = String;
+    type Error = Error;
+}
+
+/// Creates or edits a bin (kit) metadata row.
+#[method("unpack.bin.save", public)]
+pub struct SaveBin {
+    pub bin: BinRow,
+}
+impl Returns for SaveBin {
+    type Output = BinRow;
+    type Error = Error;
+}
+
+/// Deletes a bin and its unassigned items. Refuses while any item in the bin is still taken out.
+#[method("unpack.bin.delete", public)]
+pub struct DeleteBin {
+    pub bin: Id<BinRow>,
+}
+impl Returns for DeleteBin {
+    type Output = ();
+    type Error = Error;
+}
+
+/// Adds an item to a bin or updates its checkout quantity (while not currently taken out).
+#[method("unpack.bin.item.save", public)]
+pub struct SaveBinItem {
+    pub bin: Id<BinRow>,
+    pub item: Id<ItemRow>,
+    pub quantity_milli: i64,
+}
+impl Returns for SaveBinItem {
+    type Output = BinItemRow;
+    type Error = Error;
+}
+
+/// Removes an item from a bin (must not be currently taken out).
+#[method("unpack.bin.item.remove", public)]
+pub struct RemoveBinItem {
+    pub bin: Id<BinRow>,
+    pub item: Id<ItemRow>,
+}
+impl Returns for RemoveBinItem {
+    type Output = ();
+    type Error = Error;
+}
+
+/// Takes out all (or selected) ready items in a bin together, deducting stock and saving original places.
+#[method("unpack.bin.take_out", public)]
+pub struct TakeOutBin {
+    pub bin: Id<BinRow>,
+    #[serde(default)]
+    pub items: Vec<Id<ItemRow>>,
+}
+impl Returns for TakeOutBin {
+    type Output = Vec<BinItemRow>;
+    type Error = Error;
+}
+
+/// Puts back selected taken-out items from a bin, restoring stock and original places.
+#[method("unpack.bin.put_back", public)]
+pub struct PutBackBin {
+    pub bin: Id<BinRow>,
+    pub items: Vec<Id<ItemRow>>,
+}
+impl Returns for PutBackBin {
+    type Output = Vec<BinItemRow>;
     type Error = Error;
 }

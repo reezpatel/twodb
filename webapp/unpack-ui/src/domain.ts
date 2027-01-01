@@ -4,14 +4,14 @@ import type { ActivityRow, CodeMatches, ItemPhotoRow, ItemRow, ItemSort, Locatio
 export interface LocationNode { location: LocationRow; depth: number; children: LocationNode[] }
 export interface ItemFilters {
   text: string; location: LocationId | null; subtree: boolean; unlocated: boolean; sort: ItemSort;
-  category?: string; tag?: string; favorite?: boolean; low?: boolean; unlabeled?: boolean;
+  category?: string; tag?: string; low?: boolean; unlabeled?: boolean;
 }
 export const DEFAULT_FILTERS: ItemFilters = { text: "", location: null, subtree: true, unlocated: false, sort: "name" };
 export function filtersFrom(query: URLSearchParams): ItemFilters {
   const rawSort = query.get("sort"), sort: ItemSort = rawSort === "updated" ? "edited" : rawSort === "created" || rawSort === "edited" || rawSort === "quantity" || rawSort === "value" ? rawSort : "name";
   return { ...DEFAULT_FILTERS, text: query.get("q") ?? "", category: query.get("category") ?? undefined, tag: query.get("tag") ?? undefined,
     location: (query.get("location") ?? query.get("locationId")) as LocationId | null, subtree: query.get("direct") !== "1", unlocated: query.get("unplaced") === "1",
-    favorite: query.get("favorite") === "1", low: query.get("low") === "1", unlabeled: query.get("unlabeled") === "1", sort };
+    low: query.get("low") === "1", unlabeled: query.get("unlabeled") === "1", sort };
 }
 /** A native app has no public workspace route. The old standalone /unpack address forwards to the hub. */
 export const itemPrintUrl = (server: string | undefined, origin: string, base: string, native: boolean, code: string) => {
@@ -122,7 +122,7 @@ export function filterItems(items: ItemRow[], locations: LocationRow[], filters:
     if (filters.unlocated && item.location_id !== null) return [];
     if (allowed && !filters.unlocated && (!item.location_id || (filters.subtree ? !allowed.has(item.location_id) : item.location_id !== filters.location))) return [];
     if (filters.category && d.category !== filters.category || filters.tag && !d.tags.includes(filters.tag)) return [];
-    if (filters.favorite && !d.favorite || filters.low && !lowStock(item) || filters.unlabeled && (d.label ?? item.code)) return [];
+    if (filters.low && !lowStock(item) || filters.unlabeled && (d.label ?? item.code)) return [];
     const rank = searchRank(item, filters.text); return rank === null ? [] : [{ item, rank }];
   }).sort((a, b) => {
     if (filters.text && a.rank !== b.rank) return a.rank - b.rank;

@@ -2,9 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { HostProvider, ToastProvider, newId, codeOf } from "@twodb/app-kit";
 import { UNSAFE_LocationContext, useLocation, useNavigate } from "react-router";
-import { inventoryData, prepareItem, prepareLocation, detailsOf } from "./data.ts";
+import { inventoryData, prepareBin, prepareItem, prepareLocation, detailsOf } from "./data.ts";
 import { wedgeKey, type ScanMode } from "./domain.ts";
-import type { InventoryData, InventoryRows, ItemRow, LocationRow, Me, UnpackProps } from "./types.ts";
+import type { BinRow, InventoryData, InventoryRows, ItemRow, LocationRow, Me, UnpackProps } from "./types.ts";
 
 export interface ScanRequest { key?: number; mode?: ScanMode; target?: LocationRow; pick?: (code: string | null) => void; title?: string; hint?: string }
 export interface RouterLike { path: string; search: string; go(to: string, replace?: boolean): void }
@@ -13,14 +13,14 @@ export interface UnpackContextValue {
   above?: React.ReactNode; notice?: React.ReactNode; links?: UnpackProps["links"]; offline?: boolean; openAccount?: () => void;
   path: string; query: URLSearchParams; href(to: string): string; go(to: string, replace?: boolean): void;
   refresh(): Promise<void>; error: unknown; retry(): void;
-  saveItem(item: ItemRow): Promise<ItemRow>; saveLocation(location: LocationRow): Promise<LocationRow>;
+  saveItem(item: ItemRow): Promise<ItemRow>; saveLocation(location: LocationRow): Promise<LocationRow>; saveBin(bin: BinRow): Promise<BinRow>;
   adjust(item: ItemRow, deltaMilli: number, reason: string): Promise<ItemRow>;
   newLabel(note: string): Promise<string>;
   newLabels(count: number, note: string): Promise<import("./types.ts").LabelBatch>;
   scan(mode?: ScanMode, target?: LocationRow): void; pick(title: string, hint?: string): Promise<string | null>;
 }
 function normalizeInventory(rows: InventoryRows): InventoryRows {
-  return { ...rows, items: rows.items.map((item) => ({ ...item, quantity_milli: item.quantity_milli ?? 0, details: detailsOf(item) })), locations: rows.locations.map((location) => ({ ...location, photo: location.photo ?? location.details?.photo ?? null, details: { ...(location.details ?? {}), description: location.details?.description ?? "", color: location.details?.color ?? null, code: location.details?.code ?? null } })) };
+  return { ...rows, bins: rows.bins ?? [], bin_items: rows.bin_items ?? [], items: rows.items.map((item) => ({ ...item, quantity_milli: item.quantity_milli ?? 0, details: detailsOf(item) })), locations: rows.locations.map((location) => ({ ...location, photo: location.photo ?? location.details?.photo ?? null, details: { ...(location.details ?? {}), description: location.details?.description ?? "", color: location.details?.color ?? null, code: location.details?.code ?? null } })) };
 }
 export const UnpackContext = createContext<UnpackContextValue | null>(null);
 export const useUnpack = () => { const value = useContext(UnpackContext); if (!value) throw new Error("useUnpack outside Unpack"); return value };
@@ -53,6 +53,7 @@ function Inner({ router, ...props }: UnpackProps & { router: RouterLike; childre
     return snapshot.data?.items.find((i) => i.id === item.id) ?? item;
   }, [data, me.user, refresh, snapshot.data]);
   const saveLocation = useCallback(async (input: LocationRow) => { const saved = await data.saveLocation(prepareLocation(input)); await refresh(); return saved }, [data, refresh]);
+  const saveBin = useCallback(async (input: BinRow) => { const saved = await data.saveBin(prepareBin(input, me.user)); await refresh(); return saved }, [data, me.user, refresh]);
   const adjust = useCallback(async (item: ItemRow, deltaMilli: number, reason: string) => { const next = await data.changeQuantity(item.id, deltaMilli, reason); await refresh(); return next }, [data, refresh]);
   const newLabels = useCallback(async (count: number, note: string) => {
     const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ", wanted = Math.max(1, Math.min(1000, Math.trunc(count)));
@@ -75,7 +76,7 @@ function Inner({ router, ...props }: UnpackProps & { router: RouterLike; childre
   const value: UnpackContextValue = {
     host, data, me, base, rows: snapshot.data, above: props.above, notice: props.notice, links: props.links, offline: props.offline, openAccount: props.openAccount, path: router.path, query: useMemo(() => new URLSearchParams(router.search), [router.search]),
     href: (to) => `${base.replace(/\/$/, "")}${to === "/" ? "" : to}`,
-    go: router.go, refresh, error: snapshot.error, retry: () => void snapshot.refetch(), saveItem, saveLocation, adjust, newLabel, newLabels,
+    go: router.go, refresh, error: snapshot.error, retry: () => void snapshot.refetch(), saveItem, saveLocation, saveBin, adjust, newLabel, newLabels,
     scan: (mode, target) => setRequest({ mode, target, key: Date.now() + Math.random() }), pick: (title, hint) => new Promise((pick) => setRequest({ title, hint, pick, key: Date.now() + Math.random() })),
   };
   return <UnpackContext value={value}>{props.children}<ScanHost request={request} close={() => setRequest(null)} /></UnpackContext>;

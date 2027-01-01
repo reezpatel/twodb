@@ -4,8 +4,9 @@ use twodb_contract::{Error, Request, Result, Row};
 use unpack_api::*;
 use unpack_core::store::Rows;
 use unpack_core::{
-    activity, attach_photo, change_quantity, delete_item, delete_location, export_csv, find_code, generate_labels, import_csv, inventory,
-    move_items, next_label, order_photos, remove_photo, save_item, save_location,
+    activity, attach_photo, change_quantity, delete_bin, delete_item, delete_location, export_csv, find_code, generate_labels, import_csv,
+    inventory, move_items, next_label, order_photos, put_back_bin, remove_bin_item, remove_photo, save_bin, save_bin_item, save_item,
+    save_location, take_out_bin,
 };
 
 pub(crate) fn read<M: Request>(value: Json) -> Result<M> {
@@ -44,6 +45,12 @@ impl Unpack {
         activity: ReadActivity => activity;
         import_csv: ImportCsv => import_csv;
         export_csv: ExportCsv => export_csv;
+        save_bin: SaveBin => save_bin;
+        delete_bin: DeleteBin => delete_bin;
+        save_bin_item: SaveBinItem => save_bin_item;
+        remove_bin_item: RemoveBinItem => remove_bin_item;
+        take_out_bin: TakeOutBin => take_out_bin;
+        put_back_bin: PutBackBin => put_back_bin;
     }
 }
 
@@ -56,5 +63,7 @@ pub(crate) async fn call_json(client: &Unpack, method: &str, params: Json) -> Re
         save_location: SaveLocation; delete_location: DeleteLocation; attach_photo: AttachPhoto;
         remove_photo: RemovePhoto; order_photos: OrderPhotos; generate_labels: GenerateLabels; next_label: NextLabel;
         label_history: LabelHistory; find_code: FindCode; activity: ReadActivity; import_csv: ImportCsv; export_csv: ExportCsv;
+        save_bin: SaveBin; delete_bin: DeleteBin; save_bin_item: SaveBinItem; remove_bin_item: RemoveBinItem;
+        take_out_bin: TakeOutBin; put_back_bin: PutBackBin;
     }
 }

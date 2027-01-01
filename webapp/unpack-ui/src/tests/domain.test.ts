@@ -4,7 +4,7 @@ import { inventoryData } from "../data.ts";
 import { blankItem, blankLocation } from "../data.ts";
 import { buildLocationTree, canMoveLocation, codeMatches, descendantsOf, filterItems, filtersFrom, filterTree, flattenTree, groupActivity, itemPrintUrl, locationPath, lowStock, millstock, movePhoto, nextPhotoPosition, nextScanUndo, normalizeCode, parseDecimalMilli, scanReducer, searchRank, stockUnits, wedgeKey, type ScanEntry } from "../domain.ts";
 import { layoutById, perPage, printPageCount, printPages, DEFAULT_PRINT } from "../print.ts";
-import { defaultRackSpec, planRackSync } from "../rack.ts";
+import { defaultRackSpec, duplicateRackName, duplicateRackSpec, planRackSync, uniqueRackPrefix } from "../rack.ts";
 import type { ActivityRow, Host, ItemPhotoRow, ItemRow, LocationRow } from "../types.ts";
 
 const at = (id: string, name: string, parent_id: string | null = null): LocationRow => ({ ...blankLocation(parent_id), id: id as LocationRow["id"], name, kind: "box" });
@@ -97,6 +97,36 @@ test("rack sync defaults partition names to partition IDs and preserves custom d
   const updatedFirst = second.save.find((l) => l.id === parts[0]!.id);
   assert.equal(updatedFirst?.name, "USB cables");
   assert.equal(updatedFirst?.details.rack_node, parts[0]!.details.rack_node);
+});
+
+test("duplicating a rack preserves geometry while generating fresh unique partition IDs and codes", () => {
+  const room = { ...at("room-1", "Workshop"), kind: "room" };
+  const rack = { ...at("rack-1", "Main parts rack", room.id), kind: "rack" };
+  const spec = defaultRackSpec(rack.name);
+  const first = planRackSync(rack, spec, [room]);
+  const existing = [room, ...first.save];
+
+  const copyName = duplicateRackName(rack.name, existing);
+  assert.equal(copyName, "Main parts rack (copy)");
+  const nextPrefix = uniqueRackPrefix(spec.idPrefix ?? rack.name, existing);
+  assert.notEqual(nextPrefix, spec.idPrefix);
+
+  const dupSpec = duplicateRackSpec(spec, nextPrefix);
+  assert.equal(dupSpec.width, spec.width);
+  assert.equal(dupSpec.height, spec.height);
+  assert.equal(dupSpec.depth, spec.depth);
+  assert.equal(dupSpec.columns.length, spec.columns.length);
+
+  const copyRack = { ...at("rack-2", copyName, room.id), kind: "rack" };
+  const second = planRackSync(copyRack, dupSpec, existing);
+  const origNodes = new Set(first.save.filter((l) => l.kind === "partition").map((l) => l.details.rack_node));
+  const copyParts = second.save.filter((l) => l.kind === "partition");
+  assert.equal(copyParts.length, origNodes.size);
+  for (const part of copyParts) {
+    assert.ok(part.details.rack_node);
+    assert.equal(part.details.code, null);
+    assert.equal(origNodes.has(part.details.rack_node), false);
+  }
 });
 
 test("stock uses quantity*1000 + quantity_milli exactly, including decimal thresholds", () => {

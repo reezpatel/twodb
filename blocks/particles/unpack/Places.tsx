@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import {
-  Badge, Button, Card, CardContent, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, Field, Grid, IconButton, Input, PageHeader,
+  Badge, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Drawer,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  EmptyState, Field, Grid, IconButton, Input, PageHeader,
   RackBuilder, RackPreview, Row, Rows, Section, Select, Stack, Switch, Text, Textarea,
-  createRackSpec, extractRackPartitions, type RackPartitionEntry, type RackSpec,
+  createRackSpec, duplicateRackSpec, extractRackPartitions, type RackPartitionEntry, type RackSpec,
 } from "../../src";
-import { ArrowLeft, ArrowRight, ChevronRight, Columns3, DoorOpen, LayoutGrid, MapPinOff, MoreVertical, MoveRight, Pencil, Plus, Printer, Rows3, Server, Trash2, Waypoints } from "lucide-react";
+import { ArrowLeft, ArrowRight, Columns3, Copy, DoorOpen, LayoutGrid, MapPinOff, MoreVertical, MoveRight, Pencil, Plus, Printer, QrCode, Rows3, Server, Trash2, Waypoints } from "lucide-react";
 import { items, pathOf, places } from "./mock";
 import { ItemList } from "./Inventory";
+import { CodeGraphic } from "./Items";
 import { States } from "./show";
 import { useToast } from "../parts/toasts";
 import type { Place, PlaceKind, ScreenProps } from "./types";
@@ -23,56 +25,40 @@ const PLACE_KINDS: { id: PlaceKind; label: string; icon: typeof DoorOpen }[] = [
 
 const kindMeta = (kind: string) => PLACE_KINDS.find((k) => k.id === kind) ?? PLACE_KINDS[0]!;
 
-function rackStats(spec: RackSpec) {
-  const partitions = extractRackPartitions(spec);
-  const rows = spec.columns.reduce((sum, col) => sum + col.rows.length, 0);
-  return { shelves: spec.columns.length, rows, partitions: partitions.length };
-}
-
-function RackCard({ rack, go, onEdit }: { rack: Place; go: ScreenProps["go"]; onEdit?: () => void }) {
-  const stats = rack.rack ? rackStats(rack.rack) : null;
-  const openPartition = (partId: string) => {
-    const match = places.find((p) => p.rackNode === partId);
-    go(`${root}/places/${match ? match.id : rack.id}`);
-  };
+function RackCard({ rack, go }: { rack: Place; go: ScreenProps["go"] }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-outline bg-paper">
+    <button
+      type="button"
+      data-slot="rack-row"
+      onClick={() => go(`${root}/places/${rack.id}`)}
+      className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-elevation-2/70"
+    >
       {rack.rack ? (
-        <div className="border-b border-outline bg-paper">
-          <RackPreview spec={rack.rack} onSelectPartition={openPartition} />
+        <div className="w-16 shrink-0 overflow-hidden rounded-md bg-paper p-1">
+          <RackPreview spec={rack.rack} compact />
         </div>
       ) : null}
-      <div className="flex items-start justify-between gap-3 p-3">
-        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => go(`${root}/places/${rack.id}`)}>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Server className="size-4 shrink-0 typ-hint" />
-            <span className="typ-body-bold truncate">{rack.name}</span>
-            {rack.rack ? <Badge size="sm" tone="neutral">{rack.rack.width}×{rack.rack.height}×{rack.rack.depth} cm</Badge> : null}
-          </div>
-          <p className="typ-caption mt-1">
-            {stats ? `${stats.shelves} shelves · ${stats.rows} rows · ${stats.partitions} partitions · ` : ""}
-            {rack.total} {rack.total === 1 ? "item" : "items"}
-            {rack.code ? ` · ${rack.code}` : ""}
-          </p>
-        </button>
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton size="sm" label={`Edit ${rack.name} layout`} onClick={() => (onEdit ? onEdit() : go(`${root}/places/${rack.id}/edit`))}><Pencil /></IconButton>
-          <IconButton size="sm" label={`Open ${rack.name}`} onClick={() => go(`${root}/places/${rack.id}`)}><ArrowRight /></IconButton>
-        </div>
+      <div className="min-w-0 flex-1">
+        <span className="typ-body-bold block truncate">{rack.name}</span>
+        <p className="typ-caption mt-0.5">
+          {rack.total} {rack.total === 1 ? "item" : "items"}
+        </p>
       </div>
-    </div>
+    </button>
   );
 }
 
 function RackDrawer({
   room,
   rack,
+  duplicateFrom,
   open,
   onOpenChange,
   onSaved,
 }: {
   room?: Place;
   rack?: Place;
+  duplicateFrom?: Place;
   open: boolean;
   onOpenChange(open: boolean): void;
   onSaved?(): void;
@@ -84,24 +70,36 @@ function RackDrawer({
 
   useEffect(() => {
     if (!open) return;
-    setName(rack?.name ?? "");
-    setRackSpec(rack?.rack ?? createRackSpec({ idPrefix: "RK" }));
+    if (rack) {
+      setName(rack.name);
+      setRackSpec(rack.rack ?? createRackSpec({ idPrefix: "RK" }));
+    } else if (duplicateFrom) {
+      const source = duplicateFrom.rack ?? createRackSpec({ idPrefix: "RK" });
+      const nextPrefix = `${(source.idPrefix ?? "RK").slice(0, 3)}2`;
+      setName(`${duplicateFrom.name} (copy)`);
+      setRackSpec(duplicateRackSpec(source, nextPrefix));
+    } else {
+      setName("");
+      setRackSpec(createRackSpec({ idPrefix: "RK" }));
+    }
     setSession((n) => n + 1);
-  }, [open, rack?.id]);
+  }, [open, rack?.id, duplicateFrom?.id]);
 
   const submit = () => {
-    toast(rack ? "Rack updated" : name.trim() ? `Rack “${name.trim()}” created` : "Rack created");
+    toast(rack ? "Rack updated" : duplicateFrom ? "Rack duplicated" : name.trim() ? `Rack “${name.trim()}” created` : "Rack created");
     onOpenChange(false);
     onSaved?.();
   };
 
-  const formId = rack ? `unpack-particle-edit-rack-form-${rack.id}` : "unpack-particle-add-rack-form";
+  const formId = rack ? `unpack-particle-edit-rack-form-${rack.id}` : duplicateFrom ? `unpack-particle-duplicate-rack-form-${duplicateFrom.id}` : "unpack-particle-add-rack-form";
+  const drawerTitle = rack ? `Edit ${rack.name}` : duplicateFrom ? "Duplicate rack" : "Add rack";
+  const submitLabel = rack ? "Save rack" : duplicateFrom ? "Duplicate rack" : "Create rack";
 
   return (
     <Drawer
       open={open}
       onOpenChange={onOpenChange}
-      title={rack ? `Edit ${rack.name}` : "Add rack"}
+      title={drawerTitle}
       description={room ? `Inside ${room.name}` : undefined}
       side="right"
       floating
@@ -111,7 +109,7 @@ function RackDrawer({
       footer={
         <div className="flex justify-end gap-2 border-t border-outline pt-3">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="submit" form={formId}>{rack ? "Save rack" : "Create rack"}</Button>
+          <Button type="submit" form={formId}>{submitLabel}</Button>
         </div>
       }
     >
@@ -132,11 +130,11 @@ function RackDrawer({
           />
         </Field>
         <RackBuilder
-          key={`${rack?.id ?? "new"}-${session}`}
+          key={`${rack?.id ?? duplicateFrom?.id ?? "new"}-${session}`}
           title={name.trim() || "Rack layout"}
           idPrefix={rackSpec.idPrefix ?? "RK"}
           defaultValue={rackSpec}
-          saveLabel={rack ? "Save rack" : "Create rack"}
+          saveLabel={submitLabel}
           onChange={({ spec }) => setRackSpec(spec)}
           onSave={({ spec }) => {
             setRackSpec(spec);
@@ -223,53 +221,60 @@ export function PlacesPage({ state, dialog, go, setDialog }: ScreenProps) {
               const racks = direct.filter((p) => p.kind === "rack");
               const other = direct.filter((p) => p.kind !== "rack");
               return (
-                <Card key={room.id} hatched className="flex flex-col">
-                  <div className="flex items-start justify-between gap-3 border-b border-outline p-4">
-                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => go(`${root}/places/${room.id}`)}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <DoorOpen className="size-4 shrink-0" style={{ color: room.color }} />
-                        <span className="typ-heading-5 truncate">{room.name}</span>
-                      </div>
-                      <p className="typ-caption mt-1">
-                        {racks.length} {racks.length === 1 ? "rack" : "racks"} · {room.total} {room.total === 1 ? "item" : "items"}
-                      </p>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button size="sm" variant="outline" onClick={() => { setEditingRack(undefined); setRackTargetRoom(room); setDialog("add-rack"); }}><Plus /> Rack</Button>
-                      <IconButton size="sm" label={`Open ${room.name}`} onClick={() => go(`${root}/places/${room.id}`)}><ArrowRight /></IconButton>
+                <Card key={room.id} hatched className="flex flex-col overflow-hidden">
+                  <button
+                    type="button"
+                    className="block w-full px-4 pt-4 pb-2 text-left transition-colors hover:bg-elevation-2/50"
+                    onClick={() => go(`${root}/places/${room.id}`)}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <DoorOpen className="size-4 shrink-0" style={{ color: room.color }} />
+                      <span className="typ-heading-5 truncate">{room.name}</span>
                     </div>
+                    <p className="typ-caption mt-1">
+                      {racks.length} {racks.length === 1 ? "rack" : "racks"} · {room.total} {room.total === 1 ? "item" : "items"}
+                    </p>
+                  </button>
+
+                  <div data-slot="room-racks-header" className="flex items-center justify-between gap-2 px-4 py-1.5">
+                    <span className="typ-heading-6">Racks</span>
+                    <IconButton size="sm" label={`Add rack to ${room.name}`} onClick={() => { setEditingRack(undefined); setRackTargetRoom(room); setDialog("add-rack"); }}><Plus /></IconButton>
                   </div>
 
-                  <CardContent className="flex flex-1 flex-col gap-3">
+                  <div className="flex flex-1 flex-col">
                     {racks.length ? (
-                      <div className="grid gap-3">
-                        {racks.map((rack) => <RackCard key={rack.id} rack={rack} go={go} onEdit={() => { setRackTargetRoom(room); setEditingRack(rack); setDialog("add-rack"); }} />)}
+                      <div className="flex flex-col">
+                        {racks.map((rack) => <RackCard key={rack.id} rack={rack} go={go} />)}
                       </div>
                     ) : !other.length ? (
-                      <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-outline bg-paper px-3 py-4">
+                      <div className="px-4 pt-1 pb-4">
                         <span className="typ-caption">No racks in this room yet.</span>
-                        <Button size="sm" variant="outline" onClick={() => { setEditingRack(undefined); setRackTargetRoom(room); setDialog("add-rack"); }}><Server /> Add rack</Button>
                       </div>
                     ) : null}
 
                     {other.length ? (
-                      <Rows>
+                      <div className="flex flex-col">
                         {other.map((child) => {
                           const Meta = kindMeta(child.kind);
                           return (
-                            <Row
+                            <button
                               key={child.id}
-                              media={<Meta.icon className="size-4" />}
-                              title={child.name}
-                              badges={<Badge tone="neutral">{Meta.label}</Badge>}
-                              description={`${child.total} items${child.code ? ` · ${child.code}` : ""}`}
-                              actions={<IconButton label={`Open ${child.name}`} onClick={() => go(`${root}/places/${child.id}`)}><ArrowRight /></IconButton>}
-                            />
+                              type="button"
+                              onClick={() => go(`${root}/places/${child.id}`)}
+                              className="flex w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-elevation-2/70"
+                            >
+                              <Meta.icon className="size-4 shrink-0" />
+                              <div className="min-w-0 flex-1">
+                                <span className="typ-body-bold">{child.name}</span>
+                                <span className="ml-2 typ-caption">{Meta.label}{child.code ? ` · ${child.code}` : ""}</span>
+                              </div>
+                              <span className="typ-caption">{child.total} items</span>
+                            </button>
                           );
                         })}
-                      </Rows>
+                      </div>
                     ) : null}
-                  </CardContent>
+                  </div>
                 </Card>
               );
             })}
@@ -280,7 +285,9 @@ export function PlacesPage({ state, dialog, go, setDialog }: ScreenProps) {
               <div className="grid gap-3 lg:grid-cols-2">
                 {topOther.map((place) =>
                   place.kind === "rack" ? (
-                    <RackCard key={place.id} rack={place} go={go} />
+                    <Card key={place.id}>
+                      <RackCard rack={place} go={go} />
+                    </Card>
                   ) : (
                     <Card key={place.id}>
                       <Row
@@ -349,28 +356,28 @@ function RoomPage({ state, room, dialog, go, setDialog }: ScreenProps & { room: 
       <Stack gap="lg">
         <Section title={`Racks (${racksInside.length})`}>
           {racksInside.length ? (
-            <div data-slot="room-racks-list">
-              <Rows>
-                {racksInside.map((rack) => {
-                  const stats = rack.rack ? rackStats(rack.rack) : null;
-                  return (
-                    <Row
-                      key={rack.id}
-                      media={<Server className="size-4" />}
-                      title={<button type="button" className="text-left hover:underline" onClick={() => go(`${root}/places/${rack.id}`)}>{rack.name}</button>}
-                      badges={rack.rack ? <Badge size="sm" tone="neutral">{rack.rack.width}×{rack.rack.height}×{rack.rack.depth} cm</Badge> : undefined}
-                      description={`${stats ? `${stats.shelves} shelves · ${stats.rows} rows · ${stats.partitions} partitions · ` : ""}${rack.total} ${rack.total === 1 ? "item" : "items"}${rack.code ? ` · ${rack.code}` : ""}`}
-                      actions={
-                        <div className="flex items-center gap-1">
-                          <IconButton size="sm" label={`Edit ${rack.name} layout`} onClick={() => { setEditingRack(rack); setDialog("add-rack"); }}><Pencil /></IconButton>
-                          <IconButton size="sm" label={`Open ${rack.name}`} onClick={() => go(`${root}/places/${rack.id}`)}><ChevronRight /></IconButton>
-                        </div>
-                      }
-                    />
-                  );
-                })}
-              </Rows>
-            </div>
+            <Card data-slot="room-racks-list" className="overflow-hidden">
+              {racksInside.map((rack) => (
+                <button
+                  key={rack.id}
+                  type="button"
+                  onClick={() => go(`${root}/places/${rack.id}`)}
+                  className="flex w-full items-center gap-3 border-b border-outline px-4 py-3 text-left last:border-0 hover:bg-stone"
+                >
+                  {rack.rack ? (
+                    <div className="w-16 shrink-0 overflow-hidden rounded-md bg-paper p-1">
+                      <RackPreview spec={rack.rack} compact />
+                    </div>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <span className="typ-body-bold block truncate">{rack.name}</span>
+                    <p className="typ-caption mt-0.5">
+                      {rack.total} {rack.total === 1 ? "item" : "items"}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </Card>
           ) : (
             <EmptyState
               icon={<Server />}
@@ -475,6 +482,7 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
   const toast = useToast();
   const [selectedPart, setSelectedPart] = useState<string | null>(null);
   const [editingPart, setEditingPart] = useState<RackPartitionEntry | null>(null);
+  const [qrTarget, setQrTarget] = useState<{ id: string; title: string; code: string; row?: Place } | null>(null);
   const [customNames, setCustomNames] = useState<Record<string, string>>({});
 
   const parentRoom = rack.parent ? places.find((p) => p.id === rack.parent) : undefined;
@@ -501,8 +509,7 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
             <h1 className="typ-heading-4 truncate">{rack.name}</h1>
             <p className="typ-caption">
               {parentRoom ? `${parentRoom.name} · ` : ""}
-              {rack.rack ? `${rack.rack.width}×${rack.rack.height}×${rack.rack.depth} cm · ` : ""}
-              {specPartitions.length} {specPartitions.length === 1 ? "partition" : "partitions"} · {rack.total} {rack.total === 1 ? "item" : "items"}
+              {rack.total} {rack.total === 1 ? "item" : "items"}
             </p>
           </div>
         </div>
@@ -511,7 +518,8 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
             <IconButton label="Rack actions"><MoreVertical /></IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setDialog("edit-rack")}><Pencil /> Edit rack layout</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDialog("edit-rack")}><Pencil /> Edit layout</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDialog("duplicate-rack")}><Copy /> Duplicate rack</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog("scan-putaway")}><Waypoints /> Put away here</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog("move-place")}><MoveRight /> Move rack</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -522,23 +530,14 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
 
       <Stack gap="lg">
         {rack.rack ? (
-          <Card hatched>
-            <div className="flex items-center justify-between gap-2 border-b border-outline px-4 py-3">
-              <div>
-                <Text variant="body-bold">Rack layout</Text>
-                <Text variant="caption">Tap a partition slot to highlight it below</Text>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => setDialog("edit-rack")}><Pencil /> Edit layout</Button>
-            </div>
-            <RackPreview
-              spec={rack.rack}
-              selectedPartId={selectedPart}
-              onSelectPartition={(partId) => {
-                setSelectedPart(partId);
-                document.getElementById(`rack-part-${partId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-              }}
-            />
-          </Card>
+          <RackPreview
+            spec={rack.rack}
+            selectedPartId={selectedPart}
+            onSelectPartition={(partId) => {
+              setSelectedPart(partId);
+              document.getElementById(`rack-part-${partId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }}
+          />
         ) : null}
 
         <Section title={`Partitions (${specPartitions.length})`}>
@@ -549,10 +548,10 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
                   const row = partitionRowFor(entry.id);
                   const customName = displayNameFor(entry.id);
                   const itemCount = row?.total ?? 0;
+                  const qrCode = row?.code ?? entry.id;
                   return (
                     <Row
                       key={entry.id}
-                      media={<LayoutGrid className="size-4" />}
                       title={
                         <button
                           type="button"
@@ -572,7 +571,7 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
                           {entry.isDrawer ? <Badge size="sm" tone="neutral">Drawer</Badge> : null}
                         </>
                       }
-                      description={`${entry.code} · ${entry.widthCm}×${entry.heightCm}×${entry.depthCm} cm · ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
+                      description={`${entry.code} · ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
                       actions={
                         <div className="flex items-center gap-1">
                           <IconButton
@@ -582,11 +581,13 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
                           >
                             <Pencil />
                           </IconButton>
-                          {row ? (
-                            <IconButton size="sm" label={`Open ${customName ?? entry.id}`} onClick={() => go(`${root}/places/${row.id}`)}>
-                              <ChevronRight />
-                            </IconButton>
-                          ) : null}
+                          <IconButton
+                            size="sm"
+                            label={`Show QR code for ${entry.id}`}
+                            onClick={() => setQrTarget({ id: entry.id, title: customName ?? entry.id, code: qrCode, row })}
+                          >
+                            <QrCode />
+                          </IconButton>
                         </div>
                       }
                     />
@@ -608,6 +609,51 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
         ) : null}
       </Stack>
 
+      <Dialog open={Boolean(qrTarget)} onOpenChange={(open) => { if (!open) setQrTarget(null); }}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>{qrTarget?.title ?? "Partition QR"}</DialogTitle>
+            <DialogDescription>Scan this QR to jump straight to this partition.</DialogDescription>
+          </DialogHeader>
+          {qrTarget ? (
+            <div className="flex flex-col items-center gap-3 py-2">
+              <div className="rounded-lg border border-outline bg-white p-3">
+                <CodeGraphic value={qrTarget.code} className="size-44 text-black" />
+              </div>
+              <span className="typ-code">{qrTarget.code}</span>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (!qrTarget) return;
+                const target = qrTarget;
+                setQrTarget(null);
+                toast("Edit this partition to change its QR code.", "info", {
+                  label: "Edit",
+                  run: () => (target.row ? go(`${root}/places/${target.row.id}/edit`) : setDialog("edit-rack")),
+                });
+              }}
+            >
+              Change
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (!qrTarget) return;
+                const target = qrTarget;
+                setQrTarget(null);
+                go(`${root}/labels/print?places=${target.row ? target.row.id : rack.id}`);
+              }}
+            >
+              <Printer /> Print
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <PartitionDisplayNameDrawer
         target={editingPart}
         currentName={editingPart ? displayNameFor(editingPart.id) ?? "" : ""}
@@ -619,8 +665,9 @@ function RackPage({ state, dialog, rack, go, setDialog }: ScreenProps & { rack: 
       />
       <RackDrawer
         room={parentRoom}
-        rack={rack}
-        open={dialog === "edit-rack"}
+        rack={dialog === "edit-rack" ? rack : undefined}
+        duplicateFrom={dialog === "duplicate-rack" ? rack : undefined}
+        open={dialog === "edit-rack" || dialog === "duplicate-rack"}
         onOpenChange={(open) => { if (!open) setDialog(null); }}
       />
     </States>

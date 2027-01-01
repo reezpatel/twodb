@@ -1,6 +1,6 @@
 import { HostError, newId } from "@twodb/app-kit/lib";
 import { millstock, normalizeCode } from "./domain.ts";
-import type { Host, InventoryData, ItemDetails, ItemRow, LocationRow } from "./types.ts";
+import type { BinRow, Host, InventoryData, ItemDetails, ItemRow, LocationRow } from "./types.ts";
 import { TABLE } from "./types.ts";
 
 export const NAME_LIMIT = 200;
@@ -22,6 +22,13 @@ export function blankItem(location: string | null = null): ItemRow {
 }
 export function blankLocation(parent: string | null = null, kind?: string): LocationRow {
   return { id: newId<"LocationRow">(), name: "", parent_id: parent as LocationRow["parent_id"], kind: kind ?? (parent ? "rack" : "room"), note: "", photo: null, details: { description: "", color: null, code: null } };
+}
+export function blankBin(): BinRow {
+  const now = Date.now();
+  return { id: newId<"BinRow">(), name: "", description: "", created_by: newId<"User">(), created_at: now, edited_at: now };
+}
+export function prepareBin(bin: BinRow, me: string): BinRow {
+  return { ...bin, name: validateName(bin.name, "Bin name"), description: checkedText(bin.description, 4_000), created_by: (bin.created_by || me) as BinRow["created_by"] };
 }
 export function validateName(name: string, what = "Name"): string {
   const value = name.trim();
@@ -65,6 +72,12 @@ export function inventoryData(host: Host): InventoryData {
     moveItems: (items, location) => host.call("unpack.item.move", { items, location }),
     saveLocation: (location) => host.call("unpack.location.save", { location }),
     deleteLocation: (location, rehome) => host.call("unpack.location.delete", { location, rehome }).then(() => undefined),
+    saveBin: (bin) => host.call("unpack.bin.save", { bin }),
+    deleteBin: (bin) => host.call("unpack.bin.delete", { bin }).then(() => undefined),
+    saveBinItem: (bin, item, quantity_milli) => host.call("unpack.bin.item.save", { bin, item, quantity_milli }),
+    removeBinItem: (bin, item) => host.call("unpack.bin.item.remove", { bin, item }).then(() => undefined),
+    takeOutBin: (bin, items = []) => host.call("unpack.bin.take_out", { bin, items }),
+    putBackBin: (bin, items) => host.call("unpack.bin.put_back", { bin, items }),
     attachPhoto: (photo) => host.call("unpack.photo.attach", { photo }),
     removePhoto: (item, photo) => host.call("unpack.photo.remove", { item, photo }).then(() => undefined),
     orderPhotos: (item, photos) => host.call("unpack.photo.order", { item, photos }).then(() => undefined),

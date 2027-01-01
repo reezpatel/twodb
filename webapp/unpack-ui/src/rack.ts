@@ -1,7 +1,9 @@
 import { newId } from "@twodb/app-kit/lib";
-import { createRackSpec, extractRackPartitions, normalizeRackSpec, type RackSpec } from "@twodb/blocks/rack";
+import { createRackSpec, duplicateRackSpec, extractRackPartitions, normalizeRackSpec, type RackSpec } from "@twodb/blocks/rack";
 import { descendantsOf } from "./domain.ts";
 import type { InventoryData, LocationId, LocationRow } from "./types.ts";
+
+export { duplicateRackSpec };
 
 export function parseRackSpec(raw: string | null | undefined): RackSpec | null {
   if (!raw?.trim()) return null;
@@ -30,6 +32,34 @@ export function rackPrefixFromName(name: string): string {
 
 export function defaultRackSpec(name = ""): RackSpec {
   return createRackSpec({ idPrefix: rackPrefixFromName(name) });
+}
+
+export function uniqueRackPrefix(name: string, existingLocations: LocationRow[]): string {
+  const used = new Set<string>();
+  for (const loc of existingLocations) {
+    const parsed = parseRackSpec(loc.details.rack);
+    if (parsed?.idPrefix) used.add(parsed.idPrefix.toUpperCase());
+  }
+  const base = rackPrefixFromName(name);
+  if (!used.has(base)) return base;
+  const stem = base.slice(0, 3) || "RK";
+  for (let n = 2; n < 1000; n++) {
+    const candidate = `${stem}${n}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `${stem}${Date.now().toString(36).slice(-2).toUpperCase()}`;
+}
+
+export function duplicateRackName(name: string, siblings: LocationRow[]): string {
+  const base = name.trim().replace(/\s+\(copy(?:\s+\d+)?\)$/i, "") || "Rack";
+  const used = new Set(siblings.map((loc) => loc.name.trim().toLowerCase()));
+  const first = `${base} (copy)`;
+  if (!used.has(first.toLowerCase())) return first;
+  for (let n = 2; n < 1000; n++) {
+    const next = `${base} (copy ${n})`;
+    if (!used.has(next.toLowerCase())) return next;
+  }
+  return `${base} (copy ${Date.now()})`;
 }
 
 export function nextChildKind(parentKind: string | null | undefined): string {
@@ -137,9 +167,7 @@ export function planRackSync(rack: LocationRow, spec: RackSpec, existingLocation
         const entry = entriesByPartId.get(part.id);
         const existingPart = existingByNode.get(part.id) ?? existingPartitionByBase.get(slotBaseKey(part.id));
         const defaultName = part.id;
-        const defaultDescription = entry
-          ? `${entry.code} · ${entry.widthCm}×${entry.heightCm}×${entry.depthCm} cm`
-          : "";
+        const defaultDescription = entry ? entry.code : "";
         const partPlace = makeRow(existingPart, rowPlace.id, "partition", defaultName, defaultDescription, part.id);
         save.push(partPlace);
       });
