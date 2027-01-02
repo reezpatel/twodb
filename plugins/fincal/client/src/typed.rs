@@ -188,9 +188,6 @@ impl crate::Fincal {
             w.edit(|tx| {
                 let store = Edit(tx);
                 let account = tx.get::<AccountRow>(&request.reconciliation.account_id)?.ok_or_else(fincal_core::not_found)?;
-                if account.owner_id != tx.user() {
-                    return Err(fincal_core::not_yours());
-                }
                 let comparison = accounts::compare(
                     &store,
                     CompareAccount { id: account.id, day: request.reconciliation.day.clone(), balance: request.reconciliation.balance },

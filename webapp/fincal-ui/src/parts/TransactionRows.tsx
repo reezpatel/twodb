@@ -27,7 +27,7 @@ export function TransactionRows({ items, onOpen }: { items: TransactionInfo[]; o
 }
 
 export function TransactionDetails({ item, onClose }: { item: TransactionInfo; onClose: () => void }) {
-  const { base, start, nameOf, host, me } = useFincal();
+  const { base, start, nameOf, host } = useFincal();
   const navigate = useNavigate();
   const t = item.transaction;
   const edit = () => {
@@ -38,14 +38,12 @@ export function TransactionDetails({ item, onClose }: { item: TransactionInfo; o
   const account = start.accounts.find((a) => a.account.id === t.account_id)?.account;
   const [saving, setSaving] = useState<string | null>(null);
   const { toast } = useToasts();
-  const own = account?.owner_id === me.user;
-  const receiving = t.kind === "transfer" && !own && t.to_account_id != null && start.accounts.find((a) => a.account.id === t.to_account_id)?.account.owner_id === me.user;
   const remove = useQuickAction(() => host.call("fincal.transaction.delete", { ids: [t.id] }), ["transactions", "accounts", "reports"], "Transaction deleted.");
   const accept = useQuickAction(() => host.call("fincal.transaction.save", { transaction: { ...t, accepted: true }, payee: null, tags: [], fields: [] }), ["transactions", "accounts", "reports", "suggestions"], "Transfer accepted.");
   const category = start.categories.find((c) => c.id === t.category_id)?.name ?? "Uncategorised";
-  return <Drawer open onOpenChange={(open) => !open && onClose()} side="right" title={item.payee || kindName(t.kind)} actions={own ? <DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Transaction actions"><MoreHorizontal /></IconButton></DropdownMenuTrigger><DropdownMenuContent layer="top"><DropdownMenuItem onSelect={edit}><Pencil /> Edit transaction</DropdownMenuItem><DropdownMenuItem onSelect={() => { remove.run(); onClose(); }}><Trash2 /> Delete transaction</DropdownMenuItem></DropdownMenuContent></DropdownMenu> : undefined} description={`${dayName(t.day)} · ${nameOf(account?.owner_id ?? null)}`} footer={<Text type="micro">Entered {new Date(t.created_at).toLocaleString("en-IN")} · last changed {new Date(t.edited_at).toLocaleString("en-IN")}</Text>}>
+  return <Drawer open onOpenChange={(open) => !open && onClose()} side="right" title={item.payee || kindName(t.kind)} actions={<DropdownMenu><DropdownMenuTrigger asChild><IconButton label="Transaction actions"><MoreHorizontal /></IconButton></DropdownMenuTrigger><DropdownMenuContent layer="top"><DropdownMenuItem onSelect={edit}><Pencil /> Edit transaction</DropdownMenuItem><DropdownMenuItem onSelect={() => { remove.run(); onClose(); }}><Trash2 /> Delete transaction</DropdownMenuItem></DropdownMenuContent></DropdownMenu>} description={`${dayName(t.day)} · ${nameOf(account?.owner_id ?? null)}`} footer={<Text type="micro">Entered {new Date(t.created_at).toLocaleString("en-IN")} · last changed {new Date(t.edited_at).toLocaleString("en-IN")}</Text>}>
     <Stack gap="lg">
-      {receiving && !t.accepted ? <Button disabled={accept.busy} onClick={() => accept.run()}>Accept transfer</Button> : null}
+      {t.kind === "transfer" && !t.accepted ? <Button disabled={accept.busy} onClick={() => accept.run()}>Accept transfer</Button> : null}
       <Stack gap="md"><Text type="label">Amount</Text><Text as="p" type="heading-3"><Money kind={t.kind} value={t.amount} signed={t.kind === "income"} /></Text></Stack>
       <Stack gap="sm">
         {[["Type", kindName(t.kind)], ["Category", category], ["From", account?.name ?? "Account"], ...(t.to_account_id ? [["To", start.accounts.find((a) => a.account.id === t.to_account_id)?.account.name ?? "Account"] as [string, string]] : []), ["Payment method", kindName(t.method)], ["Transfer status", t.kind === "transfer" ? t.accepted ? "Accepted" : "Waiting for acceptance" : "Recorded"]].map(([label, value]) => <Stack key={label} direction="row" justify="between" gap="md"><Text type="body-muted">{label}</Text><Text type="body-bold">{value}</Text></Stack>)}

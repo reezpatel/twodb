@@ -10,7 +10,7 @@ pub fn list(s: &impl Rows, r: ListSuggestions) -> Result<SuggestionPage> {
     if !["waiting", "dismissed", "accepted"].contains(&r.state.as_str()) {
         return Err(invalid("Suggestion state is waiting, dismissed or accepted."));
     }
-    let mut rows = s.all(SuggestionRow::query().filter(SuggestionRow::OWNER_ID.eq(s.user()?)).filter(SuggestionRow::STATE.eq(r.state)))?;
+    let mut rows = s.all(SuggestionRow::query().filter(SuggestionRow::STATE.eq(r.state)))?;
     let total = rows.len() as u64;
     rows.sort_by(|a, b| (&a.day, &a.id).cmp(&(&b.day, &b.id)));
     rows.retain(|suggestion| r.after.as_ref().is_none_or(|after| format!("{}|{}", suggestion.day, suggestion.id) > *after));
@@ -38,21 +38,13 @@ pub fn list(s: &impl Rows, r: ListSuggestions) -> Result<SuggestionPage> {
     Ok(SuggestionPage { suggestions, next, total })
 }
 
-fn owned(s: &impl Rows, id: Id<SuggestionRow>) -> Result<SuggestionRow> {
-    let suggestion = s.get::<SuggestionRow>(&id)?.ok_or_else(not_found)?;
-    if suggestion.owner_id != s.user()? {
-        return Err(crate::not_yours());
-    }
-    Ok(suggestion)
-}
-
 pub fn accept(s: &impl Changes, r: AcceptSuggestions) -> Result<Vec<TransactionInfo>> {
     if r.ids.len() > 500 {
         return Err(invalid("At most 500 suggestions can be accepted at once."));
     }
     let mut result = vec![];
     for id in r.ids {
-        let suggestion = owned(s, id)?;
+        let suggestion = s.get::<SuggestionRow>(&id)?.ok_or_else(not_found)?;
         if suggestion.state != "waiting" {
             continue;
         }
@@ -112,13 +104,13 @@ pub fn accept(s: &impl Changes, r: AcceptSuggestions) -> Result<Vec<TransactionI
 }
 
 pub fn save_suggestion(s: &impl Changes, r: SaveSuggestion) -> Result<()> {
-    let old = owned(s, r.suggestion.id)?;
+    let old = s.get::<SuggestionRow>(&r.suggestion.id)?.ok_or_else(not_found)?;
     let mut new = r.suggestion;
     new.transaction_id = old.transaction_id;
     save(s, new)
 }
 pub fn join(s: &impl Changes, r: JoinSuggestion) -> Result<()> {
-    let suggestion = owned(s, r.id)?;
+    let suggestion = s.get::<SuggestionRow>(&r.id)?.ok_or_else(not_found)?;
     if suggestion.state != "waiting" {
         return Err(invalid("Only a waiting suggestion can be joined."));
     }
@@ -139,7 +131,7 @@ pub fn dismiss(s: &impl Changes, r: DismissSuggestions) -> Result<()> {
         return Err(invalid("At most 500 suggestions can be changed at once."));
     }
     for id in r.ids {
-        let old = owned(s, id)?;
+        let old = s.get::<SuggestionRow>(&id)?.ok_or_else(not_found)?;
         let state = if r.back { "waiting" } else { "dismissed" };
         s.edit(&id, |suggestion: &mut SuggestionRow| suggestion.state = state.into())?;
         let _ = old;

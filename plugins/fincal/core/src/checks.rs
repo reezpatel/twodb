@@ -1,5 +1,6 @@
-//! Workspace-wide ownership and invariant checks, used before local writes and again when sync
+//! Workspace-wide invariant checks, used before local writes and again when sync
 //! changes arrive at the server. Parent visibility controls reads; these functions control writes.
+//! Every member may change the household's data; an owner only says whose it is.
 use crate::{
     dates, invalid, not_found, not_yours,
     repeats::Rule,
@@ -29,15 +30,6 @@ tables! {
     PlanRow: plan; SuggestionRow: suggestion; PreferenceRow: preference; SettingRow: setting; ExportRow: export;
 }
 
-fn own(s: &impl Rows, owner: twodb_contract::UserId) -> Result<()> {
-    if s.user()? == owner { Ok(()) } else { Err(not_yours()) }
-}
-fn own_or_household(s: &impl Rows, owner: Option<twodb_contract::UserId>) -> Result<()> {
-    match owner {
-        Some(owner) => own(s, owner),
-        None => Ok(()),
-    }
-}
 fn nonempty(text: &str, what: &str, max: usize) -> Result<()> {
     if text.trim().is_empty() {
         Err(invalid(format!("{what} is missing.")))
@@ -67,9 +59,7 @@ fn transaction_parent(s: &impl Rows, id: Id<TransactionRow>) -> Result<Transacti
     s.get(&id)?.ok_or_else(not_found)
 }
 
-fn account(s: &impl Rows, c: Change<AccountRow>) -> Result<()> {
-    let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, row.owner_id)?;
+fn account(_: &impl Rows, c: Change<AccountRow>) -> Result<()> {
     if let Some(new) = c.new {
         nonempty(&new.name, "The account name", 200)?;
         kind(&new.kind, &["bank", "card", "cash", "wallet", "other"])?;
@@ -94,7 +84,7 @@ fn account(s: &impl Rows, c: Change<AccountRow>) -> Result<()> {
 
 fn reconciliation(s: &impl Rows, c: Change<ReconciliationRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, parent_account(s, row.account_id)?.owner_id)?;
+    parent_account(s, row.account_id)?;
     if let Some(new) = c.new {
         dates::day(&new.day)?;
     }
@@ -142,84 +132,32 @@ fn valid_transaction(s: &impl Rows, row: &TransactionRow) -> Result<AccountRow> 
         }
     }
     if let Some(loan) = row.loan_id {
-        let loan = s.get::<LoanRow>(&loan)?.ok_or_else(not_found)?;
-        if loan.owner_id != account.owner_id {
-            return Err(not_yours());
-        }
+        s.get::<LoanRow>(&loan)?.ok_or_else(not_found)?;
     }
     if let Some(holding) = row.holding_id {
-        let holding = s.get::<HoldingRow>(&holding)?.ok_or_else(not_found)?;
-        if holding.owner_id != account.owner_id {
-            return Err(not_yours());
-        }
+        s.get::<HoldingRow>(&holding)?.ok_or_else(not_found)?;
     }
     Ok(account)
 }
 
 fn transaction(s: &impl Rows, c: Change<TransactionRow>) -> Result<()> {
-    let old = c.old;
-    let new = c.new;
-    let me = s.user()?;
-    let source = match new {
-        Some(new) => valid_transaction(s, new)?,
-        None => parent_account(s, old.ok_or_else(not_found)?.account_id)?,
+    let Some(new) = c.new else {
+        parent_account(s, c.old.ok_or_else(not_found)?.account_id)?;
+        return Ok(());
     };
-    match (old, new) {
-        (None, Some(new)) => {
-            own(s, source.owner_id)?;
-            if new.kind == "transfer" {
-                let target = parent_account(s, new.to_account_id.unwrap())?;
-                if source.owner_id == target.owner_id && !new.accepted {
-                    return Err(invalid("A transfer between one's own accounts is accepted at once."));
-                }
-                if target.owner_id != me && new.accepted {
-                    return Err(not_yours());
-                }
-            }
+    let source = valid_transaction(s, new)?;
+    if new.kind == "transfer" && !new.accepted {
+        let target = parent_account(s, new.to_account_id.ok_or_else(not_found)?)?;
+        if source.owner_id == target.owner_id {
+            return Err(invalid("A transfer between one's own accounts is accepted at once."));
         }
-        (Some(old), None) => {
-            own(s, parent_account(s, old.account_id)?.owner_id)?;
-        }
-        (Some(old), Some(new)) => {
-            let old_source = parent_account(s, old.account_id)?;
-            let new_target = new.to_account_id.map(|id| parent_account(s, id)).transpose()?;
-            let old_target = old.to_account_id.map(|id| parent_account(s, id)).transpose()?;
-            let source_edit = old_source.owner_id == me && source.owner_id == me;
-            if source_edit {
-                own(s, source.owner_id)?;
-                if old.account_id != new.account_id {
-                    own(s, old_source.owner_id)?;
-                }
-                if new.kind == "transfer" && new_target.as_ref().is_some_and(|t| t.owner_id == source.owner_id) && !new.accepted {
-                    return Err(invalid("A transfer between one's own accounts is accepted at once."));
-                }
-                if old.accepted
-                    && !new.accepted
-                    && old_target.as_ref().is_some_and(|t| t.owner_id != me)
-                    && new_target.as_ref().is_none_or(|t| t.owner_id != me)
-                {
-                    return Err(not_yours());
-                }
-            } else {
-                // Destination owner can accept exactly, without altering any other field (the
-                // timestamp is server/client bookkeeping and is intentionally excluded).
-                let receiver = old_target.as_ref().is_some_and(|a| a.owner_id == me);
-                let mut accepted_only = old.clone();
-                accepted_only.accepted = new.accepted;
-                accepted_only.edited_at = new.edited_at;
-                if !receiver || accepted_only != *new {
-                    return Err(not_yours());
-                }
-            }
-        }
-        (None, None) => return Err(not_found()),
     }
     Ok(())
 }
 
 fn transaction_tag(s: &impl Rows, c: Change<TransactionTagRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, parent_account(s, transaction_parent(s, row.transaction_id)?.account_id)?.owner_id)?;
+    parent_account(s, transaction_parent(s, row.transaction_id)?.account_id)?;
     if let Some(new) = c.new {
         nonempty(&new.tag, "The tag", 100)?;
     }
@@ -227,7 +165,7 @@ fn transaction_tag(s: &impl Rows, c: Change<TransactionTagRow>) -> Result<()> {
 }
 fn transaction_field(s: &impl Rows, c: Change<TransactionFieldRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, parent_account(s, transaction_parent(s, row.transaction_id)?.account_id)?.owner_id)?;
+    parent_account(s, transaction_parent(s, row.transaction_id)?.account_id)?;
     if let Some(new) = c.new {
         nonempty(&new.name, "The field name", 60)?;
         bounded(&new.value, 2000, "The field value")?;
@@ -239,7 +177,7 @@ fn transaction_field(s: &impl Rows, c: Change<TransactionFieldRow>) -> Result<()
 }
 fn transaction_file(s: &impl Rows, c: Change<TransactionFileRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, parent_account(s, transaction_parent(s, row.transaction_id)?.account_id)?.owner_id)?;
+    parent_account(s, transaction_parent(s, row.transaction_id)?.account_id)?;
     if let Some(new) = c.new {
         nonempty(&new.name, "The file name", 255)?;
         if !(0..=25 * 1024 * 1024).contains(&new.size) {
@@ -290,7 +228,7 @@ fn payee(s: &impl Rows, c: Change<PayeeRow>) -> Result<()> {
 }
 fn repeat(s: &impl Rows, c: Change<RepeatRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, parent_account(s, row.account_id)?.owner_id)?;
+    parent_account(s, row.account_id)?;
     if let Some(new) = c.new {
         nonempty(&new.name, "The repeat name", 200)?;
         if new.amount <= 0 {
@@ -325,9 +263,7 @@ fn budget(s: &impl Rows, c: Change<BudgetRow>) -> Result<()> {
     s.get::<CategoryRow>(&new.category_id)?.ok_or_else(not_found)?;
     Ok(())
 }
-fn envelope(s: &impl Rows, c: Change<EnvelopeRow>) -> Result<()> {
-    let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own_or_household(s, row.owner_id)?;
+fn envelope(_: &impl Rows, c: Change<EnvelopeRow>) -> Result<()> {
     if let Some(new) = c.new {
         nonempty(&new.name, "The envelope name", 200)?;
         color(&new.color)?;
@@ -342,23 +278,21 @@ fn envelope(s: &impl Rows, c: Change<EnvelopeRow>) -> Result<()> {
 }
 fn envelope_entry(s: &impl Rows, c: Change<EnvelopeEntryRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    let parent = s.get::<EnvelopeRow>(&row.envelope_id)?.ok_or_else(not_found)?;
-    own_or_household(s, parent.owner_id)?;
+    s.get::<EnvelopeRow>(&row.envelope_id)?.ok_or_else(not_found)?;
     if let Some(new) = c.new {
         dates::day(&new.day)?;
         bounded(&new.note, 2000, "The note")?;
-        if new.by_user != Some(s.user()?) {
+        // A new entry names who made it; later edits by others keep that name.
+        if new.by_user != c.old.map_or(Some(s.user()?), |old| old.by_user) {
             return Err(not_yours());
         }
         if let Some(other) = new.other_id {
-            own_or_household(s, s.get::<EnvelopeRow>(&other)?.ok_or_else(not_found)?.owner_id)?;
+            s.get::<EnvelopeRow>(&other)?.ok_or_else(not_found)?;
         }
     }
     Ok(())
 }
-fn goal(s: &impl Rows, c: Change<GoalRow>) -> Result<()> {
-    let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own_or_household(s, row.owner_id)?;
+fn goal(_: &impl Rows, c: Change<GoalRow>) -> Result<()> {
     if let Some(new) = c.new {
         nonempty(&new.name, "The goal name", 200)?;
         if new.target <= 0 {
@@ -375,11 +309,11 @@ fn goal(s: &impl Rows, c: Change<GoalRow>) -> Result<()> {
 }
 fn goal_entry(s: &impl Rows, c: Change<GoalEntryRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    let parent = s.get::<GoalRow>(&row.goal_id)?.ok_or_else(not_found)?;
-    own_or_household(s, parent.owner_id)?;
+    s.get::<GoalRow>(&row.goal_id)?.ok_or_else(not_found)?;
     if let Some(new) = c.new {
         dates::day(&new.day)?;
-        if new.by_user != Some(s.user()?) {
+        // A new entry names who made it; later edits by others keep that name.
+        if new.by_user != c.old.map_or(Some(s.user()?), |old| old.by_user) {
             return Err(not_yours());
         }
     }
@@ -395,9 +329,7 @@ fn export(_s: &impl Rows, _c: Change<ExportRow>) -> Result<()> {
     Err(server_only())
 }
 
-fn holding(s: &impl Rows, c: Change<HoldingRow>) -> Result<()> {
-    let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, row.owner_id)?;
+fn holding(_: &impl Rows, c: Change<HoldingRow>) -> Result<()> {
     if let Some(new) = c.new {
         nonempty(&new.name, "The holding name", 200)?;
         kind(
@@ -423,7 +355,7 @@ fn holding(s: &impl Rows, c: Change<HoldingRow>) -> Result<()> {
 }
 fn trade(s: &impl Rows, c: Change<TradeRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, s.get::<HoldingRow>(&row.holding_id)?.ok_or_else(not_found)?.owner_id)?;
+    s.get::<HoldingRow>(&row.holding_id)?.ok_or_else(not_found)?;
     if let Some(new) = c.new {
         dates::day(&new.day)?;
         kind(&new.kind, &["buy", "sell", "bonus", "split", "dividend", "payment", "withdrawal", "interest"])?;
@@ -440,7 +372,7 @@ fn trade(s: &impl Rows, c: Change<TradeRow>) -> Result<()> {
 }
 fn holding_value(s: &impl Rows, c: Change<HoldingValueRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, s.get::<HoldingRow>(&row.holding_id)?.ok_or_else(not_found)?.owner_id)?;
+    s.get::<HoldingRow>(&row.holding_id)?.ok_or_else(not_found)?;
     if let Some(new) = c.new {
         dates::day(&new.day)?;
         if new.value < 0 {
@@ -449,9 +381,7 @@ fn holding_value(s: &impl Rows, c: Change<HoldingValueRow>) -> Result<()> {
     }
     Ok(())
 }
-fn loan(s: &impl Rows, c: Change<LoanRow>) -> Result<()> {
-    let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, row.owner_id)?;
+fn loan(_: &impl Rows, c: Change<LoanRow>) -> Result<()> {
     if let Some(new) = c.new {
         nonempty(&new.name, "The loan name", 200)?;
         kind(&new.kind, &["home", "car", "education", "personal", "gold", "person", "other"])?;
@@ -469,9 +399,7 @@ fn loan(s: &impl Rows, c: Change<LoanRow>) -> Result<()> {
     }
     Ok(())
 }
-fn plan(s: &impl Rows, c: Change<PlanRow>) -> Result<()> {
-    let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own_or_household(s, row.owner_id)?;
+fn plan(_: &impl Rows, c: Change<PlanRow>) -> Result<()> {
     if let Some(new) = c.new {
         nonempty(&new.name, "The plan name", 200)?;
         if new.edited_at <= 0 {
@@ -485,7 +413,10 @@ fn plan(s: &impl Rows, c: Change<PlanRow>) -> Result<()> {
 }
 fn preference(s: &impl Rows, c: Change<PreferenceRow>) -> Result<()> {
     let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, row.owner_id)?;
+    // Preferences are a person's own settings, not household data.
+    if s.user()? != row.owner_id {
+        return Err(not_yours());
+    }
     if let Some(new) = c.new {
         if new.id != crate::preference_id(new.owner_id) {
             return Err(not_yours());
@@ -507,8 +438,6 @@ fn setting(_: &impl Rows, c: Change<SettingRow>) -> Result<()> {
 /// Server-owned columns may only be changed by server jobs. A user can accept/dismiss or edit the
 /// proposed transaction fields, but cannot impersonate another owner or rewrite provenance.
 fn suggestion(s: &impl Rows, c: Change<SuggestionRow>) -> Result<()> {
-    let row = c.new.or(c.old).ok_or_else(not_found)?;
-    own(s, row.owner_id)?;
     if c.old.is_none() {
         return Err(server_only());
     }

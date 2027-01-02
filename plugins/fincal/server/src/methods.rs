@@ -30,9 +30,6 @@ fn list_plans(s: &Store, _: ListPlans) -> Result<Vec<PlanRow>> {
 }
 fn reconcile(s: &Store, r: ReconcileAccount) -> Result<AccountInfo> {
     let account = s.0.get::<AccountRow>(&r.reconciliation.account_id)?.ok_or_else(fincal_core::not_found)?;
-    if account.owner_id != s.0.user()? {
-        return Err(fincal_core::not_yours());
-    }
     let comparison =
         accounts::compare(s, CompareAccount { id: account.id, day: r.reconciliation.day.clone(), balance: r.reconciliation.balance })?;
     let mut reconciliation = r.reconciliation;

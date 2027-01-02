@@ -19,11 +19,9 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onWebViewCreate(webView: WebView) {
-    // Honor the page's device-width viewport instead of fitting a wide layout
-    // into the physical screen. Fincal's compact interface needs a little more
-    // page scale on a phone; leave font sizes and browser rendering unchanged.
+    // Enable <meta name="viewport"> parsing and let applyAndroidZoom control scale.
     webView.settings.useWideViewPort = true
     webView.settings.loadWithOverviewMode = false
-    webView.setInitialScale(115)
+    webView.setInitialScale(0)
   }
 }

@@ -294,7 +294,7 @@ pub struct PlanRow {
     pub edited_at: i64,
 }
 
-#[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, state, day")]
+#[table(sync, visible = "workspace", owner = "owner_id", index = "owner_id, state, day")]
 pub struct SuggestionRow {
     pub id: Id<SuggestionRow>,
     pub owner_id: UserId,

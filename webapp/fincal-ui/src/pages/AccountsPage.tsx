@@ -8,7 +8,7 @@ import { TransactionRows } from "../parts/TransactionRows.tsx";
 import { dayName, kindName, money } from "../lib/format.ts";
 
 export function AccountsPage() {
-  const { base, who, nameOf, me } = useFincal();
+  const { base, who, nameOf } = useFincal();
   const { id } = useParams();
   const navigate = useNavigate();
   const host = useHost();
@@ -28,7 +28,7 @@ export function AccountsPage() {
       <Grid columns="cards" gap="lg" className="mt-6">{data.map(({ account, balance, due, changed_since, last_reconciled }) => <ItemCard key={account.id} hatched media={account.kind === "card" ? <CreditCard /> : account.kind === "bank" ? <Landmark /> : <Wallet />} title={account.name} description={`${account.institution || kindName(account.kind)} · ${nameOf(account.owner_id)}`} href={`${base}/accounts/${account.id}${location.search}`} onOpen={() => void navigate(`${base}/accounts/${account.id}${location.search}`)} badge={changed_since ? <Badge tone="warning">Changed</Badge> : last_reconciled ? <Badge tone="success">Reconciled</Badge> : <Badge>{kindName(account.kind)}</Badge>} footer={<><span>{nameOf(account.owner_id)}</span><Money value={balance} signed /></>}>
         {account.kind === "card" && account.credit_limit ? <Stack gap="xs"><Stack direction="row" justify="between"><Text type="caption">Credit used</Text><Text type="caption-strong">{Math.round(Math.max(0, -balance) / account.credit_limit * 100)}%</Text></Stack><ContextMeter label={`${account.name} credit limit`} used={Math.max(0, -balance)} limit={account.credit_limit} display="percent" formatValue={(n) => money(n)} />{due ? <Text type="caption">{money(due.amount)} due {dayName(due.day)}</Text> : null}</Stack> : null}
         {changed_since ? <ItemCardAction><Button size="sm" variant="outlineWarning" onClick={() => openDialog("reconcile", account.id)}><AlertTriangle /> Review difference</Button></ItemCardAction> : null}
-        <ItemCardAction><Button size="sm" variant="outline" onClick={() => openDialog("reconcile", account.id)}>Reconcile</Button>{account.owner_id === me.user ? <><IconButton label={`Edit ${account.name}`} size="sm" onClick={() => openDialog("account", account.id)}><Pencil /></IconButton><IconButton label={`Delete ${account.name}`} size="sm" disabled={remove.busy} onClick={() => remove.run(account.id)}><Trash2 /></IconButton></> : null}</ItemCardAction>
+        <ItemCardAction><Button size="sm" variant="outline" onClick={() => openDialog("reconcile", account.id)}>Reconcile</Button><IconButton label={`Edit ${account.name}`} size="sm" onClick={() => openDialog("account", account.id)}><Pencil /></IconButton><IconButton label={`Delete ${account.name}`} size="sm" disabled={remove.busy} onClick={() => remove.run(account.id)}><Trash2 /></IconButton></ItemCardAction>
       </ItemCard>)}</Grid>
     </>}
   </>;

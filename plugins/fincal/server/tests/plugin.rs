@@ -69,13 +69,12 @@ fn assert_code<T>(result: Result<T>, code: &str) {
 }
 
 #[tokio::test]
-async fn accounts_transactions_and_ownership() {
+async fn any_member_can_use_any_account() {
     let t = Test::new().await;
     let asha = user("asha");
     let mine = account(asha, "Asha Bank");
     t.who("asha").call(SaveAccount { account: mine.clone() }).await.unwrap();
-    assert_code(t.who("bob").call(SaveAccount { account: AccountRow { name: "Stolen".into(), ..mine.clone() } }).await, "fincal.not_yours");
-    assert_code(t.who("bob").call(save_transaction(transaction(mine.id, "expense", 100, "2026-01-03"))).await, "fincal.not_yours");
+    t.who("bob").call(SaveAccount { account: AccountRow { name: "Asha Savings".into(), ..mine.clone() } }).await.unwrap();
     let tx = t.who("asha").call(save_transaction(transaction(mine.id, "expense", 1_250, "2026-01-03"))).await.unwrap();
     assert_eq!(tx.payee, "Shop");
     let accounts = t.who("bob").call(ListAccounts { who: Who::Household, archived: false }).await.unwrap();
@@ -99,17 +98,16 @@ async fn offline_changes_are_checked_and_synced() {
     b.sync().await;
     b.insert(&transaction(mine.id, "expense", 100, "2026-01-04"), &[]);
     let report = b.sync().await;
-    assert!(report.refused.iter().any(|r| r.code == "fincal.not_yours"), "{:?}", report.refused);
-    assert_eq!(b.all::<TransactionRow>().len(), 0);
+    assert!(report.refused.is_empty(), "{:?}", report.refused);
     a.insert(&transaction(mine.id, "income", 500, "2026-01-04"), &[]);
     assert!(a.sync().await.refused.is_empty());
     b.sync().await;
-    assert_eq!(b.all::<TransactionRow>().len(), 1);
-    assert_eq!(t.who("bob").call(ListAccounts { who: Who::Household, archived: false }).await.unwrap()[0].balance, 100_500);
+    assert_eq!(b.all::<TransactionRow>().len(), 2);
+    assert_eq!(t.who("bob").call(ListAccounts { who: Who::Household, archived: false }).await.unwrap()[0].balance, 100_400);
 }
 
 #[tokio::test]
-async fn transfers_require_the_receiver() {
+async fn transfers_between_members_wait_for_acceptance() {
     let t = Test::new().await;
     let asha = user("asha");
     let bob = user("bob");
@@ -122,17 +120,6 @@ async fn transfers_require_the_receiver() {
     let saved =
         t.who("asha").call(SaveTransaction { transaction: transfer.clone(), payee: None, tags: vec![], fields: vec![] }).await.unwrap();
     assert!(!saved.transaction.accepted);
-    assert_code(
-        t.who("bob")
-            .call(SaveTransaction {
-                transaction: TransactionRow { amount: 3_000, ..saved.transaction.clone() },
-                payee: None,
-                tags: vec![],
-                fields: vec![],
-            })
-            .await,
-        "fincal.not_yours",
-    );
     let accepted = t
         .who("bob")
         .call(SaveTransaction {
@@ -231,7 +218,7 @@ async fn offline_derived_payees_and_household_budget() {
 }
 
 #[tokio::test]
-async fn repeats_are_idempotent_and_suggestions_stay_private() {
+async fn repeats_are_idempotent_and_suggestions_are_shared() {
     let t = Test::new().await;
     let owner = user("asha");
     let a = account(owner, "Bank");
@@ -269,7 +256,7 @@ async fn repeats_are_idempotent_and_suggestions_stay_private() {
     let mine = t.who("asha").call(ListSuggestions { state: "waiting".into(), after: None, count: 0 }).await.unwrap();
     assert!(!mine.suggestions.is_empty());
     let other = t.who("bob").call(ListSuggestions { state: "waiting".into(), after: None, count: 0 }).await.unwrap();
-    assert!(other.suggestions.is_empty());
+    assert_eq!(other.suggestions.len(), mine.suggestions.len());
 }
 
 #[tokio::test]
@@ -304,10 +291,9 @@ async fn holdings_loans_plans_and_calculators() {
     };
     let info = t.who("asha").call(SaveTrade { trade: trade.clone(), account: None, remove: false }).await.unwrap();
     assert_eq!((info.quantity, info.invested), (100_000_000, 100_000));
-    assert_code(
-        t.who("bob").call(SaveTrade { trade: TradeRow { kind: "sell".into(), ..trade }, account: None, remove: false }).await,
-        "fincal.not_yours",
-    );
+    let more = TradeRow { id: Id::new(), ..trade };
+    let info = t.who("bob").call(SaveTrade { trade: more, account: None, remove: false }).await.unwrap();
+    assert_eq!(info.quantity, 200_000_000);
     let loan = LoanRow {
         id: Id::new(),
         owner_id: owner,

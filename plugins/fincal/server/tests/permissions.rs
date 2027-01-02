@@ -1,7 +1,7 @@
 //! Additional real-kernel tests for child permissions, server projections and bulk atomicity.
 use fincal::Fincal;
 use fincal_api::*;
-use twodb_sdk::{Id, Result, UserId};
+use twodb_sdk::{Id, UserId};
 use twodb_sdk_test::{Caller, TestDevice, TestKernel, user};
 
 struct Test(TestKernel);
@@ -59,12 +59,6 @@ fn transaction(_owner: UserId, account: Id<AccountRow>) -> TransactionRow {
 fn save(t: TransactionRow) -> SaveTransaction {
     SaveTransaction { transaction: t, payee: None, tags: vec![], fields: vec![] }
 }
-fn assert_code<T>(result: Result<T>, code: &str) {
-    match result {
-        Err(e) => assert_eq!(e.code, code, "{:?}", e.detail),
-        Ok(_) => panic!("expected {code}"),
-    }
-}
 
 #[tokio::test]
 async fn child_rows_server_rows_and_bulk_changes_are_protected() {
@@ -94,7 +88,7 @@ async fn child_rows_server_rows_and_bulk_changes_are_protected() {
         file: None,
     };
     t.who("asha").call(Attach { file: file.clone(), remove: false }).await.unwrap();
-    assert_code(t.who("bob").call(Attach { file, remove: false }).await, "fincal.not_yours");
+    t.who("bob").call(Attach { file, remove: false }).await.unwrap();
     let instrument = InstrumentRow {
         id: Id::new(),
         source: "nse".into(),
@@ -110,20 +104,18 @@ async fn child_rows_server_rows_and_bulk_changes_are_protected() {
     device.insert(&instrument, &[]);
     assert!(device.sync().await.refused.iter().any(|r| r.code == "fincal.server_only"));
     let other = t.who("bob").call(save(transaction(bob, b.id))).await.unwrap();
-    assert_code(
-        t.who("asha")
-            .call(ChangeTransactions {
-                ids: vec![saved.transaction.id, other.transaction.id],
-                category: None,
-                envelope: None,
-                add_tag: Some("x".into()),
-                remove_tag: None,
-            })
-            .await,
-        "fincal.not_yours",
-    );
+    t.who("asha")
+        .call(ChangeTransactions {
+            ids: vec![saved.transaction.id, other.transaction.id],
+            category: None,
+            envelope: None,
+            add_tag: Some("x".into()),
+            remove_tag: None,
+        })
+        .await
+        .unwrap();
     let page = t.who("asha").call(ListTransactions { filter: Filter::default(), after: None, count: 0 }).await.unwrap();
-    assert!(page.transactions.iter().all(|i| !i.tags.contains(&"x".into())));
+    assert!(page.transactions.iter().all(|i| i.tags.contains(&"x".into())));
 }
 
 #[tokio::test]

@@ -13,6 +13,7 @@ import type { NativeHostOptions } from "./host.ts";
 import { kept } from "./kept.ts";
 import { SignIn } from "./SignIn.tsx";
 import { notesOf, removedText, type Note } from "./texts.ts";
+import { applyAndroidZoom } from "./zoom.ts";
 
 /** What the screens of an app are given. */
 export interface NativeScreenProps<H> {
@@ -47,6 +48,8 @@ export interface NativeApp<H> {
   accountTools?: ReactNode;
   /** What a refused change was about, e.g. `The draft “Lunch”`. */
   describe?: (r: Refused) => string | undefined;
+  /** Page scale on Android WebView (defaults to 1.15). */
+  androidZoom?: number;
 }
 
 /** What belongs to the app and not to what it shows. */
@@ -55,6 +58,7 @@ const OWN = ["homes", "about", "workspace", "refused"];
 const SAVE = 8_000;
 
 export async function startApp<H>(app: NativeApp<H>) {
+  applyAndroidZoom(app.androidZoom ?? 1.15);
   await startHearing();
   // The menu of the web view offers to load the page again, which only makes sense for a website.
   window.addEventListener("contextmenu", (e) => {

@@ -163,11 +163,9 @@ fn causes(
             }
         }
     }
-    if let Some(me) = s.user().ok() {
-        for suggestion in s.all(SuggestionRow::query().filter(SuggestionRow::OWNER_ID.eq(me)).filter(SuggestionRow::STATE.eq("waiting")))? {
-            if suggestion.account_id == account.id && dates::day(&suggestion.day).is_ok_and(|d| d >= first && d <= day) {
-                found.push(Cause::Waiting { suggestion });
-            }
+    for suggestion in s.all(SuggestionRow::query().filter(SuggestionRow::STATE.eq("waiting")))? {
+        if suggestion.account_id == account.id && dates::day(&suggestion.day).is_ok_and(|d| d >= first && d <= day) {
+            found.push(Cause::Waiting { suggestion });
         }
     }
     for (n, t) in current.iter().enumerate() {

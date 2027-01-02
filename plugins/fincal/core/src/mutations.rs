@@ -1,7 +1,7 @@
 //! Checked, atomic mutations. These functions are registered by the server and invoked directly
 //! inside `twodb-client` transactions, so offline and online behavior is shared.
 use crate::{
-    accounts, budget_id, error, holdings, invalid, not_found, not_yours, now, payee_id, preference_id, reports, setting_id,
+    accounts, budget_id, error, holdings, invalid, not_found, now, payee_id, preference_id, reports, setting_id,
     store::{Changes, Rows, Table, save},
 };
 use fincal_api::*;
@@ -44,24 +44,20 @@ fn payee(s: &impl Changes, name: Option<String>, previous: Option<Id<PayeeRow>>)
 
 pub fn save_transaction(s: &impl Changes, r: SaveTransaction) -> Result<TransactionInfo> {
     let old = s.get::<TransactionRow>(&r.transaction.id)?;
-    if let Some(old) = &old {
-        let me = s.user()?;
-        // Receiver acceptance has no payee/tag/field side effects: preserving existing children is
-        // part of "accepted and nothing else".
-        if old.kind == "transfer" {
-            let account = s.get::<AccountRow>(&old.account_id)?.ok_or_else(not_found)?;
-            let target = old.to_account_id.and_then(|id| s.get::<AccountRow>(&id).ok().flatten());
-            let mut accepted_only = old.clone();
-            accepted_only.accepted = r.transaction.accepted;
-            if accepted_only == r.transaction && target.as_ref().is_some_and(|t| t.owner_id == me) && account.owner_id != me {
-                let new = accepted_only;
-                TransactionRow::check(s, Some(old), Some(&new))?;
-                s.edit(&old.id, |t| *t = new.clone())?;
-                return accounts::transaction_info(s, new);
-            }
-        }
+    // Accepting a transfer changes only `accepted`; payee, tags and fields stay as they are.
+    if let Some(old) = &old
+        && old.kind == "transfer"
+        && !old.accepted
+        && r.transaction.accepted
+        && r.payee.is_none()
+        && r.tags.is_empty()
+        && r.fields.is_empty()
+        && (TransactionRow { accepted: true, ..old.clone() }) == r.transaction
+    {
+        TransactionRow::check(s, Some(old), Some(&r.transaction))?;
+        s.edit(&old.id, |t| *t = r.transaction.clone())?;
+        return accounts::transaction_info(s, r.transaction);
     }
-    let old = s.get::<TransactionRow>(&r.transaction.id)?;
     let mut transaction = r.transaction;
     transaction.payee_id = payee(s, r.payee, old.as_ref().and_then(|t| t.payee_id))?;
     if let Some(old) = &old {
@@ -79,21 +75,11 @@ pub fn save_transaction(s: &impl Changes, r: SaveTransaction) -> Result<Transact
         if source.owner_id == target.owner_id {
             transaction.accepted = true;
         }
-        if old.is_none() && target.owner_id != s.user()? {
+        if old.is_none() && source.owner_id != target.owner_id {
             transaction.accepted = false;
         }
     }
     save(s, transaction.clone())?;
-    // Accepting an incoming transfer changes only `accepted`; tags and fields remain the sender's.
-    let me = s.user()?;
-    let receiving_only = old.as_ref().is_some_and(|old| {
-        !old.accepted
-            && transaction.accepted
-            && old.to_account_id.is_some_and(|to| s.get::<AccountRow>(&to).ok().flatten().is_some_and(|a| a.owner_id == me))
-    });
-    if receiving_only && old.as_ref().is_some_and(|old| old.accepted != transaction.accepted) {
-        return accounts::transaction_info(s, transaction);
-    }
     // Tags and fields are complete replacements. Files have their own attach method.
     for tag in s.all(TransactionTagRow::query().filter(TransactionTagRow::TRANSACTION_ID.eq(transaction.id)))? {
         s.delete::<TransactionTagRow>(&(transaction.id, tag.tag))?;
@@ -328,7 +314,8 @@ pub fn delete_goal(s: &impl Changes, r: DeleteGoal) -> Result<()> {
     crate::store::remove::<GoalRow>(s, &r.id)
 }
 pub fn put_goal(s: &impl Changes, mut r: PutIntoGoal) -> Result<()> {
-    r.entry.by_user = Some(s.user()?);
+    let old = s.get::<GoalEntryRow>(&(r.entry.goal_id, r.entry.id))?;
+    r.entry.by_user = old.map_or(Some(s.user()?), |old| old.by_user);
     if r.remove { crate::store::remove::<GoalEntryRow>(s, &(r.entry.goal_id, r.entry.id)) } else { save(s, r.entry) }
 }
 
@@ -387,10 +374,7 @@ pub fn set_values(s: &impl Changes, r: SetValues) -> Result<()> {
 pub fn save_loan(s: &impl Changes, r: SaveLoan) -> Result<()> {
     save(s, r.loan.clone())?;
     if let Some(account) = r.pay_from {
-        let source = s.get::<AccountRow>(&account)?.ok_or_else(not_found)?;
-        if source.owner_id != r.loan.owner_id {
-            return Err(not_yours());
-        }
+        s.get::<AccountRow>(&account)?.ok_or_else(not_found)?;
         let id = Id::derived("fincal.loan_repeat", &r.loan.id.to_string());
         let repeat = RepeatRow {
             id,
