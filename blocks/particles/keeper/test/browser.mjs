@@ -389,6 +389,8 @@ try {
   await evaluate("[...document.querySelectorAll('[role=\"menuitem\"]')].find(e=>e.textContent.trim()==='Edit pin').click()");
   await waitFor("document.querySelector('[data-slot=\"keeper-pin-detail-drawer\"] input')", "Particle edits in the drawer");
   await evaluate("[...document.querySelectorAll('[data-slot=\"keeper-pin-detail-drawer\"] button')].find(e=>e.textContent.trim()==='Cancel').click()");
+  assert.equal(await evaluate(`document.querySelector('[data-slot="keeper-link-metadata"] button').getAttribute('aria-expanded')`), 'false', 'Particle link metadata starts collapsed');
+  await evaluate(`document.querySelector('[data-slot="keeper-link-metadata"] button').click()`);
   const linkFields = await evaluate(`(()=>{const panel=document.querySelector('[data-slot="keeper-link-metadata"]');return {fields:[...panel.querySelectorAll('[data-slot="kv-field"]')].map(e=>e.textContent.trim()),refresh:[...panel.querySelectorAll('button')].some(e=>/refresh/i.test(e.textContent+' '+e.getAttribute('aria-label')))}})()`);
   assert(linkFields.fields.some(e=>e.startsWith('Fetched title')&&e.includes('Design Systems 101'))&&linkFields.fields.some(e=>e.startsWith('Final URL')), 'Particle link metadata is a list of KV fields');
   assert.equal(linkFields.refresh,false,'Particle link metadata has no refresh action');
