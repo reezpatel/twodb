@@ -26,6 +26,8 @@ pub struct Tables {
     pub migrations: Vec<(&'static str, Vec<&'static str>)>,
     /// Stored sync tables removed deliberately by a plugin migration.
     pub retired: Vec<&'static str>,
+    /// Explicit owner-to-workspace visibility upgrades: full table name and exact old kind.
+    pub shared: Vec<(&'static str, &'static str)>,
     /// By plugin, invariants of its server-private tables, run on fresh and existing workspaces.
     pub schema: Vec<(&'static str, &'static str)>,
     /// Which plugins react to an event, by its name.
@@ -110,6 +112,9 @@ impl Tables {
         for name in &self.retired {
             schema = schema.retired(name);
         }
+        for (name, old) in &self.shared {
+            schema = schema.share(name, old);
+        }
         schema
     }
 
@@ -130,13 +135,15 @@ impl Tables {
     pub(crate) fn migrate_retired(&self, c: &Connection) -> Result<(), Fail> {
         let tx = c.unchecked_transaction()?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS _kernel_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT")?;
-        let existing: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_sync_hub')", [], |r| r.get(0))?;
+        let existing: bool =
+            tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_sync_hub')", [], |r| r.get(0))?;
         for (plugin, steps) in &self.migrations {
             let prefix = format!("{}__", plugin.replace('-', "_"));
             if !self.retired.iter().any(|name| name.starts_with(&prefix)) {
                 continue;
             }
-            let done: Option<i64> = tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
+            let done: Option<i64> =
+                tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
             // An existing database from before migration markers must run data migrations. A
             // fresh one has no legacy rows and starts at the newest step.
             let done = done.unwrap_or(if existing { 0 } else { steps.len() as i64 }) as usize;

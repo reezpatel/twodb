@@ -11,7 +11,7 @@ use twodb_contract::Result;
 
 /// Registers every synced Fincal table with the native encrypted workspace.
 pub fn settings(settings: Settings) -> Settings {
-    settings.contract::<Contract>()
+    settings.contract::<Contract>().share_table(fincal_core::migration::SUGGESTION_TABLE, fincal_core::migration::OWNER_SUGGESTIONS)
 }
 #[derive(Clone)]
 pub struct Fincal {

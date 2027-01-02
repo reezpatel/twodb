@@ -13,6 +13,7 @@ pub(crate) struct Tables {
     all: HashMap<String, Table>,
     contracts: Vec<Contract>,
     pub retired: Vec<&'static str>,
+    pub shared: Vec<(&'static str, &'static str)>,
     pub searches: Vec<SearchInfo>,
 }
 pub(crate) struct Table {
@@ -58,7 +59,12 @@ fn unknown_column(t: &Table, name: &str) -> Error {
 }
 
 impl Tables {
-    pub fn new(contracts: Vec<Contract>, searches: Vec<SearchInfo>, retired: Vec<&'static str>) -> Result<Tables> {
+    pub fn new(
+        contracts: Vec<Contract>,
+        searches: Vec<SearchInfo>,
+        retired: Vec<&'static str>,
+        shared: Vec<(&'static str, &'static str)>,
+    ) -> Result<Tables> {
         let mut all = HashMap::new();
         for (name, columns) in [("workspace", &["id", "name", "owner"][..]), ("member", &["user", "joined"]), ("space", &["id", "name"])] {
             let column = |c: &&'static str| Column {
@@ -114,12 +120,15 @@ impl Tables {
         if let Some(s) = searches.iter().find(|s| s.columns.is_empty() || !all.contains_key(&s.table.full_name())) {
             return Err(Error::internal(format!("the search of {} has no columns, or its contract is missing", s.table.full_name())));
         }
-        Ok(Tables { all, contracts, searches, retired })
+        Ok(Tables { all, contracts, searches, retired, shared })
     }
     pub fn schema(&self) -> Schema {
         let mut schema = app_schema(&self.contracts);
         for name in &self.retired {
             schema = schema.retired(name);
+        }
+        for (name, old) in &self.shared {
+            schema = schema.share(name, old);
         }
         schema
     }

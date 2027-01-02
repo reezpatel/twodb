@@ -624,7 +624,8 @@ mod tests {
     }
     #[test]
     fn live_nps_shapes_and_history_are_parsed() {
-        let rows = nps(r#"{"data":[{"schemeCode":"SM001003","schemeName":"Example NPS","nav":75.1234,"Last Updated":"29-Dec-2026"}]}"#).unwrap();
+        let rows =
+            nps(r#"{"data":[{"schemeCode":"SM001003","schemeName":"Example NPS","nav":75.1234,"Last Updated":"29-Dec-2026"}]}"#).unwrap();
         assert_eq!((rows[0].price, rows[0].day.as_deref()), (751_234, Some("2026-12-29")));
         let history = nps_history(r#"{"data":[{"date":"2020-01-01","nav":"25.0000"},{"date":"2026-12-29","nav":75.1234}]}"#).unwrap();
         assert_eq!(history, [("2020-01-01".into(), 250_000), ("2026-12-29".into(), 751_234)]);

@@ -15,6 +15,7 @@ type Tx<'a> = twodb_sdk::prelude::Tx<'a, Fincal>;
 
 impl Plugin for Fincal {
     fn register(r: &mut Registrar<Self>) {
+        r.share_table(fincal_core::migration::SUGGESTION_TABLE, fincal_core::migration::OWNER_SUGGESTIONS);
         r.table::<tables::PriceRow>();
         r.table::<tables::ListingRow>();
         r.table::<tables::PriceFailureRow>();

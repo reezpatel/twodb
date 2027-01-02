@@ -1,11 +1,14 @@
 //! A device. `_sync_out` and `_sync_deleted` hold what still has to be sent; nothing else is tracked.
 use crate::{
-    app::describe,
     Error, Merge, Refused, Result, Schema,
-    state::{hash, Clock, State, WHOLE_ROW, cached, id_parts, key, key_sql, scope_hash, split_key, system_clock, text},
+    app::describe,
+    state::{Clock, State, WHOLE_ROW, cached, hash, id_parts, key, key_sql, scope_hash, split_key, system_clock, text},
     wire::*,
 };
-use rusqlite::{CachedStatement, Connection, OptionalExtension, params, params_from_iter, types::{Value, ValueRef}};
+use rusqlite::{
+    CachedStatement, Connection, OptionalExtension, params, params_from_iter,
+    types::{Value, ValueRef},
+};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     sync::{Arc, atomic::Ordering::Relaxed},
@@ -158,7 +161,10 @@ fn free_sql(s: &Schema, t: usize) -> String {
     let tb = &s.tables[t];
     let mut sql = clean_sql(t);
     for (ci, child, column) in s.children(&tb.name) {
-        sql += &format!(" AND NOT EXISTS(SELECT 1 FROM {} x JOIN _sync_out o ON o.k BETWEEN (({ci}<<56)|(x._id<<8)) AND (({ci}<<56)|(x._id<<8)|255) WHERE x.{column}={}.{})", child.name, tb.name, tb.id[0]);
+        sql += &format!(
+            " AND NOT EXISTS(SELECT 1 FROM {} x JOIN _sync_out o ON o.k BETWEEN (({ci}<<56)|(x._id<<8)) AND (({ci}<<56)|(x._id<<8)|255) WHERE x.{column}={}.{})",
+            child.name, tb.name, tb.id[0]
+        );
     }
     sql
 }
@@ -189,7 +195,8 @@ impl Device {
              CREATE TABLE IF NOT EXISTS _sync_device(id BLOB, epoch INTEGER, cursor INTEGER, batch INTEGER, sent INTEGER);
              INSERT INTO _sync_device SELECT randomblob(16),0,0,1,0 WHERE NOT EXISTS(SELECT 1 FROM _sync_device);",
         )?;
-        for t in schema.install(&tx, triggers)? {
+        let installed = schema.install(&tx, triggers)?;
+        for t in installed.grown.into_iter().chain(installed.shared) {
             tx.execute("INSERT OR IGNORE INTO _sync_missing VALUES(?1)", [t as i64])?;
         }
         tx.commit()?;
@@ -253,13 +260,16 @@ impl Device {
         Ok(v)
     }
     fn load(&mut self) -> Result<()> {
-        let (id, epoch, cursor, batch, sent) = self.conn.query_row("SELECT id,epoch,cursor,batch,sent FROM _sync_device", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        let (id, epoch, cursor, batch, sent) = self.conn.query_row("SELECT id,epoch,cursor,batch,sent FROM _sync_device", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?;
         (self.id, self.epoch, self.cursor, self.sent) = (id, epoch, cursor, sent);
         self.state.base.store(cursor, Relaxed);
         self.state.batch.store(batch, Relaxed);
         self.state.recording.store(1, Relaxed);
         self.scope_hash = scope_hash(self.strings("SELECT s FROM _sync_scope")?.iter());
-        let missing = self.q("SELECT t FROM _sync_missing")?.query_map([], |r| Ok(r.get::<_, i64>(0)? as usize))?.collect::<rusqlite::Result<_>>()?;
+        let missing =
+            self.q("SELECT t FROM _sync_missing")?.query_map([], |r| Ok(r.get::<_, i64>(0)? as usize))?.collect::<rusqlite::Result<_>>()?;
         self.missing = missing;
         let more = self.q("SELECT EXISTS(SELECT 1 FROM _sync_load)")?.query_row([], |r| r.get(0))?;
         self.more = more;
@@ -272,7 +282,9 @@ impl Device {
     /// since then wait for the next one.
     pub fn request(&mut self) -> Result<Vec<u8>> {
         let waiting = list(self.waiting.keys());
-        let ready = format!("SELECT EXISTS(SELECT 1 FROM _sync_out WHERE k>>56 NOT IN({waiting})) OR EXISTS(SELECT 1 FROM _sync_deleted WHERE t NOT IN({waiting}))");
+        let ready = format!(
+            "SELECT EXISTS(SELECT 1 FROM _sync_out WHERE k>>56 NOT IN({waiting})) OR EXISTS(SELECT 1 FROM _sync_deleted WHERE t NOT IN({waiting}))"
+        );
         if self.sent == 0 && self.q(&ready)?.query_row([], |r| r.get(0))? {
             let batch = self.state.batch.load(Relaxed);
             let tx = self.conn.unchecked_transaction()?;
@@ -309,13 +321,17 @@ impl Device {
         for t in &self.missing {
             w.uint(*t as u64);
         }
-        let windows: Vec<(i64, i64)> = self.q("SELECT t,since FROM _sync_window")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        let windows: Vec<(i64, i64)> =
+            self.q("SELECT t,since FROM _sync_window")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         w.uint(windows.len() as u64);
         for (t, since) in windows {
             w.uint(t as u64);
             w.int(since);
         }
-        let loads: Vec<(i64, i64, Option<String>)> = self.q("SELECT t,after,scopes FROM _sync_load ORDER BY n")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
+        let loads: Vec<(i64, i64, Option<String>)> = self
+            .q("SELECT t,after,scopes FROM _sync_load ORDER BY n")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
         w.uint(loads.len() as u64);
         for (t, after, scopes) in loads {
             w.uint(t as u64);
@@ -356,7 +372,8 @@ impl Device {
         let mut q = self.q("SELECT n,kind,t,id,body FROM _sync_sent ORDER BY n")?;
         let mut found = q.query([])?;
         while let Some(r) = found.next()? {
-            let (n, kind, t, id, body) = (r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)? as usize, r.get::<_, String>(3)?, r.get::<_, Vec<u8>>(4)?);
+            let (n, kind, t, id, body) =
+                (r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)? as usize, r.get::<_, String>(3)?, r.get::<_, Vec<u8>>(4)?);
             match kind {
                 START => {}
                 GONE => deleted.push(body),
@@ -390,7 +407,10 @@ impl Device {
         Ok(())
     }
     fn write_batch(&self, sent: i64, mut keep: impl FnMut(i64, usize, &str, &[u8]) -> Result<()>) -> Result<()> {
-        let deleted: Vec<(i64, String)> = self.q("SELECT t,id FROM _sync_deleted WHERE batch<=?1")?.query_map([sent], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        let deleted: Vec<(i64, String)> = self
+            .q("SELECT t,id FROM _sync_deleted WHERE batch<=?1")?
+            .query_map([sent], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
         for (t, id) in deleted {
             let mut w = Writer::default();
             w.uint(t as u64);
@@ -422,7 +442,9 @@ impl Device {
                 // Additions made after this batch was closed are sent later, so take them off.
                 let mut later = HashMap::new();
                 let mut q = self.q("SELECT k&255,amount FROM _sync_out WHERE k BETWEEN ?1 AND ?2 AND amount<>0")?;
-                for x in q.query_map([key(t, row, 0), key(t, row, WHOLE_ROW - 1)], |r| Ok((r.get::<_, i64>(0)? as usize, r.get::<_, i64>(1)?)))? {
+                for x in
+                    q.query_map([key(t, row, 0), key(t, row, WHOLE_ROW - 1)], |r| Ok((r.get::<_, i64>(0)? as usize, r.get::<_, i64>(1)?)))?
+                {
                     let (column, amount) = x?;
                     later.insert(column, amount);
                 }
@@ -520,10 +542,22 @@ impl Device {
             let (t, after, all) = (r.index(count)?, r.int()?, r.byte()? == 1);
             loads.push((t, after, if all { None } else { Some(r.strs()?.join(SEPARATOR)) }));
         }
-        let known: BTreeMap<usize, i64> = self.q("SELECT t,since FROM _sync_window")?.query_map([], |r| Ok((r.get::<_, i64>(0)? as usize, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        let known: BTreeMap<usize, i64> = self
+            .q("SELECT t,since FROM _sync_window")?
+            .query_map([], |r| Ok((r.get::<_, i64>(0)? as usize, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
         let same_windows = known.len() == windows.len() && windows.iter().all(|(t, _, since)| known.get(t) == Some(since));
         let done = |report| if more { Outcome::More(report) } else { Outcome::Done(report) };
-        let nothing = r.0 == [END] && same_windows && loads.is_empty() && !self.more && confirmed == 0 && !reset && lost.is_empty() && gained.is_empty() && full.is_empty() && behind.is_empty();
+        let nothing = r.0 == [END]
+            && same_windows
+            && loads.is_empty()
+            && !self.more
+            && confirmed == 0
+            && !reset
+            && lost.is_empty()
+            && gained.is_empty()
+            && full.is_empty()
+            && behind.is_empty();
         if nothing && top == self.cursor && epoch == self.epoch {
             self.send_schema = false;
             self.waiting = waiting;
@@ -539,7 +573,8 @@ impl Device {
             result = self.save_loads(&loads, &waiting, &mut report);
         }
         if result.is_ok() {
-            result = self.q("UPDATE _sync_device SET epoch=?1,cursor=?2,sent=0").and_then(|mut q| Ok(q.execute([epoch, top]).map(|_| ())?));
+            result =
+                self.q("UPDATE _sync_device SET epoch=?1,cursor=?2,sent=0").and_then(|mut q| Ok(q.execute([epoch, top]).map(|_| ())?));
         }
         if result.is_ok() {
             result = self.conn.execute_batch("COMMIT").map_err(Error::from);
@@ -572,7 +607,8 @@ impl Device {
             // One with unsent edits stays until they are sent.
             let old = format!("{}<?1 AND {}", tb.columns[column].name, free_sql(&self.schema, *t));
             for (_, child, column) in self.schema.children(&tb.name) {
-                self.q(&format!("DELETE FROM {0} WHERE {column} IN(SELECT {1} FROM {2} WHERE {old})", child.name, tb.id[0], tb.name))?.execute([since])?;
+                self.q(&format!("DELETE FROM {0} WHERE {column} IN(SELECT {1} FROM {2} WHERE {old})", child.name, tb.id[0], tb.name))?
+                    .execute([since])?;
                 if self.conn.changes() > 0 {
                     report.changed.insert(child.name.clone());
                 }
@@ -594,34 +630,60 @@ impl Device {
         for (t, after, scopes) in loads {
             self.q("INSERT INTO _sync_load(t,after,scopes) VALUES(?1,?2,?3)")?.execute(params![*t as i64, after, scopes])?;
         }
-        let stale: Vec<i64> = self.q("SELECT DISTINCT t FROM _sync_stale")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let stale: Vec<i64> =
+            self.q("SELECT DISTINCT t FROM _sync_stale")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         for i in stale {
             let (t, tb) = (i as usize, &self.schema.tables[i as usize]);
             if waiting.contains_key(&t) || loads.iter().any(|l| l.0 == t && l.2.is_none()) {
                 continue;
             }
-            let gone = format!("EXISTS(SELECT 1 FROM _sync_stale WHERE t={i} AND id={}) AND {}", tb.id_sql(&tb.name), free_sql(&self.schema, t));
+            let gone =
+                format!("EXISTS(SELECT 1 FROM _sync_stale WHERE t={i} AND id={}) AND {}", tb.id_sql(&tb.name), free_sql(&self.schema, t));
             for (_, child, column) in self.schema.children(&tb.name) {
-                self.conn.execute(&format!("DELETE FROM {} WHERE {column} IN(SELECT {} FROM {} WHERE {gone})", child.name, tb.id[0], tb.name), [])?;
+                self.conn.execute(
+                    &format!("DELETE FROM {} WHERE {column} IN(SELECT {} FROM {} WHERE {gone})", child.name, tb.id[0], tb.name),
+                    [],
+                )?;
             }
             // One kept for its children is looked at again. About one with unsent edits of its own, the
             // hub says what to do when they are sent.
             self.conn.execute(&format!("DELETE FROM {} WHERE {gone}", tb.name), [])?;
-            self.conn.execute(&format!("DELETE FROM _sync_stale WHERE t={i} AND id NOT IN(SELECT {} FROM {} WHERE {})", tb.id_sql(&tb.name), tb.name, clean_sql(t)), [])?;
+            self.conn.execute(
+                &format!(
+                    "DELETE FROM _sync_stale WHERE t={i} AND id NOT IN(SELECT {} FROM {} WHERE {})",
+                    tb.id_sql(&tb.name),
+                    tb.name,
+                    clean_sql(t)
+                ),
+                [],
+            )?;
             report.changed.insert(tb.name.clone());
         }
         Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn apply(&self, r: &mut Reader, confirmed: i64, reset: bool, lost: &[&str], gained: &[&str], skipped: &[&str], full: &BTreeSet<usize>, behind: &[usize], report: &mut Report) -> Result<()> {
+    fn apply(
+        &self,
+        r: &mut Reader,
+        confirmed: i64,
+        reset: bool,
+        lost: &[&str],
+        gained: &[&str],
+        skipped: &[&str],
+        full: &BTreeSet<usize>,
+        behind: &[usize],
+        report: &mut Report,
+    ) -> Result<()> {
         if confirmed > 0 {
             // Edits the hub left out go into the next batch.
-            let skipped: Vec<usize> = (0..self.schema.tables.len()).filter(|t| skipped.contains(&self.schema.tables[*t].name.as_str())).collect();
+            let skipped: Vec<usize> =
+                (0..self.schema.tables.len()).filter(|t| skipped.contains(&self.schema.tables[*t].name.as_str())).collect();
             if !skipped.is_empty() {
                 let (tables, next) = (list(skipped.iter()), self.state.batch.load(Relaxed));
                 let amount = "CASE WHEN sending IS NULL THEN amount ELSE coalesce(amount,0)+sending END";
-                self.conn.execute(&format!("UPDATE _sync_out SET batch=?1,amount={amount},sending=NULL WHERE k>>56 IN({tables})"), [next])?;
+                self.conn
+                    .execute(&format!("UPDATE _sync_out SET batch=?1,amount={amount},sending=NULL WHERE k>>56 IN({tables})"), [next])?;
                 self.conn.execute(&format!("UPDATE _sync_deleted SET batch=?1 WHERE t IN({tables})"), [next])?;
             }
             self.q("UPDATE _sync_out SET sending=NULL WHERE sending IS NOT NULL")?.execute([])?;
@@ -639,7 +701,8 @@ impl Device {
         for (i, t) in tables.iter().enumerate().rev() {
             let (kind, filter) = self.schema.scope_filter(t);
             for value in lost.iter().filter_map(|s| s.split_once(':')).filter(|(k, _)| *k == kind).map(|(_, v)| v) {
-                let sql = format!("DELETE FROM {} WHERE {filter}{}", t.name, if busy { format!(" AND {}", clean_sql(i)) } else { String::new() });
+                let sql =
+                    format!("DELETE FROM {} WHERE {filter}{}", t.name, if busy { format!(" AND {}", clean_sql(i)) } else { String::new() });
                 self.q(&sql)?.execute([value])?;
                 report.changed.insert(t.name.clone());
             }
@@ -666,10 +729,17 @@ impl Device {
 
         let mut upserts = vec![];
         for t in tables {
-            let set: Vec<_> = t.columns.iter().enumerate().filter(|(i, _)| !t.is_id(*i)).map(|(_, c)| format!("{0}=excluded.{0}", c.name)).collect();
+            let set: Vec<_> =
+                t.columns.iter().enumerate().filter(|(i, _)| !t.is_id(*i)).map(|(_, c)| format!("{0}=excluded.{0}", c.name)).collect();
             let action = if set.is_empty() { "NOTHING".into() } else { format!("UPDATE SET {}", set.join(",")) };
             let n = t.columns.len();
-            upserts.push(self.q(&format!("INSERT INTO {}({}) VALUES({}) ON CONFLICT({}) DO {action}", t.name, t.names(&t.all()), vec!["?"; n].join(","), t.id.join(",")))?);
+            upserts.push(self.q(&format!(
+                "INSERT INTO {}({}) VALUES({}) ON CONFLICT({}) DO {action}",
+                t.name,
+                t.names(&t.all()),
+                vec!["?"; n].join(","),
+                t.id.join(",")
+            ))?);
         }
         let stale: bool = self.q("SELECT EXISTS(SELECT 1 FROM _sync_stale)")?.query_row([], |r| r.get(0))?;
         let mut touched = vec![false; tables.len()];
@@ -692,7 +762,12 @@ impl Device {
                 ROW => {
                     let v = (0..tb.columns.len()).map(|_| r.value()).collect::<Result<Vec<_>>>()?;
                     if stale {
-                        let id = tb.id.iter().map(|c| v[tb.columns.iter().position(|x| x.name == *c).expect("checked by validate")].text()).collect::<Result<Vec<_>>>()?.join("\x1f");
+                        let id = tb
+                            .id
+                            .iter()
+                            .map(|c| v[tb.columns.iter().position(|x| x.name == *c).expect("checked by validate")].text())
+                            .collect::<Result<Vec<_>>>()?
+                            .join("\x1f");
                         self.q("DELETE FROM _sync_stale WHERE t=?1 AND id=?2")?.execute(params![t as i64, id])?;
                     }
                     self.merge_row(t, &v, &mut upserts[t])?;
@@ -705,7 +780,8 @@ impl Device {
                             if busy {
                                 self.set(t, row, column, v)?;
                             } else {
-                                self.q(&format!("UPDATE {} SET {}=?1 WHERE _id=?2", tb.name, tb.columns[column].name))?.execute(params![v, row])?;
+                                self.q(&format!("UPDATE {} SET {}=?1 WHERE _id=?2", tb.name, tb.columns[column].name))?
+                                    .execute(params![v, row])?;
                             }
                         }
                     }
@@ -713,7 +789,9 @@ impl Device {
                 REMOVE => {
                     if let Some(row) = self.find(t, r.str()?)? {
                         // It was deleted, sent, and added again before the reply came. The hub gets the new one next.
-                        let again: bool = self.q("SELECT EXISTS(SELECT 1 FROM _sync_out WHERE k=?1)")?.query_row([key(t, row, WHOLE_ROW)], |r| r.get(0))?;
+                        let again: bool = self
+                            .q("SELECT EXISTS(SELECT 1 FROM _sync_out WHERE k=?1)")?
+                            .query_row([key(t, row, WHOLE_ROW)], |r| r.get(0))?;
                         if !again {
                             self.drop_row(t, row)?;
                         }
@@ -758,7 +836,9 @@ impl Device {
     fn merge_row(&self, t: usize, v: &[V], upsert: &mut CachedStatement) -> Result<()> {
         let tb = &self.schema.tables[t];
         let value = |name: &str| v[tb.columns.iter().position(|c| c.name == name).expect("checked by validate")].text();
-        let is_deleted = |t: usize, id: &str| -> Result<bool> { Ok(self.q("SELECT EXISTS(SELECT 1 FROM _sync_deleted WHERE t=?1 AND id=?2)")?.query_row(params![t as i64, id], |r| r.get(0))?) };
+        let is_deleted = |t: usize, id: &str| -> Result<bool> {
+            Ok(self.q("SELECT EXISTS(SELECT 1 FROM _sync_deleted WHERE t=?1 AND id=?2)")?.query_row(params![t as i64, id], |r| r.get(0))?)
+        };
         let id = tb.id.iter().map(|c| value(c)).collect::<Result<Vec<_>>>()?.join("\x1f");
         if is_deleted(t, &id)? {
             return Ok(());
@@ -783,7 +863,10 @@ impl Device {
     fn set(&self, t: usize, row: i64, column: usize, v: V) -> Result<()> {
         let tb = &self.schema.tables[t];
         let c = &tb.columns[column];
-        let unsent: Option<i64> = self.q("SELECT coalesce(amount,0) FROM _sync_out WHERE k=?1 OR k=?2 ORDER BY k LIMIT 1")?.query_row([key(t, row, column), key(t, row, WHOLE_ROW)], |r| r.get(0)).optional()?;
+        let unsent: Option<i64> = self
+            .q("SELECT coalesce(amount,0) FROM _sync_out WHERE k=?1 OR k=?2 ORDER BY k LIMIT 1")?
+            .query_row([key(t, row, column), key(t, row, WHOLE_ROW)], |r| r.get(0))
+            .optional()?;
         let v = match (unsent, c.merge) {
             (None, _) => v.owned(),
             (Some(amount), Merge::Sum) => Value::Integer(v.int()?.saturating_add(amount)),
@@ -793,4 +876,3 @@ impl Device {
         Ok(())
     }
 }
-

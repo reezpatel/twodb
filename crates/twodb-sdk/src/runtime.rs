@@ -1,6 +1,7 @@
 //! The connection between plugins and the kernel. Plugins do not use this.
 use crate::{
-    Error, ForeignReply, ForeignSql, MethodInfo, Principal, Scope, SearchInfo, SpaceId, SqlFunction, TableInfo, UploadLink, UserId, WorkspaceId,
+    Error, ForeignReply, ForeignSql, MethodInfo, Principal, Scope, SearchInfo, SpaceId, SqlFunction, TableInfo, UploadLink, UserId,
+    WorkspaceId,
 };
 pub use crate::{db::RawTx, files::RawFiles};
 use futures_util::future::BoxFuture;
@@ -246,6 +247,8 @@ pub struct Offer {
     pub migrations: Vec<&'static str>,
     pub schema: Vec<&'static str>,
     pub retired: Vec<&'static str>,
+    /// Full table name and exact owner-only kind before it became workspace-wide.
+    pub shared: Vec<(&'static str, &'static str)>,
     pub searches: Vec<SearchInfo>,
     pub functions: Vec<SqlFunction>,
     /// With the full name of the table.

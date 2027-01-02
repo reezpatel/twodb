@@ -21,6 +21,8 @@ zip = { version = "4", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+rusqlite.workspace = true
+twodb-workspace.workspace = true
 twodb-kernel.workspace = true
 twodb-sdk-test.workspace = true
 tempfile.workspace = true

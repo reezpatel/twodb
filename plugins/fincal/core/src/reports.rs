@@ -25,8 +25,7 @@ pub fn start(s: &impl Rows, _: Start) -> Result<Overview> {
     let envelopes = list_envelopes(s, ListEnvelopes { archived: false })?;
     let preference = s.get(&crate::preference_id(s.user()?))?;
     let setting = s.get(&crate::setting_id())?;
-    let waiting =
-        s.count(SuggestionRow::query().filter(SuggestionRow::STATE.eq("waiting")))? as u32;
+    let waiting = s.count(SuggestionRow::query().filter(SuggestionRow::STATE.eq("waiting")))? as u32;
     let earliest_day = s
         .all(AccountRow::query())?
         .into_iter()

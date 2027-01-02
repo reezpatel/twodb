@@ -19,21 +19,17 @@ pub(crate) struct Broken {
     pub(crate) tables: BTreeSet<String>,
 }
 
-/// Whether this is db-sync's explicit removal error, not an unrelated I/O or migration failure.
-fn removed(error: &db_sync::Error) -> Option<&str> {
-    match error {
-        db_sync::Error::Schema(why) if why.starts_with("table ") || why.starts_with("column ") => why.ends_with(" is in the database but not in the schema").then_some(why.as_str()),
-        _ => None,
-    }
+/// Only db-sync's explicit stored-table incompatibilities, not unrelated I/O or migration failures.
+fn incompatible(error: &db_sync::Error) -> Option<&str> {
+    let db_sync::Error::Schema(why) = error else { return None };
+    let removed = (why.starts_with("table ") || why.starts_with("column ")) && why.ends_with(" is in the database but not in the schema");
+    let changed = why.starts_with("table ") && why.contains(r#" cannot change from ""#) && why.ends_with(r#""; add a new one instead"#);
+    (removed || changed).then_some(why.as_str())
 }
 
 /// The full table name in either form of db-sync's removal error.
 fn table_name(why: &str) -> Option<&str> {
-    if let Some(name) = why.strip_prefix("column ") {
-        name.split('.').next()
-    } else {
-        why.strip_prefix("table ")?.split(' ').next()
-    }
+    if let Some(name) = why.strip_prefix("column ") { name.split('.').next() } else { why.strip_prefix("table ")?.split(' ').next() }
 }
 
 /// The plugin that owns the table named by db-sync's removal error. A completely removed table
@@ -48,21 +44,23 @@ fn owner(tables: &Tables, name: &str) -> Option<String> {
 }
 
 impl Tables {
-    /// A schema without the synced tables and retired declarations of quarantined plugins.
+    /// A schema without the synced tables and historical declarations of quarantined plugins.
     pub(crate) fn schema_without(&self, broken: &[Broken]) -> Schema {
         let mut kept = self.clone();
         kept.tables.retain(|t| !t.sync || !broken.iter().any(|b| b.plugin == t.plugin));
-        kept.retired.retain(|name| {
+        let excluded = |name: &str| {
             let plugin = name.split("__").next().unwrap_or_default().replace('_', "-");
-            !broken.iter().any(|b| b.plugin == plugin)
-        });
+            broken.iter().any(|b| b.plugin == plugin)
+        };
+        kept.retired.retain(|name| !excluded(name));
+        kept.shared.retain(|(name, _)| !excluded(name));
         kept.schema()
     }
 
     /// Identify one explicit stored-table incompatibility and collect all of that plugin's stored
     /// tables in one pass. Discovering tables one at a time would make retries depend on table order.
     pub(crate) fn broken_from(&self, conn: &Connection, error: &db_sync::Error) -> Result<Option<Broken>, Error> {
-        let Some(why) = removed(error) else { return Ok(None) };
+        let Some(why) = incompatible(error) else { return Ok(None) };
         let Some(name) = table_name(why) else { return Ok(None) };
         let Some(plugin) = owner(self, name) else { return Ok(None) };
         let prefix = format!("{}__", plugin.replace('-', "_"));
@@ -91,14 +89,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_an_explicit_removed_column_is_quarantined() {
+    fn only_explicit_stored_table_incompatibilities_are_quarantined() {
         let tables = Tables { tables: vec![test_table()], ..Default::default() };
         let db = Connection::open_in_memory().unwrap();
-        db.execute_batch("CREATE TABLE _sync_schema(t INTEGER, c INTEGER, name TEXT); INSERT INTO _sync_schema VALUES(0, 0, 'example__item')").unwrap();
+        db.execute_batch(
+            "CREATE TABLE _sync_schema(t INTEGER, c INTEGER, name TEXT); INSERT INTO _sync_schema VALUES(0, 0, 'example__item')",
+        )
+        .unwrap();
         let old = db_sync::Error::Schema("column example__item.retired is in the database but not in the schema".into());
         let broken = tables.broken_from(&db, &old).unwrap().unwrap();
         assert_eq!(broken.plugin, "example");
         assert_eq!(broken.tables, BTreeSet::from(["example__item".into()]));
+        let changed =
+            db_sync::Error::Schema("table example__item cannot change from \"id user:owner\" to \"id all\"; add a new one instead".into());
+        assert_eq!(tables.broken_from(&db, &changed).unwrap().unwrap().plugin, "example");
+        let unexpected = db_sync::Error::Schema("migration of example: failed".into());
+        assert!(tables.broken_from(&db, &unexpected).unwrap().is_none());
         let other = db_sync::Error::Sqlite(rusqlite::Error::InvalidQuery);
         assert!(tables.broken_from(&db, &other).unwrap().is_none());
     }

@@ -52,6 +52,7 @@ pub struct Settings {
     searches: Vec<SearchInfo>,
     migrations: Vec<(&'static str, Vec<&'static str>)>,
     retired: Vec<&'static str>,
+    shared: Vec<(&'static str, &'static str)>,
     for_admins: HashSet<&'static str>,
 }
 /// Others only for tests.
@@ -73,6 +74,7 @@ impl Settings {
             searches: vec![],
             migrations: vec![],
             retired: vec![],
+            shared: vec![],
             for_admins: HashSet::new(),
         }
     }
@@ -85,6 +87,12 @@ impl Settings {
     /// Declares a stored sync table deliberately removed by this plugin's migration.
     pub fn retired_table(mut self, name: &'static str) -> Settings {
         self.retired.push(name);
+        self
+    }
+    /// Deliberately widens a synced table from its exact owner-only kind to the whole workspace.
+    /// Existing rows stay, pending edits are kept, and the next sync downloads every visible row.
+    pub fn share_table(mut self, name: &'static str, old: &'static str) -> Settings {
+        self.shared.push((name, old));
         self
     }
     /// Once-only SQL for a plugin's existing encrypted database, in the same order as on the server.
@@ -208,7 +216,7 @@ impl Client {
                 homes: Mutex::new(Homes::open(s.folder.join("homes.json"))?),
                 folder: s.folder,
                 secrets: s.secrets,
-                tables: Tables::new(s.contracts, s.searches, s.retired)?,
+                tables: Tables::new(s.contracts, s.searches, s.retired, s.shared)?,
                 migrations: s.migrations,
                 http,
                 timing: s.timing,

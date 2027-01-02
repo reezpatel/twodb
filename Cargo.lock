@@ -2100,6 +2100,7 @@ dependencies = [
  "csv",
  "fincal-api",
  "fincal-core",
+ "rusqlite",
  "rust_xlsxwriter",
  "serde",
  "serde_json",
@@ -2109,6 +2110,7 @@ dependencies = [
  "twodb-kernel",
  "twodb-sdk",
  "twodb-sdk-test",
+ "twodb-workspace",
  "zip 4.6.1",
 ]
 
@@ -2123,6 +2125,7 @@ dependencies = [
 name = "fincal-client"
 version = "0.1.0"
 dependencies = [
+ "db-sync",
  "fincal",
  "fincal-api",
  "fincal-core",
@@ -2139,6 +2142,7 @@ dependencies = [
  "twodb-identity",
  "twodb-kernel",
  "twodb-server",
+ "twodb-workspace",
 ]
 
 [[package]]

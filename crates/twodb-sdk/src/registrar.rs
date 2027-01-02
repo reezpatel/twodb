@@ -146,6 +146,13 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
         self.offer.retired.push(name);
     }
 
+    /// Deliberately widens one synced table from its exact old owner-only kind to the workspace.
+    /// The contract must retain the same id columns and now use `visible = "workspace"`. Existing
+    /// rows are replayed and current devices reload the table without losing their unsent edits.
+    pub fn share_table(&mut self, name: &'static str, old: &'static str) {
+        self.offer.shared.push((name, old));
+    }
+
     /// Schema invariants for server-only tables, run on both fresh and existing workspaces.
     /// Keep this idempotent (`CREATE UNIQUE INDEX IF NOT EXISTS`, triggers, etc.). A migration
     /// must make existing data valid before a later schema version adds the invariant.

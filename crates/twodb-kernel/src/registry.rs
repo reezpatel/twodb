@@ -279,11 +279,15 @@ impl<H> Builder<H> {
             if let Some(minimum) = p.offer.minimum_app {
                 match (Version::parse(minimum), Version::parse(p.contract_version)) {
                     (Ok(m), Ok(own)) if m <= own => {}
-                    (Ok(_), _) => problems.push(format!("{} wants apps with {minimum}, but its contract is {}", p.manifest.id, p.contract_version)),
+                    (Ok(_), _) => {
+                        problems.push(format!("{} wants apps with {minimum}, but its contract is {}", p.manifest.id, p.contract_version))
+                    }
                     (Err(e), _) => problems.push(format!("minimum_app of {}: {e}", p.manifest.id)),
                 }
             }
-            tables.versions.insert(p.manifest.id, (version_number(p.contract_version), version_number(p.offer.minimum_app.unwrap_or_default())));
+            tables
+                .versions
+                .insert(p.manifest.id, (version_number(p.contract_version), version_number(p.offer.minimum_app.unwrap_or_default())));
             for s in &p.offer.searches {
                 if let Some(t) = std::iter::once(s.table).chain(s.others()).find(|t| !own.iter().any(|o| o.full_name() == t.full_name())) {
                     problems.push(format!("the search of {} uses {}, which is not registered", s.table.full_name(), t.full_name()));
@@ -292,7 +296,8 @@ impl<H> Builder<H> {
             tables.searches.extend(p.offer.searches);
             for f in p.offer.functions {
                 let start = p.manifest.id.replace('-', "_") + "_";
-                let good = f.name.strip_prefix(&start).is_some_and(|n| !n.is_empty() && !n.starts_with('_')) && f.name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+                let good = f.name.strip_prefix(&start).is_some_and(|n| !n.is_empty() && !n.starts_with('_'))
+                    && f.name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
                 if !good {
                     problems.push(format!("the SQL function {:?} must have a name like {start}key", f.name));
                 }
@@ -307,6 +312,7 @@ impl<H> Builder<H> {
             tables.tables.extend(own);
             tables.migrations.push((p.manifest.id, p.offer.migrations));
             tables.retired.extend(p.offer.retired);
+            tables.shared.extend(p.offer.shared);
             tables.schema.extend(p.offer.schema.into_iter().map(|sql| (p.manifest.id, sql)));
             let (plugin, ignore_spaces) = (p.manifest.id, p.manifest.spaces == Spaces::None);
             for (name, when) in p.offer.schedules {

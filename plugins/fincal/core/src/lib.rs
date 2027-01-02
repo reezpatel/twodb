@@ -6,6 +6,7 @@ pub mod calculators;
 pub mod checks;
 pub mod dates;
 pub mod holdings;
+pub mod migration;
 pub mod mutations;
 pub mod plans;
 pub mod repeats;

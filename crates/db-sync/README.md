@@ -191,7 +191,7 @@ Hub and apps each open their database with the schema of their own version. Tabl
 - a child table waits with its parent;
 - if a table read by a grant waits, so do all tables whose rows need a grant. Otherwise the hub would refuse the first message of a new chat.
 
-**Changing the schema:** add tables and columns wherever you like. Never remove or rename them while apps still use them (see `minimum`), and never change a type, merge setting, id or scope; add a new column or table instead. `open` returns `Error::Schema` if a database does not fit.
+**Changing the schema:** add tables and columns wherever you like. Never remove or rename them while apps still use them (see `minimum`), and never change a type, merge setting or id; add a new column instead. `open` returns `Error::Schema` if a database does not fit. An intentional owner-to-workspace scope upgrade is the one exception: declare the exact old kind with `Schema::share`. The hub replays existing rows and devices reload the table without losing unsent edits; older apps keep their data and wait until updated.
 
 The device describes its tables once. After that it sends only a hash, and the hub asks again after a restart.
 

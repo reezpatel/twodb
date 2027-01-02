@@ -1,8 +1,8 @@
 //! The hub. `_sync_log` has one small entry per change; its key is the order of all changes.
 //! `_sync_clock` has the time of the last edit per column, only for columns edited after creation.
 use crate::{
-    app::App,
     Error, Hook, Merge, Refused, Result, Schema, Scope, Stop, Table, Values,
+    app::App,
     hook::{self, NoHook},
     state::{Clock, State, WHOLE_ROW, cached, id_parts, key, key_sql, scope_hash, system_clock, text},
     wire::*,
@@ -127,9 +127,14 @@ fn triggers(s: &Schema, i: usize) -> String {
     let n = &t.name;
     let mut q = t.guard_sql();
     for (_, child, column) in s.children(n) {
-        q += &format!("CREATE TRIGGER _sync_{n}_cascade_{0} BEFORE DELETE ON {n} WHEN _sync_on() BEGIN DELETE FROM {0} WHERE {column}=OLD.{1}; END;", child.name, t.id[0]);
+        q += &format!(
+            "CREATE TRIGGER _sync_{n}_cascade_{0} BEFORE DELETE ON {n} WHEN _sync_on() BEGIN DELETE FROM {0} WHERE {column}=OLD.{1}; END;",
+            child.name, t.id[0]
+        );
     }
-    q += &format!("CREATE TRIGGER _sync_{n}_i AFTER INSERT ON {n} WHEN _sync_on() BEGIN INSERT INTO _sync_log(t,row,op,sender) VALUES({i},NEW._id,{CREATED},_sync_sender()); END;");
+    q += &format!(
+        "CREATE TRIGGER _sync_{n}_i AFTER INSERT ON {n} WHEN _sync_on() BEGIN INSERT INTO _sync_log(t,row,op,sender) VALUES({i},NEW._id,{CREATED},_sync_sender()); END;"
+    );
     q += &format!(
         "CREATE TRIGGER _sync_{n}_d AFTER DELETE ON {n} WHEN _sync_on() BEGIN
            INSERT INTO _sync_log(t,row,op,sender,id,scope) VALUES({i},OLD._id,{DELETED},_sync_sender(),{},{});
@@ -165,7 +170,10 @@ fn triggers(s: &Schema, i: usize) -> String {
             let was_old = format!("OLD.{c}<_sync_since({ms}) AND NEW.{c}>OLD.{c}");
             moved += &format!("INSERT INTO _sync_log(t,row,op,sender) SELECT {i},NEW._id,{CREATED},_sync_sender() WHERE {was_old};");
             for (ci, child, column) in s.children(n) {
-                moved += &format!("INSERT INTO _sync_log(t,row,op,sender) SELECT {ci},x._id,{CREATED},_sync_sender() FROM {} x WHERE x.{column}=NEW.{} AND {was_old};", child.name, t.id[0]);
+                moved += &format!(
+                    "INSERT INTO _sync_log(t,row,op,sender) SELECT {ci},x._id,{CREATED},_sync_sender() FROM {} x WHERE x.{column}=NEW.{} AND {was_old};",
+                    child.name, t.id[0]
+                );
             }
         }
         q += &format!(
@@ -209,7 +217,13 @@ impl Hub {
              CREATE TABLE IF NOT EXISTS _sync_hub(epoch INTEGER, trimmed INTEGER);
              INSERT INTO _sync_hub SELECT abs(random()>>1)+1, 0 WHERE NOT EXISTS(SELECT 1 FROM _sync_hub);",
         )?;
-        schema.install_except(&tx, triggers, retired)?;
+        let installed = schema.install_except(&tx, triggers, retired)?;
+        for i in installed.shared {
+            // Rows which used to belong to one user now belong to everyone. Replay them as creations
+            // so current apps receive them even when their cursor was already at the newest change.
+            let table = &schema.tables[i];
+            tx.execute(&format!("INSERT INTO _sync_log(t,row,op,sender) SELECT {i},_id,{CREATED},_sync_sender() FROM {}", table.name), [])?;
+        }
         tx.commit()?;
         let mut paused = retired.clone();
         paused.extend(schema.retired.iter().cloned());
@@ -259,7 +273,8 @@ impl Hub {
             self.conn.execute("DELETE FROM _sync_mark WHERE time<=?1", [limit])?;
         }
         let v = self.version()?;
-        let news: bool = self.conn.query_row("SELECT coalesce((SELECT v FROM _sync_mark ORDER BY time DESC LIMIT 1),0)<>?1", [v], |r| r.get(0))?;
+        let news: bool =
+            self.conn.query_row("SELECT coalesce((SELECT v FROM _sync_mark ORDER BY time DESC LIMIT 1),0)<>?1", [v], |r| r.get(0))?;
         if news {
             self.conn.execute("INSERT OR REPLACE INTO _sync_mark VALUES(?1,?2)", [now, v])?;
         }
@@ -363,7 +378,10 @@ impl Hub {
             }
         }
         let scopes = if has & HAS_SCOPES != 0 { Some(r.strs()?.into_iter().map(String::from).collect()) } else { None };
-        Ok(Some((Request { device, epoch, cursor, scope_hash, batch, confirmed, now, labels, scopes, missing, windows, loads, body: r }, app)))
+        Ok(Some((
+            Request { device, epoch, cursor, scope_hash, batch, confirmed, now, labels, scopes, missing, windows, loads, body: r },
+            app,
+        )))
     }
 
     fn answer(&mut self, user: &str, raw: &[u8], hook: &mut dyn Hook) -> Result<Answer> {
@@ -376,9 +394,14 @@ impl Hub {
         if req.batch > 0 {
             if req.batch > done {
                 self.apply_batch(user, sender, &mut req, &app, hook, &mut follow)?;
-                self.q("UPDATE _sync_device SET batch=?1,skipped=?2 WHERE sender=?3")?.execute(params![req.batch, follow.skipped.join(","), sender])?;
+                self.q("UPDATE _sync_device SET batch=?1,skipped=?2 WHERE sender=?3")?.execute(params![
+                    req.batch,
+                    follow.skipped.join(","),
+                    sender
+                ])?;
                 for (n, ((t, id), code, message)) in follow.refused.iter().enumerate() {
-                    self.q("INSERT INTO _sync_refused VALUES(?1,?2,?3,?4,?5,?6,?7)")?.execute(params![sender, req.batch, n as i64, *t as i64, id, code, message])?;
+                    self.q("INSERT INTO _sync_refused VALUES(?1,?2,?3,?4,?5,?6,?7)")?
+                        .execute(params![sender, req.batch, n as i64, *t as i64, id, code, message])?;
                 }
             } else {
                 // What counts is what was left out when the batch was applied, not what fits now.
@@ -409,7 +432,8 @@ impl Hub {
             windows.push((i, c, self.state.since(*ms)));
         }
         // The window became longer: older rows have to be sent.
-        let longer = |i: usize| req.windows.iter().any(|(w, since)| *w == i && windows.iter().find(|x| x.0 == i).is_none_or(|x| x.2 < *since));
+        let longer =
+            |i: usize| req.windows.iter().any(|(w, since)| *w == i && windows.iter().find(|x| x.0 == i).is_none_or(|x| x.2 < *since));
         // Tables that are sent completely. Children always come with their parent.
         let is_longer: HashSet<usize> = windows.iter().map(|w| w.0).filter(|i| longer(*i)).collect();
         let mut full = BTreeSet::new();
@@ -424,7 +448,8 @@ impl Hub {
         let refused = std::mem::take(&mut follow.refused);
         let skipped = std::mem::take(&mut follow.skipped);
         let mut body = Writer::default();
-        let (reached, loads) = self.write_changes(&mut body, &req, &app, sender, start, if reset { None } else { Some(top) }, visible, &lost, loads, follow)?;
+        let (reached, loads) =
+            self.write_changes(&mut body, &req, &app, sender, start, if reset { None } else { Some(top) }, visible, &lost, loads, follow)?;
         let top = reached.unwrap_or(top);
         if reached.is_some() {
             // The next page may say that a row, which looks too old now, is not.
@@ -507,7 +532,8 @@ impl Hub {
         }
         for t in (0..self.schema.tables.len()).filter(|t| app.by_hub[*t].is_some() && !full.contains(t)) {
             let kind = self.schema.scope_filter(&self.schema.tables[t]).0;
-            let mut scopes: Vec<String> = gained.iter().filter(|s| s.split_once(':').map_or(s.as_str(), |x| x.0) == kind).cloned().collect();
+            let mut scopes: Vec<String> =
+                gained.iter().filter(|s| s.split_once(':').map_or(s.as_str(), |x| x.0) == kind).cloned().collect();
             scopes.sort();
             match scopes.len() {
                 0 => {}
@@ -521,7 +547,10 @@ impl Hub {
     }
 
     fn device(&self, user: &str, device: &[u8]) -> Result<(i64, i64, String)> {
-        let found = self.q("SELECT sender,batch,skipped FROM _sync_device WHERE user=?1 AND device=?2")?.query_row(params![user, device], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+        let found = self
+            .q("SELECT sender,batch,skipped FROM _sync_device WHERE user=?1 AND device=?2")?
+            .query_row(params![user, device], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
         if let Some(x) = found {
             return Ok(x);
         }
@@ -550,7 +579,9 @@ impl Hub {
                 let mut fresh = c.version == top || c.version >= trimmed;
                 if fresh && c.version != top {
                     for t in self.schema.grants.iter().flat_map(|g| &g.tables) {
-                        let changed: bool = self.q("SELECT EXISTS(SELECT 1 FROM _sync_log WHERE v>?1 AND t=?2)")?.query_row(params![c.version, self.schema.index(t) as i64], |r| r.get(0))?;
+                        let changed: bool = self
+                            .q("SELECT EXISTS(SELECT 1 FROM _sync_log WHERE v>?1 AND t=?2)")?
+                            .query_row(params![c.version, self.schema.index(t) as i64], |r| r.get(0))?;
                         fresh &= !changed;
                     }
                 }
@@ -582,7 +613,9 @@ impl Hub {
     fn values(&self, t: usize, row: i64) -> Result<Option<Values>> {
         let t = &self.schema.tables[t];
         let mut q = self.q(&format!("SELECT {} FROM {} WHERE _id=?1", t.names(&t.all()), t.name))?;
-        let read = |r: &rusqlite::Row| t.columns.iter().enumerate().map(|(i, c)| Ok((c.name.clone(), r.get(i)?))).collect::<rusqlite::Result<Vec<_>>>();
+        let read = |r: &rusqlite::Row| {
+            t.columns.iter().enumerate().map(|(i, c)| Ok((c.name.clone(), r.get(i)?))).collect::<rusqlite::Result<Vec<_>>>()
+        };
         Ok(q.query_row([row], read).optional()?.map(Values))
     }
 
@@ -718,7 +751,8 @@ impl Hub {
         }
         let ended = self.as_hub(sender, || hook.end(&self.conn))?;
         for Refused { table, id, code, message } in ended.map_err(stop_all)? {
-            let t = self.schema.tables.iter().position(|t| t.name == table).ok_or_else(|| Error::Hook(format!("there is no table {table}")))?;
+            let t =
+                self.schema.tables.iter().position(|t| t.name == table).ok_or_else(|| Error::Hook(format!("there is no table {table}")))?;
             let id = id.join("\x1f");
             f.refused.push(((t, id.clone()), code, message));
             if app.by_hub[t].is_some() {
@@ -741,7 +775,16 @@ impl Hub {
 
     /// Why it was refused, if it was.
     #[allow(clippy::too_many_arguments)]
-    fn delete(&self, t: usize, row: i64, id: &str, user: &str, sender: i64, granted: &mut Scopes, hook: &mut dyn Hook) -> Result<Option<(String, String)>> {
+    fn delete(
+        &self,
+        t: usize,
+        row: i64,
+        id: &str,
+        user: &str,
+        sender: i64,
+        granted: &mut Scopes,
+        hook: &mut dyn Hook,
+    ) -> Result<Option<(String, String)>> {
         if !self.may_change(t, row, user, granted, false)? {
             return Ok(Some(Default::default()));
         }
@@ -778,7 +821,16 @@ impl Hub {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn apply(&self, t: usize, id: &str, change: &Change, user: &str, sender: i64, granted: &mut Scopes, hook: &mut dyn Hook) -> Result<Applied> {
+    fn apply(
+        &self,
+        t: usize,
+        id: &str,
+        change: &Change,
+        user: &str,
+        sender: i64,
+        granted: &mut Scopes,
+        hook: &mut dyn Hook,
+    ) -> Result<Applied> {
         let old = self.find(t, id)?;
         let refused = || Applied::Refused(String::new(), String::new());
         match old {
@@ -818,7 +870,8 @@ impl Hub {
                 }
             }
             // The data itself is wrong. Anything else (disk full, ...) stops the whole request.
-            Err(Error::Sqlite(rusqlite::Error::SqliteFailure(e, _))) if matches!(e.code, ErrorCode::ConstraintViolation | ErrorCode::TypeMismatch) => {}
+            Err(Error::Sqlite(rusqlite::Error::SqliteFailure(e, _)))
+                if matches!(e.code, ErrorCode::ConstraintViolation | ErrorCode::TypeMismatch) => {}
             Err(e) => return Err(e),
         }
         self.conn.execute_batch("ROLLBACK TO edit; RELEASE edit")?;
@@ -849,7 +902,8 @@ impl Hub {
             (Change::New { time, columns, values }, None) => {
                 self.state.edit_time.store(*time, Relaxed);
                 let marks = vec!["?"; values.len()].join(",");
-                self.q(&format!("INSERT INTO {}({}) VALUES({marks})", tb.name, tb.names(columns)))?.execute(params_from_iter(values.iter()))?;
+                self.q(&format!("INSERT INTO {}({}) VALUES({marks})", tb.name, tb.names(columns)))?
+                    .execute(params_from_iter(values.iter()))?;
                 Ok((self.conn.last_insert_rowid(), true))
             }
             (Change::Edits(edits), Some(row)) => {
@@ -881,8 +935,12 @@ impl Hub {
     /// An edit wins if the device had seen the current value, or edited later, or wrote both. The same if the current value is
     /// what the hook made of an earlier batch of this device: that belongs to the time of that batch, and this edit came after it.
     fn wins(&self, k: i64, e: &ColumnEdit, sender: i64) -> Result<bool> {
-        let current: Option<(i64, i64, i64)> = self.q("SELECT time,v,sender FROM _sync_clock WHERE k=?1")?.query_row([k], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
-        Ok(current.is_none_or(|(time, v, author)| v <= e.base || e.time > time || author == sender || (author == -sender && v <= self.began)))
+        let current: Option<(i64, i64, i64)> = self
+            .q("SELECT time,v,sender FROM _sync_clock WHERE k=?1")?
+            .query_row([k], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        Ok(current
+            .is_none_or(|(time, v, author)| v <= e.base || e.time > time || author == sender || (author == -sender && v <= self.began)))
     }
 
     // ---- changes for the device ----
@@ -890,11 +948,33 @@ impl Hub {
     /// Returns how far it got in the log if the page is full, and what is still to be loaded. `top` is
     /// None if the log does not matter.
     #[allow(clippy::too_many_arguments)]
-    fn write_changes(&self, w: &mut Writer, req: &Request, app: &App, sender: i64, start: i64, top: Option<i64>, visible: &Scopes, lost: &Scopes, loads: Vec<Load>, f: Followup) -> Result<(Option<i64>, Vec<Load>)> {
+    fn write_changes(
+        &self,
+        w: &mut Writer,
+        req: &Request,
+        app: &App,
+        sender: i64,
+        start: i64,
+        top: Option<i64>,
+        visible: &Scopes,
+        lost: &Scopes,
+        loads: Vec<Load>,
+        f: Followup,
+    ) -> Result<(Option<i64>, Vec<Load>)> {
         let tables = &self.schema.tables;
         // Losing a scope may have removed the device's own new rows too, so send those again.
         let own: HashSet<RowRef> = if lost.is_empty() { f.accepted.iter().copied().collect() } else { HashSet::new() };
-        let mut out = Out { hub: self, w, app, visible, cursor: req.cursor, statements: (0..tables.len()).map(|_| None).collect(), whole: HashSet::new(), partial: HashSet::new(), removed: HashSet::new() };
+        let mut out = Out {
+            hub: self,
+            w,
+            app,
+            visible,
+            cursor: req.cursor,
+            statements: (0..tables.len()).map(|_| None).collect(),
+            whole: HashSet::new(),
+            partial: HashSet::new(),
+            removed: HashSet::new(),
+        };
 
         // First what this device has just sent.
         let mut resend = f.resend;
@@ -930,7 +1010,10 @@ impl Hub {
         for (t, row) in f.accepted.iter().copied() {
             if !self.is_shown(t, row, visible)? {
                 let tb = &tables[t];
-                let id: Option<String> = self.q(&format!("SELECT {} FROM {} r WHERE _id=?1", tb.id_sql("r"), tb.name))?.query_row([row], |r| r.get(0)).optional()?;
+                let id: Option<String> = self
+                    .q(&format!("SELECT {} FROM {} r WHERE _id=?1", tb.id_sql("r"), tb.name))?
+                    .query_row([row], |r| r.get(0))
+                    .optional()?;
                 if let Some(id) = id {
                     out.remove(t, &id)?;
                 }
@@ -1001,7 +1084,11 @@ impl Hub {
         // Many scopes: one pass over the table is faster than one search for each.
         let mut q = match one {
             Some(_) => self.q(&format!("SELECT _id,{columns} FROM {} WHERE {filter} AND _id>?2{window} ORDER BY _id", tb.name))?,
-            None => self.q(&format!("SELECT _id,{columns},{} FROM {} WHERE _id>?2 AND ?1=?1{window} ORDER BY _id", self.schema.scope_sql(tb, &tb.name), tb.name))?,
+            None => self.q(&format!(
+                "SELECT _id,{columns},{} FROM {} WHERE _id>?2 AND ?1=?1{window} ORDER BY _id",
+                self.schema.scope_sql(tb, &tb.name),
+                tb.name
+            ))?,
         };
         let key = one.map_or("", |s| s.split_once(':').map_or("", |x| x.1));
         let wanted: HashSet<&str> = keys.into_iter().collect();
@@ -1136,7 +1223,13 @@ impl Out<'_, '_> {
             Some(q) => q,
             none => {
                 let window = hub.schema.window_sql(tb, &tb.name).unwrap_or("1".into());
-                none.insert(hub.q(&format!("SELECT {},{},{},{window} FROM {} WHERE _id=?1", tb.names(known), hub.schema.scope_sql(tb, &tb.name), tb.id_sql(&tb.name), tb.name))?)
+                none.insert(hub.q(&format!(
+                    "SELECT {},{},{},{window} FROM {} WHERE _id=?1",
+                    tb.names(known),
+                    hub.schema.scope_sql(tb, &tb.name),
+                    tb.id_sql(&tb.name),
+                    tb.name
+                ))?)
             }
         };
         let n = known.len();
