@@ -7,7 +7,7 @@ import { IMPORT_BYTES, formatBytes } from "../domain.ts";
 import { useLibrary, useRefresh } from "../hooks.ts";
 import type { FolderId, ImportStatus } from "../types.ts";
 
-export function ImportPage() {
+export function ImportPage({ embedded = false }: { embedded?: boolean }) {
   const { data, demo } = useKeeper();
   const library = useLibrary();
   const refresh = useRefresh();
@@ -53,8 +53,8 @@ export function ImportPage() {
   const complete = status && ["complete", "failed", "cancelled"].includes(status.state);
   useEffect(() => { if (complete) void refresh(); }, [complete, status?.id]);
   return (
-    <Page width="narrow" padding="lg" className="mx-auto">
-      <PageHeader title="Import bookmarks" description="Bring in Netscape bookmark HTML or Keeper JSON v1. Imported HTML and remote markup are always treated as text." />
+    <Page as={embedded ? "div" : "main"} width="narrow" padding={embedded ? "md" : "lg"} className="mx-auto">
+      {embedded ? null : <PageHeader title="Import bookmarks" description="Bring in Netscape bookmark HTML or Keeper JSON v1. Imported HTML and remote markup are always treated as text." />}
       <Stack gap="md">
         {demo ? <Alert tone="info" title="Labelled demo import">The demo validates and returns an in-memory result. It does not parse your file or send it anywhere.</Alert> : null}
         <Alert tone="info" icon title="Duplicate rows are preserved by default">Skip exact duplicates only if you explicitly choose it. Keeper never merges bookmark identities by normalized URL.</Alert>

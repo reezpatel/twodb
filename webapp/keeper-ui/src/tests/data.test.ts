@@ -102,18 +102,19 @@ test("refresh response is a queued snapshot, not completed metadata", async () =
   assert.equal(result.fetched_at, null);
 });
 
-test("board create sends its description and board saves retain the current description", async () => {
+test("board create sends its description and emoji, and board saves retain both", async () => {
   const { host, calls } = recordingHost();
   const data = keeperData(host);
-  await data.createBoard("board-new" as never, "New research", [], "  Why this board exists  ");
+  await data.createBoard("board-new" as never, "New research", [], "  Why this board exists  ", "🧭");
   assert.deepEqual(calls.at(-1), {
     method: "keeper.board.create",
-    params: { id: "board-new", name: "New research", description: "  Why this board exists  ", kind: "private", members: [] },
+    params: { id: "board-new", name: "New research", description: "  Why this board exists  ", icon: "🧭", kind: "private", members: [] },
   });
   await data.saveBoard("board-product" as never, { name: "Product research" });
-  const saved = (calls.at(-1)!.params as { values: { name: string; description: string } }).values;
+  const saved = (calls.at(-1)!.params as { values: { name: string; description: string; icon: string } }).values;
   assert.equal(saved.name, "Product research");
   assert.equal(saved.description, "A shared reading list for our next product cycle.");
+  assert.equal(saved.icon, "🧭");
 });
 
 test("adapter type keeps generated shared kernel methods available", () => {

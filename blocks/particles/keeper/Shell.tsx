@@ -34,6 +34,16 @@ export function Shell({ page, fixture, children }: { page: string; fixture: Fixt
   const active = boardPath ? `/keeper/boards/${boardPath}` : below.find((item) => page.startsWith(item.id))?.id ?? "/keeper/bookmarks";
   const title = page === "/keeper" || page === "/keeper/boards" ? "Boards" : page.split("/")[2]?.replace(/(^|[-_])\w/g, (s) => s.toUpperCase()).replaceAll("-", " ") ?? "Keeper";
   const way = bookmark ? [{ label: "Keeper", href: "#/keeper" }, { label: "Bookmarks", href: "#/keeper/bookmarks" }, ...bookmarkFolders(fixture, bookmark.folder).map((folder) => ({ label: folder.name, href: `#/keeper/bookmarks?folder=${folder.id}` })), { label: bookmark.title }] : [{ label: "Keeper", href: "#/keeper" }, { label: title }];
+  const basePage = page.split("?")[0] ?? page;
+  const isBoardsRoot = basePage === "/keeper" || basePage === "/keeper/boards";
+  const isBookmarksArea = basePage === "/keeper/bookmarks" || basePage.startsWith("/keeper/bookmarks/");
+  const fab = isBoardsRoot
+    ? { label: "New board", dialog: "board" }
+    : boardPath
+      ? { label: "Add pin", dialog: "quick-add" }
+      : isBookmarksArea
+        ? { label: "Add bookmark", dialog: "quick-add" }
+        : { label: "Add to Keeper", dialog: "quick-add" };
   return <Toasts><SidebarShell
     sidebar={{
       title: "Keeper", defaultWidth: 224,
@@ -45,6 +55,6 @@ export function Shell({ page, fixture, children }: { page: string; fixture: Fixt
     }}
     way={way}
     actions={<><KeeperSearch fixture={fixture} /><Chip readOnly dot size="sm" tone="success">Online</Chip></>}
-  ><Page as="div" width="wide" className="pt-4">{children}</Page><Fab label="Add to Keeper" icon={<Plus />} onClick={() => open(`${page}${page.includes("?") ? "&" : "?"}dialog=quick-add`)} /></SidebarShell></Toasts>;
+  ><Page as="div" width="wide" className="pt-4">{children}</Page><Fab label={fab.label} icon={<Plus />} onClick={() => open(`${page}${page.includes("?") ? "&" : "?"}dialog=${fab.dialog}`)}>{fab.label}</Fab></SidebarShell></Toasts>;
 }
 

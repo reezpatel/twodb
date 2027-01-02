@@ -14,6 +14,7 @@ async fn native_local_writes_search_and_real_sync() {
         .create_board(CreateBoard {
             id: board_id,
             description: String::new(),
+            icon: String::new(),
             name: "Offline board".into(),
             kind: "private".into(),
             members: vec![],
@@ -86,6 +87,7 @@ async fn multiple_pin_attachments_survive_restart_and_sync_to_a_board_member() {
             id: Id::new(),
             name: "Files".into(),
             description: String::new(),
+            icon: String::new(),
             kind: "shared".into(),
             members: vec![bob.id],
         })
@@ -171,6 +173,7 @@ async fn pin_attachments_move_with_the_pin_and_copy_independently() {
             id: Id::new(),
             name: "Source".into(),
             description: String::new(),
+            icon: String::new(),
             kind: "shared".into(),
             members: vec![bob.id],
         })
@@ -181,6 +184,7 @@ async fn pin_attachments_move_with_the_pin_and_copy_independently() {
             id: Id::new(),
             name: "Destination".into(),
             description: String::new(),
+            icon: String::new(),
             kind: "shared".into(),
             members: vec![bob.id],
         })
@@ -446,7 +450,7 @@ async fn old_pin_place_syncs_without_becoming_public_or_controlling_order() {
     let caller = t.as_user("asha");
     let board = Id::new();
     caller
-        .call(CreateBoard { id: board, description: String::new(), name: "Chronological".into(), kind: "private".into(), members: vec![] })
+        .call(CreateBoard { id: board, description: String::new(), icon: String::new(), name: "Chronological".into(), kind: "private".into(), members: vec![] })
         .await
         .unwrap();
     let mut tables = Contract::TABLES.to_vec();
@@ -513,7 +517,7 @@ async fn encrypted_pin_database_reopens_with_its_retired_place_column() {
     let device = Device::on(&phone, &running, &running.asha).await;
     let board = Id::new();
     device
-        .create_board(CreateBoard { id: board, description: String::new(), name: "Reopen".into(), kind: "private".into(), members: vec![] })
+        .create_board(CreateBoard { id: board, description: String::new(), icon: String::new(), name: "Reopen".into(), kind: "private".into(), members: vec![] })
         .await
         .unwrap();
     let pin = device

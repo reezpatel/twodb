@@ -3,7 +3,8 @@ name: Release
 # A push to main tests what it affects. A tag vX.Y.Z tests and builds what has changed since the last release, and publishes
 # - ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z, always. If nothing of it has changed, it is the image of that release.
 # - only if they have changed, beside the release: decode-X.Y.Z.apk, engage-X.Y.Z.apk, cord-X.Y.Z.apk, hub-X.Y.Z.apk, fincal-X.Y.Z.apk, twodrive-X.Y.Z.apk, membrain-X.Y.Z.apk, keeper-X.Y.Z.apk, unpack-X.Y.Z.apk (all signed, ARM64),
-#   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac, decode-X.Y.Z-aarch64-darwin.zip (the app for the Mac, with its worker).
+#   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac, decode-X.Y.Z-aarch64-darwin.zip (the app for the Mac, with its worker),
+#   and keeper-extension-X.Y.Z.zip (the Chrome extension; only the ZIP, not its checksum or dist directory).
 # `affected.py` says what a change affects. It is built while the tests run, but published only after they passed.
 # Started by hand, it tests everything and publishes nothing.
 # Never publish it as ghcr.io/<owner>/twodb: the old server pulls that by itself.
@@ -346,6 +347,48 @@ jobs:
         with:
           name: release-keeper
           path: keeper-*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  keeper-extension:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.build), 'keeper-extension')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Test and package the tagged Chrome extension
+        working-directory: webapp/keeper-extension
+        env:
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          export RELEASE_VERSION="${RELEASE_VERSION#v}"
+          pnpm verify
+          archive="keeper-extension-$RELEASE_VERSION.zip"
+          test -s "$archive"
+          python3 - "$archive" "$RELEASE_VERSION" <<'PY'
+          import json, sys, zipfile
+          archive, version = sys.argv[1:]
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              assert json.loads(z.read("manifest.json"))["version"] == version
+              assert "background.js" in z.namelist()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-keeper-extension
+          path: webapp/keeper-extension/keeper-extension-*.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -990,7 +1033,7 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [plan, test, image, worker, unpack-android, keeper-android, android, fincal-android, twodrive-android, membrain-android, engage-android, cord-android, hub-android]
+    needs: [plan, test, image, worker, unpack-android, keeper-android, keeper-extension, android, fincal-android, twodrive-android, membrain-android, engage-android, cord-android, hub-android]
     # What had nothing to do was skipped.
     if: github.ref_type == 'tag' && github.event_name == 'push' && !failure() && !cancelled()
     runs-on: ubuntu-latest

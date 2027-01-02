@@ -42,10 +42,10 @@ export function createDemoData(options: { latency?: number; initial?: DemoState 
     async deleted() { await wait(); return clone(demoDeleted(state)); },
     async profiles() { await wait(); return clone({ profiles: state.profiles, roots: state.roots, issues: state.issues }); },
     async workspaceMembers() { await wait(); return clone(state.people); },
-    async createBoard(id, name, members, description = "") {
+    async createBoard(id, name, members, description = "", icon = "🔖") {
       await wait();
       const memberRows = [state.preference.owner_id, ...members.filter((m) => m !== state.preference.owner_id)].map((user_id) => ({ board_id: id, user_id, added_by: state.preference.owner_id, added_at: Date.now() }));
-      const created = { board: { id, owner_id: state.preference.owner_id, kind: memberRows.length > 1 ? "shared" as const : "private" as const, name: checkedName(name, "Board name"), description, icon: "🔖", color: "#475ba4", place: state.boards.length.toString(), archived: false, created_by: state.preference.owner_id, created_at: Date.now() }, members: memberRows, sections: [], pins: 0, items: [], tags: [], pin_tags: [], attachments: [] };
+      const created = { board: { id, owner_id: state.preference.owner_id, kind: memberRows.length > 1 ? "shared" as const : "private" as const, name: checkedName(name, "Board name"), description, icon, color: "#475ba4", place: state.boards.length.toString(), archived: false, created_by: state.preference.owner_id, created_at: Date.now() }, members: memberRows, sections: [], pins: 0, items: [], tags: [], pin_tags: [], attachments: [] };
       state.boards.push(created);
       return summaryOf(created);
     },

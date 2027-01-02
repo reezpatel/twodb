@@ -185,6 +185,7 @@ pub fn data(s: &impl Rows, _: Data) -> Result<KeeperData> {
 pub fn create_board(s: &impl Changes, r: CreateBoard) -> Result<BoardSummary> {
     line(&r.name, 200, "The board name")?;
     bounded(&r.description, 2000, "The board description")?;
+    bounded(&r.icon, 64, "The board icon")?;
     crate::one_of(&r.kind, &["private", "shared"], "The board kind")?;
     let user = s.user()?;
     let mut wanted = BTreeSet::from([user]);
@@ -198,7 +199,7 @@ pub fn create_board(s: &impl Changes, r: CreateBoard) -> Result<BoardSummary> {
         }
     }
     if let Some(old) = s.get::<BoardRow>(&r.id)? {
-        if old.owner_id != user || old.created_by != user || old.name != r.name.trim() || old.description != r.description.trim() {
+        if old.owner_id != user || old.created_by != user || old.name != r.name.trim() || old.description != r.description.trim() || old.icon != r.icon {
             return Err(crate::error("keeper.id_conflict", "This board id already belongs to another board."));
         }
         return summary(s, r.id);
@@ -210,7 +211,7 @@ pub fn create_board(s: &impl Changes, r: CreateBoard) -> Result<BoardSummary> {
         kind: if wanted.len() == 1 { "private".into() } else { "shared".into() },
         name: r.name.trim().into(),
         description: r.description.trim().into(),
-        icon: String::new(),
+        icon: r.icon,
         color: String::new(),
         place: "a0".into(),
         archived: false,

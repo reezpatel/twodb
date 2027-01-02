@@ -57,17 +57,14 @@ test("demo recovery validates original destination and restores independent rows
   assert.equal(bookmark.location_valid, true);
   await data.restore(bookmark);
   assert.equal((await data.bookmark(bookmark.bookmark!.id))!.bookmark.archived, false);
-  const board = (await data.deleted()).find((item) => item.kind === "board")!;
-  await data.restore(board);
-  assert.equal((await data.board(board.board!.board.id))!.board.archived, false);
-  assert.equal((await data.deleted()).every((item) => ["bookmark", "folder", "board"].includes(item.kind)), true);
+  assert.equal((await data.deleted()).every((item) => ["bookmark", "folder"].includes(item.kind)), true);
 });
 
-test("pin recovery is no longer exposed by the application port", async () => {
+test("pin and board recovery are not exposed by the application port", async () => {
   const state = createDemoState();
   state.boards[0]!.items[0]!.archived = true;
   const data = createDemoData({ initial: state });
-  assert.equal((await data.deleted()).every((item) => ["bookmark", "folder", "board"].includes(item.kind)), true);
+  assert.equal((await data.deleted()).every((item) => ["bookmark", "folder"].includes(item.kind)), true);
 });
 
 test("demo conflict choices require retained snapshots and dismissal preserves state", async () => {

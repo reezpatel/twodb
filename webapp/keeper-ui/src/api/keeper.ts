@@ -451,6 +451,8 @@ export type ChangeBoardMembers = {
 /** Creates a board for pins. With other members it is shared, else private. */
 export type CreateBoard = {
   description?: string;
+  /** One emoji, or empty for the default board icon. */
+  icon?: string;
   /** The caller chooses it, so sending it again is safe. */
   id: Id<"BoardRow">;
   /** private, shared */

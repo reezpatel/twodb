@@ -112,6 +112,7 @@ impl Keeper {
                 id: Id::new(),
                 name: "Private".into(),
                 description: String::new(),
+                icon: String::new(),
                 kind: "private".into(),
                 members: vec![],
             })

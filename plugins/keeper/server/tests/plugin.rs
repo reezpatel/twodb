@@ -32,6 +32,7 @@ fn board(id: Id<BoardRow>, members: Vec<twodb_sdk::UserId>) -> CreateBoard {
     CreateBoard {
         id,
         description: String::new(),
+        icon: String::new(),
         name: "Reading".into(),
         kind: if members.is_empty() { "private".into() } else { "shared".into() },
         members,
@@ -176,11 +177,13 @@ async fn board_description_survives_create_replay_save_and_data_snapshot() {
         id,
         name: "Reading".into(),
         description: "  A shared place for product research.  ".into(),
+        icon: "📚".into(),
         kind: "private".into(),
         members: vec![],
     };
     let created = caller.call(request.clone()).await.unwrap();
     assert_eq!(created.board.description, "A shared place for product research.");
+    assert_eq!(created.board.icon, "📚");
     let replay = caller.call(request.clone()).await.unwrap();
     assert_eq!(replay.board, created.board, "replaying a create cannot change or clear its description");
     let mut conflict = request;

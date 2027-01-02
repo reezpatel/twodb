@@ -9,7 +9,7 @@ import { useProfiles, useRefresh } from "../hooks.ts";
 import type { BrowserIssueRow, ProfileId, RootChoice } from "../types.ts";
 import { ProblemPage } from "../parts/Status.tsx";
 
-export function ProfilesPage() {
+export function ProfilesPage({ embedded = false }: { embedded?: boolean }) {
   const { profileId } = useParams();
   const result = useProfiles();
   const { data } = useKeeper();
@@ -49,12 +49,12 @@ export function ProfilesPage() {
     catch (cause) { setError(messageOf(cause)); } finally { setBusy(false); }
   };
   return (
-    <Page width="wide" padding="lg" className="mx-auto">
-      <PageHeader title="Chrome profiles" description="Two-way sync of selected roots, with durable profile-local mappings and explicit reconciliation." actions={<Button variant="outline" onClick={() => setPairing(true)}><Plus /> Pair a profile</Button>} />
+    <Page as={embedded ? "div" : "main"} width="wide" padding={embedded ? "md" : "lg"} className="mx-auto">
+      {embedded ? <div className="mb-4 flex justify-end"><Button variant="outline" onClick={() => setPairing(true)}><Plus /> Pair a profile</Button></div> : <PageHeader title="Chrome profiles" description="Two-way sync of selected roots, with durable profile-local mappings and explicit reconciliation." actions={<Button variant="outline" onClick={() => setPairing(true)}><Plus /> Pair a profile</Button>} />}
       {error && !issue ? <Alert tone="danger" className="mb-4" title="Browser sync was not changed">{error}</Alert> : null}
       {result.isPending ? <Text role="status" variant="muted">Loading Chrome profiles and issues…</Text> : <div className="grid min-w-0 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Stack gap="sm">
-          <Card><CardContent className="p-2"><nav aria-label="Chrome profiles"><ul className="grid gap-1">{profiles.map((profile) => <li key={profile.id}><button type="button" aria-current={current?.id === profile.id ? "page" : undefined} onClick={() => { setSelected(profile.id); navigate(`/profiles/${profile.id}`); }} className={`w-full rounded-md p-3 text-left outline-none focus-visible:outline-2 focus-visible:outline-ion-deep ${current?.id === profile.id ? "bg-ink/10" : "hover:bg-stone"}`}><Stack direction="row" gap="sm" align="center"><Laptop className="size-4 shrink-0 text-ink-muted" /><Text type="body-bold" truncate grow>{profile.name}</Text></Stack><Text variant="tiny" className="mt-1">{profile.revoked_at ? "Revoked" : `${relativeTime(profile.last_seen_at)} · ${result.data?.issues.filter((i) => i.profile_id === profile.id && i.state === "open").length ?? 0} open issues`}</Text></button></li>)}</ul></nav>{!profiles.length ? <Text variant="muted" className="p-3">No paired Chrome profiles.</Text> : null}</CardContent></Card>
+          <Card><CardContent className="p-2"><nav aria-label="Chrome profiles"><ul className="grid gap-1">{profiles.map((profile) => <li key={profile.id}><button type="button" aria-current={current?.id === profile.id ? "page" : undefined} onClick={() => { setSelected(profile.id); navigate(embedded ? `/settings/chrome/${profile.id}` : `/profiles/${profile.id}`); }} className={`w-full rounded-md p-3 text-left outline-none focus-visible:outline-2 focus-visible:outline-ion-deep ${current?.id === profile.id ? "bg-ink/10" : "hover:bg-stone"}`}><Stack direction="row" gap="sm" align="center"><Laptop className="size-4 shrink-0 text-ink-muted" /><Text type="body-bold" truncate grow>{profile.name}</Text></Stack><Text variant="tiny" className="mt-1">{profile.revoked_at ? "Revoked" : `${relativeTime(profile.last_seen_at)} · ${result.data?.issues.filter((i) => i.profile_id === profile.id && i.state === "open").length ?? 0} open issues`}</Text></button></li>)}</ul></nav>{!profiles.length ? <Text variant="muted" className="p-3">No paired Chrome profiles.</Text> : null}</CardContent></Card>
           <Card><CardContent><Text variant="caption">Pairing uses the hub’s limited-device flow. Keeper never invents or stores a browser bearer token in these rows.</Text></CardContent></Card>
         </Stack>
         {current ? <Stack gap="md">

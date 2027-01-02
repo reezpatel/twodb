@@ -1,5 +1,5 @@
 import { messageOf, useToasts } from "@twodb/app-kit";
-import { Alert, Breadcrumb, Button, Card, CardContent, Field, Grid, Input, KeeperLinkMetadata, Page, PageHeader, Select, Stack, Text, Textarea } from "@twodb/blocks";
+import { Alert, Button, Card, CardContent, Field, Grid, Input, KeeperLinkMetadata, Page, PageHeader, Select, Stack, Text, Textarea } from "@twodb/blocks";
 import { Archive, Copy, ExternalLink, FolderInput, Save } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -53,8 +53,7 @@ export function BookmarkPage() {
   const copy = async () => { try { await navigator.clipboard.writeText(bookmark.url); toast("Original URL copied."); } catch { setError("The browser did not allow clipboard access. Select and copy the URL instead."); } };
   return (
     <Page width="wide" padding="lg" className="mx-auto">
-      <Breadcrumb items={[{ label: "Bookmarks", href: "/keeper/bookmarks", onOpen: () => navigate("/bookmarks") }, ...path.map((f) => ({ label: f.name, href: `/keeper/bookmarks?folder=${f.id}`, onOpen: () => navigate(`/bookmarks?folder=${f.id}`) })), { label: displayTitle(bookmark) }]} />
-      <PageHeader className="mt-3" title={displayTitle(bookmark)} description={`Private bookmark · ${sourceLabel(bookmark.source)}${bookmark.archived ? " · archived" : ""}`} actions={!editing ? <Button onClick={() => setEditing(true)}>Edit bookmark</Button> : null} />
+      <PageHeader title={displayTitle(bookmark)} description={`Private bookmark · ${sourceLabel(bookmark.source)}${bookmark.archived ? " · archived" : ""}`} actions={!editing ? <Button onClick={() => setEditing(true)}>Edit bookmark</Button> : null} />
       {error ? <Alert tone="danger" className="mb-4" title="The requested change was not saved">{error}</Alert> : null}
       {bookmark.deletion_origin === "chrome" && bookmark.archived ? <Alert tone="warning" className="mb-4" title="Browser-originated deletion">Restoring may emit a Chrome create/restore operation. This is separate from ordinary manual archive.</Alert> : null}
       <Grid columns="split" gap="lg" align="start">

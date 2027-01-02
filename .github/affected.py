@@ -189,6 +189,7 @@ def pnpm_change(old, new):
 
 JOBS = {"image": {"image", "worker image"}, "worker": {"worker image"}, "worker-mac": {"worker image"}}
 JOBS |= {"android": {"decode"}, "mac": {"decode"}, **{a + "-android": {a} for a in APPS}}
+JOBS["keeper-extension"] = {"keeper-extension"}
 
 
 def workflow_change(old, new):
@@ -483,7 +484,7 @@ def plan(commit, base):
     tests = server_tests()
     rest = {n for n, (_, app, _) in tests.items() if not app}
     if not c:
-        names, programs, build = set(FOLDER), set(tests), {"server", "worker", *APPS}
+        names, programs, build = set(FOLDER), set(tests), {"server", "worker", "keeper-extension", *APPS}
     else:
         why = f"{len(c.files)} files"
         hit = lambda all: bool(c.crates & all)
@@ -508,6 +509,8 @@ def plan(commit, base):
             build.add("server")
         if hit(frozenset().union(*(crates(n) for n in WORKER))) or "worker image" in c.others:
             build.add("worker")
+        if web("@twodb/keeper-extension") or "keeper-extension" in c.others:
+            build.add("keeper-extension")
         for a, (folder, needs) in APPS.items():
             site = NAME_OF.get(folder)
             if a in c.apps or a in c.others or hit(frozenset().union(*(crates(n) for n in needs))) or (site and app_change(site, c, commit, base)):

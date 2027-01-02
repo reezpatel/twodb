@@ -111,7 +111,7 @@ try {
       const overflow = await evaluate("document.documentElement.scrollWidth > window.innerWidth + 1");
       assert.equal(overflow, false, `${path} at ${width}px: horizontal document overflow`);
       if ((path === '/keeper' || path === '/keeper/boards' || path === '/keeper/boards/board-product') && !path.includes('state=') && !path.includes('dialog=')) {
-        const layout = await evaluate(`(()=>{const board=path.includes('board-product');const grid=document.querySelector('[data-slot="keeper-"+(board?"pin":"board")+"-grid"]');const cards=[...grid.children];return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,tops:[...new Set(cards.map(card=>Math.round(card.getBoundingClientRect().top)))]}})()`);
+        const layout = await evaluate(`(()=>{const board=${JSON.stringify(path)}.includes('board-product');const grid=document.querySelector(board?'[data-slot="keeper-pin-grid"]':'[data-slot="keeper-board-grid"]');const cards=[...grid.children];return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,tops:[...new Set(cards.map(card=>Math.round(card.getBoundingClientRect().top)))]}})()`);
         if (width === 390) { assert.equal(layout.columns, 1, `${path}: mobile has exactly one card column`); assert(layout.tops.length > 1, `${path}: cards stack vertically on mobile`); }
         else assert(layout.columns > 1, `${path}: desktop retains multiple columns`);
       }
@@ -158,10 +158,12 @@ try {
   await waitFor("document.body.innerText.includes('Export your library')", "Settings Export opens the export screen");
   await call("Page.navigate", { url: `${origin}/particle.html?id=keeper#/keeper` }, sessionId);
   await waitFor("document.body.innerText.includes('Boards with a point of view')", "Home after settings navigation");
+  assert.equal(await evaluate("document.querySelector('[data-slot=\"page-header\"] button') === null"), true, "Boards header has no duplicate New board button");
+  assert.equal(await evaluate("document.querySelector('[data-slot=\"fab\"]')?.getAttribute('aria-label')"), "New board", "Boards uses the contextual New board FAB");
   await call("Page.navigate", { url: `${origin}/particle.html?id=keeper#/keeper/bookmarks/bookmark-storybook` }, sessionId);
   await waitFor("document.body.innerText.includes('Private bookmark')", "Bookmark details for the back-button check");
   assert(!(await evaluate("[...document.querySelectorAll('button,a')].some(e=>e.textContent.trim()==='Back to library')")), "Normal bookmark details rely on breadcrumbs, not a Back to library button");
-  await evaluate("document.querySelector('[aria-label=\"Add to Keeper\"]').click()");
+  await evaluate("document.querySelector('[data-slot=\"fab\"][aria-label=\"Add bookmark\"]').click()");
   await waitFor("document.body.innerText.includes('Quick add')", "Quick Add opens");
   await click("Save bookmark");
   await click("Bookmarks");
@@ -371,7 +373,7 @@ try {
   assert(await evaluate("document.querySelector('[data-slot=\"drawer\"][data-side=\"right\"]') !== null"), "Members use the shared side Drawer");
   await evaluate("document.querySelector('[role=\"dialog\"] [aria-label=\"Close drawer\"]').click()");
   await waitFor("document.querySelector('[role=\"dialog\"][aria-label=\"People & ownership\"]') === null", "Members drawer closes");
-  await evaluate("document.querySelector('[aria-label=\"Add to Keeper\"]').click()");
+  await evaluate("document.querySelector('[data-slot=\"fab\"][aria-label=\"Add pin\"]').click()");
   await waitFor("document.querySelector('[role=\"dialog\"]')", "Global Add opens board Quick Add");
   await waitFor("[...document.querySelectorAll('[role=\"dialog\"] button')].some(e=>e.textContent.trim()==='Save pin')", "Board context selects pin mode");
   await evaluate(`(()=>{const input=document.querySelector('[aria-label="Choose pin attachments"]');const transfer=new DataTransfer();transfer.items.add(new File(['Particle first'],'particle-one.txt',{type:'text/plain'}));transfer.items.add(new File(['Particle second'],'particle-two.pdf',{type:'application/pdf'}));Object.defineProperty(input,'files',{configurable:true,value:transfer.files});input.dispatchEvent(new Event('change',{bubbles:true}));})()`);

@@ -118,7 +118,7 @@ export interface KeeperData {
   deleted(): Promise<RecoveryItem[]>;
   profiles(): Promise<{ profiles: BrowserProfileRow[]; roots: BrowserRootRow[]; issues: BrowserIssueRow[] }>;
   workspaceMembers(): Promise<{ user: UserId; name: string; email?: string }[]>;
-  createBoard(id: BoardId, name: string, members: UserId[], description?: string): Promise<BoardSummary>;
+  createBoard(id: BoardId, name: string, members: UserId[], description?: string, icon?: string): Promise<BoardSummary>;
   saveBoard(id: BoardId, values: BoardValues): Promise<void>;
   createSection(board: BoardId, id: SectionId, name: string): Promise<void>;
   createPin(board: BoardId, id: PinId, values: PinValues): Promise<PinRow>;

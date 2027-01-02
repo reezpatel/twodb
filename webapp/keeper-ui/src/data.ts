@@ -42,14 +42,11 @@ export function keeperData(host: Host): KeeperData {
       const items: RecoveryItem[] = [];
       for (const bookmark of data.bookmarks.filter((b) => b.archived)) items.push({ key: `bookmark:${bookmark.id}`, kind: "bookmark", title: bookmark.title || bookmark.resolved_title || bookmark.url, detail: bookmark.url, original_location: folderName(bookmark.previous_folder_id), location_valid: !bookmark.previous_folder_id || data.folders.some((f) => f.id === bookmark.previous_folder_id && !f.archived), deletion_origin: bookmark.deletion_origin as "normal" | "chrome", archived_at: bookmark.created_at, bookmark });
       for (const folder of data.folders.filter((f) => f.archived)) items.push({ key: `folder:${folder.id}`, kind: "folder", title: folder.name, detail: "Folder and its saved contents", original_location: folderName(folder.previous_parent_id), location_valid: !folder.previous_parent_id || data.folders.some((f) => f.id === folder.previous_parent_id && !f.archived), deletion_origin: folder.deletion_origin as "normal" | "chrome", archived_at: folder.created_at, folder });
-      for (const board of data.boards) {
-        if (board.summary.board.archived) items.push({ key: `board:${board.summary.board.id}`, kind: "board", title: board.summary.board.name, detail: `${board.items.length} pins`, original_location: "Boards", location_valid: true, deletion_origin: "normal", archived_at: board.summary.board.created_at, board: board.summary });
-      }
       return items.sort((a, b) => (b.archived_at ?? 0) - (a.archived_at ?? 0));
     },
     async profiles() { const data = await snapshot(); return { profiles: data.profiles, roots: data.roots, issues: data.issues }; },
     async workspaceMembers() { return host.call("kernel.members", {}); },
-    async createBoard(id, name, members, description = "") { return host.call("keeper.board.create", { id, name, description, kind: members.length ? "shared" : "private", members }); },
+    async createBoard(id, name, members, description = "", icon = "🔖") { return host.call("keeper.board.create", { id, name, description, icon, kind: members.length ? "shared" : "private", members }); },
     async saveBoard(id, values) {
       const board = (await snapshot()).boards.find((b) => b.summary.board.id === id)?.summary.board;
       if (!board) throw new HostError("keeper.not_found", "Board not found.");

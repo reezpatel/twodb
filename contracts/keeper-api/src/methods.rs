@@ -34,6 +34,9 @@ pub struct CreateBoard {
     pub name: String,
     #[serde(default)]
     pub description: String,
+    /// One emoji, or empty for the default board icon.
+    #[serde(default)]
+    pub icon: String,
     /// private, shared
     pub kind: String,
     /// Others who may see and change it. Empty for a private one.

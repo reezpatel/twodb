@@ -127,8 +127,7 @@ export function summaryOf(board: BoardDetails): BoardSummary {
 export function demoDeleted(state: DemoState): RecoveryItem[] {
   const folders = state.folders.filter((f) => f.archived).map((folder) => ({ key: `folder:${folder.id}`, kind: "folder" as const, title: folder.name, detail: "Bookmark folder and subtree", original_location: folder.previous_parent_id ? state.folders.find((f) => f.id === folder.previous_parent_id)?.name ?? "Original parent unavailable" : "Library root", location_valid: !!folder.previous_parent_id && state.folders.some((f) => f.id === folder.previous_parent_id && !f.archived), deletion_origin: folder.deletion_origin as "normal" | "chrome", archived_at: null, folder }));
   const bookmarks = state.bookmarks.filter((b) => b.archived).map((bookmark) => ({ key: `bookmark:${bookmark.id}`, kind: "bookmark" as const, title: bookmark.title || bookmark.url, detail: bookmark.url, original_location: bookmark.previous_folder_id ? state.folders.find((f) => f.id === bookmark.previous_folder_id)?.name ?? "Original folder unavailable" : "Unsorted", location_valid: bookmark.previous_folder_id ? state.folders.some((f) => f.id === bookmark.previous_folder_id && !f.archived) : true, deletion_origin: bookmark.deletion_origin as "normal" | "chrome", archived_at: bookmark.created_at, bookmark }));
-  const boards = state.boards.filter((b) => b.board.archived).map((board) => ({ key: `board:${board.board.id}`, kind: "board" as const, title: board.board.name, detail: `${board.items.length} pins`, original_location: "Boards", location_valid: true, deletion_origin: "normal" as const, archived_at: board.board.created_at, board: summaryOf(board) }));
-  return [...bookmarks, ...folders, ...boards];
+  return [...bookmarks, ...folders];
 }
 
 /** Compile-time guard: fixture state must stay compatible with the application port. */

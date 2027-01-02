@@ -82,7 +82,7 @@ try {
     // A full document navigation supplies a fresh initial entry to MemoryRouter.
     // Hash changes alone are not navigation and can test the previous screen.
     await call("Page.navigate", { url: `${origin}/test/demo.html?route=${encodeURIComponent(path)}` }, sessionId);
-    await waitFor(`document.querySelector('h1') && document.body.innerText.includes('Labelled demo') && !document.body.innerText.includes('Loading Keeper…')`, `${path} render`);
+    await waitFor(`document.querySelector('[data-slot="breadcrumb"]') && document.body.innerText.includes('Labelled demo') && !document.body.innerText.includes('Loading Keeper…')`, `${path} render`);
     await new Promise((r) => setTimeout(r, 250));
   };
   const pointerClick = async (selector) => {
@@ -113,9 +113,9 @@ try {
       await waitFor(`document.body.innerText.includes('Labelled demo')`, "persistent demo label");
       const overflow = await evaluate(`document.documentElement.scrollWidth > window.innerWidth + 1`);
       assert.equal(overflow, false, `${route} at ${width}px: horizontal document overflow`);
-      const grid = route === "/boards" ? "keeper-board-grid" : route === "/boards/board-product" ? "keeper-pin-grid" : undefined;
+      const grid = route === "/boards/board-product" ? "keeper-pin-grid" : undefined;
       if (grid) {
-        const cards = grid === "keeper-board-grid" ? "keeper-board-card" : "keeper-pin-card";
+        const cards = "keeper-pin-card";
         const layout = await evaluate(`(()=>{const grid=document.querySelector('[data-slot="${grid}"]');const cards=[...grid.querySelectorAll('[data-slot="${cards}"]')];return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,tops:[...new Set(cards.map(card=>Math.round(card.getBoundingClientRect().top)))]}})()`);
         if (width === 390) assert.equal(layout.columns, 1, 'Mobile has one card column');
         else assert(layout.columns > 1, 'Desktop cards use multiple columns');
@@ -137,9 +137,47 @@ try {
         await waitFor(`document.body.innerText.includes('Private bookmark')`, 'Bookmark details are rendered');
         assert.equal(await evaluate(`document.querySelector('[aria-label="Choose pin attachments"]') === null && document.querySelector('[aria-label="Attachments"]') === null && document.querySelector('[data-slot="attachments"]') === null`), true, 'Bookmarks deliberately have no attachments');
       }
-      if (route === "/test/demo.html" || route.endsWith("#/bookmarks") || route.endsWith("#/profiles") || route.endsWith("#/settings") || route.includes('/pins/') || route.includes('/bookmarks/bookmark-')) await checkAxe(`${route} ${width}px`);
+      if (route === "/test/demo.html") {
+        assert.equal(await evaluate(`Boolean(document.querySelector('[data-slot="mobile-bottom-nav"]'))`), width === 390, 'Shared mobile navigation only renders on phones');
+        assert.equal(await evaluate(`Boolean(document.querySelector('[data-slot="fab"][aria-label="New board"]'))`), true, 'Boards uses the contextual New board FAB at every width');
+        assert.equal(await evaluate(`document.querySelector('[data-slot="page-header"]') === null && !document.body.innerText.includes('Boards with a point of view')`), true, 'Boards has no title, subtitle, or duplicate New board button');
+        assert.equal(await evaluate(`(()=>{const list=document.querySelector('[data-slot="keeper-board-list"]');const rows=[...list.querySelectorAll('[data-slot="open-row"]')];return rows.length===2 && rows.every(row=>row.textContent.includes('member') && getComputedStyle(row).borderBottomWidth==='1px') && getComputedStyle(list.parentElement).paddingLeft==='0px'})()`), true, 'Boards are a joined edge-to-edge list with separators');
+        assert.equal(await evaluate(`document.querySelector('[data-slot="keeper-board-list"]').textContent.includes('🧭') && document.querySelector('[data-slot="keeper-board-list"]').textContent.includes('📚')`), true, 'Board rows use their emoji icons');
+        assert.equal(await evaluate(`!document.body.innerText.includes('Archived') && !document.body.innerText.includes('Old launch ideas')`), true, 'Archived boards and archive controls are not shown');
+        assert.equal(await evaluate(`document.querySelector('[data-slot="business-sidebar-header"]') === null && document.querySelector('[aria-label="Open navigation"]') === null`), true, 'There is no pushed sidebar or header drawer button');
+        assert.equal(await evaluate(`Boolean(document.querySelector('[data-slot="nav-rail"]'))`), width === 1440, 'Desktop uses a compact navigation rail instead of a sidebar');
+        assert.equal(await evaluate(`document.querySelector('[data-slot="app-shell-header"]').getBoundingClientRect().height`), 48, 'The app header is compact');
+        assert.equal(await evaluate(`document.querySelector('[aria-label="Quick add"]') === null`), true, 'The header has no duplicate Quick add action');
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-slot="breadcrumb"] li')].map(e => e.textContent.trim())`), ['Keeper', 'Boards'], 'The root route redirects to Boards with breadcrumbs');
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-slot="keeper-board-list"] [data-slot="open-row"] > button')].map(e => e.getAttribute('aria-label'))`), ['Product discovery', 'Weekend reading'], 'Every active board appears in the joined list without legacy archived boards');
+        if (width === 390) {
+          assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-slot="mobile-bottom-nav"] [data-slot="mobile-bottom-nav-item"]')].map(e => e.getAttribute('aria-label'))`), ['Boards', 'Bookmarks', 'Settings'], 'Mobile navigation ends with Settings');
+          assert.equal(await evaluate(`document.querySelector('[aria-label="Open navigation"]') === null`), true, 'The mobile header has no drawer menu button');
+          assert.equal(await evaluate(`(()=>{const fab=document.querySelector('[data-slot="fab"]').getBoundingClientRect();const nav=document.querySelector('[data-slot="mobile-bottom-nav"]').getBoundingClientRect();return fab.bottom <= nav.top})()`), true, 'The mobile FAB clears the bottom navigation');
+        }
+      }
+      if (route === "/test/demo.html" || route === "/settings" || route.endsWith("#/bookmarks") || route.endsWith("#/profiles") || route.endsWith("#/settings") || route.includes('/pins/') || route.includes('/bookmarks/bookmark-')) await checkAxe(`${route} ${width}px`);
     }
   }
+  await open('/settings', 390, 844);
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-slot="keeper-settings-list"] [data-slot="open-row"] > button')].map(e=>e.getAttribute('aria-label'))`), ['General','Chrome sync','Deleted & archived','Import','Export'], 'Settings contains every former navigation destination');
+  assert.equal(await evaluate(`document.querySelector('[data-slot="keeper-settings-detail"]').classList.contains('hidden') && document.querySelector('[data-slot="fab"]') === null`), true, 'Mobile Settings starts as a list without an add FAB');
+  assert.equal(await evaluate(`document.querySelector('[data-slot="mobile-bottom-nav"] [aria-label="Settings"]').getAttribute('aria-current')`), 'page', 'Settings is the active last tab');
+  await evaluate(`document.querySelector('[data-slot="keeper-settings-list"] [aria-label="Chrome sync"]').click()`);
+  await waitFor(`document.body.innerText.includes('Pair a profile')`, 'Chrome sync opens inside Settings');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-slot="breadcrumb"] li')].map(e=>e.textContent.trim())`), ['Keeper','Settings','Chrome sync'], 'Settings detail has nested breadcrumbs');
+  await open('/settings/deleted', 390, 844);
+  await waitFor(`document.querySelector('[aria-label="Recoverable items"]')`, 'Deleted opens inside Settings');
+  await open('/settings', 1440, 1000);
+  await waitFor(`document.body.innerText.includes('Quick-add defaults')`, 'Desktop Settings opens General beside its list');
+  assert.equal(await evaluate(`document.querySelector('[data-slot="keeper-settings-list"]').getBoundingClientRect().width > 250 && !document.querySelector('[data-slot="keeper-settings-detail"]').classList.contains('hidden')`), true, 'Desktop Settings uses list and detail panes');
+
+  await open('/boards/board-product', 390, 844);
+  await evaluate(`document.querySelector('[data-slot="fab"][aria-label="Add pin"]').click()`);
+  await waitFor(`document.body.innerText.includes('Save to Keeper')`, 'Mobile FAB Quick add opens');
+  assert.equal(await evaluate(`document.querySelector('[role="dialog"]')?.textContent.includes('Board pin')`), true, 'Mobile FAB Quick add retains the board context');
+  await evaluate(`[...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent.trim() === 'Cancel').click()`);
+
   const exceptions = events.filter((e) => e.method === "Runtime.exceptionThrown");
   assert.deepEqual(exceptions, [], "No browser runtime exceptions");
 
@@ -251,7 +289,7 @@ try {
   await checkAxe('Quick Add pin attachments');
 
   await open('/boards/board-product', 1440, 1000);
-  await evaluate(`document.querySelector('[aria-label="Add to Keeper"]').click()`);
+  await evaluate(`document.querySelector('[data-slot="fab"][aria-label="Add pin"]').click()`);
   await waitFor(`document.querySelector('[aria-label="Choose pin attachments"]')`, 'Pin Quick Add opens from a board');
   await evaluate(`window.failQuickAddUploads=true;window.quickAddUploadAttempts=0`);
   await evaluate(`(()=>{const input=document.querySelector('[aria-label="Choose pin attachments"]');const transfer=new DataTransfer();transfer.items.add(new File(['Retry this file'],'quick-retry.txt',{type:'text/plain'}));Object.defineProperty(input,'files',{configurable:true,value:transfer.files});input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -269,8 +307,9 @@ try {
   assert.equal(await evaluate(`window.quickAddUploadAttempts`), 2, 'Retry uploads the original file rather than creating another pin');
   await checkAxe('Quick Add failed attachment retry');
 
-  await open('/test/demo.html', 1440, 1000);
-  await evaluate(`document.querySelector('[aria-label="Quick add"]').click()`);
+  await open('/bookmarks', 1440, 1000);
+  assert.equal(await evaluate(`document.querySelector('[data-slot="page-header"] button') === null`), true, 'Bookmarks header has no duplicate Add bookmark button');
+  await evaluate(`document.querySelector('[data-slot="fab"][aria-label="Add bookmark"]').click()`);
   await waitFor(`document.body.innerText.includes('Save to Keeper')`, 'Quick add reopens for a bookmark');
   assert.equal(await evaluate(`document.querySelector('[aria-label="Choose pin attachments"]') === null`), true, 'Bookmark Quick Add has no attachment picker');
   await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Private bookmark')?.click()`);
@@ -317,10 +356,11 @@ try {
 
   await open("/boards/board-product", 1440, 1000);
   await waitFor(`document.querySelector('[data-slot="keeper-pin-card"] button')`, 'automatic pin rows');
-  assert.equal(await evaluate(`[...document.querySelectorAll('button')].some(b=>/Add (pin|the first pin)/.test(b.textContent))`), false, 'Board-local Add pin buttons are removed');
+  assert.equal(await evaluate(`[...document.querySelectorAll('button:not([data-slot="fab"])')].some(b=>/Add (pin|the first pin)/.test(b.textContent))`), false, 'Board-local Add pin buttons are removed');
   await open('/deleted', 1440, 1000);
   await waitFor(`document.body.innerText.includes('Deleted & archived')`, 'Recovery opens');
   assert.equal(await evaluate(`document.body.innerText.includes('Board pins') || document.querySelector('[aria-label="Filter Deleted item kind"]')?.textContent.includes('Pins')`), false, 'Pin recovery is removed');
+  assert.equal(await evaluate(`document.querySelector('[aria-label="Filter Deleted item kind"]')?.textContent.includes('Boards') || document.body.innerText.includes('Old launch ideas')`), false, 'Board recovery and archived-board labels are removed');
   await open("/boards/board-product", 1440, 1000);
   await waitFor(`document.querySelector('[aria-label="Open pin: Design systems, from foundations to governance"]')`, 'Pin card available to open');
   await evaluate(`document.querySelector('[aria-label="Open pin: Design systems, from foundations to governance"]').click()`);
@@ -417,9 +457,13 @@ try {
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('[role="menuitem"]')].map(e=>e.textContent.trim())`), ['Edit','Members']);
   await evaluate(`[...document.querySelectorAll('[role="menuitem"]')].find(e=>e.textContent.trim()==='Edit').click()`);
   await waitFor(`[...document.querySelectorAll('[role="dialog"]')].some(e=>e.getAttribute('aria-labelledby') && document.getElementById(e.getAttribute('aria-labelledby'))?.textContent==='Edit board')`, 'Edit board dialog opens');
+  await evaluate(`document.querySelector('[aria-label="Choose board icon"]').click()`);
+  await waitFor(`document.querySelector('[data-slot="emoji-picker"] [data-emoji]')`, 'Shared Blocks emoji picker loads');
+  await evaluate(`[...document.querySelectorAll('[data-slot="emoji-picker"] [data-emoji]')].find(e=>e.textContent.trim()==='🚀').click()`);
+  await waitFor(`document.querySelector('[aria-label="Choose board icon"]')?.textContent.includes('🚀') && !document.querySelector('[data-slot="emoji-picker"]')`, 'Emoji selection updates the board icon');
   await fill('Board name', 'Product research');
   await evaluate(`[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.trim()==='Save changes').click()`);
-  await waitFor(`document.querySelector('[data-slot="page-header"] h2')?.textContent.includes('Product research') && document.querySelector('[role="dialog"]') === null`, 'Board edit saves through the adapter');
+  await waitFor(`document.querySelector('[data-slot="page-header"] h2')?.textContent.includes('🚀') && document.querySelector('[data-slot="page-header"] h2')?.textContent.includes('Product research') && document.querySelector('[role="dialog"]') === null`, 'Board name and emoji save through the adapter');
   await pointerClick('[aria-label="Board menu"]');
   await waitFor(`document.querySelector('[role="menu"]')`, 'Board menu reopens');
   await evaluate(`[...document.querySelectorAll('[role="menuitem"]')].find(b=>b.textContent.includes('Members')).click()`);
@@ -428,7 +472,7 @@ try {
   await checkAxe('Members side drawer');
   await evaluate(`document.querySelector('[role="dialog"][aria-label="People & ownership"] [aria-label="Close drawer"]').click()`);
   await waitFor(`document.querySelector('[role="dialog"][aria-label="People & ownership"]') === null`, 'Members drawer closes');
-  await evaluate(`[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Add to Keeper')?.click()`);
+  await evaluate(`[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Add pin')?.click()`);
   await waitFor(`document.body.innerText.includes('Save to Keeper')`, 'Global Add FAB opens Quick Add');
   assert.equal(await evaluate(`document.querySelector('[role="dialog"]')?.textContent.includes('Board pin')`), true, 'Board Quick Add has pin destination available');
   assert.equal(await evaluate(`[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-pressed')==='true' && b.textContent.includes('Board pin')) || [...document.querySelectorAll('[role="dialog"] button')].some(b=>b.textContent.trim()==='Save pin')`), true, 'Board context selects pin creation');

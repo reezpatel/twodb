@@ -6,7 +6,7 @@ import { useKeeper } from "../context.tsx";
 import { useLibrary } from "../hooks.ts";
 import type { FolderId, ImportStatus } from "../types.ts";
 
-export function ExportPage() {
+export function ExportPage({ embedded = false }: { embedded?: boolean }) {
   const { data, demo } = useKeeper();
   const library = useLibrary();
   const [format, setFormat] = useState("html");
@@ -39,8 +39,8 @@ export function ExportPage() {
     } catch (cause) { setError(messageOf(cause)); } finally { setDownloading(false); }
   };
   return (
-    <Page width="narrow" padding="lg" className="mx-auto">
-      <PageHeader title="Export your library" description="Download portable Netscape bookmark HTML or complete Keeper JSON v1 through an owner-checked, expiring link." />
+    <Page as={embedded ? "div" : "main"} width="narrow" padding={embedded ? "md" : "lg"} className="mx-auto">
+      {embedded ? null : <PageHeader title="Export your library" description="Download portable Netscape bookmark HTML or complete Keeper JSON v1 through an owner-checked, expiring link." />}
       <Stack gap="md">
         {demo ? <Alert tone="info" title="Labelled demo export">The downloaded demo file is not your library. Production exports come only from the completed hub job.</Alert> : null}
         <Card><CardContent className="p-5"><Stack gap="md">

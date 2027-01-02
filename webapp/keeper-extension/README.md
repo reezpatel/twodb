@@ -30,6 +30,10 @@ node scripts/build.mjs
 
 Load `dist/` through `chrome://extensions` → Developer mode → **Load unpacked**, or unzip `keeper-extension-<version>.zip` and load its contents. The ZIP and checksum are local build artifacts and are gitignored.
 
+## GitHub Release ZIP
+
+A tagged `vX.Y.Z` release runs the main `Release` workflow. When the extension, its shared Blocks dependencies, or its release job changed since the previous release, the `keeper-extension` job runs the full verification suite and attaches **only** `keeper-extension-X.Y.Z.zip` to that GitHub Release. The checksum remains available in the build log but is not uploaded as a release asset. Manual workflow dispatch does not publish. This does not submit the extension to the Chrome Web Store.
+
 `lint` is a focused source/manifest audit plus mandatory strict `tsc`; it checks dynamic HTML/eval, private-data logging, legacy imports, host/permission breadth, and CSP. It is not represented as a full ESLint type-aware rule run. The final verification in this session used TypeScript 6.0.3.
 
 ## Connect a browser

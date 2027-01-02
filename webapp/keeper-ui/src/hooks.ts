@@ -15,9 +15,9 @@ export function useBoard(id: BoardId | undefined, enabled = true) {
   const { data } = useKeeper();
   return useQuery({ queryKey: ["keeper", "board", id], queryFn: () => data.board(id!), enabled: !!id && enabled });
 }
-export function useLibrary() {
+export function useLibrary(enabled = true) {
   const { data } = useKeeper();
-  return useQuery({ queryKey: ["keeper", "library"], queryFn: () => data.library() });
+  return useQuery({ queryKey: ["keeper", "library"], queryFn: () => data.library(), enabled });
 }
 export function useBookmark(id: BookmarkId | undefined) {
   const { data } = useKeeper();

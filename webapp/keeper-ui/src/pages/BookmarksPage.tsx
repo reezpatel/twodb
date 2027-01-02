@@ -1,6 +1,6 @@
 import { messageOf, newId, useToasts } from "@twodb/app-kit";
 import { Alert, Badge, Button, Card, CardContent, Field, FormDialog, Input, Textarea, BookmarkFileTree, KeeperBookmarkRow, KeeperFolderRow, KeeperMoveDialog, flattenLibraryFolders, canMoveLibraryFolder, planLibraryMove, useLibrarySelection, type KeeperMoveSelection, Page, PageHeader, Select, Stack, Text, useLargeViewport } from "@twodb/blocks";
-import { FolderInput, Plus, Search, X } from "lucide-react";
+import { FolderInput, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useKeeper } from "../context.tsx";
@@ -9,7 +9,7 @@ import { useLibrary, useRefresh } from "../hooks.ts";
 import type { BookmarkPatch, BookmarkQuery, BookmarkRow, FolderId } from "../types.ts";
 import { NoResults, ProblemPage } from "../parts/Status.tsx";
 
-export function BookmarksPage({ onAdd }: { onAdd: (folder?: string | null) => void }) {
+export function BookmarksPage() {
   const library = useLibrary();
   const { data } = useKeeper();
   const refresh = useRefresh();
@@ -85,7 +85,7 @@ export function BookmarksPage({ onAdd }: { onAdd: (folder?: string | null) => vo
   };
   return (
     <Page width="wide" padding="lg" className="mx-auto">
-      <PageHeader title="Your private library" description="Nested folders, intentional duplicates, personal notes. A bookmark is its own row—not a canonical URL." actions={<Button onClick={() => onAdd(folder === null ? undefined : folder)}><Plus /> Add bookmark</Button>} />
+      <PageHeader title="Your private library" description="Nested folders, intentional duplicates, personal notes. A bookmark is its own row—not a canonical URL." />
       {error ? <Alert tone="danger" className="mb-4" title="The library was not changed">{error}</Alert> : null}
       <div className="grid min-w-0 gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
         {large || showTree ? <div className="min-w-0 self-start md:sticky md:top-0"><Stack direction="row" align="center" justify="between" className="md:hidden"><Text variant="label">Folders</Text><Button variant="quiet" size="iconSm" aria-label="Close folder navigation" onClick={() => setShowTree(false)}><X /></Button></Stack><BookmarkFileTree folders={folders} selected={folder} onSelect={(id) => { setQuery({ folder: id }); if (!large) setShowTree(false); }} onNewFolder={(parent) => setNewFolder(parent)} onDeleteFolder={setDeletingFolder} onMoveFolder={(item) => { setMoveError(""); setMoving({ bookmarks: [], folders: [item.id] }); }} onDrop={(destination, items) => { setMoving(items); void move(destination === "__keeper_root__" ? null : destination, items); }} canDrop={(destination, items) => destination === "__keeper_root__" ? true : items.folders.every((id) => !canMoveLibraryFolder(id, destination, libraryFolders))} /></div> : null}

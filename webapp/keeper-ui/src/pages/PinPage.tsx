@@ -1,6 +1,6 @@
 import { messageOf, newId, useToasts } from "@twodb/app-kit";
 import { keeperPreviewAttachment, keeperPreviewKind } from "@twodb/blocks";
-import { Alert, Badge, Breadcrumb, Button, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, FormDialog, IconButton, Input, KeeperLinkMetadata, KeeperMediaPreview, KeeperPinAttachments, KVField, Page, PageHeader, Select, Stack, Text, Textarea } from "@twodb/blocks";
+import { Alert, Badge, Button, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, FormDialog, IconButton, Input, KeeperLinkMetadata, KeeperMediaPreview, KeeperPinAttachments, KVField, Page, PageHeader, Select, Stack, Text, Textarea } from "@twodb/blocks";
 import { ArrowLeft, Copy, ExternalLink, MoreHorizontal, Move, Pencil, Save } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -124,8 +124,7 @@ export function PinPage({ boardId: boardParam, pinId: pinParam, presentation = "
   }
 
   return <Page width="narrow" padding="lg" className="mx-auto">
-    <Breadcrumb items={[{ label: "Boards", href: "/keeper/boards", onOpen: () => navigate("/boards") }, { label: current.board.name, href: `/keeper/boards/${boardId}`, onOpen: () => navigate(`/boards/${boardId}`) }, { label: displayTitle(pin) }]} />
-    <PageHeader className="mt-3" title={displayTitle(pin)} description={`${current.board.name} · saved ${fullTime(pin.created_at)}`} actions={<><IconButton label="Back to board" variant="outline" onClick={() => navigate(`/boards/${boardId}`)}><ArrowLeft /></IconButton>{actions}</>} />
+    <PageHeader title={displayTitle(pin)} description={`${current.board.name} · saved ${fullTime(pin.created_at)}`} actions={<><IconButton label="Back to board" variant="outline" onClick={() => navigate(`/boards/${boardId}`)}><ArrowLeft /></IconButton>{actions}</>} />
     <div data-slot="keeper-pin-detail-layout" className="mt-5">
       {error ? <Alert tone="danger" className="mb-4" title="The requested change was not saved">{error}</Alert> : null}
       {content}
