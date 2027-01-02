@@ -13,7 +13,8 @@ export interface NumPadProps extends Omit<React.ComponentProps<"div">, "children
   currency?: string;
   locale?: string;
   max?: number;
-  balance?: number;
+  /** `null` leaves the balance out. */
+  balance?: number | null;
   presets?: number[];
   value?: string;
   defaultValue?: string;
@@ -153,7 +154,7 @@ export function NumPad({ label = "Amount", recipient, currency = "INR", locale =
         </span>
       </div>
     </div>
-    <p aria-live="polite" className={cn("h-5 text-center", capped ? "typ-danger-body" : "typ-caption")}>{capped ? `Up to ${money(max)} per transfer` : `Balance ${amountFormatter(currency, locale)(balance)}`}</p>
+    <p aria-live="polite" className={cn("h-5 text-center", capped ? "typ-danger-body" : "typ-caption")}>{capped ? `Up to ${money(max)} per transfer` : balance === null ? null : `Balance ${amountFormatter(currency, locale)(balance)}`}</p>
     {presets.length ? <div className="mt-4 flex flex-wrap justify-center gap-2">{presets.map((preset) => <Button key={preset} variant="outline" size="sm" shape="pill" disabled={disabled} onClick={() => choose(preset)}>{money(preset)}</Button>)}</div> : null}
     <div role="group" aria-label={`${label} keypad`} className="mt-4 grid grid-cols-3 gap-1">
       {keys.map((key) => <Button key={key} type="button" size={key === "back" ? "iconLg" : "lg"} variant="ghost" disabled={disabled} aria-label={key === "back" ? "Delete last digit" : key === "." ? "Decimal point" : key} className={cn("w-full", key === "." && notation.digits === 0 && "invisible")} onClick={() => press(key)}>{key === "back" ? <Delete aria-hidden /> : key === "." ? notation.point : key}</Button>)}

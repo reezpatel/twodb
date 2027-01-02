@@ -20,6 +20,7 @@ fn account(owner: UserId) -> AccountRow {
     AccountRow {
         id: Id::new(),
         owner_id: owner,
+        holder: None,
         name: "Bank".into(),
         kind: "bank".into(),
         institution: String::new(),

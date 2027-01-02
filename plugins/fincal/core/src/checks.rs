@@ -64,6 +64,7 @@ fn account(_: &impl Rows, c: Change<AccountRow>) -> Result<()> {
         nonempty(&new.name, "The account name", 200)?;
         kind(&new.kind, &["bank", "card", "cash", "wallet", "other"])?;
         bounded(&new.institution, 200, "The institution")?;
+        bounded(new.holder.as_deref().unwrap_or_default(), 100, "The owner's name")?;
         color(&new.color)?;
         dates::day(&new.opened_on)?;
         if new.kind != "card" && (new.credit_limit.is_some() || new.statement_day.is_some() || new.due_day.is_some()) {

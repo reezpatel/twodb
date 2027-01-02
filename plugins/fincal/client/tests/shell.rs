@@ -86,6 +86,7 @@ async fn react_upload_handle_queues_an_encrypted_file_across_restart_and_devices
     let account = AccountRow {
         id: Id::new(),
         owner_id: s.asha.id,
+        holder: None,
         name: "Phone bank".into(),
         kind: "bank".into(),
         institution: String::new(),

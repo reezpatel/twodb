@@ -6,6 +6,8 @@ use twodb_contract::prelude::*;
 pub struct AccountRow {
     pub id: Id<AccountRow>,
     pub owner_id: UserId,
+    /// Whose it is, as the household calls them. Only for showing; empty shows nobody.
+    pub holder: Option<String>,
     pub name: String,
     /// bank, card, cash, wallet, other
     pub kind: String,

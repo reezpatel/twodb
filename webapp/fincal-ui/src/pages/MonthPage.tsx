@@ -1,4 +1,4 @@
-import { Alert, Button, Card, CardContent, ContextMeter, Figure, Figures, Grid, PageHeader, Scrubber, Stack, Text } from "@twodb/blocks";
+import { Alert, Button, Card, CardContent, ContextMeter, Figure, Figures, Grid, Scrubber, Stack, Text, IconButton } from "@twodb/blocks";
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useFincal } from "../context.tsx";
@@ -7,9 +7,10 @@ import { Money, Nothing, Problem, SectionTitle } from "../parts/show.tsx";
 import { TransactionRows } from "../parts/TransactionRows.tsx";
 import { monthName } from "../lib/format.ts";
 import { periodLabel } from "../lib/period.ts";
+import { Header } from "../parts/Header.tsx";
 
 export function MonthPage() {
-  const { base, who, month, period, range, start, person } = useFincal();
+  const { base, who, month, period, range, start } = useFincal();
   const navigate = useNavigate();
   const go = (path: string) => void navigate(`${base}${path}${location.search}`);
   const overview = useRead("reports", "fincal.report.overview", { who, month });
@@ -27,7 +28,7 @@ export function MonthPage() {
     return { ...current, income, spent, budgets, latest: transactions.data!.transactions };
   })();
   return <>
-    <PageHeader title={period === "current" ? `${monthName(month)} at a glance` : `${periodLabel(period)} at a glance`} description={person ? "Your personal view, with shared household plans still visible." : "What came in, what went out, and what needs you next."} />
+    <Header title={period === "current" ? monthName(month) : periodLabel(period)} />
     {!start.accounts.length ? <Nothing title="Start your first month" description="Add an account, then record your first income or expense. No bank connection is needed." /> : <>
       <Figures>
         <Figure label="Money in" value={<Money kind="income" value={data.income} signed />} hint="Income in this period" />
@@ -37,8 +38,8 @@ export function MonthPage() {
       </Figures>
       <Grid columns="main-side" gap="lg" align="start" className="mt-6">
         <Stack gap="xl">
-          <Stack gap="md"><SectionTitle title="Recent activity" description="The latest typed and repeating transactions" action={<Button variant="ghost" size="sm" onClick={() => go("/transactions")}>View all <ArrowRight /></Button>} /><TransactionRows items={data.latest} /></Stack>
-          <Stack gap="md"><SectionTitle title="Budget pulse" description={period === "current" ? "Household category spending this month" : `Period spending against ${monthName(month)} limits`} action={<Button variant="ghost" size="sm" onClick={() => go("/budgets")}>All budgets <ArrowRight /></Button>} />
+          <Stack gap="md"><SectionTitle title="Recent activity" action={<IconButton label="View all" size="sm" onClick={() => go("/transactions")}><ArrowRight /></IconButton>} /><TransactionRows items={data.latest} /></Stack>
+          <Stack gap="md"><SectionTitle title="Budget pulse" action={<IconButton label="All budgets" size="sm" onClick={() => go("/budgets")}><ArrowRight /></IconButton>} />
             {data.budgets.length ? <Card><CardContent className="p-0"><ul className="divide-y divide-outline">{data.budgets.slice(0, 5).map((budget) => {
               const percent = budget.budget.amount ? Math.round(budget.spent / budget.budget.amount * 100) : 0;
               const category = start.categories.find((c) => c.id === budget.budget.category_id)?.name ?? "Category";

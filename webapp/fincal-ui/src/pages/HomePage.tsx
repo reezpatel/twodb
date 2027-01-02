@@ -1,11 +1,12 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import { Badge, Card, CardContent, CellColumnTrend, Grid, KVField, PageHeader, Scrubber, Stack, Text, type TrendMetric, type TrendPeriod } from "@twodb/blocks";
+import { Badge, Card, CardContent, CellColumnTrend, Grid, KVField, Scrubber, Stack, Text, type TrendMetric, type TrendPeriod } from "@twodb/blocks";
 import { useFincal } from "../context.tsx";
 import { useRead } from "../parts/data.ts";
 import { Problem } from "../parts/show.tsx";
 import { dayToday, kindName, money, monthName, monthToday, shiftMonth } from "../lib/format.ts";
 import { periodLabel } from "../lib/period.ts";
 import type { NetWorthDay, SpendingCell } from "../api/fincal.ts";
+import { Header } from "../parts/Header.tsx";
 
 const compact = (paise: number) => {
   const value = paise / 100, absolute = Math.abs(value), sign = value < 0 ? "-" : "";
@@ -78,18 +79,18 @@ export function HomePage() {
   const largest = categories[0]?.value ?? 1;
 
   return <>
-    <PageHeader title="Home" description="Your household’s financial position and the month behind it." />
+    <Header title="Home" />
     <section>
       <Stack gap="xs"><Stack direction="row" align="center" gap="sm" wrap><Text as="p" type="heading-3" className="tabular-nums">{money(latestTotal)}</Text><Badge tone={latestTotal >= (selectedHistory[0]?.total ?? latestTotal) ? "success" : "danger"}>{Math.abs(change(selectedHistory[0]?.total ?? 0, latestTotal)).toFixed(2)}% in this period</Badge></Stack><Text type="micro">{person ? "Personal net worth" : "Household net worth"}</Text></Stack>
     </section>
     <section className="mt-8">
-      <Stack gap="xs" className="mb-4"><Text as="h2" type="heading-5">Cash flow</Text><Text type="caption">{periodLabel(period)} income and spending</Text></Stack>
+      <Stack gap="xs" className="mb-4"><Text as="h2" type="heading-5">Cash flow</Text></Stack>
       <Card hatched><CardContent><Stack gap="md"><Text type="label">{periodLabel(period)} cash flow</Text><div><Text as="p" type="heading-4" className="tabular-nums">{money(retained)}</Text><Text type="caption">left after spending</Text></div><div className="grid gap-3 border-y border-outline py-4"><KVField name="Income" value={money(income)} /><KVField name="Spent" value={money(spent)} /><KVField name="Savings rate" value={income ? `${Math.round(savings)}%` : "—"} /></div><Text type="caption">{previousSpent ? `${Math.abs(change(previousSpent, spent)).toFixed(1)}% ${spent > previousSpent ? "more" : "less"} spent than ${monthName(previousMonth)}. ` : ""}Transfers between your own accounts are excluded.</Text></Stack></CardContent></Card>
     </section>
-    <CellColumnTrend metrics={trendMetrics} labels={trendLabels} title="Financial trends" caption="Choose a metric and a range. Hover or use arrow keys to inspect a period." frameless mobileCarousel className="mt-8" />
+    <CellColumnTrend metrics={trendMetrics} labels={trendLabels} title="Financial trends" frameless mobileCarousel className="mt-8" />
     <Grid columns="main-side" gap="xl" align="start" className="mt-8 border-t border-outline pt-6">
-      <Stack gap="md"><Stack direction="row" align="baseline" justify="between"><Text as="h2" type="heading-5">Where your money is</Text><Text type="caption">Assets and liabilities</Text></Stack><Card><CardContent className="p-0"><div className="grid md:grid-cols-2 md:divide-x md:divide-outline"><div className="p-4"><Stack direction="row" align="center" gap="xs" className="mb-4"><ArrowUpRight width={14} height={14} strokeWidth={1.25} /><Text type="label">Assets</Text></Stack>{allocation.length ? <Stack gap="md">{allocation.map((item) => <KVField key={item.name} name={<Stack gap="xs"><Text type="body">{item.name}</Text><Text type="caption">{item.detail}</Text></Stack>} value={money(item.value)} />)}</Stack> : <Text type="caption">Add an account or investment to see it here.</Text>}</div><div className="border-t border-outline p-4 md:border-t-0"><Stack direction="row" align="center" gap="xs" className="mb-4"><ArrowDownRight width={14} height={14} strokeWidth={1.25} /><Text type="label">Liabilities</Text></Stack>{liabilities.length ? <Stack gap="md">{liabilities.map((item) => <KVField key={item.name} name={<Stack gap="xs"><Text type="body">{item.name}</Text><Text type="caption">{item.detail}</Text></Stack>} value={money(item.value)} />)}</Stack> : <Text type="caption">No outstanding loans or card balances.</Text>}</div></div></CardContent></Card></Stack>
-      <div className="min-w-0"><Stack gap="xs" className="mb-4"><Text as="h2" type="heading-5">Spending</Text><Text type="caption">What made up this period’s expenses</Text></Stack>{categories.length ? <Card><CardContent className="p-0"><ul className="divide-y divide-outline">{categories.map((category) => <li key={category.name} className="px-4 py-3"><Stack direction="row" align="center" justify="between" gap="md" className="mb-2"><Text type="body">{category.name}</Text><Text type="body" className="tabular-nums">{money(category.value)}</Text></Stack><Scrubber label={`${category.name} share of spending`} readOnly size="sm" min={0} max={largest} value={category.value} startValue=" " displayValue={spent ? `${Math.round(category.value / spent * 100)}%` : "0%"} ticks={0} /></li>)}</ul></CardContent></Card> : <Text type="body-muted">No expenses recorded in this period.</Text>}</div>
+      <Stack gap="md"><Stack direction="row" align="baseline" justify="between"><Text as="h2" type="heading-5">Where your money is</Text></Stack><Card><CardContent className="p-0"><div className="grid md:grid-cols-2 md:divide-x md:divide-outline"><div className="p-4"><Stack direction="row" align="center" gap="xs" className="mb-4"><ArrowUpRight width={14} height={14} strokeWidth={1.25} /><Text type="label">Assets</Text></Stack>{allocation.length ? <Stack gap="md">{allocation.map((item) => <KVField key={item.name} name={<Stack gap="xs"><Text type="body">{item.name}</Text><Text type="caption">{item.detail}</Text></Stack>} value={money(item.value)} />)}</Stack> : <Text type="caption">Add an account or investment to see it here.</Text>}</div><div className="border-t border-outline p-4 md:border-t-0"><Stack direction="row" align="center" gap="xs" className="mb-4"><ArrowDownRight width={14} height={14} strokeWidth={1.25} /><Text type="label">Liabilities</Text></Stack>{liabilities.length ? <Stack gap="md">{liabilities.map((item) => <KVField key={item.name} name={<Stack gap="xs"><Text type="body">{item.name}</Text><Text type="caption">{item.detail}</Text></Stack>} value={money(item.value)} />)}</Stack> : <Text type="caption">No outstanding loans or card balances.</Text>}</div></div></CardContent></Card></Stack>
+      <div className="min-w-0"><Stack gap="xs" className="mb-4"><Text as="h2" type="heading-5">Spending</Text></Stack>{categories.length ? <Card><CardContent className="p-0"><ul className="divide-y divide-outline">{categories.map((category) => <li key={category.name} className="px-4 py-3"><Stack direction="row" align="center" justify="between" gap="md" className="mb-2"><Text type="body">{category.name}</Text><Text type="body" className="tabular-nums">{money(category.value)}</Text></Stack><Scrubber label={`${category.name} share of spending`} readOnly size="sm" min={0} max={largest} value={category.value} startValue=" " displayValue={spent ? `${Math.round(category.value / spent * 100)}%` : "0%"} ticks={0} /></li>)}</ul></CardContent></Card> : <Text type="body-muted">No expenses recorded in this period.</Text>}</div>
     </Grid>
   </>;
 }

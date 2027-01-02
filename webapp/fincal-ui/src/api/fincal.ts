@@ -114,6 +114,8 @@ export type AccountRow = {
   color: string;
   credit_limit: number | null;
   due_day: number | null;
+  /** Whose it is, as the household calls them. Only for showing; empty shows nobody. */
+  holder: string | null;
   id: Id<"AccountRow">;
   in_net_worth: boolean;
   institution: string;
@@ -132,6 +134,8 @@ export type AccountRowInput = {
   color: string;
   credit_limit?: number | null;
   due_day?: number | null;
+  /** Whose it is, as the household calls them. Only for showing; empty shows nobody. */
+  holder?: string | null;
   id: Id<"AccountRow">;
   in_net_worth: boolean;
   institution: string;

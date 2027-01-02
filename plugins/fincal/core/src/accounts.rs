@@ -261,6 +261,7 @@ mod tests {
         let account = AccountRow {
             id: a,
             owner_id: Id::new(),
+            holder: None,
             name: "Bank".into(),
             kind: "bank".into(),
             institution: String::new(),
@@ -288,6 +289,7 @@ mod tests {
         let make = |id, opening| AccountRow {
             id,
             owner_id: Id::new(),
+            holder: None,
             name: "Bank".into(),
             kind: "bank".into(),
             institution: String::new(),

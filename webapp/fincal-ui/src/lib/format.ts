@@ -34,3 +34,7 @@ export const quantity = (value: number) => (value / 100_000_000).toLocaleString(
 export const price = (value: number) => money(value / 100);
 export const kindName = (kind: string) => kind.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 export const isSafeFieldLink = (value: string) => value.startsWith("https://") || value.startsWith("/engage/");
+/** How it was paid follows from the account, so nobody is asked. */
+export const methodOf = (transaction: string, account?: string) => transaction === "transfer" ? "transfer" : account === "card" || account === "cash" ? account : "other";
+/** An account in a list to choose from, with the name given to whose it is. */
+export const accountLabel = (account: { name: string; holder?: string | null }) => account.holder ? `${account.name} · ${account.holder}` : account.name;

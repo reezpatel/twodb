@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { changed, useRead } from "./parts/data.ts";
+import { useClose, useHistory } from "./parts/close.ts";
 import { FincalProvider } from "./context.tsx";
 import { Loading, Problem } from "./parts/show.tsx";
 import { Shell } from "./Shell.tsx";
@@ -16,6 +17,8 @@ import { SuggestionsPage } from "./pages/SuggestionsPage.tsx";
 import { WealthPage } from "./pages/WealthPage.tsx";
 import { PlansPage } from "./pages/PlansPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
+import { MorePage } from "./pages/MorePage.tsx";
+import { FinoraPage } from "./pages/FinoraPage.tsx";
 import { Dialogs } from "./parts/Dialogs.tsx";
 import type { Host } from "./host.ts";
 import type { Who } from "./api/fincal.ts";
@@ -44,6 +47,8 @@ function Frame({ me, base = "", above, notice, links, phone, offline, openAccoun
   const members = useRead("members", "kernel.members", {});
   const location = useLocation();
   const navigate = useNavigate();
+  useHistory(base);
+  const close = useClose();
   const { toast } = useToasts();
   const [hidden, setHidden] = useState(false);
   const params = new URLSearchParams(location.search);
@@ -75,7 +80,7 @@ function Frame({ me, base = "", above, notice, links, phone, offline, openAccoun
   const closeDialog = async () => {
     const next = new URLSearchParams(location.search);
     next.delete("dialog"); next.delete("id");
-    void navigate(`${location.pathname}${next.size ? `?${next}` : ""}`);
+    close(`${location.pathname}${next.size ? `?${next}` : ""}`);
     await changed(queryClient, "accounts", "transactions", "planning", "wealth", "reports", "suggestions", "settings");
     await queryClient.invalidateQueries({ queryKey: ["members"] });
     await queryClient.invalidateQueries({ queryKey: ["transaction"] });
@@ -106,11 +111,13 @@ function Frame({ me, base = "", above, notice, links, phone, offline, openAccoun
   };
   const suffix = location.pathname.startsWith(base) ? location.pathname.slice(base.length) || "/" : location.pathname;
   return <FincalProvider {...ctx}>
-    <Shell suffix={suffix} above={above} notice={notice} links={links} hidden={hidden} onHidden={() => setHidden(!hidden)} onAdd={() => openDialog("transaction")}>
+    <Shell suffix={suffix} above={above} notice={notice} links={links} hidden={hidden} onHidden={() => setHidden(!hidden)} onDialog={openDialog}>
       <Routes>
         <Route index element={<HomePage />} />
         <Route path="home" element={<HomePage />} />
         <Route path="month" element={<MonthPage />} />
+        <Route path="finora" element={<FinoraPage />} />
+        <Route path="more" element={<MorePage links={links} openAccount={openAccount} />} />
         <Route path="transactions" element={<TransactionsPage />} />
         <Route path="transactions/:id" element={<TransactionsPage />} />
         <Route path="accounts" element={<AccountsPage />} />
