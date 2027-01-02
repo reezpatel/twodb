@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    if (NativeBootstrap.headless(intent)) setTheme(R.style.Theme_keeper_app_Translucent)
     enableEdgeToEdge()
     NativeBootstrap.attach(this, intent)
     super.onCreate(savedInstanceState)
@@ -24,7 +25,7 @@ class MainActivity : TauriActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    NativeBootstrap.attach(this, intent)
+    NativeBootstrap.attach(this, intent, existing = true)
     if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "keeper" && intent.data?.host == "capture") {
       // CaptureActivity owns consent. Do not treat this link as navigation or save without it.
       startActivity(Intent(this, CaptureActivity::class.java).setAction(Intent.ACTION_VIEW).setData(intent.data))

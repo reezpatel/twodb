@@ -93,6 +93,11 @@ impl Keeper {
     /// Where a native Share or screenshot goes: the chosen default, the first active board,
     /// or a new private board on first use. No archived or cross-workspace destination is chosen.
     pub async fn native_destination(&self, requested: Option<Id<keeper_api::BoardRow>>) -> Result<Id<keeper_api::BoardRow>> {
+        Ok(self.native_destination_with_name(requested).await?.0)
+    }
+
+    /// The destination and its display name for Android's background-share toast.
+    pub async fn native_destination_with_name(&self, requested: Option<Id<keeper_api::BoardRow>>) -> Result<(Id<keeper_api::BoardRow>, String)> {
         let data = self.data().await?;
         let selected = data.preference.and_then(|p| p.default_board_id);
         let wanted = requested.or(selected);
@@ -102,15 +107,16 @@ impl Keeper {
             .find(|b| !b.summary.board.archived && Some(b.summary.board.id) == wanted)
             .or_else(|| requested.is_none().then(|| data.boards.iter().find(|b| !b.summary.board.archived)).flatten())
         {
-            return Ok(board.summary.board.id);
+            return Ok((board.summary.board.id, board.summary.board.name.clone()));
         }
         if requested.is_some() {
             return Err(Error::new("keeper.no_board", "Choose an active board in Keeper before sharing or taking a screenshot."));
         }
-        Ok(self
+        let name = "Private".to_owned();
+        Ok((self
             .create_board(keeper_api::CreateBoard {
                 id: Id::new(),
-                name: "Private".into(),
+                name: name.clone(),
                 description: String::new(),
                 icon: String::new(),
                 kind: "private".into(),
@@ -118,7 +124,7 @@ impl Keeper {
             })
             .await?
             .board
-            .id)
+            .id, name))
     }
 
     /// Creates a native share as one pin with all of its files in the same encrypted transaction.

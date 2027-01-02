@@ -55,21 +55,25 @@ void test("Android capture always asks MediaProjection before saving", async () 
   assert.doesNotMatch(manifest, /BIND_ACCESSIBILITY_SERVICE|android\.accessibilityservice|openAccessibility/);
 });
 
-void test("cold Share keeps the native bootstrap in the foreground until it is ready", async () => {
+void test("cold Share is transparent, saves in the background, and always completes", async () => {
   const base = fileURLToPath(new URL("../src-tauri/gen/android/app/src/main/java/io/twodb/keeper/", import.meta.url));
-  const [main, bootstrap, share, intake] = await Promise.all(["MainActivity.kt", "NativeBootstrap.kt", "ShareActivity.kt", "NativeIntake.kt"].map(
-    (file) => readFile(join(base, file), "utf8"),
-  ));
-  // Hiding the activity during PluginManager.onCreate can prevent registration entirely.
-  // moveTaskToBack is permitted only after a successful save by NativeIntake.complete.
+  const [main, bootstrap, share, intake, native, proguard] = await Promise.all([
+    ...["MainActivity.kt", "NativeBootstrap.kt", "ShareActivity.kt", "NativeIntake.kt"].map((file) => readFile(join(base, file), "utf8")),
+    readFile(fileURLToPath(new URL("../src-tauri/src/native.rs", import.meta.url)), "utf8"),
+    readFile(fileURLToPath(new URL("../src-tauri/gen/android/app/proguard-rules.pro", import.meta.url)), "utf8"),
+  ]);
   assert.doesNotMatch(main, /moveTaskToBack/);
+  assert.match(main, /if \(NativeBootstrap\.headless\(intent\)\) setTheme\(R\.style\.Theme_keeper_app_Translucent\)/);
   assert.match(main, /NativeBootstrap\.attach\(this, intent\)[\s\S]{0,80}super\.onCreate/);
-  assert.match(bootstrap, /fun complete\(ok: Boolean\)/);
+  assert.match(bootstrap, /FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS/);
   const completion = bootstrap.slice(bootstrap.indexOf("fun complete"));
-  assert.match(completion, /if \(ok && activity != null/);
-  assert.match(completion, /moveTaskToBack/);
+  assert.match(completion, /if \(reuse\) activity\.moveTaskToBack\(true\) else activity\.finish\(\)/);
   assert.match(intake, /NativeBootstrap\.complete\(ok\)/);
+  assert.match(intake, /catch \(e: Exception\)[\s\S]{0,300}NativeBootstrap\.complete\(false\)/);
   assert.match(share, /val request = request \?: Incoming\.fromShare\(this, intent\)/);
+  assert.match(native, /native_destination_with_name/);
+  assert.match(native, /format!\("Save to \{board_name\} board"\)/);
+  assert.match(proguard, /-keepclassmembers class io\.twodb\.keeper\.NativeIntake \{\s*public static \*;\s*\}/);
 });
 
 void test("the Quick Settings tile closes the shade before consented capture", async () => {

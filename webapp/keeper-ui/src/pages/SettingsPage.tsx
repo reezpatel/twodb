@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { useKeeper } from "../context.tsx";
+import { derivedId } from "../domain.ts";
 import { useLibrary, useOnline, useRefresh, useStart } from "../hooks.ts";
 import type { BoardId, FolderId, PreferenceRow } from "../types.ts";
 import { ProblemPage } from "../parts/Status.tsx";
@@ -56,7 +57,7 @@ function GeneralSettings() {
   const start = useStart();
   const library = useLibrary();
   const online = useOnline();
-  const { data, demo } = useKeeper();
+  const { data, demo, currentUser } = useKeeper();
   const refresh = useRefresh();
   const { toast } = useToasts();
   const [board, setBoard] = useState<string | null>(null);
@@ -68,10 +69,20 @@ function GeneralSettings() {
   const preference = start.data?.preference;
   const values = { board: board ?? preference?.default_board_id ?? "", folder: folder ?? preference?.default_folder_id ?? "", health: health ?? preference?.health_checks ?? true };
   const save = async () => {
-    if (!preference) { setError("No preference row is available yet. Refresh after the Keeper contract creates your initial settings."); return; }
     setBusy(true); setError("");
-    try { const next: PreferenceRow = { ...preference, default_board_id: (values.board || null) as BoardId | null, default_folder_id: (values.folder || null) as FolderId | null, health_checks: values.health }; await data.savePreference(next); await refresh(); toast(demo ? "Defaults saved in the labelled demo." : "Keeper defaults saved."); setBoard(null); setFolder(null); setHealth(null); }
-    catch (cause) { setError(messageOf(cause)); } finally { setBusy(false); }
+    try {
+      const next: PreferenceRow = {
+        id: preference?.id ?? await derivedId("keeper.preference", currentUser) as PreferenceRow["id"],
+        owner_id: preference?.owner_id ?? currentUser as PreferenceRow["owner_id"],
+        default_board_id: (values.board || null) as BoardId | null,
+        default_folder_id: (values.folder || null) as FolderId | null,
+        health_checks: values.health,
+      };
+      await data.savePreference(next);
+      await refresh();
+      toast(demo ? "Defaults saved in the labelled demo." : "Keeper defaults saved.");
+      setBoard(null); setFolder(null); setHealth(null);
+    } catch (cause) { setError(messageOf(cause)); } finally { setBusy(false); }
   };
   return <Stack gap="lg">
     <Alert tone={demo ? "info" : online ? "success" : "warning"} icon title={demo ? "Labelled in-memory demo" : online ? "Connected for online Keeper work" : "You appear to be offline"}>{demo ? "Data and writes exist only in this JavaScript session. Nothing here represents a hub acknowledgement or durable save." : online ? "Reads and writes use the current workspace’s checked TwoDB connection. Browser storage is not a Keeper outbox." : "Reconnect before saving. Unsaved form text remains open; the web app has no durable offline replica."}</Alert>
@@ -82,8 +93,7 @@ function GeneralSettings() {
         <Field label="Default bookmark folder"><Select value={values.folder} onValueChange={setFolder} disabled={!library.data} options={[{ value: "", label: "Unsorted" }, ...(library.data?.folders ?? []).filter((f) => !f.archived).map((f) => ({ value: f.id as string, label: f.name }))]} /></Field>
         {library.error ? <Text role="alert" variant="danger">{messageOf(library.error)}</Text> : null}
         <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-md border border-outline p-3"><Switch checked={values.health} onCheckedChange={setHealth} /><span><Text type="body-bold">Check link health</Text><Text variant="caption">Health is independent of metadata fetching. A dead-link report never deletes or changes your URL.</Text></span></label>
-        <Button loading={busy} disabled={!preference} onClick={() => void save()}><Save /> Save defaults</Button>
-        {!preference && !start.isPending ? <Text variant="caption">No preference row yet. The initial row must be created through the checked contract, not invented in browser storage.</Text> : null}
+        <Button loading={busy} disabled={!start.data} onClick={() => void save()}><Save /> Save defaults</Button>
       </Stack></CardContent></Card>
     </Section>
     <Section title="Link metadata & asset cache" description="Server-maintained projections never replace your title, note or tags.">

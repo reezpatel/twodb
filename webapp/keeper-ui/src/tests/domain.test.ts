@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canMoveFolder, descendantsOf, filterBookmarks, folderPath, folderTree, reorderIds, byCreatedAt } from "../domain.ts";
+import { canMoveFolder, descendantsOf, filterBookmarks, folderPath, folderTree, reorderIds, byCreatedAt, derivedId } from "../domain.ts";
 import { createDemoState } from "../demo/fixtures.ts";
 import type { BookmarkQuery } from "../types.ts";
 
 const query = (extra: Partial<BookmarkQuery> = {}): BookmarkQuery => ({ text: "", folder: null, recursive: true, tags: [], source: "all", archived: false, sort: "created", after: null, count: 100, ...extra });
+
+test("derived ids match the Keeper contract for first preference creation", async () => {
+  assert.equal(await derivedId("cord.direct", "a:b"), "000000000050GG5XBNYDZYV5DT");
+  assert.equal(await derivedId("keeper.preference", "user-1"), await derivedId("keeper.preference", "user-1"));
+});
 
 test("folder trees include nested counts and survive orphans/cycles for repair", () => {
   const state = createDemoState();

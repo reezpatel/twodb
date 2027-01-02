@@ -38,6 +38,7 @@ class ShareActivity : Activity() {
 
   private fun fail(message: String) {
     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    NativeBootstrap.complete(false)
     setResult(RESULT_CANCELED)
     finish()
     @Suppress("DEPRECATION") overridePendingTransition(0, 0)

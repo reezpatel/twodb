@@ -16,6 +16,11 @@
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
 
+# Rust calls these static methods through JNI. R8 must not rename them.
+-keepclassmembers class io.twodb.keeper.NativeIntake {
+    public static *;
+}
+
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile

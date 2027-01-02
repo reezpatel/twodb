@@ -292,6 +292,7 @@ async fn native_share_and_screenshot_commit_pin_and_encrypted_files_offline() {
     let first = Device::on(&phone, &running, &running.asha).await;
     let board = first.native_destination(None).await.unwrap();
     assert_eq!(first.native_destination(None).await.unwrap(), board);
+    assert_eq!(first.native_destination_with_name(None).await.unwrap(), (board, "Private".into()));
     running.net.set(Mode::Off);
     let share = SharedPin {
         id: "android-share-1".into(),

@@ -14,6 +14,7 @@ object NativeBootstrap {
   private var ready = false
   private var timeout: Runnable? = null
   private var bootstrap: WeakReference<MainActivity>? = null
+  private var reusedActivity = false
   private val waiting = mutableListOf<() -> Unit>()
 
   fun start(activity: Activity, done: () -> Unit) {
@@ -26,7 +27,7 @@ object NativeBootstrap {
     // MainActivity must remain in the foreground. Tauri registers its native plugins from
     // the activity lifecycle; moving the task back here can leave this Share waiting forever.
     activity.startActivity(Intent(activity, MainActivity::class.java)
-      .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+      .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
       .putExtra(HEADLESS, true))
     timeout = Runnable { fail("Keeper is taking longer to open. Please keep it open and try again.") }
       .also { handler.postDelayed(it, 30_000) }
@@ -35,9 +36,11 @@ object NativeBootstrap {
   fun headless(intent: Intent?) = intent?.getBooleanExtra(HEADLESS, false) == true
 
   /** The ordinary Keeper window can also be the foreground bootstrap for a cold Share. */
-  fun attach(activity: MainActivity, intent: Intent?) {
-    if (headless(intent)) bootstrap = WeakReference(activity)
-    else if (bootstrap?.get() === activity) bootstrap = null
+  fun attach(activity: MainActivity, intent: Intent?, existing: Boolean = false) {
+    if (headless(intent)) {
+      bootstrap = WeakReference(activity)
+      reusedActivity = existing
+    } else if (bootstrap?.get() === activity) bootstrap = null
   }
 
   fun detach(activity: MainActivity) {
@@ -66,14 +69,17 @@ object NativeBootstrap {
       NativeIntake.context(), message, android.widget.Toast.LENGTH_LONG
     ).show()
     actions.forEach { it() }
+    complete(false)
   }
 
-  /** Only a successful background-origin Share returns to the sending app. Errors stay visible. */
+  /** A cold share never leaves a visible Keeper task; an already-open Keeper is only backgrounded. */
   fun complete(ok: Boolean) {
     val activity = bootstrap?.get()
+    val reuse = reusedActivity
     bootstrap = null
-    if (ok && activity != null && !activity.isFinishing && !activity.isDestroyed) {
-      activity.moveTaskToBack(true)
+    reusedActivity = false
+    if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
+      if (reuse) activity.moveTaskToBack(true) else activity.finish()
     }
   }
 }

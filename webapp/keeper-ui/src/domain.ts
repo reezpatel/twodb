@@ -8,6 +8,26 @@ export const NAME_BYTES = 512;
 export const IMPORT_BYTES = 10 * 1024 * 1024;
 export const PAGE_SIZE = 100;
 
+const ULID = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+/** The same SHA-256-derived ULID as twodb_contract::Id::derived. */
+export async function derivedId(name: string, key: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const nameBytes = encoder.encode(name);
+  const keyBytes = encoder.encode(key);
+  const input = new Uint8Array(8 + nameBytes.length + keyBytes.length);
+  new DataView(input.buffer).setBigUint64(0, BigInt(nameBytes.length), false);
+  input.set(nameBytes, 8);
+  input.set(keyBytes, 8 + nameBytes.length);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", input));
+  const bytes = new Uint8Array(16);
+  bytes.set(hash.slice(0, 10), 6);
+  let value = 0n;
+  for (const byte of bytes) value = (value << 8n) | BigInt(byte);
+  let output = "";
+  for (let index = 0; index < 26; index += 1) { output = ULID[Number(value & 31n)] + output; value >>= 5n; }
+  return output;
+}
+
 function text(value: string, limit: number, label: string): string {
   if (new TextEncoder().encode(value).length > limit) throw new HostError("keeper.limit", `${label} is too long (at most ${limit.toLocaleString()} bytes).`);
   if (/\p{Cc}/u.test(value.replace(/[\n\r\t]/g, ""))) throw new HostError("keeper.invalid", `${label} contains a control character.`);

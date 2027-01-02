@@ -146,7 +146,7 @@ struct Receipt {
     pin: Option<String>,
 }
 
-async fn begin(app: AppHandle<Wry>, request: Request) -> Result<(String, String)> {
+async fn begin(app: AppHandle<Wry>, request: Request) -> Result<(String, String, String)> {
     if request.files > keeper_client::MAX_FILES {
         return Err(Error::new("keeper.limit", "A share may contain at most 20 files."));
     }
@@ -160,7 +160,7 @@ async fn begin(app: AppHandle<Wry>, request: Request) -> Result<(String, String)
         .map(str::parse)
         .transpose()
         .map_err(|_| Error::new("keeper.invalid", "The destination board is invalid."))?;
-    let board = keeper.native_destination(requested).await?;
+    let (board, board_name) = keeper.native_destination_with_name(requested).await?;
     let mut files = Vec::with_capacity(request.files);
     for index in 0..request.files {
         let part: Part = bridge
@@ -184,13 +184,13 @@ async fn begin(app: AppHandle<Wry>, request: Request) -> Result<(String, String)
         files,
     };
     let saved = tokio::task::spawn_blocking(move || keeper.save_shared_pin(share)).await.map_err(Error::internal)??;
-    Ok((saved.board, saved.pin))
+    Ok((saved.board, board_name, saved.pin))
 }
 
-fn respond(result: Result<(String, String)>) {
+fn respond(result: Result<(String, String, String)>) {
     let receipt = match result {
-        Ok((board, pin)) => {
-            Receipt { ok: true, message: "Saved to Keeper. It will sync when online.".into(), board: Some(board), pin: Some(pin) }
+        Ok((board, board_name, pin)) => {
+            Receipt { ok: true, message: format!("Save to {board_name} board"), board: Some(board), pin: Some(pin) }
         }
         Err(error) => {
             tracing::warn!(code = %error.code, detail = error.detail, "native Keeper intake failed");

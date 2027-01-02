@@ -209,6 +209,7 @@ class NativeIntake(private val activity: Activity) : Plugin(activity) {
         if (!ready) {
           request?.let { Incoming.discard(it.stableId) }
           Toast.makeText(context, "Keeper is still opening. Please try again.", Toast.LENGTH_LONG).show()
+          NativeBootstrap.complete(false)
           return
         }
         if (current != null) {
@@ -237,6 +238,7 @@ class NativeIntake(private val activity: Activity) : Plugin(activity) {
         current?.let { Incoming.discard(it) }
         current = null
         Toast.makeText(context, e.message ?: "The share could not be saved.", Toast.LENGTH_LONG).show()
+        NativeBootstrap.complete(false)
       }
     }
     fun screenshotTitle(): String = "Screenshot " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
